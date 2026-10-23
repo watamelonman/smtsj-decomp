@@ -39,3 +39,6 @@ no completion configuration was changed.
 - `python3 -m unittest discover -s tests -t . -q`: all 9 tests pass.
 - `python3 tools/checksum.py`: all artifacts byte-identical to the original.
 - No new tests are required by this card; exact objdiff comparison checks the bodies.
+- Attempt 2 revalidated all four gates. Ninja removes the tracked empty
+  `.ninja_lock` during builds; it was restored afterward to avoid an out-of-scope
+  deletion. No C changes were needed.
