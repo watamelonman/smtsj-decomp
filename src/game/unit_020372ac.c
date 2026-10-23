@@ -1,15 +1,20 @@
 #include "types.h"
 
+/* Four borrowed configuration bytes; packing in func_02037514 establishes
+ * their channel order, but not an external color format. */
 typedef struct Unk0372acColor {
     u8 r, g, b, a;
 } Unk0372acColor;
 
+/* The submission routine reads exactly 40 bytes starting at work +0x78. */
 typedef struct Unk0372acConfig {
     u32 unk_00;
     Unk0372acColor unk_04;
     Unk0372acColor unk_08[8];
 } Unk0372acConfig;
 
+/* Partial borrowed work-area view. Padding preserves original offsets;
+ * callers must supply storage for the subobject beyond +0x24a4. */
 typedef struct Unk0372acWork {
     u8 pad_0000[0x78];
     Unk0372acConfig unk_0078;
