@@ -60,6 +60,31 @@ produced 100%. Metrowerks absolute-address declarations also fold to the same
 constant-pointer load; declaring the address after the function leaves an
 unresolved external reference and is not a solution.
 
+## M1-T325 attempt 3 — root cause is a missing relocation (infra)
+
+The 32 bytes at `0x0212629c` hold NitroSDK-style sin/cos pairs (0,4096; 6,4096;
+13,4096; 19,4096 ...), so the original source almost certainly indexed an
+external table symbol. That form compiles to exactly the ROM instruction
+`ldrsh r1, [r0, r1]`. But `config/arm9/symbols.txt` has no symbol at that
+address, and `config/arm9/relocs.txt` has no relocation for any of the
+**28** literal-pool words in ARM9 that equal `0x0212629c` (this function's is
+at `0x020fd9ac`; others are in 02035edc, 02036c48, 0205eb78, 020fde4c,
+020fe004, 0210bc2c, 02120bd4, ...). None of those functions is matched yet.
+With no relocation in the target, only a constant pointer avoids a relocation
+diff. mwcc folds every constant-pointer spelling into `index + const` and
+emits `ldrsh r1, [r1, r0]`. Attempt 3 tried about 35 more spellings: commuted
+subscripts, integer and `u8 *` arithmetic, `u32 *`/pair/array-pointer casts,
+an offset base (`0x02126000 + 0x14e`), file-scope `static`/non-static const
+pointers, an enum constant, a block-local pointer, and split statements. Each
+either kept the swapped operands or changed size.
+
+Fix needed (protected files, human only): add a data symbol at
+`0x0212629c` (e.g. `FX_SinCosTable_` or `data_0212629c`) to `symbols.txt` and
+`kind:load to:0x0212629c` relocations for the 28 literal words to `relocs.txt`.
+After that, the candidate below with `extern const s16 data_0212629c[];` and
+`data_0212629c[index * 2]` should reach 100%. The earlier extern-array trial
+differed only by that relocation.
+
 The candidate below is retained for a human scratch investigation. It is not
 compiled or claimed as matching. The production declaration remains, per the
 card's rule to leave out unmatched functions. No acceptance change was obtained.
