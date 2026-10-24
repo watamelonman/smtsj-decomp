@@ -3,6 +3,9 @@
 ## Unreleased
 - Expanded the M1-T1140 hard list with drawing-callback register differences and message-slot experiments; five unmatched functions continue to use the original delink.
 - Matched three M1-T1140 functions in `game/unit_020bd5f0` at 100% objdiff (`func_020bd630`, `func_020c2110`, and the id-range row collector `func_020c760c`). The other five are on the hard list in the function doc.
+
+- Match all four game/unit_02112714 functions, including descriptor and work record initialization.
+- Match all four remaining game/unit_0203c6a4 handlers, including the shared worker dispatcher.
 - Verified all eight M1-T296 handlers in `game/unit_0203c6a4` at 100% objdiff, with typed forwarding declarations and instruction-based contracts.
 - Matched four M1-T293 callbacks/submission helpers in `game/unit_0211f894` at 100%; documented the remaining six-strip helper on its hard list.
 - Added matching C for both M1-T282 request state machines in `game/unit_02037dd4`, with typed parameters and per-function contracts.
