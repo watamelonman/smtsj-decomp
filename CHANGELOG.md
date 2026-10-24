@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Investigated M1-T325 `func_020fd7d8`; documented its draw contract and remaining sine-table addressing mismatch on the hard list, retaining the original delinked implementation.
 - Matched all eight M1-T324 game/unit_020fd5a4 resource, coordinate, and mode-dispatch functions with typed contracts and assembly evidence.
 - Matched all seven M1-T322 functions in `game/unit_02039774` at 100% objdiff; added typed FLW0 section parsing, work allocation, list operations and cleanup contracts.
 - M1-T318: matched the graphics reset and sort comparator in `game/unit_020ee01c`; documented the remaining task callback on its hard list.

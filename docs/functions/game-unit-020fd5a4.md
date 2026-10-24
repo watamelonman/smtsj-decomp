@@ -1,4 +1,4 @@
-# game/unit_020fd5a4 — M1-T324
+# game/unit_020fd5a4 — M1-T324 / M1-T325
 
 All eight card functions match at 100% with the configured mwccarm toolchain.
 The local struct is a borrowed view of the accessed work fields; no allocation
@@ -20,7 +20,23 @@ The dispatcher initially emitted an extra argument load for `02057fd8`.
 Its existing declarations/callers in `src/UniteEvent.c` confirm the no-argument
 contract; correcting the prototype removes that instruction and matches exactly.
 
+## M1-T325
+
+| Function | Contract and evidence from original ARM code |
+| --- | --- |
+| `func_020fd7d8` | Borrows the same work view. The low byte returned by `03fa28` is adjusted by eight with byte wrapping; that frame and `24 - abs(8 - frame)` are submitted through `0205de40`. Modes 0/1 also submit frame 25 on layer 12. A nonzero flag at +40 enables frame 0 on layer 14 and the paired frames on layer 15. Coordinates add +8/+48 and +12/+52. The first paired frame's alpha uses the signed counter at +32, fixed-point sine data at `0212629c`, amplitude 40 and baseline 60, divided by 100 (020fd7d8–020fd9b0). No ownership transfer is inferred. |
+
 ## Hard list
 
-None for M1-T324. `func_020fd7d8` belongs to the separate M1-T325 card and
-continues to link from the original delinked object.
+- `func_020fd7d8` (M1-T325, 476 bytes): left undefined in C so the original
+  delinked object remains in use. A readable candidate reproduced every executable
+  instruction using a byte-sized seed, a signed frame index, a separate signed
+  table index, and an inline absolute-value helper. With an external sine-table
+  declaration, objdiff reached 99.9916%; the sole difference was a relocation on
+  the table literal, which the original stores as raw `0x0212629c`. Using that
+  literal as a typed pointer removed the relocation but swapped the base/index
+  operands of one `ldrsh`, yielding 99.91597%. Tested expression forms, temporary
+  types, declaration/computation order, and inline table-access helpers did not
+  remove this difference. The unmatched candidate was removed, as required by
+  the card. A human can open a scratch with `tools/decompme.py` to investigate
+  the original table declaration and address-generation pattern.
