@@ -12,6 +12,8 @@ typedef struct Unk0fd5a4Obj {
     s32 unk24;
     s32 flag;
     s32 state;
+    s32 unk30; /* x offset added to every draw */
+    s32 unk34; /* y offset added to every draw */
 } Unk0fd5a4Obj;
 
 extern void func_020572d8(void);
@@ -25,7 +27,12 @@ extern void func_020580ec(s32 value);
 extern void func_0205bb68(void);
 extern void func_0205ddb4(void *resource);
 extern s32 func_020e666c(s32 mask);
-extern void func_020fd7d8(Unk0fd5a4Obj *o);
+int abs(int);
+extern int Unk03e43c_Unk_03fa28(void);
+extern void func_0205de40(int screen, void *resource, int id, int x, int y,
+    float sx, float sy, int rotation, float alpha, int layer);
+extern const s16 data_0212629c[]; /* sin/cos pairs indexed by (angle >> 4) * 2 */
+void func_020fd7d8(Unk0fd5a4Obj *o);
 extern u32 data_02176e1c;
 
 /** Release the owned resource if present, clear its slot, and reset the global word. */
@@ -129,4 +136,36 @@ void func_020fd71c(Unk0fd5a4Obj *o)
         break;
     }
     Unk0fd5a4_Unk_0fd9dc();
+}
+
+/**
+ * Draw sprite 25 for modes 0/1, then, once the flag is latched, sprites 14 and two
+ * frames of 15. One frame of 15 pulses its alpha with a sine of the counter; the
+ * other two-frame pair is picked from the low byte of 03fa28's result.
+ */
+void func_020fd7d8(Unk0fd5a4Obj *o)
+{
+    u8 frame;
+    s32 deg;
+    u16 idx;
+    s16 amp;
+    s32 x, y, other;
+    float one;
+    float alpha;
+
+    frame = Unk03e43c_Unk_03fa28();
+    if (frame < 8) frame += 8; else frame -= 8;
+    deg = o->counter * 180 / 80 % 180;
+    idx = (u16)(((s64)(deg << 12) * 0xB60B60B60BLL + 0x80000000000LL) >> 44);
+    amp = 40;
+    y = o->y + o->unk34;
+    x = o->x + o->unk30;
+    one = 1.0f;
+    alpha = (u32)((data_0212629c[(idx >> 4) * 2] * amp >> 12) + 60) / 100.0f;
+    switch (o->mode) { case 0: case 1:
+        func_0205de40(2, o->resource, 25, x, y, one, one, 0, 1.0f, 12); }
+    if (o->flag == 0) return;
+    func_0205de40(2, o->resource, 0, x, y, one, one, 0, 1.0f, 14);
+    func_0205de40(2, o->resource, frame, x, y, one, one, 0, alpha, 15);
+    func_0205de40(2, o->resource, 24 - abs(8 - frame), x, y, one, one, 0, 1.0f, 15);
 }
