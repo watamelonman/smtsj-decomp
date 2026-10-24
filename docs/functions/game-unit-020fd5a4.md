@@ -40,3 +40,74 @@ contract; correcting the prototype removes that instruction and matches exactly.
   remove this difference. The unmatched candidate was removed, as required by
   the card. A human can open a scratch with `tools/decompme.py` to investigate
   the original table declaration and address-generation pattern.
+
+## M1-T325 attempt 2 — unresolved
+
+The review's blocking issue remains unresolved; this card is **not complete**.
+A rebuilt candidate reaches 99.91597%, with exactly one executable instruction
+mismatch: the original uses `ldrsh r1, [r0, r1]`, while the candidate uses
+`ldrsh r1, [r1, r0]`. Both compute the same effective address, but instruction
+identity is required. All other instructions and literal values match.
+
+Separating the signed brightness calculation from its unsigned float conversion
+reproduces the original register allocation. A switch with shared cases 0 and 1
+reproduces the mode comparisons. An external array fixes the load operand order
+but introduces an ABS32 relocation that the original table literal lacks.
+Additional trials covered index widths and signedness, array-of-pair types,
+pointer arithmetic, volatile pointees, inline lookup helpers, register hints,
+expression and declaration ordering, and compiler optimization levels. None
+produced 100%. Metrowerks absolute-address declarations also fold to the same
+constant-pointer load; declaring the address after the function leaves an
+unresolved external reference and is not a solution.
+
+The candidate below is retained for a human scratch investigation. It is not
+compiled or claimed as matching. The production declaration remains, per the
+card's rule to leave out unmatched functions. No acceptance change was obtained.
+
+```c
+extern int Unk03e43c_Unk_03fa28(void);
+extern void func_0205de40(s32 kind, void *resource, s32 frame, s32 x, s32 y,
+                         float scaleX, float scaleY, s32 rotation, float alpha, s32 layer);
+
+
+
+/** Absolute distance supports the mirrored frame pair used by 020fd7d8. */
+static inline s32 frameAbs(s32 value)
+{
+    return value < 0 ? -value : value;
+}
+
+/** Submit mode and flag-selected frames; original 020fd7d8 uses work offsets
+ * +8/+48 and +12/+52 for coordinates and the counter for sine-driven alpha.
+ * The sine table is borrowed from the fixed ARM9 address; no ownership changes.
+ */
+void func_020fd7d8(Unk0fd5a4Obj *o)
+{
+    u8 seed = Unk03e43c_Unk_03fa28();
+    s32 frame, angle, paired, x, y; s32 index;
+    float scale, alpha; s32 brightness;
+    if (seed < 8) seed += 8;
+    else seed -= 8;
+    frame = seed;
+    angle = (o->counter * 180 / 80) % 180;
+    index = (u16)(((s64)(angle << 12) * 0xb60b60b60bLL + (1LL << 43)) >> 44);
+    index >>= 4;
+    brightness = ((40 * ((s16 *)0x0212629c)[index * 2]) >> 12) + 60;
+    paired = 24 - frameAbs(8 - frame);
+    scale = 1.0f;
+    x = o->x + o->unk30;
+    y = o->y + o->unk34;
+    alpha = (float)(u32)brightness / 100.0f;
+    switch (o->mode) {
+    case 0: case 1:
+        func_0205de40(2, o->resource, 25, x, y, scale, scale, 0, 1.0f, 12);
+    }
+    if (o->flag) {
+        func_0205de40(2, o->resource, 0, x, y, scale, scale, 0, 1.0f, 14);
+        func_0205de40(2, o->resource, frame, x, y, scale, scale, 0, alpha, 15);
+        func_0205de40(2, o->resource, paired, x, y, scale, scale, 0, 1.0f, 15);
+    }
+}
+
+
+```

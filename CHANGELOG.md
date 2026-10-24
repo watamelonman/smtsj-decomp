@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Document M1-T325 attempt 2: preserve the readable scratch candidate and the unresolved sine-table addressing mismatch; the function remains deferred.
 - Investigated M1-T325 `func_020fd7d8`; documented its draw contract and remaining sine-table addressing mismatch on the hard list, retaining the original delinked implementation.
 - Matched all eight M1-T356 functions in `game/unit_02047788`, with typed work fields and per-function behavior documentation.
 - Matched the four remaining M1-T349 work-construction functions in `game/unit_020b1ab8`, including allocation failure and conditional coordinate offsets.
