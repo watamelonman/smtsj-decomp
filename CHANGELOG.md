@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Expanded the M1-T1140 hard list with drawing-callback register differences and message-slot experiments; five unmatched functions continue to use the original delink.
 - Matched three M1-T1140 functions in `game/unit_020bd5f0` at 100% objdiff (`func_020bd630`, `func_020c2110`, and the id-range row collector `func_020c760c`). The other five are on the hard list in the function doc.
 - Verified all eight M1-T273 singleton accessors and setters at 100% objdiff, with typed work fields and per-function behavior evidence.
 - Matched both M1-T267 current-item handlers in `src/game/unit_020466a4.c`, with typed record views and documented status/update behavior.

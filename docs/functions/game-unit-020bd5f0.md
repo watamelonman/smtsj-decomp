@@ -275,9 +275,15 @@ unmatched in the original delink.
 
 ## M1-T1140
 
-- `func_020bd630` (100%): matched in the earlier partial attempt of this card; body
-  and comment are in the TU.
-- `func_020c2110` (100%): matched in the earlier partial attempt of this card.
+- `func_020bd630` (100%): init callback of the kind-0 list screen (installed by
+  `func_020bd9c4`). Publishes the object in `data_02176bb0`, loads its resources,
+  clears the state, creates the text objects, counts the valid work-area mappings
+  and fills the two lists with the mapped record ids.
+- `func_020c2110` (100%): init callback of the kind-3 select screen (installed by
+  `func_020c2578`). Publishes the object in `data_02176bb4`, creates the text and
+  animation objects, sizes the cursor from `func_020c7cdc` (or the group-12 table
+  count minus 99) and passes `Unk0986ac_Unk_098990` a value chosen by the first
+  set flag among 0x712..0x70e.
 - `func_020c760c` (100%): collects the listed ids in `[first, last]` into a temporary
   `{id, key}` row array (key taken from the per-category record of the
   `Unk09974c` lookups by id range: 51..110, 111..210, 211..410, 411..900,
@@ -298,11 +304,50 @@ unmatched in the original delink.
   a non-static `inline` getter; a one-element array for the value; a non-inline
   `static` getter (not inlined at all). None kept the stack slot. The draft was
   removed. Message layout: kind word at +0, then a mask byte at +4 whose bit k
-  marks `value[k]` at +8+4k.
-- `func_020bf240` (2972), `func_020c5094` (3372), `func_020c5dc0` (2528),
-  `func_020c6888` (2588): not attempted in this attempt's budget. They remain
+  marks `value[k]` at +8+4k. The final attempt reconstructed the full
+  dispatcher again, including its sixteen-slot outgoing descriptors. Making
+  the local value volatile preserved the stack slot but generated an 1804-byte
+  body with extra reloads; a nonvolatile local passed to a volatile-output
+  getter was promoted again (1708 bytes). Neither draft is retained.
+- `func_020c5dc0` (2528 bytes): kind-3 drawing callback, installed at
+  descriptor +0x18 by `func_020c2578`. A complete C draft reached 99.80%
+  with the correct 2528-byte size. The remaining 21 instruction differences
+  are register choices in the visible-row loop: the ROM uses r7 for the index
+  and r4/r5/r6 for the row pointer and text coordinates; MWCC assigns r4 to
+  the index and r5/r6/r7 to those derived values. Trials covered signed and
+  unsigned counters and coordinates, explicit row pointers and coordinate
+  accumulators, loop forms, local scopes and declaration order. A typed
+  twelve-byte row array eliminated an extra induction variable; a signed
+  visible-count local matched the scrollbar register allocation. Assembly
+  review also corrected two boundaries in the inherited draft: the rendering
+  reset after the optional selector-22 icons is unconditional, and only the
+  brightness call is conditional on the message position being nonnegative.
+  The message text itself is still drawn. The nonmatching draft and its unused
+  type views were removed; the original delink supplies the callback.
+- `func_020bf240` (2972 bytes): kind-0 state update. Assembly review identifies
+  a state switch through 24, a 552-byte stack frame, transition-array updates
+  through `CampStatus_Unk_0dd308`, and a final refresh of signed record values
+  through the twelve shared mappings. No new C body was completed; it remains
   in the original delink.
+- `func_020c5094` (3372 bytes): kind-3 state update. Assembly review identifies
+  a state switch through 20, a 768-byte stack frame, eleven-unit position
+  increments, floating-point transition values, selection-stack restoration,
+  and a fade byte at +0x1bc capped at 16. No new C body was completed; it
+  remains in the original delink.
+- `func_020c6888` (2588 bytes): kind-3 message callback. Assembly review
+  identifies a switch over message kinds 0..4, two flag bytes followed by
+  sixteen outgoing word slots, and the same optional incoming-slot getter
+  pattern as `func_020c0d48`. The tail sets context words +0x170/+0x174/+0x178
+  for parameter values 4/5/6. No new C body was completed; it remains in the
+  original delink.
 
-Validation: `tools/match_gate.py` passes (all 49 defined C functions in changed
-files at 100%), checksum reports all artifacts byte-identical, anticheat passes,
-and all nine unit tests pass.
+These five entries are the hard list for a human scratch via
+`tools/decompme.py`; no public upload was performed. Only three of the eight
+card targets are implemented. Passing the gate below verifies retained C
+functions, not completion of the five omitted targets.
+
+Validation: `tools/match_gate.py` rebuilds successfully and passes (217 retained
+C functions checked at 100% with the current comparison base). The three
+retained card targets are individually confirmed at 100% in the generated
+report. Checksum reports all artifacts byte-identical, anticheat passes, and
+all nine unit tests pass. No new tests were required by this card.
