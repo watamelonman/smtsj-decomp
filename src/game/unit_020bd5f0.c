@@ -1152,7 +1152,7 @@ void func_020c1618(s32 a, s32 b, const s16 *maximum, u32 x, u8 slot)
 
 extern void func_020086a0(u32 value, void *destination, u32 size);
 
-extern u32 func_020c760c(u32 first, u32 last, u32 mode, u32 *ids, u32 *flags);
+u32 func_020c760c(s32 first, s32 last, s32 skip, u32 *ids, u32 *flags);
 
 /* Rebuilds range-backed selection rows, optionally refreshing the secondary output.
    Borrows a live kind-3 object; inclusive range bounds use the existing id helpers. */
@@ -1318,4 +1318,175 @@ s32 func_020c7cdc(void *obj)
         break;
     }
     return count;
+}
+
+/* One sortable row built by func_020c760c: an id and its per-category sort key. */
+typedef struct Unk0bd5f0SortRow {
+    u16 id;
+    u16 key;
+} Unk0bd5f0SortRow;
+
+/* Lookup records returned by the Unk09974c id helpers; only the id and the
+   sort-key fields read here are named. */
+typedef struct Unk0bd5f0RecC60 {
+    u16 id;
+    u8 pad_0002[0x44];
+    u16 unk_0046 : 14; /* sort key; upper 2 bits unused here */
+    u16 unk_0046_hi : 2;
+} Unk0bd5f0RecC60;
+
+typedef struct Unk0bd5f0RecBfc {
+    u16 id;
+    u8 pad_0002[0x2];
+    u8 unk_0004;
+} Unk0bd5f0RecBfc;
+
+typedef struct Unk0bd5f0RecD14 {
+    u8 pad_0000[0x20];
+    u16 id;
+    u8 pad_0022[0xc];
+    u8 unk_002e;
+} Unk0bd5f0RecD14;
+
+typedef struct Unk0bd5f0RecD78 {
+    u16 id;
+    u8 pad_0002[0x4];
+    u16 unk_0006 : 8; /* sort key; upper byte unused here */
+    u16 unk_0006_hi : 8;
+} Unk0bd5f0RecD78;
+
+typedef struct Unk0bd5f0RecHalf4 {
+    u16 id;
+    u8 pad_0002[0x2];
+    u16 unk_0004;
+} Unk0bd5f0RecHalf4;
+
+typedef struct Unk0bd5f0RecE68f0 {
+    u16 id;
+    u8 pad_0002[0x6];
+    u16 unk_0008;
+} Unk0bd5f0RecE68f0;
+
+/* Four ids, one per 50-id range starting at 211, that the ranged pass rejects. */
+typedef struct Unk0bd5f0RangeIds {
+    u16 unk_0000[4];
+} Unk0bd5f0RangeIds;
+
+void *func_02052fe0(u32 size);
+void func_020516d0(void *obj);
+void func_02008848(void *dest, u32 value, u32 bytes);
+void func_02013c68(void *items, u32 count, u32 stride, int (*compare)(u16 *, u16 *));
+Unk0bd5f0RangeIds *Unk02e000_Thunk_0202e788(void);
+extern int func_0209a158(u32 id);
+Unk0bd5f0RecC60 *Unk09974c_Unk_099c60(s32 id);
+Unk0bd5f0RecBfc *Unk09974c_Unk_099bfc(s32 id);
+Unk0bd5f0RecD14 *Unk09974c_Unk_099d14(s32 id);
+Unk0bd5f0RecHalf4 *Unk09974c_Unk_099ddc(s32 id);
+Unk0bd5f0RecHalf4 *Unk09974c_Unk_099e40(s32 id);
+Unk0bd5f0RecE68f0 *func_020e68f0(u16 id);
+int Unk09974c_Unk_099ea4(u32 id);
+int Unk09974c_Unk_09a0c0(u32 id);
+int Unk09974c_Unk_09a090(u32 id);
+
+/* Collects every listed id in [first, last] into a temporary row array keyed by a
+   per-category field, sorts it (Unk0bd5f0_Unk_0c75a8 for the 411..900 range, else
+   Unk0bd5f0_Unk_0c7588), then skips `skip` rows and copies up to 8 ids to `ids`,
+   clearing `flags[k]` (preset to 1) for rows the availability checks reject.
+   Returns the number of ids written. */
+u32 func_020c760c(s32 first, s32 last, s32 skip, u32 *ids, u32 *flags)
+{
+    Unk0bd5f0SortRow *rows;
+    u32 n;
+    u16 skipped;
+    Unk0bd5f0RangeIds *taken;
+    s32 i;
+    u32 j;
+    u16 out;
+    u32 size;
+
+    func_020086a0(1, flags, 32);
+    size = (last - first) * 4;
+    rows = func_02052fe0(size);
+    func_02008848(rows, 0, size);
+    out = 0;
+    skipped = 0;
+    taken = Unk02e000_Thunk_0202e788();
+    n = 0;
+    for (i = first; i <= last; i++) {
+        if (!((i >= 411 && i <= 900 && func_0209a158(i) != 0) || Unk09974c_Unk_0998d8(i) != 0))
+            continue;
+        if (ids == 0) continue;
+        if (i >= 211 && i <= 410) {
+            Unk0bd5f0RecC60 *r = Unk09974c_Unk_099c60(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_0046;
+            n++;
+        } else if (i >= 1341 && i <= 1460) {
+            Unk0bd5f0RecBfc *r = Unk09974c_Unk_099bfc(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_0004;
+            n++;
+        } else if (i >= 51 && i <= 110) {
+            Unk0bd5f0RecD14 *r = Unk09974c_Unk_099d14(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_002e;
+            n++;
+        } else if (i >= 901 && i <= 1120) {
+            Unk0bd5f0RecHalf4 *r = Unk09974c_Unk_099ddc(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_0004;
+            n++;
+        } else if (i >= 1121 && i <= 1340) {
+            Unk0bd5f0RecHalf4 *r = Unk09974c_Unk_099e40(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_0004;
+            n++;
+        } else if (i >= 111 && i <= 210) {
+            Unk0bd5f0RecD78 *r = Unk09974c_Unk_099d78(i);
+            if (Unk09974c_HasFlagsMid(r) != 0) {
+                rows[n].id = r->id;
+                rows[n].key = r->unk_0006;
+                n++;
+            }
+        } else if (i >= 411 && i <= 900) {
+            Unk0bd5f0RecE68f0 *r = func_020e68f0(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_0008;
+            n++;
+        }
+    }
+    if (first >= 411 && last <= 900)
+        func_02013c68(rows, n, 4, Unk0bd5f0_Unk_0c75a8);
+    else
+        func_02013c68(rows, n, 4, Unk0bd5f0_Unk_0c7588);
+    for (j = 0; j < n; j++) {
+        if (skipped >= skip) {
+            u32 id;
+            ids[out] = rows[j].id;
+            id = rows[j].id;
+            if (id >= 211 && id <= 260) {
+                if (taken->unk_0000[0] == id) flags[out] = 0;
+                if (Unk09974c_Unk_099ea4(rows[j].id) == 0) flags[out] = 0;
+            } else if (id >= 261 && id <= 310) {
+                if (taken->unk_0000[1] == id) flags[out] = 0;
+                if (Unk09974c_Unk_099ea4(rows[j].id) == 0) flags[out] = 0;
+            } else if (id >= 311 && id <= 360) {
+                if (taken->unk_0000[2] == id) flags[out] = 0;
+                if (Unk09974c_Unk_099ea4(rows[j].id) == 0) flags[out] = 0;
+            } else if (id >= 361 && id <= 410) {
+                if (taken->unk_0000[3] == id) flags[out] = 0;
+                if (Unk09974c_Unk_099ea4(rows[j].id) == 0) flags[out] = 0;
+            } else if (id >= 411 && id <= 900) {
+                if (Unk09974c_Unk_0998d8(id) == 0) flags[out] = 0;
+            } else if (Unk09974c_Unk_09a0c0(id) == 0 || Unk09974c_Unk_09a090(rows[j].id) == 0) {
+                flags[out] = 0;
+            }
+            if (++out < 8) continue;
+            break;
+        } else {
+            skipped++;
+        }
+    }
+    func_020516d0(rows);
+    return out;
 }

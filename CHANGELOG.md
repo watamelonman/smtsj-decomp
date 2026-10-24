@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Matched three M1-T1140 functions in `game/unit_020bd5f0` at 100% objdiff (`func_020bd630`, `func_020c2110`, and the id-range row collector `func_020c760c`). The other five are on the hard list in the function doc.
 - Matched seven M1-T1139 numeric-output and selection routines at 100% objdiff; documented the remaining record collector on the hard list.
 - Matched all eight M1-T225 functions in `game/unit_020e675c` at 100% objdiff, including the byte/halfword table searches; documented typed contracts and instruction evidence.
 - Matched eight more `src/game/unit_0202f2a8.c` functions (M1-T1114): two grid-cell handler dispatchers, a heading-step probe, a task creator, a cell sound-id latch, a tally counter, a resource-36 u16 copy and a record insertion sort.

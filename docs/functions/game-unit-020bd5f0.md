@@ -272,3 +272,37 @@ functions in the TU at 100%), anticheat passes, all nine unit tests pass, and
 checksum reports all artifacts byte-identical. No new tests were required by
 the card. Seven of eight card targets are implemented; `func_020c1990` remains
 unmatched in the original delink.
+
+## M1-T1140
+
+- `func_020bd630` (100%): matched in the earlier partial attempt of this card; body
+  and comment are in the TU.
+- `func_020c2110` (100%): matched in the earlier partial attempt of this card.
+- `func_020c760c` (100%): collects the listed ids in `[first, last]` into a temporary
+  `{id, key}` row array (key taken from the per-category record of the
+  `Unk09974c` lookups by id range: 51..110, 111..210, 211..410, 411..900,
+  901..1120, 1121..1340, 1341..1460), sorts it with `Unk0bd5f0_Unk_0c75a8` when
+  the whole range is 411..900 and `Unk0bd5f0_Unk_0c7588` otherwise, then skips
+  `skip` rows and writes up to 8 ids, clearing `flags[k]` for rejected rows.
+  Returns the count written. It sits at the end of the file: defined directly
+  after its caller `func_020c7428`, objdiff dropped that caller to 99.94%.
+  The neutral name stays because the id categories are not identified.
+
+### Hard list for M1-T1140
+
+- `func_020c0d48` (1740 bytes): the kind-0 message callback (descriptor +0x20).
+  A full C body built and matched the control flow, but MWCC promoted the
+  message value read by the inlined "parameter present" getter to a register.
+  The ROM keeps that value in a stack slot at sp+4 (zeroed at entry). Tried:
+  a `static inline` getter in early-return, found-flag, ternary and nested forms;
+  a non-static `inline` getter; a one-element array for the value; a non-inline
+  `static` getter (not inlined at all). None kept the stack slot. The draft was
+  removed. Message layout: kind word at +0, then a mask byte at +4 whose bit k
+  marks `value[k]` at +8+4k.
+- `func_020bf240` (2972), `func_020c5094` (3372), `func_020c5dc0` (2528),
+  `func_020c6888` (2588): not attempted in this attempt's budget. They remain
+  in the original delink.
+
+Validation: `tools/match_gate.py` passes (all 49 defined C functions in changed
+files at 100%), checksum reports all artifacts byte-identical, anticheat passes,
+and all nine unit tests pass.
