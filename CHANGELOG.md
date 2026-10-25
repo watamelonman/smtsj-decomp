@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Matched M1-T552 owner initialization (`func_020a587c`) in `game/unit_020a5680`; documented two remaining functions for human scratch work.
 - Matched all eight M1-T551 entry refresh, cleanup, selection and binding helpers in `game/unit_020a5680` at 100% objdiff; documented typed layouts and instruction contracts.
 - Matched all eight M1-T555 range, record, percentage and subblock-bit helpers in `game/unit_0209974c`; documented instruction evidence and the setter symbol-name discrepancy.
 - Verified all eight M1-T559 area access, copy, reset, forwarding and count-limit functions at 100% objdiff; documented signed fields and call contracts.

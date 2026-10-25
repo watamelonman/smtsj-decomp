@@ -399,3 +399,25 @@ void func_020a5dac(Unk0a5680Binding *binding, u32 id, u32 value, u32 direction)
     }
     func_020a5d08(e, binding, id);
 }
+
+Unk0a5680Owner *func_020611dc(void (*update)(Unk0a5680Owner *),
+    void *hook1, void *hook2, void (*cleanup)(void),
+    u32 size, u32 group, u32 priority, u32 enabled);
+/* Allocate the six-entry owner once; callbacks and size are literals at 020a58a0. */
+void func_020a587c(Unk0a5680Owner *parent, void *context)
+{
+    Unk0a5680Entry *e;
+    int i;
+    if (data_02176b14 != 0) return;
+    data_02176b14 = func_020611dc(func_020a57c8, 0, 0,
+        Unk0a5680_Clear_data_02176b14, 0xcc8, 3, 0xffff, 1);
+    if (parent != 0) func_020616ec(parent, (Unk0a5680Binding *)data_02176b14);
+    e = data_02176b14->entries;
+    for (i = 0; i < 6; i++, e++) {
+        func_020614b0(&e->handle);
+        e->unk_0012 = -1;
+        e->unk_0014 = -1;
+        e->unk_0018 = -1;
+    }
+    data_02176b14->unk_0cc4 = context;
+}

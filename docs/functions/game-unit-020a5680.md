@@ -73,3 +73,37 @@ register argument while the two new buffer-copy callers supply three arguments,
 as observed in their instructions.
 
 Hard list for M1-T551: none.
+
+## M1-T552
+
+`func_020a587c` matches exactly with the repository compiler and flags. Its
+neutral name is retained: instruction evidence supports initialization but does
+not establish the owner's domain meaning. No module boundary changed.
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_020a587c` | At 020a587c, returns immediately when the global owner exists. Otherwise calls 020611dc with update callback 020a57c8, cleanup callback 020a5718, allocation size 0xcc8, group 3, priority 0xffff and final flag 1. Optionally attaches the new owner to the supplied parent via 020616ec. Resets six entry handles and sets signed fields +0x12/+0x14/+0x18 to -1, then stores the borrowed context at owner+0xcc4. Allocator success is required. |
+| `func_020a5e8c` | At 020a5e8c, sums signed table widths indexed by entry+0, caps the sum at 256, computes signed 16-bit starting position and spacing, and writes each entry+4 to its center. The initial count and subsequent count reads have distinct lifetimes. Owner and table indices must be valid. Not emitted in C because it does not match exactly. |
+| `func_020a59f4` | At 020a59f4, tests eligibility using ID bits 16..23 and 02044ec4. With zero ID category, scans from the beginning; otherwise locates the last matching ID (default index zero) and scans forward or backward beside it. The first exact signed entry+0 match stops the scan; otherwise the last eligible value greater than the requested signed value wins. Returns a borrowed entry or NULL. Owner must exist. Not emitted in C because it does not match exactly. |
+
+### Hard list for M1-T552
+
+- `func_020a5e8c` (292 bytes): implemented all three spacing branches, signed
+  halfword truncations, width halving, and both loops. The candidate reached the
+  exact size and instruction structure, but register allocation for the second
+  loop differed: the compiler reused r6/r8 where the original uses r9/r6.
+  Tried separate/reused loop variables, array indexing versus pointer traversal,
+  loop guards, count access qualifiers, and declaration order. Left out for a
+  human decomp.me scratch using `tools/decompme.py`.
+- `func_020a59f4` (420 bytes): implemented the category-zero scan, last-ID scan,
+  directional scans, eligibility predicates, signed comparisons, and NULL return.
+  The best candidate matched all non-relocated instruction words except three:
+  the cached initial count used r12 instead of r9 (load and two comparisons).
+  Tried separate/reused scan variables, declaration order, loop guards, shared
+  exits, and count qualifiers. Left out for a human decomp.me scratch using
+  `tools/decompme.py`.
+
+The two omitted functions retain their existing external declarations and
+continue linking from the delinked original; this platform has no INCLUDE_ASM
+stubs to retain in the C file. No new tests were added (`tests_required = false`);
+matching is checked against the original instructions instead.
