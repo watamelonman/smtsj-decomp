@@ -107,3 +107,16 @@ The two omitted functions retain their existing external declarations and
 continue linking from the delinked original; this platform has no INCLUDE_ASM
 stubs to retain in the C file. No new tests were added (`tests_required = false`);
 matching is checked against the original instructions instead.
+
+### Follow-up verification
+
+Reconstructed both omitted bodies again from the delinked ARM instructions.
+For `func_020a59f4`, tested shared versus separate scan pointers and indices,
+explicit initial-count guards followed by global-count loops, and permutations
+of local declarations. The new 420-byte candidates preserved branch structure
+but still differed in register allocation; they did not improve the earlier
+three-instruction result described above. For `func_020a5e8c`, tested separate
+signed-halfword spacing and position variables and initialization before versus
+after the width scan. These candidates folded the constant initial position
+into the spacing addition, producing 288 rather than 292 bytes. Neither body
+is retained in production C; both hard-list entries remain unresolved.
