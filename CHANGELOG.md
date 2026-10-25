@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Matched M1-T552 owner initialization (`func_020a587c`) in `game/unit_020a5680`; documented two remaining functions and follow-up register-allocation experiments for human scratch work.
+- Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 - Matched all eight M1-T570 buffer initialization, halfword append, record query and lookup helpers at 100% objdiff; documented typed contracts and instruction evidence.
 - Verified all eight M1-T602 table, buffer-slot and mask helpers in `game/unit_0206ea70` at 100% objdiff; documented their offset evidence and caller contracts.
 - Match four remaining game/unit_0202d15c cursor, request and entry-validation functions.

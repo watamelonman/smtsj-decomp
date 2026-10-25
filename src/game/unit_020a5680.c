@@ -147,11 +147,11 @@ void Unk0a5680_Unk_0a611c(u32 id)
   v1->unk_0038 = 0;
 }
 
-void func_020a5e8c(u32 owner);
+void func_020a5e8c(Unk0a5680Owner *owner);
 /* Forward the global owner to func_020a5e8c (tail call at 0x020a5fb0). */
 void Unk0a5680_Unk_0a5fb0(void)
 {
-  func_020a5e8c((u32)data_02176b14);
+  func_020a5e8c(data_02176b14);
 }
 
 /* Normalize resolved byte +0x38 to 0/1; missing IDs yield 0 (0x020a60fc). */
@@ -420,4 +420,51 @@ void func_020a587c(Unk0a5680Owner *parent, void *context)
         e->unk_0018 = -1;
     }
     data_02176b14->unk_0cc4 = context;
+}
+
+/* Center widths from table 0213c3e0 within 256 units (020a5e8c).
+ * Owner/count and entry +0 table indices must be valid; positions truncate to s16. */
+void func_020a5e8c(Unk0a5680Owner *owner)
+{
+    int total;
+    int n;
+    Unk0a5680Entry *e;
+    int i;
+    s16 position;
+    int count;
+    s16 spacing;
+    total = 0;
+    n = 0;
+    e = owner->entries;
+    count = owner->count;
+    i = 0;
+    if (count > 0) do {
+        total += Unk0a5680_Unk_0a5e78(e->unk_0000);
+        count = owner->count;
+        n++;
+        i++;
+        e++;
+    } while (i < count);
+    if (total > 256) total = 256;
+    position = 4;
+    if (n == 1 || total + 8 + (n + 1) < 256) {
+        spacing = (s16)(256 - (total + 8)) / (n + 1);
+        position += spacing;
+    } else if (total + (n + 1) < 256) {
+        position = (256 - total) / (n + 1);
+        spacing = position;
+    } else {
+        position = (256 - total) / 2;
+        spacing = 1;
+    }
+    int j = 0;
+    Unk0a5680Entry *out = owner->entries;
+    if (count > 0) do {
+        int width = Unk0a5680_Unk_0a5e78(out->unk_0000);
+        out->unk_0004 = position + width / 2;
+        position = (s16)(position + width);
+        position += spacing;
+        j++;
+        out++;
+    } while (j < owner->count);
 }
