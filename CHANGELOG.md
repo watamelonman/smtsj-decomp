@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
 - Match all eight M1-T613 callbacks in game/unit_020ff030 with typed C and documented field contracts.

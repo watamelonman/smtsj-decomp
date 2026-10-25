@@ -105,3 +105,23 @@ external declaration; this platform has no assembly inclusion stub in this TU.
 No new tests were added (`tests_required = false`); original instructions are
 the matching oracle. The earlier reviewer requirement to implement all three
 functions remains unmet; the worker has not revised the protected task card.
+
+### Attempt 3 investigation
+
+The reviewer blocker remains unresolved: this attempt does not supply a matching
+C implementation of `func_020a59f4`, and no human scope change has been obtained.
+The two previously matched targets are retained.
+
+Reconstructed the signed comparison and eligibility scans from the original
+420-byte ARM function. Compiled candidates with the repository flags and compared
+the emitted instruction words with the delinked object. Explored all declaration
+orders for six shared locals; separate initial-scan and candidate pointers;
+forward `for` and guarded `do` loops; register storage hints; signed integer types;
+owner pointer views; initialization orders; and phase-local declarations.
+These candidates reproduced the instruction count and control flow but still
+assigned different registers in the initial ID scan. None reached 100%; no
+unmatched body is retained. The existing hard-list entry remains applicable.
+
+The match gate checks only C definitions that exist, so a passing result does
+not resolve this missing-function acceptance criterion. This card remains
+incomplete regardless of the retained functions' gate results.

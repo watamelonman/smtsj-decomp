@@ -103,6 +103,8 @@ void Unk0a5680_Unk_0a6150(u32 id)
 
 
 u32 func_020a1854(u32 value);
+/* Delinked search returns a borrowed entry; the owner must exist.
+ * The unresolved register allocation is recorded in the M1-T552 hard list. */
 Unk0a5680Entry *func_020a59f4(u32 value, u32 id, u32 direction);
 /* Normalize the entry search result after transforming the incoming value. */
 int Unk0a5680_Unk_0a5c14(u32 arg0,u32 arg1,u32 arg2)
