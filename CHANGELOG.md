@@ -3,7 +3,19 @@
 ## Unreleased
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
+- Matched all eight M1-T627 game/unit_020a163c comparison, resource lookup, ID conversion and state callback functions at 100% objdiff.
+- Matched all five M1-T616 game/unit_021218d0 field and slot initialization functions with typed record views and documented contracts.
 
+- Match all eight M1-T618 work-record functions in game/unit_020939f0 with typed C contracts.
+- Matched all eight M1-T621 `game/unit_020f7188` functions at 100% objdiff; documented their field contracts and added a typed state layout.
+- M1-T620: matched seven game/unit_020f6250 scene transition and resource-selection functions; documented the remaining sine-alpha function on the hard list.
+- Verified all eight M1-T617 game/unit_020939f0 helpers at 100% objdiff; added typed work fields, helper contracts and per-function evidence.
+- Matched five M1-T604 palette transition and dirty-buffer transfer functions at 100% objdiff; documented the remaining RGB555 blend on the hard list.
+- Matched all eight M1-T615 game/unit_021218d0 slot initialization, flag, counter and saved-area routines with typed layouts and per-function contracts.
+
+- M1-T614: match four additional game/unit_020ff030 functions; document the remaining message callback on the hard list.
+
+- Match the 0x020d33cc halfword-stream copier; document 0x020d2c44 matching blockers.
 - Match all eight M1-T613 callbacks in game/unit_020ff030 with typed C and documented field contracts.
 - M1-T612: matched the 1924-byte BattleTask initialization routine at 100% objdiff with typed request, output, work, and packed-ID views.
 - Matched all eight M1-T571 file-entry, record lookup, selector and buffer-allocation functions at 100% objdiff; documented original contracts.
