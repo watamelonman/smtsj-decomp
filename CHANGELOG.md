@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T1101: match MSL cosine, sine, floor, log10, decimal multiplication and binary64-to-decimal conversion; document square-root and float-add hard cases.
+
 - M2-T1100: match MSL frexp, decimal equality/ordering and num2dec formatting helpers; document four remaining runtime or symbol-configuration hard cases.
 - M2-T1064: match all eight font/text dispatch, lookup, teardown and state helpers, including the four-slot registry lookup.
 - M2-T120: match eight MTBL index, random-stream and integer-power helpers in `libs/NitroSDK/sdk_0204ff30.c`.

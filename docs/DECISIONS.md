@@ -535,3 +535,12 @@ the original. Using a single array expression swaps those registers. As with
 DEC-029, scope strength reduction and loop rotation off to retain the indexed
 `mla` loop and forward condition branch; restore options afterward. The stride
 uses `sizeof(Unk061798Font)` so it follows the documented 56-byte layout.
+
+## DEC-032 — Preserve the MSL subtraction relocation name
+
+The current symbol map calls the ARM binary64 subtraction entry `_dadd` at
+0x0201da78. Archived HeartGold MSL names the identical entry `_dsub`; the
+cosine/sine quadrant negations and log10 domain path also establish subtraction.
+Use typed explicit calls to the existing symbol rather than C subtraction,
+which emits a relocation to `_dsub` and fails objdiff. Binary64 addition uses
+`func_0201cff0`. No aliases or changes to protected symbol configuration are needed.

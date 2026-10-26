@@ -347,3 +347,102 @@ delinked object.
 These twelve are candidates for a decomp.me scratch
 (`FORGE_DECOMPME_OK=1 python3 tools/decompme.py`) or a human-written assembly
 file if the project later allows per-function asm.
+
+## M2-T1101 source evidence and results
+
+Public known sources were checked before implementation. In addition to the
+archived HeartGold assembly cited above, the reconstructed MSL C in zeldaret/tp
+provides [`ansi_fp.c`](https://github.com/zeldaret/tp/blob/main/libs/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common_Embedded/Src/ansi_fp.c)
+and [`e_log10.c`](https://github.com/zeldaret/tp/blob/main/libs/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common_Embedded/Math/Double_precision/e_log10.c).
+Sun's [fdlibm sources](https://www.netlib.org/fdlibm/) provide `s_cos.c`,
+`s_sin.c`, `s_floor.c` and `e_sqrt.c`. Existing ROM symbol names are retained.
+See DEC-032 for why typed calls to `_dadd` implement subtraction here.
+
+### func_0201b27c — cosine, 368 bytes
+
+`double func_0201b27c(double x)` uses the cosine kernel directly within pi/4,
+propagates nonfinite inputs through x minus x, and otherwise reduces by pi/2
+and selects signed sine/cosine by quadrant. Evidence: fdlibm `s_cos.c` and the
+original kernel calls. **100% objdiff.** Initializing a local zero before the
+range branch preserves the original register scheduling.
+
+### func_0201b8d4 — sine, 372 bytes
+
+`double func_0201b8d4(double x)` follows fdlibm `s_sin.c`: direct sine kernel
+for small radians, nonfinite propagation, then quadrant-dependent signed
+kernels after argument reduction. **100% objdiff.**
+
+### func_0201c648 — __num2dec_internal, 384 bytes
+
+`void func_0201c648(MslDecimal *value, double number)` handles signed zero and
+single-character NaN/infinity markers, then decomposes the finite magnitude,
+counts trailing mantissa bits, constructs a decimal power of two, converts the
+integral significand and multiplies. Evidence: archived HeartGold
+`__num2dec_internal` and public MSL `ansi_fp.c`. **100% objdiff.** A separate
+bit-copy of the fraction preserves its register lifetime across the count
+helper. The 32-digit local objects are 38 bytes, established by the original
+stack offsets +12 and +50; the former oversized header buffer is corrected.
+
+### func_0201bc40 — __timesdec, 388 bytes
+
+`void func_0201bc40(MslDecimal *out, const MslDecimal *left,
+const MslDecimal *right)` multiplies numeric magnitudes using a 64-byte digit
+workspace and column carries. It retains 32 digits and rounds ties to even.
+Evidence: public MSL `__timesdec`, which reproduces the original exactly.
+**100% objdiff.** An initial independently reconstructed loop had the correct
+388-byte size but different register allocation; the public C loop's separate
+length temporary and pointer increments resolve it.
+
+### func_0201d8c4 — square root, 412 bytes; hard
+
+Expected signature: `double func_0201d8c4(double x)`. Evidence: exponent
+normalization and restoring square-root loops, with signed-zero and domain
+handling. **Not retained.** The public fdlibm `e_sqrt.c` bit-by-bit algorithm
+adapted to the ARM word order compiled to 724 bytes versus 412. The target
+uses CLZ normalization, ADC/SBC carry chains, RRX rounding and a shared
+exception path; the C candidate uses explicit carry tests and additional
+rounding operations. Original remains delinked. A dedicated ARM matching
+scratch is needed; no assembly or instruction data was added.
+
+### func_0201b40c — floor, 448 bytes
+
+`double func_0201b40c(double x)` rounds toward negative infinity by masking
+fractional bits and propagating a carry for negative inputs. It preserves
+signed zero and handles nonfinite values through addition. Evidence: fdlibm
+`s_floor.c` matches all masks and the large-addition inexact checks.
+**100% objdiff**, using the existing binary64 addition provider.
+
+### func_020186d4 — log10, 472 bytes
+
+`double func_020186d4(double x)` scales subnormals, splits the binary exponent,
+and combines the logarithm with split log10(2) constants. Zero and negative
+inputs set existing errno storage to 33 before exceptional division. Evidence:
+public MSL `e_log10.c`. **100% objdiff.** Reading both words through signed
+integer pointers reproduces the original reloads; a mixed signed/unsigned
+pointer version emitted 464 bytes.
+
+### func_0201de2c / _fadd — binary32 addition, 540 bytes; hard
+
+Expected signature: `float _fadd(float left, float right)`; the current symbol
+map already uses `_fadd`. Evidence: operand sign split, exponent alignment,
+sticky-bit accumulation, normalization and nearest-even rounding in the
+original. **Not retained.** A C candidate promoted operands to double, called
+the existing binary64 addition provider and narrowed the result. It compiled
+to 56 bytes of conversion/helper calls rather than the 540-byte ARM body.
+That approach also does not establish the original NaN payload conventions.
+The target uses caller registers, condition flags and RRX to implement its
+own arithmetic; a normal float addition would recursively call this intrinsic.
+Original remains delinked; a dedicated integer-arithmetic scratch is needed.
+
+### M2-T1101 hard list additions
+
+- `func_0201d8c4`: square root, 724-byte fdlibm C candidate versus 412-byte target.
+- `func_0201de2c` (`_fadd`): hand-written binary32 addition, C promotion candidate
+  emits helper calls rather than the original arithmetic.
+
+### M2-T1101 validation
+
+The six retained functions each report 100% in objdiff, including relocations.
+The full build/checksum, anticheat and project unit tests pass. This card does
+not require new tests; instruction comparison is the acceptance oracle.
+The unit continues to link from its original delink, as required by the card.

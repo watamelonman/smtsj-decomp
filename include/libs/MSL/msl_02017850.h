@@ -21,14 +21,14 @@ typedef union MslDoubleBits {
 /** Decimal value used by the MSL dtoa helpers: a sign byte and pad byte, a
  * signed decimal exponent at +2, a digit count at +4 and the decimal digits at
  * +5. The sign is stored as the first byte only (the MSL text parser clears it
- * with a byte store); the count is one byte, so the digit buffer never exceeds
- * 255 entries. */
+ * with a byte store); the count is one byte and the conversion helpers retain at most
+ * 32 digits, making the complete value 38 bytes. */
 typedef struct MslDecimal {
     u8 sign;
     u8 pad;
     s16 exponent;
     u8 length;
-    u8 digits[256];
+    u8 digits[32];
 } MslDecimal;
 
 /** Forward a double argument to func_02017058. */
@@ -107,5 +107,25 @@ int func_0201c2c4(const MslDecimal *left, const MslDecimal *right);
 /** Format a double to ASCII decimal digits at at most 32 digits of precision.
  * Request and output are borrowed; special markers pass through unchanged. */
 void func_0201c7c8(const MslDecimalFormat *format, double number, MslDecimal *value);
+
+/** Compute cosine in radians, reducing finite arguments through the MSL kernel. */
+double func_0201b27c(double value);
+
+/** Round toward negative infinity, preserving signed zero and nonfinite values. */
+double func_0201b40c(double value);
+
+/** Compute sine in radians, reducing finite arguments through the MSL kernel. */
+double func_0201b8d4(double value);
+
+/** Convert to at most 32 numeric decimal digits in caller-owned storage.
+ * Zero, infinity and NaN have a single digit (0, 'I' or 'N'). */
+void func_0201c648(MslDecimal *value, double number);
+
+/** Multiply decimal magnitudes into output, with ties-to-even rounding.
+ * Output and input storage remain caller-owned. */
+void func_0201bc40(MslDecimal *out, const MslDecimal *left, const MslDecimal *right);
+
+/** Compute log10; zero and negative inputs set the existing MSL errno to 33. */
+double func_020186d4(double value);
 
 #endif
