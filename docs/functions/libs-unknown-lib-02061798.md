@@ -733,3 +733,18 @@ Attempt 2 validation: `ninja` passed (no work); anticheat passed; all nine
 unit tests passed; match passed for its ten selected existing C definitions;
 checksum reported all artifacts byte-identical. These results exclude the
 omitted candidate and do not satisfy the eight-function criterion.
+
+## M2-T1066 attempt 3 — protected split remains unresolved
+
+Rechecked the reviewer prerequisite: `config/arm9/symbols.txt` still assigns
+0x5c bytes to `func_02062208` and a separate four bytes to `func_02062264`.
+Compiling the typed candidate above again with `tools/hand/cmp.py` reports
+`func_02062208 FAIL size 96 vs 92`. The requested human split correction has
+not been applied. AGENTS.md prohibits this worker from editing that file;
+therefore the candidate remains omitted under the card's hard-list fallback.
+The blocking eight-function acceptance criterion is still unmet.
+
+Attempt 3 validation: `ninja` passed (no work); anticheat passed; all nine
+unit tests passed; match passed for 36 selected existing C definitions;
+checksum reported all artifacts byte-identical. The match result excludes
+the omitted candidate and is not evidence that this task is complete.
