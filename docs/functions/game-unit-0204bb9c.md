@@ -56,3 +56,29 @@ Verification: all 16 C functions in the changed file report 100% in
 build/checksum gate reports all artifacts byte-identical to the original;
 anticheat and all nine repository unit tests pass.
 Hard list: none.
+
+## M1-T786 grid, slot-table and interaction routines
+
+Five of the eight card functions now match at 100% objdiff. All use typed
+parameters and document their evidence in `src/game/unit_0204bb9c.c`.
+
+| Function | Status | Contract and evidence |
+| --- | --- | --- |
+| `func_0204c074` | matched | Per-cell bit test selected by work-area id: index computes `x + y * 45`, splits it into `index >> 3` and `index - byte * 8`, then reads the context byte arrays at +0x6f2 (id == work area +0x35c) or +0x7d3; the row stride and both arrays are read at 0x0204c510..0x0204c590. |
+| `func_0204c698` | matched | Inserts a byte-keyed entry into the 32-slot +0x9b4/+0x9d4/+0x9f4 table; an occupied entry with equal keys (b, c) rejects the insert with -1, otherwise the first free slot records (a, b, c), commits through `func_0204b6f4` and sets flag `a`; conditional comparisons at 0x0204c6b0 and flag calls at 0x0204c730. |
+| `func_0204c804` | matched | Inserts a packed record into the 96-entry table behind `Unk02e000_Unk_02e89c`; reuses a zero-kind record, stores kind `a`, keys (b, c, d with 980 mapped to 0), clears then conditionally sets the two high bits from `Unk02f2a8_Unk_035c14`, commits and sets flag `a`; bit packing at 0x0204c8a0..0x0204c8f4. |
+| `func_0204ca38` | matched | Jump-table mapping from cell kind 1..40 to an interaction slot; the table at 0x0204ca60 and the returned constants at 0x0204cb00..0x0204cb80 establish every case, including the grouped zero cases. |
+| `func_0204c164` | matched | Entrance predicate for grid (x, y): allows kinds 0/2/32..34, probes kinds 4..7 with `func_0204c074` on the forward neighbour, checks kind 35 through `Unk1124f0_Unk_1125ac`, kind 40 through the flag table, and kinds 24/25 through bit 24 of the grid cell word; comparisons and calls at 0x0204c164..0x0204c3f8. |
+| `func_0204c5f8` | hard | Slot release: clear the first occupied +0x8b4 slot whose +0x8f4/+0x934 keys equal (a, b) and whose +0x974 word is -1, restoring -1/0/0/-1. Real effort produced 42 of the target's 40 instructions: the two extra instructions come from register allocation (the compiler caches the context pointer in r5 and rematerialises the literal pool address, while the original keeps `data_0215eea4`'s address in r5 and reloads the context). Tried `&&` and `continue` forms, signed/unsigned/short loop counters, local key and constant variables, a slot pointer, and a volatile access path; none changed the allocation. Left out so the delink keeps linking the original. |
+| `func_0204bb9c` | hard | Large grid-rebuild routine (1240 bytes): clears the 3x7 cell grid at +0x12/+0x62, propagates rows, scans both map blocks with `Unk04bb9c_Unk_04cbe8`/`04cc4c`, bumps per-cell counters and tests the resource-36 bitmaps, then tears down `Unk0387bc` work. The instruction-level layout is recorded here; the full body was not completed within this attempt, so the delink still supplies it. |
+| `func_0204ccb0` | hard | Large slot-rebuild routine (1292 bytes): resets the +0x8b4/+0x8f4/+0x934/+0x974 and +0x9b4/+0x9d4/+0x9f4 tables, selects the work area via context +0xa20, refills 32 entries from two record groups, then walks an 8-block grid and inserts kinds 19/23/24 through `func_0204c698`. The instruction-level layout is recorded here; the full body was not completed within this attempt, so the delink still supplies it. |
+
+The two large bodies above were delinked and disassembled (build/delinks/src/game/unit_0204bb9c.o);
+their control flow and struct offsets are documented above for a decomp.me scratch. They are
+kept out of the C file so the match gate only counts real matches.
+
+Verification: all 21 C functions defined in the changed file report 100% in
+`build/report.json` (the 16 earlier matches plus the five new ones). The full
+build/checksum gate reports all artifacts byte-identical to the original;
+anticheat and all nine repository unit tests pass.
+Hard list: `func_0204c5f8`, `func_0204bb9c`, `func_0204ccb0`.
