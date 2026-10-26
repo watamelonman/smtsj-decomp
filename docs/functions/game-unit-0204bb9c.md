@@ -59,8 +59,10 @@ Hard list: none.
 
 ## M1-T786 grid, slot-table and interaction routines
 
-Five of the eight card functions now match at 100% objdiff. All use typed
-parameters and document their evidence in `src/game/unit_0204bb9c.c`.
+`func_0204bb9c` and `func_0204ccb0` remain supplied by the delink because the C
+attempts below did not reach 100% objdiff; all other functions in the changed
+file match. The measured attempts and the exact remaining differences are
+recorded here so a human can continue from a decomp.me scratch.
 
 | Function | Status | Contract and evidence |
 | --- | --- | --- |
@@ -69,16 +71,127 @@ parameters and document their evidence in `src/game/unit_0204bb9c.c`.
 | `func_0204c804` | matched | Inserts a packed record into the 96-entry table behind `Unk02e000_Unk_02e89c`; reuses a zero-kind record, stores kind `a`, keys (b, c, d with 980 mapped to 0), clears then conditionally sets the two high bits from `Unk02f2a8_Unk_035c14`, commits and sets flag `a`; bit packing at 0x0204c8a0..0x0204c8f4. |
 | `func_0204ca38` | matched | Jump-table mapping from cell kind 1..40 to an interaction slot; the table at 0x0204ca60 and the returned constants at 0x0204cb00..0x0204cb80 establish every case, including the grouped zero cases. |
 | `func_0204c164` | matched | Entrance predicate for grid (x, y): allows kinds 0/2/32..34, probes kinds 4..7 with `func_0204c074` on the forward neighbour, checks kind 35 through `Unk1124f0_Unk_1125ac`, kind 40 through the flag table, and kinds 24/25 through bit 24 of the grid cell word; comparisons and calls at 0x0204c164..0x0204c3f8. |
-| `func_0204c5f8` | hard | Slot release: clear the first occupied +0x8b4 slot whose +0x8f4/+0x934 keys equal (a, b) and whose +0x974 word is -1, restoring -1/0/0/-1. Real effort produced 42 of the target's 40 instructions: the two extra instructions come from register allocation (the compiler caches the context pointer in r5 and rematerialises the literal pool address, while the original keeps `data_0215eea4`'s address in r5 and reloads the context). Tried `&&` and `continue` forms, signed/unsigned/short loop counters, local key and constant variables, a slot pointer, and a volatile access path; none changed the allocation. Left out so the delink keeps linking the original. |
-| `func_0204bb9c` | hard | Large grid-rebuild routine (1240 bytes): clears the 3x7 cell grid at +0x12/+0x62, propagates rows, scans both map blocks with `Unk04bb9c_Unk_04cbe8`/`04cc4c`, bumps per-cell counters and tests the resource-36 bitmaps, then tears down `Unk0387bc` work. The instruction-level layout is recorded here; the full body was not completed within this attempt, so the delink still supplies it. |
-| `func_0204ccb0` | hard | Large slot-rebuild routine (1292 bytes): resets the +0x8b4/+0x8f4/+0x934/+0x974 and +0x9b4/+0x9d4/+0x9f4 tables, selects the work area via context +0xa20, refills 32 entries from two record groups, then walks an 8-block grid and inserts kinds 19/23/24 through `func_0204c698`. The instruction-level layout is recorded here; the full body was not completed within this attempt, so the delink still supplies it. |
+| `func_0204c5f8` | hard | Slot release, described in the hard-list detail below. |
+| `func_0204bb9c` | hard | Grid rebuild, described in the hard-list detail below. |
+| `func_0204ccb0` | hard | Slot/record rebuild, described in the hard-list detail below. |
 
-The two large bodies above were delinked and disassembled (build/delinks/src/game/unit_0204bb9c.o);
-their control flow and struct offsets are documented above for a decomp.me scratch. They are
-kept out of the C file so the match gate only counts real matches.
+## Hard-list detail (M1-T786)
 
-Verification: all 21 C functions defined in the changed file report 100% in
+### `func_0204c5f8` (160 bytes)
+
+Contract: scan the 32 signed halfwords at context +0x8b4, find the first
+occupied slot whose +0x8f4/+0x934 keys equal (a, b) and whose +0x974 word is
+-1, then restore -1/0/0/-1 and return the index; a missing singleton or no
+match returns -1. Evidence: `ldrsh`/`strh` and the -1 sentinel stores at
+0x0204c5f8..0x0204c694.
+
+Attempts: a full C body produced 42 instructions against the target's 40.
+`&&` and `continue` forms, signed/unsigned/short loop counters, local key and
+constant variables, a slot pointer, and a volatile access path all kept the
+same 42-instruction allocation. The two extra instructions come from register
+allocation: the compiler caches the context pointer in r5 and rematerialises
+the literal-pool address, while the target keeps the address of
+`data_0215eea4` in r5 and reloads the context. Left in the delink.
+
+### `func_0204bb9c` (1240 bytes)
+
+Signature: `void func_0204bb9c(int a)`. Stack frame 0x34 with a 21-halfword
+zeroed count buffer at sp+8. Exact block order from the delink:
+
+1. `handle = Unk0387bc_Unk_0387bc((u32)data_02143444)`;
+   `func_0204fde0(func_0204fdac(handle, 0))`;
+   `func_02008644(0, counts, 42)`.
+2. If `a == *(u16 *)(Unk02e000_GetWorkArea() + 0x35c)`: clear 0xe1 bytes at
+   context +0x6f2 and 0x50 bytes at +0x12, then zero 3*7 blocks of 0x50 bytes
+   at +0x62 + i*0x230 + j*0x50. Scan the +0x354 map (height at +0xb, width at
+   +0xa): for y > 0 copy the halfword at +0x10+y*2 to +0x12+y*2 and copy
+   +0x60 -> +0x62 for all 3*7 blocks; for every non-passable cell call
+   `Unk04bb9c_Unk_04cbe8(x, y)`. A nonzero object uses
+   `Unk02f2a8_Unk_035c14(a, obj)` and
+   `Unk02e000_Call_02e4dc(Unk02f2a8_GetRes36Unk1b(a, obj), group)`, increments
+   the halfword at +0x12 + group*0x230 + y*2 + obj*0x50, tests the per-group
+   bit `counts[group*7 + obj - 1]` in the returned bitmap and calls
+   `func_0204b414(a, x, y)` when set. A zero object uses
+   `func_0202e4dc(a == 980 ? 0 : a)`, increments +0x12+y*2 and consumes the
+   next bit of a separate u16 counter.
+3. Otherwise clear 0xe1 bytes at +0x7d3 and run the same scan through
+   `Unk04bb9c_Unk_04cc4c` without the context halfword increments.
+4. Epilogue: `Unk0387bc_Unk_038820(handle, data_02143458)`.
+
+Measured attempts (objdiff fuzzy):
+
+- first complete body (flat `u16 counts[21]`, `slot >> 3`/`slot & 7`, raw
+  +0x12/+0x62 copy offsets): 74.59%;
+- same body with raw byte-pointer grid copy: 76.22%;
+- `((u32)slot << 13) >> 16` byte extraction plus `counts[3][7]`: 85.84%;
+- final body (u32 byte, u16 bit, `pair[9] = pair[8]` plus a per-row pointer
+  for the 0x60/0x62 copy): 91.07%, 308 instructions vs 310.
+
+Remaining diff: register allocation (target keeps `a` in sl, `n` in r5,
+`x` in r6, `y` in r7, `obj` in r8, the count base in r9 and the context
+address in fp; the attempt rotates those) and the copy-block induction (the
+target recomputes `y << 1` inside the row loop, while the attempt keeps it in a
+register). Tried `FIELD`-based and `u16`-subscript pair forms, field/pointer
+mix, flat vs [3][7] counts, and signed/unsigned loop counters; none changed the
+allocation while keeping the rest of the body identical. Left in the delink.
+
+### `func_0204ccb0` (1292 bytes)
+
+Signature: `void func_0204ccb0(void)`. Stack frame 0x6f0: 8 owner records of
+0x8c bytes at sp+0x68, three int[8] arrays at sp+0x08/+0x28/+0x48 and the
+0x228-byte reload output at sp+0x4c8. Exact block order:
+
+1. Fill the four 32-entry context arrays with -1/0:
+   `func_020119c0(+0x8b4, -1, 0x40)`, `func_02008644(0, +0x8f4, 0x40)`,
+   `func_02008644(0, +0x934, 0x40)`, `func_020119c0(+0x974, -1, 0x40)`;
+   clear 0x20 bytes at each of +0x9b4/+0x9d4/+0x9f4 with
+   `func_02008848`.
+2. `id = ctx->unk_0a20`; if it equals `Unk02e000_GetWorkArea()->0x35c`,
+   `area = Unk02e000_Unk_02e8b8()`, else `func_02035234(id)` and
+   `area = GetGameState() + 0x7130` when the state is non-null.
+3. When `area != 0`: for i in 0..15, if bytes +0xc/+0xd are nonzero and word
+   +0 is 2, map byte +9 (1 -> 2, 3 -> 21, 5 -> 22, default 2) and call
+   `func_0204c698(kind, byte +0xa, byte +0xb)`. Then for i in 0..15, if
+   +0x10d/+0x10e are nonzero and word +0x100 is 2, call
+   `func_0204c698(19, +0x10b, +0x10c)`.
+4. Zero the output and owners/arrays, then
+   `status[0] = func_02038888(&work, ctx->unk_0a20, 1)`; return unless 1.
+   For i in 1..7, `keys[i] = (s8)work.second[0x1b + i]`; if non-negative,
+   `counts[i] = Unk0e5fb8_Unk_0e63c8(keys[i])` and, when positive,
+   `status[i] = func_02038ff8(&owners[i], work.second, i, counts[i])`.
+5. Read `owners[0].header` bytes +8/+9/+0xa/+0xb as start x, start y, width
+   and height; walk [startX, startX+width) x [startY, startY+height). For each
+   cell, take bits 28..31 of word +4, resolve the owner index through
+   `status` (fallback 0), and compute the two-bit field id as
+   `ctx->unk_0a20` for index 0, else
+   `(counts[idx] - 1) + keys[idx]*2 + 0x5a`. Fetch the owner's cell kind:
+   kinds 24/25 use `Unk038fbc_GetElement(&owners[idx], 7, cell[1])`, extract
+   bits 8..15 of its first word and insert kind 24 when
+   `Unk0e651c_Get2Bits(id, value) - 1 <= 1`; kinds 26/27 use element table 8,
+   byte 0, and insert kind 23 under the same test.
+6. Release every owner whose status is 1 with `Unk038fbc_Unk_039138`.
+
+Measured attempts:
+
+- first body with byte-array owners, compound-literal output and u16
+  ids/values: 67.21%;
+- output/owners/arrays declared with aggregate zero initialisers at the point
+  of use (frame drops from 0x914 to 0x6f0): 73.67%;
+- typed owner records, single `GetGameState()` call, switch for 1/3/5 and int
+  ids: 82.00%;
+- final body (s32 loop counters, switch case 1, `u32` value/bit compare and
+  counts/keys/status in stack order +0x08/+0x28/+0x48): 91.46%, 319
+  instructions vs 323.
+
+Remaining diff: register allocation and instruction scheduling only; the
+first 16-entry loop also keeps an induction offset in the attempt while the
+target recomputes `area + i*16` with `lsl #4`. Tried inline `FIELD` accesses,
+struct-array and pointer induction for that loop, array declaration orders,
+and short vs int loop counters; none produced the target allocation without
+regressing other blocks. Left in the delink.
+
+Verification: all C functions defined in the changed file report 100% in
 `build/report.json` (the 16 earlier matches plus the five new ones). The full
 build/checksum gate reports all artifacts byte-identical to the original;
-anticheat and all nine repository unit tests pass.
+anticheat and all repository unit tests pass.
 Hard list: `func_0204c5f8`, `func_0204bb9c`, `func_0204ccb0`.

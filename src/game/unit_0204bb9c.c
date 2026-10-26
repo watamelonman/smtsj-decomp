@@ -1,30 +1,5 @@
 /* src/game/unit_0204bb9c.c: matched functions. */
-#include "types.h"
-
-/* Borrowed singleton layout; offsets are evidenced by the context accessors. */
-typedef struct Unk04bb9cCtx {
-    u8 pad_0000[0x8];
-    u32 unk_0008;
-    u16 unk_000c;
-    u16 unk_000e;
-    u16 unk_0010;
-    u8 pad_0012[0x6e0];
-    u8 unk_06f2[0xe1];
-    u8 unk_07d3[0xe1];
-    s16 unk_08b4[32];
-    s16 unk_08f4[32];
-    s16 unk_0934[32];
-    s16 unk_0974[32];
-    u8 unk_09b4[32];
-    u8 unk_09d4[32];
-    u8 unk_09f4[32];
-    u32 unk_0a14;
-    u32 unk_0a18;
-    u8 pad_0a1c[0x4];
-    u16 unk_0a20;
-} Unk04bb9cCtx;
-
-extern Unk04bb9cCtx *data_0215eea4;
+#include "game/unit_0204bb9c.h"
 
 /* Accept kinds 0, 2 and 32..34; the comparisons at 0x0204c13c establish this set. */
 int Unk04bb9c_IsKind02Or32to34(int x)
@@ -34,12 +9,6 @@ int Unk04bb9c_IsKind02Or32to34(int x)
     }
     return 0;
 }
-
-#ifndef FIELD
-#define FIELD(T, p, off) (*(T *)((u8 *)(p) + (off)))
-#endif
-int GameState_GetBody();
-void Unk04bb9c_SetCtxUnk0c(s16 a, s16 b, u16 c);
 
 /* Translate coordinates using body +0x354 bytes 8/9 before requesting a 20-unit update. */
 void Unk04bb9c_Unk_04c404(int x, int y)
@@ -51,7 +20,7 @@ void Unk04bb9c_Unk_04c404(int x, int y)
     }
     a = (u8 *)GameState_GetBody();
     b = (u8 *)GameState_GetBody();
-    Unk04bb9c_SetCtxUnk0c((s16)(x - FIELD(u8, FIELD(u8 *, a, 852), 8)), (s16)(y - FIELD(u8, FIELD(u8 *, b, 852), 9)), 20);
+    Unk04bb9c_SetCtxUnk0c((s16)(x - FIELD(u8, FIELD(u8 *, a, 0x354), 8)), (s16)(y - FIELD(u8, FIELD(u8 *, b, 0x354), 9)), 20);
 }
 
 /* Store three halfwords at +0xc/+0xe/+0x10 and set +8, as evidenced by the stores in 0x0204c464; absent contexts are ignored. */
@@ -74,22 +43,6 @@ int Unk04bb9c_IsCtxUnk8Clear(void)
     }
     return data_0215eea4->unk_0008 == 0;
 }
-
-#ifndef FIELD
-#define FIELD(T, p, off) (*(T *)((u8 *)(p) + (off)))
-#endif
-/* Four-byte record: the low six bits encode kind, followed by three lookup keys. */
-typedef struct Unk04bb9cEnt {
-    u8 kind : 6;
-    u8 hi : 2;
-    u8 a;
-    u8 b;
-    u8 c;
-} Unk04bb9cEnt;
-Unk04bb9cEnt *Unk02e000_Unk_02e89c(int i);
-int GetGameState();
-int GameState_GetBody();
-u8 *Unk038fbc_Unk_039160(u8 **o, int x, int y);
 
 /* Search 96 packed records by their three byte fields and return the six-bit kind; 980 maps to field value zero. */
 int Unk04bb9c_Unk_04c98c(int a, int b, int c)
@@ -127,7 +80,9 @@ u8 Unk04bb9c_Unk_04cbe8(int x, int y)
     u8 *g = (u8 *)GetGameState();
     u8 *a = (u8 *)GameState_GetBody();
     u8 *b = (u8 *)GameState_GetBody();
-    u8 *o = Unk038fbc_Unk_039160((u8 **)(g + 576), x + FIELD(u8, FIELD(u8 *, a, 572), 8), y + FIELD(u8, FIELD(u8 *, b, 572), 9));
+    u8 *o = Unk038fbc_Unk_039160((u8 **)(g + 0x240),
+                                 x + FIELD(u8, FIELD(u8 *, a, 0x23c), 8),
+                                 y + FIELD(u8, FIELD(u8 *, b, 0x23c), 9));
     if (o == 0) {
         return 0;
     }
@@ -140,7 +95,9 @@ u8 Unk04bb9c_Unk_04cc4c(int x, int y)
     u8 *g = (u8 *)GetGameState();
     u8 *a = (u8 *)GameState_GetBody();
     u8 *b = (u8 *)GameState_GetBody();
-    u8 *o = Unk038fbc_Unk_039160((u8 **)(g + 856), x + FIELD(u8, FIELD(u8 *, a, 852), 8), y + FIELD(u8, FIELD(u8 *, b, 852), 9));
+    u8 *o = Unk038fbc_Unk_039160((u8 **)(g + 0x358),
+                                 x + FIELD(u8, FIELD(u8 *, a, 0x354), 8),
+                                 y + FIELD(u8, FIELD(u8 *, b, 0x354), 9));
     if (o == 0) {
         return 0;
     }
@@ -172,8 +129,6 @@ void func_0204cbac(u16 value)
         data_0215eea4->unk_0a20 = value;
     }
 }
-
-void func_0204b6f4(void);
 
 /* Free-slot insertion: find the first slot whose signed halfword at +0x8b4 is
    negative, clear it, and record `a` at +0x8f4, `b` at +0x934 and -1 at +0x974.
@@ -262,12 +217,6 @@ void func_0204c8f4(int a, int b, int c)
         }
     }
 }
-
-int GetGameState();
-u8 *Unk02e000_GetWorkArea(void);
-int Unk02f078_TestFlag380(int i);
-void Unk02f078_SetFlag380(int i);
-u8 Unk02f2a8_Unk_035c14(int i, int j);
 
 /* Test one bit of the per-cell flag table selected by work-area id `id`.
    The row stride 45 and the (index >> 3, index - byte * 8) split come from
@@ -373,18 +322,6 @@ int func_0204c804(int a, int b, int c, int d)
     }
     return -1;
 }
-
-int Unk1124f0_Unk_1125ac(u32 a, u32 b, u32 c);
-int GameState_GetBody(void);
-
-/* Cell record fetched from the grid table at body +0x354/+0x358; only the
-   one-bit field at bit 24 of the second word is consumed here. */
-typedef struct Unk04bb9cCell {
-    u32 unk_0000;
-    u32 pad_0004_0 : 24;
-    u32 unk_0004_24 : 1;
-    u32 pad_0004_25 : 7;
-} Unk04bb9cCell;
 
 /* Direction/kind-to-slot mapping indexed by a cell kind 1..40; the jump table
    at 0x0204ca60 and the returned constants at 0x0204cb00..0x0204cb80 are the
