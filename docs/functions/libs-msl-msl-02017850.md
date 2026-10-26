@@ -446,3 +446,37 @@ The six retained functions each report 100% in objdiff, including relocations.
 The full build/checksum, anticheat and project unit tests pass. This card does
 not require new tests; instruction comparison is the acceptance oracle.
 The unit continues to link from its original delink, as required by the card.
+
+### M2-T1101 attempt 2 — unresolved acceptance blocker
+
+The reviewer requires both remaining functions or an explicit scope revision.
+Neither function has been matched; the existing hard list is not approval to
+claim this card complete.
+
+A fresh square-root candidate expressed the original two restoring loops with
+unsigned 64-bit remainder, trial, partial-root and result values, including the
+original errno 33 and NaN-bit path. With the project's exact mwccarm 2.0/sp1p5
+flags it produced 512 bytes, compared with the original 412. Disassembly shows
+additional stack spills, generic 64-bit comparisons, and loop-based subnormal
+normalization instead of the target's CLZ path. This improves on the previous
+724-byte fdlibm candidate but does not establish a match.
+
+A fresh integer-only float-add candidate split the sign, delegated opposite
+signs to the existing `_fsub`, aligned extended significands with sticky bits,
+and rounded ties to even. It produced 400 bytes compared with the original
+540. It still differs in operand swapping, exceptional paths, register use,
+and carry/rotate rounding. It is an experimental candidate, not a verified
+replacement for the original NaN conventions. Neither scratch candidate is
+retained in production or claimed as complete.
+
+Direct object comparisons confirm that both scratch objects fail the exact
+instruction comparison. The scratch sources and objects were compiled outside
+the repository; no assembly, instruction arrays or unmatched C were added.
+
+Infrastructure limitation: `tools/match_gate.py` enumerates only definitions
+present in changed C files. It does not require all task-card symbols to be
+present. Consequently a passing match gate validates the six retained card
+functions but cannot prove this eight-function card complete. The gate and
+human-owned configuration were not modified. An explicit acceptance-scope
+revision is still required to approve the two deferrals; otherwise the card
+remains incomplete.

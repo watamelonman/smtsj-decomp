@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T1101 attempt 2: record new integer square-root and float-add matching experiments and the unresolved two-function acceptance blocker.
+
 - M2-T1101: match MSL cosine, sine, floor, log10, decimal multiplication and binary64-to-decimal conversion; document square-root and float-add hard cases.
 - M2-T126: match both XSI texture-matrix constructors in `lib_0202923c`.
 
