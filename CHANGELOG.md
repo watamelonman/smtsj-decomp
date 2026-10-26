@@ -3,6 +3,32 @@
 ## Unreleased
 - M1-T993: match five ScanVisor draw/refresh/interaction functions at 100% objdiff, including the complete 020a3b04 state machine; preserve full C attempts and measured instruction blockers for the three remaining hard functions, and fix helper typing and duplicate declarations.
 
+- M2-T1059: match eight font-record state predicates, setters and tail wrappers in `libs/unknown/lib_02061798.c` (`func_02061eb4`, `func_02062a74`, `func_02063a30`, `func_020642a8`, `func_0206435c`, `func_02065604`, `func_02065614`, `func_0206569c`).
+- M2-T1058: match the remaining eight font-record accessors and render-object reset/copy wrappers in `libs/unknown/lib_02061798.c`; the split four-byte `func_02062264` epilogue stays documented as hard.
+- M2-T1026: match eight NitroSDK command-stream, node-callback and packet helpers in `sdk_020222d8.c` (`func_02022498`, `func_02022af4`, `func_020224dc`, `func_020251c8`, `func_02022cd8`, `func_020225a4`, `func_02022610`, `func_02024a64`).
+- M2-T1057: match seven font/text forwarding and render-object setter functions in `libs/unknown/lib_02061798.c`; the split four-byte `func_02062264` epilogue is documented as hard.
+- M2-T1025: reconstruct seven NitroSDK shared-state, matrix-cache and callback helpers in `sdk_020222d8.c`; document the `func_0202242c` literal-pool hard case.
+- M2-T1054: match the MSL bounded output callback, vsnprintf/vsscanf engines, strncpy, strncat, strchr, strrchr and strstr in `libs/MSL/msl_02012aa4.c`.
+- M2-T1053: match the MSL formatted-output/input wrappers and strlen, strcat and strncmp in `libs/MSL/msl_02012aa4.c`; document the unreachable qsort epilogue at `func_02013dc4` as a hard case.
+
+- M2-T103: reconstruct the eight lazy resource-cache and arena setters in `libs/unknown/lib_020907a0.c`.
+- M2-T097: match four NitroSDK VRAM disable wrappers and three BG screen-address getters.
+
+- Match the four remaining NitroSDK BG0/BG1 and BG3 extended affine control setters in `sdk_020544b0` (M2-T100).
+- M2-T102: match five CRI mode dispatch and storage forwarding functions in `cri_0208a978.c`.
+- M2-T096: match six NitroSDK VRAM bank disable wrappers and two sub-display extended palette getters.
+
+- M2-T095: reconstruct eight NitroSDK VRAM bank allocation getters in matching C.
+- M2-T101: match eight CRI mode and state forwarding wrappers in `cri_0208a978.c`.
+- Match eight NitroSDK BG2/BG3 text and affine control setters in `sdk_020544b0` (M2-T099).
+
+- Match the five remaining interpreter submission wrappers (codes 33–37) in `libs/unknown/lib_020b91a8.c`.
+- Matched the remaining shared-state initializer `func_0205e348` in `libs/NitroSDK/sdk_0205e318.c` (M2-T087).
+
+- Add matching C for eight submission wrappers in `libs/unknown/lib_020b91a8.c`, with typed contracts and per-function documentation.
+- Match the six remaining script command wrappers in `lib_020b9e3c` (M2-T082).
+- Matched eight record access and state submission functions in `libs/NitroSDK/sdk_0205e318.c`.
+- Verified all four Maya texture matrix specializations in libs/unknown/lib_02028354 at 100% objdiff and documented their fixed-point contracts.
 - M2-T072: match the six remaining CRI callback dispatch, row wrapper and reference-counted reset functions in `cri_0208256c`.
 
 - Added matching C for eight `lib_020b9e3c` callbacks submitting IDs 95–102 and forwarding their results.
