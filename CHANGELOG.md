@@ -5,6 +5,9 @@
 - M2-T1066 attempt 2: preserve the typed `func_02062208` candidate and verify its full 96-byte ROM match; human-owned symbol split still blocks integration.
 
 - M2-T1066: match seven text-library lookup, letter conversion and state helpers; document the split epilogue blocking `func_02062208`.
+- Match NitroSystem joint blending, material SBC, node-description SBC, and cached envelope matrix mixing in sdk_020222d8; document the remaining projection-map mismatch.
+
+- M2-T126: match both XSI texture-matrix constructors in `lib_0202923c`.
 
 - M2-T123: match the remaining script request wrappers for codes 57 and 60 in `lib_020b95f0`.
 
