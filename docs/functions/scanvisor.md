@@ -440,3 +440,70 @@ objdiff checks the complete compiled instruction behavior. The TU continues to
 link from the delink pending the human-owned completion flag.
 
 No hard functions for M1-T992.
+
+## M1-T993: four large draw functions
+
+Names retain the configured symbols. Evidence is the delinked ARM instructions
+at each function's address; field meanings beyond the observed stores and
+loads are not inferred. New shared layouts: `ScanVisorSlot` now exposes the
++0x08/+0x0c/+0x10/+0x14/+0x18/+0x2c/+0x30 words used by the draw code, and
+`ScanVisorList` describes the list at `ScanVisor+0x24c` (52-byte slot records
+at +0x20, per-record flags at +0x19c, countdowns at +0x194/+0x1b8, state at
++0x198 and handles at +0x1c0).
+
+- `func_020a43f4` (0x020a43f4, 336 bytes): draw one scan slot's two columns.
+  The +0x1c range indexes the eleven-entry `data_0214ce20` scale table through
+  `(range * 10) / 80`; +0x10 modulo four selects one of two colours; the
+  second column is drawn only while +0x14 is nonzero. The 0x3f800000 and
+  0x3f4ccccd stack words are the float bit patterns 1.0 and 0.8. `arg1` is the
+  caller's draw handle and `slot` is borrowed.
+- `func_020a46d0` (0x020a46d0, 404 bytes): refresh the scan list. A nonzero
+  +0x1b8 countdown only decrements; otherwise the six-entry
+  `data_0214ce2c` table is scanned for an inactive record that has a nonzero
+  `ScanVisor_GetSlot` value, which is activated through
+  `ScanVisor_Unk_0a42f0` and counted in byte +0x1c. The +0x1bc refresh pass
+  stops the first occupied slot whose +0x1c range is positive and whose +0x24
+  step is nonnegative, clearing +0x24 to -8. The +0x198 state machine then
+  counts down +0x194 through states 1 -> 2 -> 3 -> 0 (300, `GetConst6()`, 0).
+- `func_020a32cc` (0x020a32cc, 472 bytes): draw the percentage gauge. The
+  `ScanVisor_Unk_0a3274` percentage picks one of four colours at thresholds
+  25/50/75; modes 1/3 stop after the second layer, other modes draw the bar
+  layers and an animated marker derived from +0x0c modulo 160. The marker
+  offset is `(abs(80 - v % 160) * 42) / 80 - 21` and its alpha is
+  `((abs(40 - ((v % 160) + 40) % 80) * 80) / 40 + 20) / 100.0f`; the
+  +0x10/+0x14 words are the two coordinates.
+- `func_020a34ac` (0x020a34ac, 372 bytes): draw the slot list background.
+  +0x04 is converted to an angle with `(value * 360) / 100 % 360`; four layers
+  are submitted through `func_0205de40`, the third index being 2 for modes 1/3
+  and 1 for 0/2. The final layer rotates by the angle. The
+  `021a5ffff`/`ffce39ff` colour pair comes from the any-slot +0x14 query.
+  +0x2c/+0x30 are the opaque coordinates and +0x24 the image handle.
+
+Validation: these four are 100% in objdiff; the match gate checks all 91 C
+definitions in this TU at 100%, and anticheat, the nine unittest tests, build
+and original-image checksum pass.
+
+### Hard functions for M1-T993
+
+These four are left undefined so the TU keeps linking their delinked code.
+Each was analysed at instruction level, but the listed blocker needs more work
+than this attempt allowed; do not add a partial body.
+
+- `func_020a3ff0` (660 bytes): two s16 `data_0212629c` table lookups feed
+  64-bit fixed-point products with `data_02156de4` and the `020586d0`/
+  `02057494`/`02058724` sprite helpers, a four-way switch on work+0x358 and a
+  byte stride of 92 at work+0x41c. The 64-bit shift/rounding constants and the
+  three descriptor words need the source expressions pinned down first.
+- `func_020a37d0` (752 bytes): three nested loops over the 16-entry
+  `Unk02e000_Unk_02e8b8` table and the `+0x300` work area, with calls to
+  `Unk02f2a8_Unk_034970`, `Unk038fbc_Unk_039160`, `Unk0a6174_Unk_0a6a88`,
+  `func_020987ac`, `func_0204c698` and `func_0204c4cc`. The blocker is register
+  allocation across the nested loop bodies (the ROM keeps five pointers and
+  two loop counters live in r4-r9/sl/fp).
+- `func_020a4a70` (896 bytes): draws the gauge layers and marker. The first
+  half matches the `func_020a32cc` arithmetic patterns, but the marker half
+  contains `cmn r0, r1, lsl #1` followed by `asr r0, r0, #12`, i.e. the table
+  term is compared and not added. That is a compiler artefact of an
+  unestablished source expression; guessing it would risk a false match.
+- `func_020a3b04` (1260 bytes): largest of the group, 42 calls across the
+  scan-menu state machine. Not attempted beyond call-graph inventory.

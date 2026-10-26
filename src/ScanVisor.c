@@ -17,9 +17,9 @@ typedef unsigned int u32;
 /* Scan visor UI object (name from assert). Named fields from matched accessors. */
 typedef struct ScanVisor {
     u32 mode;                   /* +0x00: 0..3, selects the draw path */
-    u8  pad_0004[0x4];
+    s32 unk_0004;               /* +0x04: percentage fed to the angle maths */
     u32 unk_0008;               /* +0x08 */
-    u8  pad_000c[0x4];
+    u32 unk_000c;               /* +0x0c */
     u32 unk_0010;               /* +0x10 */
     u32 field14;                /* +0x14 */
     u8  pad_0018[0x4];
@@ -27,7 +27,9 @@ typedef struct ScanVisor {
     u32 rangeB;                 /* +0x20 */
     u32 unk_0024;               /* +0x24 */
     u32 unk_0028;               /* +0x28 */
-    u8  pad_002c[0x14];
+    u32 unk_002c;               /* +0x2c */
+    u32 unk_0030;               /* +0x30 */
+    u8  pad_0034[0x0c];
     u32 unk_0040;               /* +0x40 */
     u8  pad_0044[0x18];
     u32 unk_005c;               /* +0x5C */
@@ -44,12 +46,46 @@ typedef struct ScanVisor {
  * leading word marks occupancy; other users of this layout are FindSlotByKey,
  * AnySlotField14 and AllSlotsF28Is80. */
 typedef struct ScanVisorSlot {
-    u32 active;
-    u32 key;
-    u8 pad_08[0x14];
-    u32 f28;
-    u8 pad_20[0x14];
+    u32 active;                 /* +0x00: nonzero while the entry is occupied */
+    u32 key;                    /* +0x04: record id from data_0214ce2c */
+    u32 field08;                /* +0x08: first column draw id */
+    u32 field0c;                /* +0x0c: second column draw id */
+    s32 unk_0010;               /* +0x10: selects one of two draw colours */
+    u32 field14;                /* +0x14: nonzero while the record is shown */
+    u8  field18;                /* +0x18: vertical row index */
+    u8  pad_19[3];
+    s32 f28;                    /* +0x1c: range value compared against 80 */
+    u32 field20;                /* +0x20: draw base coordinate */
+    s32 unk_0024;               /* +0x24: signed range step */
+    u8  pad_28[0x4];
+    u32 field2c;                /* +0x2c: first column offset, subtracted */
+    u32 field30;                /* +0x30: second column offset, subtracted */
 } ScanVisorSlot;
+
+/* The scan-slot list that lives at ScanVisor+0x24c. Declaration order mirrors
+ * the observed layout; gaps are opaque. The seven 52-byte records at +0x20 and
+ * the per-record handles at +0x1c0 are indexed differently, so keep them as
+ * separate members. */
+typedef struct ScanVisorList {
+    u8  pad_00[0x1c];
+    u8  count;                  /* +0x1c: occupied-slot count */
+    u8  pad_1d[3];
+    ScanVisorSlot slots7[7];    /* +0x20: seven 52-byte slot records */
+    u32 unk_018c;               /* +0x18c */
+    u32 unk_0190;               /* +0x190 */
+    s32 unk_0194;               /* +0x194: state countdown */
+    u32 unk_0198;               /* +0x198: state, 0..3 */
+    u32 unk_019c[7];            /* +0x19c: per-record flags, indexed by id */
+    s32 unk_01b8;               /* +0x1b8: refresh countdown */
+    u32 unk_01bc;               /* +0x1bc: nonzero while a range refresh runs */
+    u32 handles[16];            /* +0x1c0: per-record slot values */
+} ScanVisorList;
+
+void func_0205de40(s32 layer, u32 image, s32 index, s32 x, s32 y, float sx,
+                   float sy, int rot, float alpha, int prio);
+void func_02057ddc(int a);
+void func_02057df8(void);
+extern u8 data_0214ce20[];
 
 void Unk0fc584_SetDir(void);
 
@@ -685,6 +721,7 @@ typedef struct ScanVisorBits {
 } ScanVisorBits;
 
 extern u8 data_0214ce2c[];
+extern u8 data_0214ce20[];
 int Unk0c855c_Unk_0c9bac();
 int Unk0a7d54_Unk_0a8c04(u8 *object);
 void Unk0c855c_Unk_0c9890(u8 *object, int value);
@@ -692,7 +729,7 @@ int func_020c9db4(u8 *object, u32 a, u32 b, u32 c);
 int func_020c9eb0(u8 *object, u32 a, u32 b);
 void func_020616ec(u32 object, int value);
 int func_02057eb8();
-void func_020a43f4();
+void func_020a43f4(ScanVisorSlot *slot, u32 arg1);
 /* Query the work object's +0x78 sub-object through Unk0c855c_Unk_0c9bac and
  * return its integer result. A null work object from
  * ScanVisor_Get_data_02176b04 returns 1 without calling. Original 0x020a2980:
@@ -927,6 +964,7 @@ void func_020a32cc(ScanVisor *sv);
 void func_020a34ac(ScanVisor *sv);
 void Unk0a7d54_Unk_0a8ad0(void *p);
 void func_020572d8(void);
+s8 ScanVisor_Unk_0a3274(void);
 
 /* Draw the visor layers for borrowed work. Evidence: original 020a3114
  * submits layers 2 for modes 1/3 and 1 for 0/2 to 02057e58, then
@@ -1357,7 +1395,7 @@ void func_020a3008(ScanVisorCounter *p, int a, int b, int c, int d)
 }
 
 void func_020c9234(u8 *p, int a, int b);
-void func_020a46d0(u8 *p);
+void func_020a46d0(ScanVisorList *list);
 void func_020a8658(u8 *p, u8 *list);
 /* Tick borrowed work's +4 counter, wrapping at 65535, and dispatch the
  * mode-specific sub-object updates. Evidence: original 020a2f3c switch
@@ -1372,7 +1410,7 @@ void func_020a2f3c(ScanVisorCounter *p)
         func_020a3008((ScanVisorCounter *)((u8 *)p + 36),0,0,81,0);
         func_020a30b4((ScanVisorCounter *)((u8 *)p + 8));
         func_020c9234((u8 *)p + 120,0,50);
-        func_020a46d0((u8 *)p + 588);
+        func_020a46d0((ScanVisorList *)((u8 *)p + 588));
         func_020a8658((u8 *)p + 40 + 1024,(u8 *)p + 588);
         break;
     case 1:
@@ -1478,4 +1516,221 @@ ScanVisor *func_020a2d0c(u32 mode)
     ScanVisor_Unk_0a27e0(1);
     if (sv->mode == 2) func_020a269c(0);
     return sv;
+}
+
+void func_0205de40(s32 layer, u32 image, s32 index, s32 x, s32 y, float sx,
+                   float sy, int rot, float alpha, int prio);
+void func_02057ddc(int a);
+void func_02057df8(void);
+extern u8 data_0214ce20[];
+
+/* Draw one scan slot's two columns. The original 020a43f4 maps the +0x1c
+ * range through the eleven-entry data_0214ce20 scale table when it lies in
+ * 0..79, picks a colour from +0x10 modulo four, and submits both columns to
+ * func_0205de40. The 0x3f800000/0x3f4ccccd stack words are the float bit
+ * patterns 1.0 and 0.8; their units are not established, so keep them as raw
+ * argument words. `arg1` is the caller's draw handle. */
+void func_020a43f4(ScanVisorSlot *slot, u32 arg1)
+{
+    u32 color;
+    s32 range;
+    u32 pos;
+    float white;
+    float scale;
+
+    color = slot->field14;
+    range = slot->f28;
+    pos = slot->field20;
+    white = 1.0f;
+    scale = (color != 0) ? white : 0.8f;
+    if (range > 0 && range < 80) {
+        range = data_0214ce20[(range * 10) / 80];
+    }
+    if (color != 0 && (slot->unk_0010 % 4) < 2) {
+        func_02057ddc(0x299ce700);
+    } else {
+        func_02057ddc(0x10314a00);
+    }
+    func_0205de40(2, arg1, slot->field08, range,
+                  pos + 29 + slot->field18 * 10 - slot->field2c,
+                  white, white, 0, scale, 12);
+    if (color != 0) {
+        func_02057ddc(-1);
+        func_0205de40(2, arg1, slot->field0c, range,
+                      pos + 28 + slot->field18 * 10 - slot->field30,
+                      white, white, 0, scale, 12);
+    }
+    func_02057df8();
+}
+
+/* Refresh the scan list: when its +0x1b8 countdown is nonzero only advance
+ * it, otherwise try to activate one inactive record from the six-entry
+ * data_0214ce2c table into the seven-slot array, stop a finishing range step,
+ * then run the +0x198 countdown state machine. Evidence is the original
+ * 020a46d0 control flow and its table/array indexes; gameplay units unknown. */
+void func_020a46d0(ScanVisorList *list)
+{
+    u32 i;
+    int found;
+    ScanVisorEnt20 *entry;
+    ScanVisorSlot *slot;
+    int j;
+
+    if (list->unk_01b8 > 0) {
+        list->unk_01b8--;
+        goto tick;
+    }
+    i = 0;
+    entry = (ScanVisorEnt20 *)data_0214ce2c;
+    for (; i < 6; i++, entry++) {
+        if (list->unk_019c[entry->id] != 1 &&
+            ScanVisor_GetSlot((ScanVisor *)list, entry->id) != 0) {
+            ScanVisor_Unk_0a42f0((int)list, entry->id);
+            list->unk_019c[entry->id] = 1;
+            list->count++;
+            break;
+        }
+    }
+    if (list->unk_01bc != 0) {
+        found = 0;
+        slot = list->slots7;
+        for (j = 0; j < 7; j++, slot++) {
+            if (slot->active != 0 && slot->f28 > 0 && slot->unk_0024 >= 0) {
+                ScanVisor_SetUnkFields24_28((ScanVisor *)slot, 0xfffffff8, 0);
+                found = 1;
+                break;
+            }
+        }
+        if (found == 0) {
+            list->unk_01bc = 0;
+        }
+    }
+    list->unk_01b8 = 1;
+
+tick:
+    ScanVisor_Unk_0a4544((u8 *)list);
+    switch (list->unk_0198) {
+    case 1:
+        list->unk_0194--;
+        if (list->unk_0194 >= 1) {
+            return;
+        }
+        list->unk_0194 = 300;
+        list->unk_0198 = 2;
+        return;
+    case 2:
+        list->unk_0194--;
+        if (list->unk_0194 >= 1) {
+            return;
+        }
+        list->unk_0194 = ScanVisor_GetConst6();
+        list->unk_0198 = 3;
+        return;
+    case 3:
+        list->unk_0194--;
+        if (list->unk_0194 < 1) {
+            list->unk_0194 = 0;
+            list->unk_0198 = 0;
+        }
+        return;
+    }
+}
+
+/* Draw the visor's percentage gauge and its animated marker. Evidence:
+ * original 020a32cc draws the static bar, picks the colour from the
+ * ScanVisor_Unk_0a3274 percentage thresholds 25/50/75, and then, except for
+ * modes 1/3, derives the marker offset and alpha from +0x0c modulo 160.
+ * The 100.0f divisor and the /100 scale are normalised alpha units. The
+ * sx/sy 1.0f argument is held in a local while alpha appears both as that
+ * local and as a literal (the ROM rematerialises it), so keep the two forms. */
+void func_020a32cc(ScanVisor *sv)
+{
+    s32 x;
+    s32 y;
+    s32 pct;
+    s32 v;
+    s32 a;
+    s32 b;
+    s32 c;
+    s32 off;
+    float alpha;
+    u32 color;
+    float one;
+
+    x = sv->unk_0010;
+    y = sv->field14;
+    one = 1.0f;
+    func_0205de40(2, sv->unk_0008, 0, x, y, one, one, 0, one, 12);
+    pct = ScanVisor_Unk_0a3274();
+    if (pct < 25) {
+        color = 0x00aeef00;
+    } else if (pct < 50) {
+        color = 0xffce4c00;
+    } else if (pct < 75) {
+        color = 0xf2652200;
+    } else {
+        color = 0xed1c2400;
+    }
+    func_02057ddc(color);
+    func_0205de40(2, sv->unk_0008, 1, x, y, one, one, 0, 1.0f, 12);
+    if (sv->mode == 1 || sv->mode == 3) {
+        func_02057df8();
+        return;
+    }
+    func_0205de40(2, sv->unk_0008, 2, x, y, one, one, 0, 1.0f, 13);
+    func_02057df8();
+    v = sv->unk_000c;
+    a = v % 160;
+    b = 80 - a;
+    if (b < 0) {
+        b = -b;
+    }
+    off = (b * 42) / 80 - 21;
+    c = (a + 40) % 80;
+    c = 40 - c;
+    if (c < 0) {
+        c = -c;
+    }
+    c = (c * 80) / 40;
+    alpha = (float)(c + 20) / 100.0f;
+    func_0205de40(2, sv->unk_0008, 3, x + off, y, one, one, 0, alpha, 14);
+}
+
+/* Draw the slot list's static two-column background. Evidence: original
+ * 020a34ac converts +0x04 through (percent * 360 / 100) % 360 for the final
+ * rotated draw, submits four layers through func_0205de40 and picks the
+ * layer 1/2 index from the mode switch. The 0xffce39ff/0x21a5ffff colours
+ * come from the any-slot +0x14 query. Coordinates +0x2c/+0x30 are opaque. */
+void func_020a34ac(ScanVisor *sv)
+{
+    s32 x;
+    s32 y;
+    s32 angle;
+    u32 layer;
+    float one;
+
+    angle = (sv->unk_0004 * 360) / 100;
+    x = sv->unk_002c;
+    y = sv->unk_0030;
+    angle = angle % 360;
+    one = 1.0f;
+    func_0205de40(2, sv->unk_0024, 4, x, y, one, one, 0, one, 12);
+    func_0205de40(2, sv->unk_0024, 0, x, y, one, one, 0, one, 14);
+    func_02057ddc(0x299ce700);
+    layer = 1;
+    switch (sv->mode) {
+    case 0:
+    case 2:
+        layer = 1;
+        break;
+    case 1:
+    case 3:
+        layer = 2;
+        break;
+    }
+    func_0205de40(2, sv->unk_0024, layer, x, y, one, one, 0, one, 15);
+    func_02057ddc(ScanVisor_Thunk_020a4600((u8 *)sv + 0x24c) != 0
+                  ? 0xffce39ff : 0x21a5ffff);
+    func_0205de40(2, sv->unk_0024, 3, x, y, one, one, angle, one, 15);
+    func_02057df8();
 }

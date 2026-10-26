@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M1-T993: match four large ScanVisor draw/refresh functions (020a43f4, 020a46d0, 020a32cc, 020a34ac) at 100% objdiff; document the four remaining hard functions, their instruction evidence and blockers.
 - M1-T992: match all eight ScanVisor lifecycle, mode dispatch, coordinate and drawing functions at 100% objdiff; document instruction evidence and ownership contracts.
 
 - Reconstruct seven matching command and record lookup functions in NitroSDK sdk_0204f7d4; document the remaining literal-pool mismatch.
