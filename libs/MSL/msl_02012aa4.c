@@ -38,12 +38,6 @@ extern s32 func_020142c4(MslReadFn read, MslInBuffer *state, const char *format,
 /** Character/seek callback used by the MSL scanner and integer converters. */
 s32 func_02015018(void *context, s32 character, s32 operation);
 
-/** 64-bit signed division helper used for the strtoll range check. */
-extern s64 func_0201f194(s64 dividend, s64 divisor);
-
-/** The C library's errno storage; strto* sets it to ERANGE (34) on overflow. */
-extern s32 data_02155d30;
-
 /** Bounded write callback: append `length` bytes from `source` to the state's
  * buffer, clipping to the remaining capacity, then advance the position.
  * Returns 1 unconditionally, because the formatter only needs to know that the
@@ -353,21 +347,30 @@ typedef struct MslDecimal {
  * its %e/%f/%g paths with a digit position, before emitting the exponent. */
 void func_02012aa4(MslDecimal *decimal, s32 index)
 {
+    s8 *digits;
     s8 *p;
     s8 *end;
     s8 digit;
     s32 carry;
 
-    if (index < 0)
-        goto zero;
+    if (index >= 0)
+        goto normal;
+
+zero:
+    decimal->exponent = 0;
+    decimal->length = 1;
+    decimal->digits[0] = '0';
+    return;
+
+normal:
     if (index >= decimal->length)
         return;
 
-    p = decimal->digits + index;
-    p++;
+    digits = decimal->digits;
+    p = digits + index + 1;
     digit = *--p - '0';
     if (digit == 5) {
-        end = decimal->digits + decimal->length;
+        end = digits + decimal->length;
         do {
             end--;
             if (end <= p)
@@ -404,68 +407,6 @@ finish:
     if (index == 0)
         goto zero;
     decimal->length = index;
-    return;
-
-zero:
-    decimal->exponent = 0;
-    decimal->length = 1;
-    decimal->digits[0] = '0';
-}
-
-/** strcpy: copy `source` including its terminator to `destination` and return
- * `destination`. The word-at-a-time fast path keeps the MSL contract but needs
- * source/destination to share alignment; the leading and trailing bytes are
- * copied one at a time. Evidence: called wherever the game copies a string. */
-s8 *func_02015134(s8 *destination, const s8 *source)
-{
-    u32 srcAlign;
-    u32 dstAlign;
-    u8 *d;
-    const u8 *s;
-    u32 count;
-    u32 word;
-    u32 *dw;
-
-    srcAlign = (u32)source & 3;
-    dstAlign = (u32)destination & 3;
-    d = (u8 *)destination;
-    s = (const u8 *)source;
-
-    if (srcAlign != dstAlign)
-        goto bytes;
-    if (srcAlign != 0) {
-        if ((*d = *s) == 0)
-            return destination;
-        count = 3 - srcAlign;
-        if (count != 0) {
-            do {
-                if ((*++d = *++s) == 0)
-                    return destination;
-            } while (--count != 0);
-        }
-        d++;
-        s++;
-    }
-
-    word = *(const u32 *)s;
-    if (((word + 0xfefefeffu) & ~word & 0x80808080u) == 0) {
-        dw = (u32 *)d - 1;
-        do {
-            *++dw = word;
-            s += 4;
-            word = *(const u32 *)s;
-        } while (((word + 0xfefefeffu) & ~word & 0x80808080u) == 0);
-        d = (u8 *)(dw + 1);
-    }
-
-bytes:
-    *d = *s;
-    if (*d == 0)
-        return destination;
-    while (1) {
-        if ((*++d = *++s) == 0)
-            return destination;
-    }
 }
 
 /** strcmp: compare two NUL-terminated strings and return the signed
@@ -540,347 +481,4 @@ bytes:
             return diff;
     } while (a != 0);
     return 0;
-}
-
-/** qsort: sort `nmemb` elements of `size` bytes with `compar`. Implements the
- * MSL heapsort: build a heap by sifting down each parent from the middle to
- * the first element, then repeatedly swap the root with the shrinking last
- * element and sift the new root down. Returns nothing. */
-void func_02013c68(void *base, u32 nmemb, u32 size,
-                   s32 (*compar)(const void *, const void *))
-{
-    s8 *base8 = base;
-    s8 *p;
-    s8 *last;
-    s8 *root;
-    s8 *child;
-    u32 gap;
-    u32 n;
-    u32 i;
-    u32 k;
-    s8 ca;
-    s8 cb;
-
-    if (nmemb < 2)
-        return;
-
-    n = nmemb;
-    gap = nmemb / 2 + 1;
-    p = base8 + (gap - 1) * size;
-    last = base8 + (n - 1) * size;
-
-    while (n > 1) {
-        if (gap > 1) {
-            gap--;
-            p -= size;
-        } else {
-            for (k = 0; k < size; k++) {
-                cb = last[k];
-                ca = p[k];
-                p[k] = cb;
-                last[k] = ca;
-            }
-            n--;
-            if (n == 1)
-                break;
-            last -= size;
-        }
-
-        root = p;
-        i = gap;
-        while (n >= i * 2) {
-            i *= 2;
-            child = base8 + (i - 1) * size;
-            if (n > i && compar(child, child + size) < 0) {
-                i++;
-                child += size;
-            }
-            if (compar(root, child) >= 0)
-                break;
-            for (k = 0; k < size; k++) {
-                ca = root[k];
-                cb = child[k];
-                root[k] = cb;
-                child[k] = ca;
-            }
-            root = child;
-        }
-    }
-}
-
-/** Parse an unsigned/signed integer from a callback-fed character stream.
- * `limit` is the maximum number of characters to consume, `endOffset` receives
- * the consumed offset, `negative` records a leading minus and `overflow` is
- * set when the unsigned result would exceed 32 bits. Handles leading space,
- * sign, 0x/0 prefixes, auto-detected base and digit validation. Returns the
- * accumulated 32-bit value; the caller applies the sign. Evidence: only
- * func_02016fa4 (strtol wrapper) and func_02016b38 (64-bit variant) call it. */
-s32 func_02016750(s32 base, s32 limit, MslReadFn read, void *context,
-                  s32 *endOffset, s32 *negative, s32 *overflow)
-{
-    const u16 *ctype = (const u16 *)0x0212b01c;
-    const u8 *upper = (const u8 *)0x0212af9c;
-    s32 value;
-    s32 state;
-    s32 count;
-    s32 c;
-    s32 maxPerBase;
-    s32 consumed;
-    s32 digit;
-
-    *overflow = 0;
-    maxPerBase = 0;
-    *negative = 0;
-    consumed = 0;
-    count = 0;
-    value = 0;
-    state = 1;
-    if (base < 0 || base == 1 || base > 36 || limit < 1) {
-        state = 64;
-    } else {
-        c = read(context, 0, 0);
-        count = consumed + 1;
-    }
-    if (base != 0)
-        maxPerBase = (s32)((u32)-1 / (u32)base);
-
-    while (count <= limit && c != -1 && (state & 0x60) == 0) {
-        switch (state) {
-        case 1:
-            if (c >= 0 && c < 128 && (ctype[c] & 0x100) != 0) {
-                c = read(context, 0, 0);
-                consumed++;
-                break;
-            }
-            if (c == '+') {
-                c = read(context, 0, 0);
-                count++;
-            } else if (c == '-') {
-                c = read(context, 0, 0);
-                count++;
-                *negative = 1;
-            }
-            state = 2;
-            break;
-        case 2:
-            if ((base == 0 || base == 16) && c == '0') {
-                c = read(context, 0, 0);
-                state = 4;
-                count++;
-            } else {
-                state = 8;
-            }
-            break;
-        case 4:
-            if (c == 'X' || c == 'x') {
-                c = read(context, 0, 0);
-                base = 16;
-                state = 8;
-                count++;
-            } else {
-                if (base == 0)
-                    base = 8;
-                state = 16;
-            }
-            break;
-        case 8:
-        case 16:
-            if (base == 0)
-                base = 10;
-            if (maxPerBase == 0)
-                maxPerBase = (s32)((u32)-1 / (u32)base);
-            if (c >= 0 && c < 128 && (ctype[c] & 8) != 0) {
-                digit = c - '0';
-                if (digit < base) {
-                    c = digit;
-                    goto accumulate;
-                }
-                state = (state == 16) ? 32 : 64;
-                break;
-            }
-            if (c >= 0 && c < 128 && (ctype[c] & 1) != 0) {
-                digit = upper[c] - 55;
-                if (digit < base) {
-                    c = digit;
-                    goto accumulate;
-                }
-            }
-            state = (state == 16) ? 32 : 64;
-            break;
-        default:
-            break;
-        }
-        continue;
-
-accumulate:
-        if (value > maxPerBase)
-            *overflow = 1;
-        value *= base;
-        if (c > (s32)((u32)-1 - (u32)value))
-            *overflow = 1;
-        value += c;
-        count++;
-        c = read(context, 0, 0);
-        state = 16;
-    }
-
-    if ((state & 0x34) == 0)
-        *endOffset = 0;
-    else
-        *endOffset = consumed + count - 1;
-    read(context, c, 1);
-    return value;
-}
-
-/** strtol: parse a signed long from `input` in `base`, store the first
- * unconverted character through `endptr` when non-null, and return the value.
- * A range error sets errno to ERANGE (34) and returns -1, matching this MSL
- * build; the character stream is the shared string reader func_02015018.
- * Evidence: CRI calls this as a three-argument conversion and the wrapper
- * forwards INT_MAX as the character limit. */
-s32 func_02016fa4(const s8 *input, s8 **endptr, s32 base)
-{
-    s32 endOffset;
-    s32 negative;
-    s32 overflow;
-    s32 value;
-    MslInBuffer state;
-
-    state.input = input;
-    state.atEnd = 0;
-    value = func_02016750(base, 0x7fffffff, func_02015018, &state,
-                          &endOffset, &negative, &overflow);
-    if (endptr != 0)
-        *endptr = (s8 *)input + endOffset;
-    if (overflow != 0) {
-        data_02155d30 = 34;
-        return -1;
-    }
-    if (negative != 0)
-        value = -value;
-    return value;
-}
-
-/** 64-bit counterpart of func_02016750, used by the strtoll path. The value is
- * accumulated as a 64-bit unsigned number; `maxPerBase` is the 64-bit quotient
- * of 2^64-1 by the base, used to detect overflow before each multiply/add.
- * Returns the low/high pair of the accumulated value. */
-s64 func_02016b38(s32 base, s32 limit, MslReadFn read, void *context,
-                  s32 *endOffset, s32 *negative, s32 *overflow)
-{
-    const u16 *ctype = (const u16 *)0x0212b01c;
-    const u8 *upper = (const u8 *)0x0212af9c;
-    u64 value = 0;
-    u64 maxPerBase = 0;
-    s32 maxLow = 0;
-    s32 consumed = 0;
-    s32 count = 1;
-    s32 state = 1;
-    s32 c = 0;
-    s32 digit;
-    s32 high;
-
-    *overflow = 0;
-    *negative = 0;
-    if (base < 0 || base == 1 || base > 36 || limit < 1) {
-        state = 64;
-    } else {
-        c = read(context, 0, 0);
-        count = 1;
-    }
-    if (base != 0) {
-        maxPerBase = (u64)func_0201f194(-1, base);
-        maxLow = (s32)(u32)maxPerBase;
-    }
-
-    while (count <= limit && c != -1 && (state & 0x60) == 0) {
-        switch (state) {
-        case 1:
-            if (c >= 0 && c < 128 && (ctype[c] & 0x100) != 0) {
-                c = read(context, 0, 0);
-                consumed++;
-                break;
-            }
-            if (c == '+') {
-                c = read(context, 0, 0);
-                count++;
-            } else if (c == '-') {
-                c = read(context, 0, 0);
-                count++;
-                *negative = 1;
-            }
-            state = 2;
-            break;
-        case 2:
-            if ((base == 0 || base == 16) && c == '0') {
-                c = read(context, 0, 0);
-                state = 4;
-                count++;
-            } else {
-                state = 8;
-            }
-            break;
-        case 4:
-            if (c == 'X' || c == 'x') {
-                c = read(context, 0, 0);
-                base = 16;
-                state = 8;
-                count++;
-            } else {
-                if (base == 0)
-                    base = 8;
-                state = 16;
-            }
-            break;
-        case 8:
-        case 16:
-            if (base == 0)
-                base = 10;
-            if (maxPerBase == 0) {
-                maxPerBase = (u64)func_0201f194(-1, base);
-                maxLow = (s32)(u32)maxPerBase;
-                high = (s32)(u32)(maxPerBase >> 32);
-            }
-            if (c >= 0 && c < 128 && (ctype[c] & 8) != 0) {
-                digit = c - '0';
-                if (digit < base) {
-                    c = digit;
-                    goto accumulate;
-                }
-                state = (state == 16) ? 32 : 64;
-                break;
-            }
-            if (c >= 0 && c < 128 && (ctype[c] & 1) != 0) {
-                digit = upper[c] - 55;
-                if (digit < base) {
-                    c = digit;
-                    goto accumulate;
-                }
-            }
-            state = (state == 16) ? 32 : 64;
-            break;
-        default:
-            break;
-        }
-        continue;
-
-accumulate:
-        if (value >> 32 > (u32)high ||
-            ((u32)(value >> 32) == (u32)high && (u32)value > (u32)maxLow))
-            *overflow = 1;
-        value *= base;
-        if ((u64)c > ~value)
-            *overflow = 1;
-        value += c;
-        count++;
-        c = read(context, 0, 0);
-        state = 16;
-    }
-
-    if ((state & 0x34) == 0)
-        *endOffset = 0;
-    else
-        *endOffset = consumed + count - 1;
-    read(context, c, 1);
-    return (s64)value;
 }
