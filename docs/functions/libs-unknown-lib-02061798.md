@@ -678,3 +678,58 @@ comparison verifies all seven retained functions and the corrected setup
 function. Full build, match (107 compiled functions at 100%), checksum (all artifacts
 byte-identical), anticheat and all nine repository unit tests passed.
 func_02062208 remains omitted for the split issue above; the eight-function goal is therefore not fully achieved.
+
+
+## M2-T1066 attempt 2 — human split correction still required
+
+Reproduced the reviewer blocker with the configured mwccarm 2.0/sp1p5
+compiler and default flags. The following typed candidate emits 96 bytes.
+`tools/hand/cmp.py` rejects it as `size 96 vs 92`. A read-only comparison
+using the same helper with an in-memory size of 0x60 confirms that **all 96
+bytes**, including call relocations, match ROM 0x02062208..0x02062267.
+No symbol configuration or gate was changed for this comparison.
+
+```c
+typedef unsigned int u32;
+typedef signed int s32;
+typedef unsigned short u16;
+typedef unsigned char u8;
+extern s32 func_0204f9d8(u32 code);
+extern u8 func_0204f8c0(u32 code);
+
+/* Counts halfwords, including command payloads, until a zero outside a payload.
+ * The caller supplies readable text through that terminator; instructions at
+ * 0x02062218..0x02062260 establish payload handling and count increments. */
+u32 func_02062208(const u16 *text)
+{
+    u32 count = 0;
+    u8 remaining = 0;
+    for (;;) {
+        u16 code = *text;
+        if (remaining != 0) {
+            remaining--;
+        } else if (func_0204f9d8(code)) {
+            remaining = func_0204f8c0(code);
+        } else if (code == 0) {
+            return count;
+        }
+        count++;
+        text++;
+    }
+}
+```
+
+The human correction is to change `func_02062208` from size 0x5c to 0x60
+in `config/arm9/symbols.txt` and remove the separate four-byte
+`func_02062264` symbol, then regenerate the delink/objdiff target. These
+paths are protected by AGENTS.md. After that correction, move the candidate
+into the owned C file and expose its typed declaration in the owned header,
+then verify objdiff and the full gates. Until then the function remains
+omitted under the card's hard-list fallback, and the eight-function acceptance
+criterion remains unmet; passing gates for existing definitions cannot resolve
+this reviewer rejection.
+
+Attempt 2 validation: `ninja` passed (no work); anticheat passed; all nine
+unit tests passed; match passed for its ten selected existing C definitions;
+checksum reported all artifacts byte-identical. These results exclude the
+omitted candidate and do not satisfy the eight-function criterion.

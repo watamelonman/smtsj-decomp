@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T1066 attempt 2: preserve the typed `func_02062208` candidate and verify its full 96-byte ROM match; human-owned symbol split still blocks integration.
+
 - M2-T1066: match seven text-library lookup, letter conversion and state helpers; document the split epilogue blocking `func_02062208`.
 
 - M2-T123: match the remaining script request wrappers for codes 57 and 60 in `lib_020b95f0`.
