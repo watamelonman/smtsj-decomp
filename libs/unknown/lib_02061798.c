@@ -1,15 +1,22 @@
 #include "libs/unknown/lib_02061798.h"
 
+/* Classifies a code read from the text slot (call site 0x020632d0). */
+extern s32 func_0204f9fc(u32 code);
+/* Prepares the singleton after its active flag is set (0x02065bf4). */
+extern void func_02063a6c(Unk061798ResultB *result);
+/* Decodes a terminated byte string into caller-owned font indices. */
+extern void func_02061c28(u32 id, u16 *out, const char *text);
+
 /* Provider contracts follow the argument registers in the calls below. */
 extern s32 func_020bab80(void);
 extern void func_0205a21c(Unk061798Object *object, u32 value);
 extern void func_02059ec8(Unk061798Object *object, u32 value);
 extern void func_02062140(Unk061798Object *object);
 extern void func_02007e94(void);
-extern void Unk0d297c_Unk_0d32ac(void **slot);
-extern s32 func_0204f9d8(void);
-extern void func_02062434(Unk061798Object *object);
-extern void func_020623b8(Unk061798Object *object);
+extern u32 Unk0d297c_Unk_0d32ac(void **slot);
+extern s32 func_0204f9d8(u32 code);
+extern s32 func_02062434(Unk061798Object *object);
+extern s32 func_020623b8(Unk061798Object *object);
 
 /* Appends a character code; returns the result object that func_02063a44
  * forwards (distinct from func_02063a50's singleton). */
@@ -666,18 +673,18 @@ void func_02061ec8(Unk061798Object *object, Unk061798Metrics *out, s32 count, s3
     out->unk_0004 = out->unk_0000 + advance;
 }
 
-/* Initializes a missing +0x14 slot and selects the setup provider by func_0204f9d8. */
-void func_020621c0(Unk061798Object *object)
+/* Initializes a missing +0x14 slot, classifies its code and returns the
+ * chosen provider result, tested by func_02063308 at 0x02063324/0x02063344. */
+s32 func_020621c0(Unk061798Object *object)
 {
     object->unk_0008 = 0;
     if (object->unk_0014 == 0) {
         func_02007e94();
     }
-    Unk0d297c_Unk_0d32ac(&object->unk_0014);
-    if (func_0204f9d8() != 0) {
-        func_02062434(object);
+    if (func_0204f9d8(Unk0d297c_Unk_0d32ac(&object->unk_0014)) != 0) {
+        return func_02062434(object);
     } else {
-        func_020623b8(object);
+        return func_020623b8(object);
     }
 }
 
@@ -770,3 +777,109 @@ void func_02065864(void *object, s32 mode)
     func_020ba964(mode);
     func_020babec(result->unk_0000->unk_0090);
 }
+
+/* The slot reader supplies the code classified by the provider; a terminal
+ * code selects state 2/3 according to object flag 1 (0x020632cc..0x020632f8). */
+s32 func_020632c0(Unk061798Object *object)
+{
+    if (func_0204f9fc(Unk0d297c_Unk_0d32ac(&object->unk_0014)) != 0) {
+        object->unk_0010 = func_02061eb4(object, 1) == 1 ? 2 : 3;
+        return 1;
+    }
+    return 0;
+}
+
+/* Requires child state 2/3, parent mode other than 2 and both activity
+ * words; these guards follow the loads at 0x02064220..0x0206425c. */
+s32 func_02064218(Unk061798Object *object)
+{
+    if (func_02062a5c(object->unk_0000) == 0) return 0;
+    if (object->unk_0050 == 2) return 0;
+    if (object->unk_001c == 0) return 0;
+    return object->unk_0018 != 0;
+}
+
+/* Stores singleton mode and resets its halfword pair for modes zero/one;
+ * stores at 0x020655e4..0x020655fc establish the signed -65 value. */
+void func_020655b4(s32 mode)
+{
+    Unk061798ResultB *result = func_02063a60();
+    if (result == 0) return;
+    result->unk_0014 = mode;
+    switch (mode) {
+    case 0:
+        result->unk_0010 = 0;
+        result->unk_0012 = 0;
+        break;
+    case 1:
+        result->unk_0010 = 0;
+        result->unk_0012 = -65;
+        break;
+    }
+}
+
+/* Ensures a singleton through command 25, marks it active, then prepares
+ * its state; the fallback reload is directly from data_0216b9a8 +4. */
+void func_02065bc0(void)
+{
+    Unk061798ResultB *result = func_02063a50();
+    if (result == 0) {
+        func_02065498();
+        result = data_0216b9a8.unk_0004;
+    }
+    if (result->unk_004c == 0) result->unk_004c = 1;
+    func_02063a6c(result);
+    if (result->unk_0008 != 0) return;
+    func_0206435c((Unk061798Object *)result);
+}
+
+/* Searches the font's four-byte records until their zero halfword sentinel;
+ * returns a one-based index, or fallback index one (0x02061be0..0x02061c24). See DEC-032. */
+
+#pragma push
+#pragma opt_strength_reduction off
+#pragma opt_rotateloops off
+u16 func_02061bd4(u32 id, u16 code)
+{
+    u32 *table = func_020618cc(id)->unk_002c;
+    s32 i = 0;
+    for (; *(u16 *)((u8 *)table + i * 4) != 0; i++) {
+        if (code == *(u16 *)&table[i]) return i + 1;
+    }
+    return 1;
+}
+#pragma pop
+
+/* Converts a clamped 1..26 letter selector to a terminated byte string and
+ * passes it to the font decoder; the original adds ASCII offset 64. */
+void func_02061e44(u32 id, u16 *out, s32 letter)
+{
+    if (letter < 1 || letter > 26) letter = 1;
+    char text[4] = {0, 0, 0, 0};
+    {
+        u16 code = letter + 64;
+        text[1] = (code & 0xff00) >> 8;
+        text[0] = code;
+        func_02061c28(id, out, text);
+    }
+}
+
+/* Advances once beyond the signed +0x34 threshold, or repeatedly while it
+ * is -1; a nonzero setup result stops the loop (0x02063310..0x0206335c). See DEC-032. */
+
+#pragma push
+#pragma opt_rotateloops off
+void func_02063308(Unk061798Object *object)
+{
+    if (object->unk_0034 == -1) {
+        if (func_020621c0(object) != 0) return;
+        for (;;) {
+            if (object->unk_0034 != -1) return;
+            if (func_020621c0(object) != 0) break;
+        }
+    } else if ((s32)object->unk_0008 > object->unk_0034) {
+        func_020621c0(object);
+    }
+}
+
+#pragma pop

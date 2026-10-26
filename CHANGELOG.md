@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T1066: match seven text-library lookup, letter conversion and state helpers; document the split epilogue blocking `func_02062208`.
+
 - Match eight more text-library font metric, state, and teardown functions (M2-T1065).
 
 - M2-T121: match the startup wrapper `func_0204ffa8`; document the remaining two-coordinate distance helper as hard.

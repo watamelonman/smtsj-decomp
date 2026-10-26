@@ -590,3 +590,91 @@ Clears object +8 and calls func_02007e94 only when slot +0x14 is null.
 Always passes the slot address to Unk0d297c_Unk_0d32ac, then selects
 func_02062434 for a nonzero func_0204f9d8 result, else func_020623b8.
 The branch at 0x020621d8 skips only the first provider. Objdiff: 100%.
+
+## M2-T1066 source search
+
+Searched public NitroSDK/NitroSystem text/font implementations before writing C.
+The [NitroSystem G2D API list](https://twlsdk.randommeaninglesscharacters.com/docs/twl/TwlSystem/g2d/g2d.html)
+and [public NitroSDK repository](https://github.com/ntrtwl/NitroSDK) did not
+identify equivalents for this singleton and command-slot interface. No public
+implementation was reused. Neutral names and contracts follow original loads,
+stores and calls.
+
+## func_020632c0 — 72 bytes
+
+Reads the object's +0x14 slot and classifies the returned code with
+func_0204f9fc. A nonzero classification sets +0x10 to 2 when flag 1 tests
+exactly one, otherwise 3, and returns one; a zero classification returns zero.
+Evidence: calls at 0x020632cc/0x020632d0/0x020632e4. Objdiff: 100%.
+
+## func_02064218 — 80 bytes
+
+Returns zero unless the child satisfies func_02062a5c, object +0x50 is not
+two, and +0x1c is nonzero. Otherwise returns whether signed +0x18 is nonzero.
+The guarded loads at 0x02064220..0x0206425c establish these borrowed fields.
+Objdiff: 100%.
+
+## func_020655b4 — 80 bytes
+
+Returns if the singleton is absent. Stores mode at +0x14; mode zero clears
+halfwords +0x10/+0x12, mode one sets them to 0/-65, and other modes preserve
+them. Evidence: stores at 0x020655c8 and 0x020655e4..0x020655fc.
+Objdiff: 100%.
+
+## func_02065bc0 — 80 bytes
+
+Obtains the singleton, invoking func_02065498 and reloading data_0216b9a8 +4
+if absent. Sets +0x4c to one only if zero, calls func_02063a6c, and invokes
+func_0206435c when +8 is zero. The latter accesses the shared state prefix
+through the existing object view. Evidence: 0x02065bcc..0x02065c04.
+Objdiff: 100%.
+
+## func_02061bd4 — 84 bytes
+
+Searches four-byte font records by their initial halfword, stopping at the
+zero sentinel. Returns a one-based index truncated to u16, or one when no
+match exists. Evidence: +0x2c load at 0x02061be0, indexed halfword loads and
+return at 0x02061bf8..0x02061c24. See DEC-032 for address expressions and
+scoped compiler loop options. Objdiff: 100%.
+
+## func_02061e44 — 84 bytes
+
+Clamps the signed letter selector to 1..26 (out-of-range becomes one), adds
+64, and places the resulting low/high bytes in a zero-initialized four-byte
+string. Passes that string and the original font id/output to func_02061c28.
+Evidence: range tests and byte stores at 0x02061e48..0x02061e90. The output
+is caller-owned writable font-index storage. Objdiff: 100%.
+
+## func_02062208 — 92 bytes — hard list (M2-T1066)
+
+Counts halfwords through a zero outside command payloads. Each code is read
+before testing the remaining u8 payload count. A nonzero count is decremented;
+otherwise func_0204f9d8 classifies the code and func_0204f8c0 supplies its
+payload length, or zero terminates and returns the count.
+
+A typed C infinite loop with those branches produces the exact original
+92-byte instruction prefix, including register assignment, but mwccarm adds
+an unreachable four-byte register-pop epilogue. The target split assigns that
+epilogue at 0x02062264 to the separate func_02062264 symbol, already on the
+hard list above. Thus C produces 96 bytes against the configured 92. The
+implementation is omitted and remains linked from the delink object. A human
+should repair the function split to include the epilogue, then retry the C
+loop or open a tools/decompme.py scratch. No assembly workaround was added.
+
+## func_02063308 — 92 bytes
+
+If signed byte +0x34 is -1, calls func_020621c0 and repeats while that byte
+stays -1 and setup returns zero. Otherwise calls setup once when signed
+word +8 exceeds the byte. Evidence: 0x02063310..0x0206335c. The original
+setup function forwards the selected provider's result: its declaration and
+those providers now expose this return contract, with identical instructions.
+The slot reader likewise returns the code consumed by func_0204f9d8.
+See DEC-032 for the scoped loop option. Objdiff: 100%.
+
+## M2-T1066 validation
+
+No new behavioral tests are required by the card. Direct compiler/ROM
+comparison verifies all seven retained functions and the corrected setup
+function. Full build, match (107 compiled functions at 100%), checksum (all artifacts
+byte-identical), anticheat and all nine repository unit tests passed.
+func_02062208 remains omitted for the split issue above; the eight-function goal is therefore not fully achieved.
