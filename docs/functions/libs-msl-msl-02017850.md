@@ -480,3 +480,45 @@ functions but cannot prove this eight-function card complete. The gate and
 human-owned configuration were not modified. An explicit acceptance-scope
 revision is still required to approve the two deferrals; otherwise the card
 remains incomplete.
+
+### M2-T1101 attempt 3 — compiler and delink investigation
+
+The two-function acceptance blocker remains unresolved. No scope revision has
+been received, and no additional production C definition is claimed as matched.
+
+For square root, the original instructions at `0x0201d9d4` and `0x0201d9ec`
+are CLZ instructions used to normalize subnormal operands. Seven standalone
+probes were compiled with the exact project flags (`-O4,p -proc arm946e
+-enum int -lang c99 -Cpp_exceptions off -interworking -gccinc -nolink
+-msgstyle gcc -sym on`) using mwccarm 2.0/sp1p5. Each probe declared
+`extern unsigned NAME(unsigned);` and returned `NAME(x)` from a typed wrapper.
+The tested names were `__clz`, `__CLZ`, `__builtin_clz`,
+`__count_leading_zeros`, `__cntlzw`, `_CountLeadingZeros`, and
+`__builtin_arm_clz`. Every object contained a 12-byte indirect tail call and an
+`R_ARM_ABS32` relocation to the declared name; none emitted CLZ. These probes
+rule out those spellings as compiler intrinsics under the current flags; they
+do not prove that every possible C formulation fails.
+
+For `_fadd`, inspecting the delinked object exposed an additional infrastructure
+problem. The instruction at `0x0201de34` (object `.text + 0x65e4`) is
+`bmi 0x0201ed68`, entering `_fsub + 12` in
+`libs/NitroSDK/sdk_0201ed5c`. The target skips `_fsub`'s sign-dispatch prefix
+and starts at its unsigned operand subtraction. `arm-none-eabi-readelf -r`
+shows no relocation at that branch, and the protected relocation configuration
+has no entry for its source address. In the delinked MSL object the instruction
+therefore points outside its `.text` section (`0x7518`, section size `0x6afc`).
+A normal C reference to an external helper would emit a relocation, so this
+cross-unit entry needs human configuration investigation in addition to the
+remaining instruction-matching work. No protected configuration was changed.
+
+The public-source lookup was repeated against pret/pokeheartgold's current
+tree and its pre-library-cleanup tree
+[`763ea28d`](https://github.com/pret/pokeheartgold/tree/763ea28d0e6b5c2e1cab786c174146caabac175b/lib/MSL_C).
+No replacement matching C body for either missing function was found there.
+The compiler probes remained outside the repository.
+
+Validation rerun: the build invoked by `tools/match_gate.py` succeeded;
+anticheat, all nine project tests, match, and checksum passed. The report
+individually confirms the six retained card functions at 100%, while
+`func_0201d8c4` and `_fadd` remain at 0%. Thus these passing commands do not
+satisfy this card's eight-function acceptance criterion.
