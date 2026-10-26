@@ -1050,6 +1050,7 @@ void func_02077ac8(ImageObjNode *node)
 }
 
 void func_02078364(ImageObjNode *node);
+void func_02079044(void);
 /* Advances the node's timer, motion/color transition and deferred loading
  * states; completed transitions return to state zero. Evidence: switch table
  * and guarded stores at 02078100..02078354. Requires a live singleton. */
@@ -1119,4 +1120,141 @@ void func_020780f4(ImageObjNode *node)
         break;
     }
     if (done == 1) node->state = 0;
+}
+
+int func_020523a8(void);
+void func_02057e58(int a, int b, int c);
+void func_02057eb8(int value);
+void func_020572d8(void);
+void func_02057524(u32 value);
+void func_02057ddc(u32 color);
+void func_02057df8(void);
+void func_02058d04(u32 a, u32 b, u32 c, u32 d, float e, u32 f, u32 g, u32 h);
+int Unk_InterpolateLinear(int from, int to, int frames, int frame);
+void func_02078940(ImageObjNode *node);
+/* Borrowed resource prefix used by the kind-two path: halfword +0x28 and +0x2a
+ * are the dimensions subtracted from the node's centre coordinates. */
+typedef struct ImageObjResourceSize {
+    u8 pad_00[0x28];
+    u16 width;
+    u16 height;
+} ImageObjResourceSize;
+/* Draws the node according to its kind, using the singleton handle for the
+ * resource. Guards at 02078730..020787a0 skip hidden or already-released nodes;
+ * kind dispatch, colour scaling and the draw sequence follow 020787a0..0207893c. */
+void func_02078730(ImageObjNode *node)
+{
+    ImageObjTable *work = (ImageObjTable *)ImageObj_Get_data_0217231c();
+    if (func_02077a9c(node) == 1) return;
+    if (node->unk_68 != 0 && node->kind == 2) return;
+    if (func_020523a8() == 0) {
+        if ((node->unk_40 & 1) == 0) return;
+    } else {
+        if ((node->unk_40 & 2) == 0) return;
+    }
+    if (node->unk_38 <= 0) return;
+    func_02057e58(0, 50, 10);
+    func_02057eb8(0);
+    func_02057e18(31);
+    if (node->unk_38 < 31) {
+        int alpha = node->unk_38 * 255 / 31;
+        func_02057ddc((alpha << 24) | (alpha << 16) | (alpha << 8));
+    } else {
+        func_02057ddc(0xffffffff);
+    }
+    func_02057524(4);
+    switch (node->kind) {
+    case 2:
+        {
+            u32 handle = work->handle;
+            int x = node->unk_14 - ((u32)*(u16 *)(handle + 0x28) >> 1);
+            int y = node->unk_18 - (u32)*(u16 *)(handle + 0x2a);
+            x = x + node->x;
+            y = y + node->y;
+            func_02058d04(handle, 2, x, y, 1.0f, 0, node->unk_3c, 0);
+        }
+        break;
+    case 0:
+        {
+            int y, x;
+            x = node->unk_14;
+            y = node->unk_18;
+            switch (node->state) {
+            case 1:
+            case 2:
+                {
+                    int frame = 10 - node->unk_4c;
+                    int delta = node->unk_1c - x;
+                    if (delta < 0) x -= Unk_InterpolateLinear(0, -delta, 10, frame);
+                    else x += Unk_InterpolateLinear(0, delta, 10, frame);
+                }
+                break;
+            }
+            func_02058d04(work->handle, 2, x + node->x, y + node->y,
+                          1.0f, 0, node->unk_3c, 0);
+        }
+        break;
+    case 1:
+        func_02078940(node);
+        break;
+    }
+    func_020572d8();
+    if (node->unk_38 < 31) func_02057df8();
+    func_02057eb8(0);
+}
+
+void Unk02e000_Unk_02e0cc(void);
+void *func_0205ad9c(int id);
+void func_0205ae60(void *work);
+void *Unk05b82c_CreateNamedEntry(void *desc, int unused, const char *name);
+void func_0205b9a0(void *object);
+int Unk05ae50_Unk_05b388(void);
+void Unk05ae50_Unk_05af2c(u32 id);
+/* Two ids at fixed data 0x0212e3c0 + 8/+12 are copied, then the singleton
+ * state at +0x14 advances through its three loading phases. Evidence: the
+ * literal pool entry 0212e3c0, state dispatch and BLs at 02079044..02079160. */
+void func_02079044(void)
+{
+    ImageObjTable *work = (ImageObjTable *)ImageObj_Get_data_0217231c();
+    u32 ids[2];
+    u32 *idList;
+    int i;
+    if (work->state == 0) return;
+    {
+        u32 *source = (u32 *)0x0212e3c0;
+        ids[0] = source[2];
+        ids[1] = source[3];
+    }
+    idList = ids;
+    switch (work->state) {
+    case 1:
+        Unk02e000_Unk_02e0cc();
+        for (i = 0; i < 2; i++) {
+            void *object = func_0205ad9c(ids[i]);
+            *(u32 *)((u8 *)object + 0x14) = 0;
+            func_0205ae60(object);
+        }
+        work->state++;
+        break;
+    case 2:
+        for (i = 0; i < 2; i++) {
+            u8 *desc = (u8 *)func_0205ad9c(idList[i]);
+            void *entry = Unk05b82c_CreateNamedEntry(desc, *(int *)(desc + 0x10) + 12, 0);
+            *(void **)(desc + 0x14) = entry;
+            func_0205b9a0(entry);
+        }
+        work->state++;
+        break;
+    case 3:
+        if (Unk05ae50_Unk_05b388() == 0) return;
+        {
+            u32 *last = idList;
+            for (i = 0; i < 2; i++) Unk05ae50_Unk_05af2c(last[i]);
+        }
+        work->state++;
+        break;
+    case 0:
+    case 4:
+        break;
+    }
 }
