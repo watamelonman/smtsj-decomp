@@ -2037,10 +2037,10 @@ s32 func_020a37d0(ScanVisorWork *work)
 
 void func_020a4a70(ScanVisorList *list)
 {
-    s32 elapsed, offset, angle;
-    u16 phase;
-    float scale, alpha;
     s32 index;
+    float scale, alpha;
+    u16 phase;
+    s32 elapsed, offset, angle;
     switch (list->unk_0190) {
     case 1: func_02057ddc(0xfa8d1e00); break;
     case 2: func_02057ddc(0xff000000); break;
