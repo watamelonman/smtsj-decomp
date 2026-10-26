@@ -495,8 +495,9 @@ void Unk0e8228_Unk_0e8c2c(void)
 }
 
 
-int func_020e9900();
-/* decompiler-derived */
+u32 func_020e9900(u32 arg0, u32 work, u32 arg1);
+/* Original 020e8dd0 forwards both words around the borrowed work address to
+ * 020e9900, returning zero when work is absent. Argument meanings are unknown. */
 u32 Unk0e8228_Unk_0e8dd0(u32 arg0,u32 arg1)
 {
   int value1;
@@ -509,8 +510,9 @@ u32 Unk0e8228_Unk_0e8dd0(u32 arg0,u32 arg1)
   return 0;
 }
 
-int func_020e9aa0();
-/* decompiler-derived */
+u32 func_020e9aa0(u32 arg0, u32 work, u32 arg1);
+/* Original 020e8dfc forwards both words around the borrowed work address to
+ * 020e9aa0, returning zero when work is absent. Argument meanings are unknown. */
 u32 Unk0e8228_Unk_0e8dfc(u32 arg0,u32 arg1)
 {
   int value1;
@@ -524,8 +526,9 @@ u32 Unk0e8228_Unk_0e8dfc(u32 arg0,u32 arg1)
 }
 
 int func_02008848(u32 buffer, u32 value, u32 size);
-int func_020e9060();
-/* decompiler-derived */
+void func_020e9060(u32 work);
+/* Original 020e9fa4 clears 0x1cc writable bytes, publishes the caller-owned
+ * work address in data_02176ce0, then initializes it through 020e9060. */
 void Unk0e8228_Unk_0e9fa4(u32 arg0)
 {
   func_02008848(arg0,0,0x1cc);
@@ -577,7 +580,7 @@ void Unk0e8228_Unk_0e9f18(u32 *arg0);
 void Unk0e8228_Unk_0e9f38(u32 *arg0, u32 arg1);
 int func_020e9ca8(u32 work, u32 selector);
 int func_020e9b54();
-u8 *func_020982c0();
+u8 *func_020982c0(int value);
 void Unk0e8228_Unk_0e8260(u32 i)
 {
     u8 *base = data_02176ce4;
@@ -601,6 +604,9 @@ int Unk0e8228_Unk_0e8374(u32 x)
     return func_020e9ca8(p, x);
 }
 
+/* Original 020e83ac returns entry i of the four-word table at work +0x30.
+ * Null work and indices outside 0..3 return zero. The table's meaning is not
+ * established, so the name stays neutral. */
 int Unk0e8228_GetArr30(int i)
 {
     u32 p = Unk0e8228_Get_data_02176ce0();
@@ -613,6 +619,8 @@ int Unk0e8228_GetArr30(int i)
     return FIELD(u32, p + i * 4, 48);
 }
 
+/* Original 020e83e8 returns entry i of the twelve-word table at work +0x58.
+ * Null work and indices outside 0..11 return zero. */
 int Unk0e8228_GetArr58(int i)
 {
     u32 p = Unk0e8228_Get_data_02176ce0();
@@ -625,6 +633,8 @@ int Unk0e8228_GetArr58(int i)
     return FIELD(u32, p + i * 4, 88);
 }
 
+/* Original 020e8424 returns entry i of the six-word table at work +0x40.
+ * Null work and indices outside 0..5 return zero. */
 int Unk0e8228_GetArr40(int i)
 {
     u32 p = Unk0e8228_Get_data_02176ce0();
@@ -673,6 +683,9 @@ int Unk0e8228_IsFieldCOne(void)
     return FIELD(u32, p, 12) == 1;
 }
 
+/* Original 020e8be8 resolves slot zero's state and returns zero for states
+ * 1, 7 and 11. Otherwise it returns func_020e9b54(work), or zero when the
+ * shared work object is absent; neither callee meaning is established. */
 int Unk0e8228_Unk_0e8be8(void)
 {
     u32 p;
@@ -701,6 +714,9 @@ int Unk0e8228_Unk_0e8c80(void)
     return Unk0e8228_GetCurEntry((u8 *)p);
 }
 
+/* Original 020e8ce8 returns zero for a null entry, otherwise looks up its
+ * signed-byte category via 0204a244/020982c0. Missing records return one;
+ * existing records supply the signed byte at +2. */
 int Unk0e8228_Unk_0e8ce8(u32 x)
 {
     u8 *v;
@@ -727,8 +743,9 @@ void Unk0e8228_Unk_0e8e8c(u32 arg0)
   }
 }
 
-int func_020e9de4();
-/* decompiler-derived */
+void func_020e9de4(u32 work, u32 arg0, u32 arg1);
+/* Original 020e8d90 calls 020e9de4 with the borrowed work address and the
+ * two opaque words only when work exists. Ownership stays with its provider. */
 void Unk0e8228_Unk_0e8d90(u32 arg0,u32 arg1)
 {
   int tmp1;
@@ -749,6 +766,8 @@ typedef struct Unk0e8228SelHost {
     u8 pad[392];
     Unk0e8228Sel sel;
 } Unk0e8228SelHost;
+/* Evidence for IsState3: 020e8e3c loads work +0 and compares it with 3.
+ * A missing work object returns false; the borrowed object is never modified. */
 int Unk0e8228_IsState3(void)
 {
     u32 p = Unk0e8228_Get_data_02176ce0();
@@ -758,6 +777,10 @@ int Unk0e8228_IsState3(void)
     return FIELD(u32, p, 0) == 3;
 }
 
+/* Original 020e8fe4 looks up x through Unk09974c_Unk_099d14, reads the
+ * unsigned halfword at +0x22, and, when nonzero, passes it to func_020cb1a0
+ * and reports whether the byte at +0x23 is exactly 7. A null argument or
+ * zero halfword returns zero. */
 int Unk0e8228_Unk_0e8fe4(u32 x)
 {
     u32 h;
@@ -771,6 +794,9 @@ int Unk0e8228_Unk_0e8fe4(u32 x)
     return FIELD(u8, func_020cb1a0(h), 35) == 7;
 }
 
+/* Evidence for GetCurEntry: 020e9750 reads the signed selection at +8,
+ * clamps negative indices to zero, and selects the +0x30/+0x40 entry bank
+ * through IsField4One. Caller supplies valid work and an in-range index. */
 int Unk0e8228_GetCurEntry(u8 *p)
 {
     int i = FIELD(int, p, 8);
@@ -783,6 +809,10 @@ int Unk0e8228_GetCurEntry(u8 *p)
     return FIELD(u32, p + i * 4, 64);
 }
 
+/* Original 020e9bc0 tests the embedded selection at host +392 and returns
+ * when that address is null, then clears its two flag bytes and sixteen
+ * words. The caller owns the host storage; the layout records only the
+ * offsets observed by the original instructions. */
 void Unk0e8228_ClearSel(Unk0e8228SelHost *p)
 {
     int j;
@@ -796,4 +826,59 @@ void Unk0e8228_ClearSel(Unk0e8228SelHost *p)
     for (k = 0; k < 16; k++) {
         p->sel.b[k] = 0;
     }
+}
+
+void Unk0bc1a8_Unk_0bc504(u32 object, u32 value);
+/* Original 020e93dc reads the caller-provided state word. The five-slot
+ * switch invokes 020bc504(object, 0) only for state 1; other states do nothing.
+ * The object address is borrowed and forwarded unchanged. */
+void func_020e93d8(u32 object, const u32 *state)
+{
+    switch (*state) {
+    case 0: break;
+    case 1: Unk0bc1a8_Unk_0bc504(object, 0); break;
+    case 2: break;
+    case 3: break;
+    case 4: break;
+    }
+}
+
+extern u32 data_02150c0c[];
+int Unk0bc1a8_IsSlotEmptyOrFlag8(int i);
+int ScanVisor_Unk_0a2980(void);
+int func_020ea058(void);
+
+/* Original 020e942c stores the selector at work +0x0c, then dispatches:
+ * selector 0 calls 020ea058; selector 1 calls 020e8628 and invokes 020ea0ec
+ * only when that returns exactly one, otherwise 020ea160; other selectors
+ * return without a call. */
+void func_020e942c(u32 work, u32 value)
+{
+  FIELD(u32, work, 12) = value;
+  switch (value) {
+  case 0:
+    func_020ea058();
+    return;
+  case 1:
+    if (func_020e8628() == 1) {
+      func_020ea0ec();
+      return;
+    }
+    func_020ea160();
+    return;
+  }
+}
+
+/* Original 020e9b10 scans the first nine words of data_02150c0c through
+ * Unk0bc1a8_IsSlotEmptyOrFlag8. A false result returns zero immediately;
+ * when all nine are true it returns whether ScanVisor_Unk_0a2980 is nonzero. */
+int func_020e9b10(void)
+{
+  u32 i;
+  for (i = 0; i < 9; i++) {
+    if (Unk0bc1a8_IsSlotEmptyOrFlag8(data_02150c0c[i]) == 0) {
+      return 0;
+    }
+  }
+  return ScanVisor_Unk_0a2980() != 0;
 }
