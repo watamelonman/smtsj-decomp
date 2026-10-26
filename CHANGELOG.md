@@ -3,6 +3,14 @@
 ## Unreleased
 
 - M2-T1101: match MSL cosine, sine, floor, log10, decimal multiplication and binary64-to-decimal conversion; document square-root and float-add hard cases.
+- M2-T126: match both XSI texture-matrix constructors in `lib_0202923c`.
+
+- M2-T123: match the remaining script request wrappers for codes 57 and 60 in `lib_020b95f0`.
+
+- M2-T122: reconstruct eight script request wrappers for codes 51–56 and 58–59 in `lib_020b95f0`.
+- Match eight more text-library font metric, state, and teardown functions (M2-T1065).
+
+- M2-T121: match the startup wrapper `func_0204ffa8`; document the remaining two-coordinate distance helper as hard.
 
 - M2-T1100: match MSL frexp, decimal equality/ordering and num2dec formatting helpers; document four remaining runtime or symbol-configuration hard cases.
 - M2-T1064: match all eight font/text dispatch, lookup, teardown and state helpers, including the four-slot registry lookup.
