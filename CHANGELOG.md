@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M1-T786: matched five more game/unit_0204bb9c grid-bit, byte-key insert, packed-record insert, kind-to-slot and entrance-predicate routines at 100% objdiff; documented the three remaining large/register-allocation functions as hard, with the full C attempts measured at 42/40 instructions (`func_0204c5f8`), 91.07% (`func_0204bb9c`) and 91.46% (`func_0204ccb0`) and their exact residual diffs.
+- M1-T786: matched slot clearing (`func_0204c5f8`) at 100% objdiff by correcting its void, all-matches contract; six of eight card functions now match. Documented the two remaining rebuild deferrals and borrowed header boundary.
 - Matched all eight M1-T835 global-work and countdown helpers in `game/unit_0211fc20` at 100% objdiff, with typed layouts and instruction-based contracts.
 - M1-T777: match `game/unit_0210fe28`'s event handler and draw/advance dispatcher in readable C at 100% objdiff; extend the typed work/message/event views, and document the remaining grid-drawing function (`func_02110a24`, measured 92.65%) for scratch follow-up rather than claiming a match.
 - Verified the eight M1-T800 unit_02116598 tail-call thunks, BSS work-pointer getters, stack-argument forwarders and small call wrappers at 100% objdiff; documented their instruction evidence and typed contracts.

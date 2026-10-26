@@ -30,3 +30,8 @@ fields are exposed; active work and provider storage retain their ownership.
 and text-rectangle views for the list display callbacks. Offsets and descriptor
 strides follow the original loads and calls. External resource providers retain
 ownership; the work area owns display handles between allocation and teardown.
+
+`include/game/unit_0204bb9c.h` exposes partial borrowed context, packed-record,
+and grid-cell layouts plus provider declarations for the grid and slot helpers.
+Only instruction-observed fields are named. The singleton and resource providers
+retain ownership and their existing lifetime contracts.

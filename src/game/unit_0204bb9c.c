@@ -485,3 +485,26 @@ int func_0204c164(int x, int y, int a, int d)
     }
     return 0;
 }
+
+/* Clear every occupied slot matching the two keys and the -1 third-key
+ * sentinel. The loop at 0x0204c618 continues after each clear; this routine
+ * has no return value and ignores an absent borrowed singleton. */
+void func_0204c5f8(int a, int b)
+{
+    int i;
+
+    if (data_0215eea4 == 0) {
+        return;
+    }
+    for (i = 0; i < 32; i++) {
+        if (data_0215eea4->unk_08b4[i] >= 0 &&
+            a == data_0215eea4->unk_08f4[i] &&
+            b == data_0215eea4->unk_0934[i] &&
+            data_0215eea4->unk_0974[i] == -1) {
+            data_0215eea4->unk_08b4[i] = -1;
+            data_0215eea4->unk_08f4[i] = 0;
+            data_0215eea4->unk_0934[i] = 0;
+            data_0215eea4->unk_0974[i] = -1;
+        }
+    }
+}

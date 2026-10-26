@@ -71,27 +71,18 @@ recorded here so a human can continue from a decomp.me scratch.
 | `func_0204c804` | matched | Inserts a packed record into the 96-entry table behind `Unk02e000_Unk_02e89c`; reuses a zero-kind record, stores kind `a`, keys (b, c, d with 980 mapped to 0), clears then conditionally sets the two high bits from `Unk02f2a8_Unk_035c14`, commits and sets flag `a`; bit packing at 0x0204c8a0..0x0204c8f4. |
 | `func_0204ca38` | matched | Jump-table mapping from cell kind 1..40 to an interaction slot; the table at 0x0204ca60 and the returned constants at 0x0204cb00..0x0204cb80 establish every case, including the grouped zero cases. |
 | `func_0204c164` | matched | Entrance predicate for grid (x, y): allows kinds 0/2/32..34, probes kinds 4..7 with `func_0204c074` on the forward neighbour, checks kind 35 through `Unk1124f0_Unk_1125ac`, kind 40 through the flag table, and kinds 24/25 through bit 24 of the grid cell word; comparisons and calls at 0x0204c164..0x0204c3f8. |
-| `func_0204c5f8` | hard | Slot release, described in the hard-list detail below. |
+| `func_0204c5f8` | matched | Clears every occupied slot whose +0x8f4/+0x934 keys match (a, b) and whose signed +0x974 halfword is -1. Restores -1/0/0/-1 across the four arrays; returns void. The branch at 0x0204c684 continues the scan after each clear. |
 | `func_0204bb9c` | hard | Grid rebuild, described in the hard-list detail below. |
 | `func_0204ccb0` | hard | Slot/record rebuild, described in the hard-list detail below. |
 
 ## Hard-list detail (M1-T786)
 
-### `func_0204c5f8` (160 bytes)
+### `func_0204c5f8` correction (attempt 3)
 
-Contract: scan the 32 signed halfwords at context +0x8b4, find the first
-occupied slot whose +0x8f4/+0x934 keys equal (a, b) and whose +0x974 word is
--1, then restore -1/0/0/-1 and return the index; a missing singleton or no
-match returns -1. Evidence: `ldrsh`/`strh` and the -1 sentinel stores at
-0x0204c5f8..0x0204c694.
-
-Attempts: a full C body produced 42 instructions against the target's 40.
-`&&` and `continue` forms, signed/unsigned/short loop counters, local key and
-constant variables, a slot pointer, and a volatile access path all kept the
-same 42-instruction allocation. The two extra instructions come from register
-allocation: the compiler caches the context pointer in r5 and rematerialises
-the literal-pool address, while the target keeps the address of
-`data_0215eea4` in r5 and reloads the context. Left in the delink.
+The earlier attempted contract was incorrect: the assembly does not return an
+index or stop at the first matching slot. It returns void and continues the
+32-entry scan after clearing each match (0x0204c684). Correcting the C signature
+and loop control produces 100% objdiff without register-allocation workarounds.
 
 ### `func_0204bb9c` (1240 bytes)
 
@@ -191,7 +182,15 @@ and short vs int loop counters; none produced the target allocation without
 regressing other blocks. Left in the delink.
 
 Verification: all C functions defined in the changed file report 100% in
-`build/report.json` (the 16 earlier matches plus the five new ones). The full
+`build/report.json` (the 16 earlier matches plus six M1-T786 matches). The full
 build/checksum gate reports all artifacts byte-identical to the original;
 anticheat and all repository unit tests pass.
-Hard list: `func_0204c5f8`, `func_0204bb9c`, `func_0204ccb0`.
+Hard list: `func_0204bb9c`, `func_0204ccb0`.
+
+Attempt 3 reconstructed `func_0204bb9c` directly from the delink with typed
+parameters, `u16 counts[3][7]`, signed halfword loop counters, and the explicit
+16-bit byte/bit extraction. This measured 86.92%, so the nonmatching body was
+removed as required by the card. The two large functions remain deferred;
+this does not satisfy the eight-function acceptance scope. No acceptance scope
+or protected task file was changed. `func_0204ccb0` retains the prior measured
+91.46% attempt described above; no new match is claimed.
