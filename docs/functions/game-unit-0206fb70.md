@@ -172,37 +172,54 @@ the exact BL targets.
 
 None.
 
-## Not done in M1-T938
-- `func_0207142c`
-- `func_02071898`
-- `func_0206ff9c`
-- `Unk06fb70_Unk_070834`
-- `Unk06fb70_Unk_070950`
-- `Unk06fb70_Unk_070a6c`
-- `Unk06fb70_Unk_070b88`
-- `Unk06fb70_Unk_070cc0`
-- `Unk06fb70_AddClamped`: hand-matched
-- `Unk06fb70_Call_07142c`: hand-matched
-- `Unk06fb70_Call_071898`: hand-matched
-- `Unk06fb70_Call_0703b4`: hand-matched
-- `Unk06fb70_Unk_0705f8`: hand-matched
-- `Unk06fb70_Unk_070758`: hand-matched
-- `Unk06fb70_Unk_070094`: hand-matched
-- `Unk06fb70_Unk_070114`: hand-matched
-- `Unk06fb70_Unk_070168`: hand-matched
-- `Unk06fb70_Unk_0701bc`: hand-matched
-- `Unk06fb70_Unk_070210`: hand-matched
-- `Unk06fb70_Unk_070264`: hand-matched
-- `Unk06fb70_Unk_0702b8`: hand-matched
-- `Unk06fb70_Unk_07030c`: hand-matched
-- `Unk06fb70_Unk_070360`: hand-matched
-- `Unk06fb70_Unk_070834`: hand-matched
-- `Unk06fb70_Unk_070950`: hand-matched
-- `Unk06fb70_Unk_070a6c`: hand-matched
-- `Unk06fb70_Unk_070b88`: hand-matched
-- `Unk06fb70_Unk_070cc0`: hand-matched
-- `Unk06fb70_Unk_070df8`: hand-matched
-- `Unk06fb70_Unk_070f30`: hand-matched
-- `Unk06fb70_Unk_070500`: hand-matched
-- `Unk06fb70_Unk_07057c`: hand-matched
-- `Unk06fb70_Unk_071844`: hand-matched
+## M1-T938 — verified against original ARM
+
+Six of the eight requested functions match at 100% in objdiff. The five
+per-channel key selectors 0x02070834 through 0x02070cc0 were already present in
+this file from earlier work and were re-verified against the original; the copy
+helper `func_0206ff9c` is new. The two constructors remain on the hard list.
+
+- `func_0206ff9c` (0x0206ff9c, 248 bytes): copies the four 68-byte key records
+  at +0x10 of a source animation object into a destination object, one field at
+  a time in the original's non-sequential order, then copies the fields at
+  +0x130, +4, +8 and +0xc and seeds +0 from key 3's first time word. Evidence is
+  the four-iteration loop with stride 68, the field load/store widths
+  (ldrb/strb, ldrsh/strh, ldr/str), and the final `ldr [r0,#220]; str [r0]`.
+- `Unk06fb70_Unk_070834` (0x02070834, 284 bytes): channel 2 key selector for the
+  first animation view. It bounds state[2] at four keys, sets limit[2] from
+  key time t[2], and on a positive delta stores velocity[4] through 0x0206fb9c
+  and max[4] as the current key's float value f0 rounded to 20.12. Evidence is
+  the original mla/load sequence and the BL to 0x0206fb9c.
+- `Unk06fb70_Unk_070950` (0x02070950, 284 bytes): channel 3 counterpart using
+  state[3], key time t[4], float f1, velocity[5] and max[5], with the same
+  four-key bound and float rounding.
+- `Unk06fb70_Unk_070a6c` (0x02070a6c, 284 bytes): channel 4 counterpart using
+  state[4], key time t[5], float f2, velocity[6] and max[6].
+- `Unk06fb70_Unk_070b88` (0x02070b88, 312 bytes): channel 5 counterpart using
+  state[5], key time t[3], signed halfword h0, velocity[7] and max[7]. When the
+  next key's h0 and delay word +0x40 are nonzero it refreshes h0 from
+  0x0206d68c before computing the velocity.
+- `Unk06fb70_Unk_070cc0` (0x02070cc0, 312 bytes): channel 6 counterpart using
+  state[6], key time t[6], signed halfword h1, velocity[8] and max[8], with the
+  same h1 refresh through 0x0206d68c.
+
+### Hard list for M1-T938
+
+- `func_0207142c` (0x0207142c, 220 bytes): allocates 0x300 bytes through
+  0x020611dc with callback 0x020715a8, zeroes them, copies 308 bytes from arg1
+  to +0x38 and 176 bytes from arg2 to +0x16c, stores arg3/arg0/arg6/arg4 at
+  +0x21c/+0x220/+0x228/+0x224, writes two -1 words at +0x230/+0x22c, calls
+  0x02071068 and stores the halfword count at +0x2fc/+0x2fe. The original
+  schedules the load of arg6 from [sp+0x30] between the +0x21c store and the
+  +0x220 store. Every source form tried (all statement orders of the three
+  stores and the two -1 stores, local/cast/register/volatile temporaries,
+  pointer/array/struct views, inline setter helpers, restrict, volatile fields,
+  and every `#pragma opt_*` flag on and off) either leaves the arg6 load after
+  the +0x220 store (220 bytes, one word different) or moves the first parameter
+  into r5 instead of r8. Reading arg6 through `*(u32 *)&a6` forces the early
+  load but enlarges the prologue. All bundled mwccarm 1.2/2.0/dsi versions and
+  -O2/-O3/-O4/-O4,s reproduce the same mismatch, so this stays in the delink
+  rather than being faked.
+- `func_02071898` (0x02071898, 220 bytes): byte-identical to 0x0207142c except
+  that the allocator callback is 0x02071a14. It has the same scheduling blocker
+  and was tried with the same source forms.

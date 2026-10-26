@@ -202,6 +202,57 @@ struct Unk06fb70Anim {
     u8 pad_2ec[4];
     s32 limit[9];               /* +0x2f0 */
 };
+
+/* Partial view of the animation object that 0x0206ff9c copies. The four key
+ * records start at +0x10 and the unnamed byte copied from +0x130 sits before
+ * the object's later fields. */
+typedef struct Unk06fb70Copy {
+    u32 unk_000;
+    u32 unk_004;
+    u32 unk_008;
+    u32 unk_00c;
+    Unk06fb70Key keys[4];       /* +0x10: four 68-byte key records */
+    u8 pad_120[16];
+    u8 unk_130;
+} Unk06fb70Copy;
+
+/* ARM 0x0206ff9c copies the four key records from src to dst one field at a
+ * time, in the same non-sequential order as the original, then copies the
+ * words at +0x130/+4/+8/+0xc and seeds dst+0 from the last key's first time
+ * word. 0x0206fc24 calls it while initialising a new animation object. */
+void func_0206ff9c(Unk06fb70Copy *dst, Unk06fb70Copy *src)
+{
+    int i;
+    for (i = 0; i < 4; i++) {
+        dst->keys[i].t[0] = src->keys[i].t[0];
+        dst->keys[i].t[1] = src->keys[i].t[1];
+        dst->keys[i].t[2] = src->keys[i].t[2];
+        dst->keys[i].t[4] = src->keys[i].t[4];
+        dst->keys[i].t[5] = src->keys[i].t[5];
+        dst->keys[i].t[3] = src->keys[i].t[3];
+        dst->keys[i].t[6] = src->keys[i].t[6];
+        dst->keys[i].t[7] = src->keys[i].t[7];
+        dst->keys[i].t[8] = src->keys[i].t[8];
+        dst->keys[i].c[0] = src->keys[i].c[0];
+        dst->keys[i].c[1] = src->keys[i].c[1];
+        dst->keys[i].c[2] = src->keys[i].c[2];
+        dst->keys[i].c[3] = src->keys[i].c[3];
+        dst->keys[i].f0 = src->keys[i].f0;
+        dst->keys[i].f1 = src->keys[i].f1;
+        dst->keys[i].f2 = src->keys[i].f2;
+        dst->keys[i].h0 = src->keys[i].h0;
+        dst->keys[i].h1 = src->keys[i].h1;
+        dst->keys[i].h2 = src->keys[i].h2;
+        dst->keys[i].h3 = src->keys[i].h3;
+        dst->keys[i].unk_40 = src->keys[i].unk_40;
+    }
+    dst->unk_130 = src->unk_130;
+    dst->unk_004 = src->unk_004;
+    dst->unk_008 = src->unk_008;
+    dst->unk_00c = src->unk_00c;
+    dst->unk_000 = dst->keys[3].t[0];
+}
+
 void Unk06fb70_AddClamped(s32 *p, s32 d, s32 lim);
 
 void Unk06fb70_Unk_0705f8(Unk06fb70Anim *a, Unk06fb70Anim *b)
