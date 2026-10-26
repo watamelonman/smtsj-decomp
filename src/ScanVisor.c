@@ -67,7 +67,8 @@ typedef struct ScanVisorSlot {
  * the per-record handles at +0x1c0 are indexed differently, so keep them as
  * separate members. */
 typedef struct ScanVisorList {
-    u8  pad_00[0x1c];
+    u32 image;
+    u8 pad_04[0x18];
     u8  count;                  /* +0x1c: occupied-slot count */
     u8  pad_1d[3];
     ScanVisorSlot slots7[7];    /* +0x20: seven 52-byte slot records */
@@ -110,7 +111,7 @@ void ScanVisor_Thunk_020fc6b8(void) { Unk0fc584_SetDir(); }
 
 /** Read the caller-selected word from a valid object, without bounds checks.
  * Original 0x020a42b8 adds index * 4 then loads +0x1c0 (the slot table). */
-u32 ScanVisor_GetSlot(ScanVisor *sv, int index) { return sv->slots[index]; }
+u32 ScanVisor_GetSlot(ScanVisorList *list, int index) { return list->handles[index]; }
 
 /** Store the caller's pair in a valid record; original 0x020a43dc writes
  * +0x1c then +0x20. Range units and ordering constraints remain unknown. */
@@ -124,9 +125,9 @@ void ScanVisor_SetRange(ScanVisor *sv, u32 a, u32 b) {
 /* Store a caller-supplied value pair in the slot record at +0x24/+0x28.
  * Original 0x020a43e8: str r1,[r0,#36]; str r2,[r0,#40]; bx lr. Callers
  * pass slot records and either (8, 0) or (0, 0); the value units are unknown. */
-void ScanVisor_SetUnkFields24_28(ScanVisor *sv, u32 a, u32 b) {
-    sv->unk_0024 = a;
-    sv->unk_0028 = b;
+void ScanVisor_SetUnkFields24_28(ScanVisorSlot *slot, u32 a, u32 b) {
+    slot->unk_0024 = a;
+    FIELD(u32, slot, 0x28) = b;
 }
 
 
@@ -721,7 +722,7 @@ typedef struct ScanVisorBits {
 } ScanVisorBits;
 
 extern u8 data_0214ce2c[];
-extern u8 data_0214ce20[];
+
 int Unk0c855c_Unk_0c9bac();
 int Unk0a7d54_Unk_0a8c04(u8 *object);
 void Unk0c855c_Unk_0c9890(u8 *object, int value);
@@ -837,7 +838,7 @@ void ScanVisor_LoadSearchParts(int arg0,u32 arg1)
 
 int func_02057eb8();
 void ScanVisor_Unk_0a4578();
-int func_020a4a70();
+void func_020a4a70(ScanVisorList *list);
 /* Refresh the list: call ScanVisor_Unk_0a4578 first, then, only when the
  * list's +0x198 word is non-zero, call func_02057eb8(1) and func_020a4a70 on
  * the same list. Original 0x020a4a44: zero-argument first call, load
@@ -851,7 +852,7 @@ void ScanVisor_Unk_0a4a44(ScanVisor *list)
     return;
   }
   func_02057eb8(1);
-  func_020a4a70((int)list);
+  func_020a4a70((ScanVisorList *)list);
 }
 
 /* Store the caller value at list+0x190. Original 0x020a4950 stores
@@ -882,7 +883,7 @@ void ScanVisor_Unk_0a4864(int list)
   slot = (int *)(list + 0x20);
   do {
     if (*slot != 0) {
-      ScanVisor_SetUnkFields24_28((ScanVisor *)slot,8,0);
+      ScanVisor_SetUnkFields24_28((ScanVisorSlot *)slot,8,0);
     }
     index = index + 1;
     slot = slot + 0xd;
@@ -948,7 +949,7 @@ u32 * ScanVisor_Unk_0a42f0(int arg0,u32 arg1)
     v1[0xb] = *(u32 *)(tmp2 + 4);
     v1[0xc] = *(u32 *)(tmp2 + 8);
     ScanVisor_SetRange((ScanVisor *)v1, (u32)0x50, (u32)0);
-    ScanVisor_SetUnkFields24_28((ScanVisor *)v1,0,0);
+    ScanVisor_SetUnkFields24_28((ScanVisorSlot *)v1,0,0);
     return v1;
   }
   return (u32 *)0x0;
@@ -956,7 +957,7 @@ u32 * ScanVisor_Unk_0a42f0(int arg0,u32 arg1)
 
 void func_020580ec(int on);
 void func_02057e18(int a);
-void func_02057ddc(int a);
+
 void func_02057524(int a);
 void func_02057e58(int a, int b, int c);
 void ScanVisor_Unk_0a3254(ScanVisor *sv);
@@ -1518,11 +1519,7 @@ ScanVisor *func_020a2d0c(u32 mode)
     return sv;
 }
 
-void func_0205de40(s32 layer, u32 image, s32 index, s32 x, s32 y, float sx,
-                   float sy, int rot, float alpha, int prio);
-void func_02057ddc(int a);
-void func_02057df8(void);
-extern u8 data_0214ce20[];
+
 
 /* Draw one scan slot's two columns. The original 020a43f4 maps the +0x1c
  * range through the eleven-entry data_0214ce20 scale table when it lies in
@@ -1578,36 +1575,34 @@ void func_020a46d0(ScanVisorList *list)
 
     if (list->unk_01b8 > 0) {
         list->unk_01b8--;
-        goto tick;
-    }
-    i = 0;
-    entry = (ScanVisorEnt20 *)data_0214ce2c;
-    for (; i < 6; i++, entry++) {
-        if (list->unk_019c[entry->id] != 1 &&
-            ScanVisor_GetSlot((ScanVisor *)list, entry->id) != 0) {
-            ScanVisor_Unk_0a42f0((int)list, entry->id);
-            list->unk_019c[entry->id] = 1;
-            list->count++;
-            break;
-        }
-    }
-    if (list->unk_01bc != 0) {
-        found = 0;
-        slot = list->slots7;
-        for (j = 0; j < 7; j++, slot++) {
-            if (slot->active != 0 && slot->f28 > 0 && slot->unk_0024 >= 0) {
-                ScanVisor_SetUnkFields24_28((ScanVisor *)slot, 0xfffffff8, 0);
-                found = 1;
+    } else {
+        i = 0;
+        entry = (ScanVisorEnt20 *)data_0214ce2c;
+        for (; i < 6; i++, entry++) {
+            if (list->unk_019c[entry->id] != 1 &&
+                ScanVisor_GetSlot(list, entry->id) != 0) {
+                ScanVisor_Unk_0a42f0((int)list, entry->id);
+                list->unk_019c[entry->id] = 1;
+                list->count++;
                 break;
             }
         }
-        if (found == 0) {
-            list->unk_01bc = 0;
+        if (list->unk_01bc != 0) {
+            found = 0;
+            slot = list->slots7;
+            for (j = 0; j < 7; j++, slot++) {
+                if (slot->active != 0 && slot->f28 > 0 && slot->unk_0024 >= 0) {
+                    ScanVisor_SetUnkFields24_28(slot, 0xfffffff8, 0);
+                    found = 1;
+                    break;
+                }
+            }
+            if (found == 0) {
+                list->unk_01bc = 0;
+            }
         }
+        list->unk_01b8 = 1;
     }
-    list->unk_01b8 = 1;
-
-tick:
     ScanVisor_Unk_0a4544((u8 *)list);
     switch (list->unk_0198) {
     case 1:
@@ -1733,4 +1728,212 @@ void func_020a34ac(ScanVisor *sv)
                   ? 0xffce39ff : 0x21a5ffff);
     func_0205de40(2, sv->unk_0024, 3, x, y, one, one, angle, one, 15);
     func_02057df8();
+}
+
+/* Text descriptors are 84 bytes; each message is a fixed 32-byte field. */
+typedef struct ScanVisorText {
+    u8 pad[20];
+    s8 first[32];
+    s8 second[32];
+} ScanVisorText;
+
+/* Borrowed interaction work; offsets are established by 020a37d0/3b04/3ff0. */
+typedef struct ScanVisorWork {
+    u8 *camera;
+    u8 map[0x3e0];
+    u8 *resource;
+    u8 pad_3e8[0x20c0];
+    struct {
+        u8 *animation;
+        u8 pad[20];
+    } animations[16];
+    u8 pad_2628[0xb14];
+    ScanVisorText *text;
+    u8 pad_3140[0x23c8];
+    u8 records[0x1f79];
+    s8 state;
+    s8 x;
+    s8 y;
+    s32 frame;
+    u8 pad_7488[12];
+    s32 show;
+    u8 *message;
+} ScanVisorWork;
+
+u8 *Unk02e000_Unk_02e8b8(void);
+u8 *Unk0a6174_Unk_0a6aac(u8 *table, u32 index);
+s32 Unk04bb9c_GetCtxUnka20(void);
+void Unk0e5fb8_Unk_0e631c(s32 id, s32 state);
+
+void func_0209a4fc(void *work, u8 id);
+void func_0209a588(void *work, u8 id, s8 a, s8 b, s8 c, s32 tick);
+s32 Unk09a268_FindEntry(void *work, u8 id, s32 kind);
+s32 func_020a03cc(void);
+s32 Unk0a23f4_Unk_0a2490(void);
+s32 Unk0a23f4_Unk_0a2448(void);
+s32 func_02052728(void);
+void func_02034e90(void);
+void func_0204c5f8(s32 x, s32 y);
+void func_0204c780(s32 x, s32 y);
+void func_02065bc0(void);
+s32 func_020654cc(void);
+void func_0204faf0(s32 a, s32 b);
+s32 func_0209a23c(u32 id);
+s32 Unk09974c_Unk_09a1e4(u32 id);
+void func_0206597c(s32 id);
+s32 func_02065cd0(void);
+void func_02099a28(u32 id, u32 value);
+void func_020659a4(u32 id, u32 value);
+void func_02065c30(void);
+void func_020a6a08(void *records, u8 *table, s32 x, s32 y);
+void func_0205264c(s32 a, s32 b, s32 c, s32 d, s32 e);
+void GameState_ClearRootUnk60(void);
+
+/* Advance the selected record's interaction state at work+0x7481.
+ * Evidence: 020a3b04 calls the record/animation providers, clamps the frame
+ * counter +0x7484, and sequences states 0..6/100. Returns one when finished;
+ * work and the provider's selected record must remain valid throughout. */
+s32 func_020a3b04(ScanVisorWork *work) {
+    s8 *entry = Unk0a6174_Unk_0a6a88(work->records, work->x, work->y);
+    u8 *record = Unk0a6174_Unk_0a6aac(Unk02e000_Unk_02e8b8(), (u8)entry[1]);
+    s32 done = 0, ended = 0, index, context, kind;
+    u8 id = (u8)(FIELD(u8, work->resource, 7) + (record[9] - 1));
+    s8 late;
+    func_0209a4fc(work->map, id);
+    late = work->state >= 6 ? 1 : 0;
+    func_0209a588(work->map, id, late, late, late, work->frame);
+    index = Unk09a268_FindEntry(work->map, id, 0);
+    if (index != -1 && work->state > 0) {
+        u8 *animation;
+        work->frame++;
+        if (work->state < 6) {
+            animation = work->animations[index].animation;
+            if (animation) {
+                s32 frames =
+                    (s32)(FIELD(u16, FIELD(u8 *, animation, 8), 4) << 12) >> 12;
+                if (frames <= work->frame)
+                    work->frame = 0;
+            }
+        } else {
+            animation = work->animations[index].animation;
+            if (animation &&
+                work->frame >=
+                    ((s32)(FIELD(u16, FIELD(u8 *, animation, 8), 4) << 12) >> 12)) {
+                work->frame =
+                    ((s32)(FIELD(u16, FIELD(u8 *, animation, 8), 4) << 12) >> 12) - 1;
+                ended = 1;
+            }
+        }
+    }
+    switch (work->state) {
+    case 0:
+        work->frame++;
+        if (ScanVisor_GetConst20() < work->frame && func_020a03cc() == 1) {
+            work->frame = 0;
+            work->state = 100;
+            break;
+        }
+        if (Unk0a23f4_Unk_0a2490() == 1)
+            work->state++;
+        break;
+    case 1:
+        if (func_020a03cc() == 1) {
+            work->state = 100;
+            break;
+        }
+        if (Unk0a23f4_Unk_0a2448() == 0)
+            work->state++;
+        break;
+    case 2:
+        if (func_02052728() != 0)
+            break;
+        func_02034e90();
+        func_0204c5f8(work->x, work->y);
+        context = Unk04bb9c_GetCtxUnka20();
+        if (context == FIELD(u16, Unk02e000_GetWorkArea(), 0x35c))
+            func_0204c780(work->x, work->y);
+        if (FIELD(s16, record, 4) >= 0)
+            Unk0e5fb8_Unk_0e631c(FIELD(s16, record, 4), 3);
+        func_02065bc0();
+        work->state++;
+        break;
+    case 3:
+        if (func_020654cc() != 1)
+            break;
+        switch (record[9]) {
+        case 1:
+            kind = 1;
+            break;
+        case 3:
+            kind = 2;
+            break;
+        case 5:
+            kind = 3;
+            break;
+        default:
+            kind = 26;
+            break;
+        }
+        func_0204faf0(1, kind);
+        if (func_0209a23c(FIELD(u16, record, 6)) != 0) {
+            func_0206597c(72);
+            Unk0a0ce4_Unk_0a0da4(83);
+        } else if (Unk09974c_Unk_09a1e4(FIELD(u16, record, 6)) != 0) {
+            func_0206597c(70);
+            Unk0a0ce4_Unk_0a0da4(83);
+        } else
+            func_0206597c(71);
+        work->state++;
+        break;
+    case 4:
+        if (func_02065cd0() != 1)
+            break;
+        func_02099a28(FIELD(u16, record, 6), record[8]);
+        func_020659a4(FIELD(u16, record, 6), record[8]);
+        work->state++;
+        break;
+    case 5:
+        if (func_02065cd0() != 1)
+            break;
+        func_02065c30();
+        work->frame = 0;
+        Unk0a0ce4_Unk_0a0da4(30);
+        work->state++;
+        break;
+    case 6:
+        if (func_020654cc() != 1 || ended != 1)
+            break;
+        if (FIELD(s16, record, 4) > -1) {
+            ScanVisorText *text = work->text;
+            text += FIELD(s16, record, 4);
+            s32 j;
+            for (j = 0; j < 32; j++) {
+                s32 ch = text->second[j];
+                if (j == 0) {
+                    if (ch != 48) {
+                        work->message = (u8 *)text->second;
+                        break;
+                    }
+                } else if (ch != 0) {
+                    work->message = (u8 *)text->second;
+                    break;
+                }
+            }
+        }
+        func_020a6a08(work->records, Unk02e000_Unk_02e8b8(), work->x, work->y);
+        func_0209a4fc(work->map, id);
+        done = 1;
+        break;
+    case 100:
+        func_0205264c(2, 4, 31, 1, 2);
+        ScanVisor_Unk_0a2b7c();
+        ScanVisor_Unk_0a2920(1);
+        GameState_ClearRootUnk60();
+        work->state = 2;
+        break;
+    default:
+        done = 1;
+        break;
+    }
+    return done;
 }

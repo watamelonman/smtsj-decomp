@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M1-T993: match four large ScanVisor draw/refresh functions (020a43f4, 020a46d0, 020a32cc, 020a34ac) at 100% objdiff; document the four remaining hard functions, their instruction evidence and blockers.
+- M1-T993: match five ScanVisor draw/refresh/interaction functions at 100% objdiff, including the complete 020a3b04 state machine; preserve full C attempts and measured instruction blockers for the three remaining hard functions, and fix helper typing and duplicate declarations.
 - M1-T997: match six `game/unit_0206ae94` updater, ring-walk, angle and random-ratio helpers at 100% objdiff; document the four-instruction vector-copy blocker for `func_0206ba4c` and `func_0206d268`.
 - M2-T033: match the three-operand `func_020b9b18` request handler, completing all nine C definitions in `libs/unknown/lib_020b9a38` at 100% objdiff.
 - M1-T992: match all eight ScanVisor lifecycle, mode dispatch, coordinate and drawing functions at 100% objdiff; document instruction evidence and ownership contracts.

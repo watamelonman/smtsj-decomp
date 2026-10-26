@@ -441,7 +441,7 @@ link from the delink pending the human-owned completion flag.
 
 No hard functions for M1-T992.
 
-## M1-T993: four large draw functions
+## M1-T993: drawing, refresh and interaction functions
 
 Names retain the configured symbols. Evidence is the delinked ARM instructions
 at each function's address; field meanings beyond the observed stores and
@@ -476,34 +476,85 @@ at +0x20, per-record flags at +0x19c, countdowns at +0x194/+0x1b8, state at
   +0x04 is converted to an angle with `(value * 360) / 100 % 360`; four layers
   are submitted through `func_0205de40`, the third index being 2 for modes 1/3
   and 1 for 0/2. The final layer rotates by the angle. The
-  `021a5ffff`/`ffce39ff` colour pair comes from the any-slot +0x14 query.
+  `0x21a5ffff`/`0xffce39ff` colour pair comes from the any-slot +0x14 query.
   +0x2c/+0x30 are the opaque coordinates and +0x24 the image handle.
 
-Validation: these four are 100% in objdiff; the match gate checks all 91 C
-definitions in this TU at 100%, and anticheat, the nine unittest tests, build
-and original-image checksum pass.
+- `func_020a3b04` (0x020a3b04, 1260 bytes): advance the selected record's
+  interaction state. Signed bytes +0x7482/+0x7483 select the provider record;
+  +0x7481 selects states 0..6/100, and +0x7484 tracks its animation frame.
+  The early states wait for provider completion; states 3/4 select messages
+  and update the record's ID/value; state 6 publishes a nonempty 32-byte
+  message at +0x7498 and returns 1. State 100 clears the root state and
+  returns to state 2. Other states return 1. All work/provider storage is
+  borrowed. The internal `ScanVisorWork`/`ScanVisorText` views describe the
+  instruction-established offsets, animation stride 24 and text stride 84.
+  This attempt implements the entire state machine and matches at 100%.
+
+The duplicate drawing-provider declarations were removed. The refresh function
+now uses an if/else countdown branch and correctly typed list-handle and
+slot-step helpers, without casting either object to `ScanVisor`.
 
 ### Hard functions for M1-T993
 
-These four are left undefined so the TU keeps linking their delinked code.
-Each was analysed at instruction level, but the listed blocker needs more work
-than this attempt allowed; do not add a partial body.
+Three functions remain undefined in production, retaining their delinked
+implementations. **The eight-function 100% acceptance criterion is not met.**
+Each now has a complete compiled C attempt preserved in
+[scanvisor-attempts.md](scanvisor-attempts.md). These are experimental source,
+not implementations represented as complete; prepend the production TU's
+shared declarations/types when preparing a scratch with `tools/decompme.py`.
+The percentages below were measured with objdiff before excluding the bodies.
 
-- `func_020a3ff0` (660 bytes): two s16 `data_0212629c` table lookups feed
-  64-bit fixed-point products with `data_02156de4` and the `020586d0`/
-  `02057494`/`02058724` sprite helpers, a four-way switch on work+0x358 and a
-  byte stride of 92 at work+0x41c. The 64-bit shift/rounding constants and the
-  three descriptor words need the source expressions pinned down first.
-- `func_020a37d0` (752 bytes): three nested loops over the 16-entry
-  `Unk02e000_Unk_02e8b8` table and the `+0x300` work area, with calls to
-  `Unk02f2a8_Unk_034970`, `Unk038fbc_Unk_039160`, `Unk0a6174_Unk_0a6a88`,
-  `func_020987ac`, `func_0204c698` and `func_0204c4cc`. The blocker is register
-  allocation across the nested loop bodies (the ROM keeps five pointers and
-  two loop counters live in r4-r9/sl/fp).
-- `func_020a4a70` (896 bytes): draws the gauge layers and marker. The first
-  half matches the `func_020a32cc` arithmetic patterns, but the marker half
-  contains `cmn r0, r1, lsl #1` followed by `asr r0, r0, #12`, i.e. the table
-  term is compared and not added. That is a compiler artefact of an
-  unestablished source expression; guessing it would risk a false match.
-- `func_020a3b04` (1260 bytes): largest of the group, 42 calls across the
-  scan-menu state machine. Not attempted beyond call-graph inventory.
+- `func_020a37d0` (752 bytes), final attempt **98.393616%**: fully implemented
+  the sixteen saved flags and Manhattan-radius-three traversal, provider
+  filtering, record activation, context-dependent updates and text scan.
+  Tried raw byte-stride indexing, then a typed sixteen-byte flag view;
+  computing the inner bound once per row and declaring `x, y, dx` in that
+  order reproduced the original traversal registers and all its instructions.
+  Tried both typed 84-byte text records and
+  `text = (u8 *)work->text + textIndex * 84`, with
+  `ch = FIELD(s8, text + j, 20)`, and moved counter/text declarations between
+  scopes. Remaining differences are localized to 0x020a3a2c..0x020a3a8c:
+  original `ldrsh r3,[r7,#4]`, `mov r1,#84`, `ldr r2,[r0,#316]`,
+  `smlabb r2,r3,r1,r2`, with counter r0 and character r1; the attempt uses
+  index r2, constant r0, text r1, counter r3 and character r0. No traversal
+  instruction differences remain. Matching that allocation/scheduling is
+  unresolved; the complete attempt is retained for a human scratch.
+- `func_020a4a70` (896 bytes), final attempt **99.85714%**: fully implemented
+  transition colour selection, interpolation, five layer draws, and state-2
+  sine pulse. The previous claimed `cmn` blocker was a disassembler error:
+  ARMv5TE decodes opcode `e1600081` as `smulbb r0,r1,r0`. The actual source
+  expression is `(sine * 60 >> 12) + 40`, cast to u32 before float conversion
+  and division by 100. The phase expression
+  `((s64)(angle << 12) * 0xb60b60b60bLL + 0x80000000000LL) >> 44`
+  matches the original fixed-point sequence. Tried a local negative offset,
+  reusing `elapsed = -offset`, literal versus local 1.0f, raw/table-pair
+  pointer indexing, and external table indexing. Two differences remain in
+  the final literal-address version: at 0x020a4c1c the original moves r6 into
+  r3 before preparing r0/r2 for layer 21, while the compiler moves it after;
+  at 0x020a4d20 the original `ldrsh r1,[r0,r1]` becomes the equivalent
+  `ldrsh r1,[r1,r0]`. External table indexing instead introduces a relocation
+  absent in the original. Neither instruction has been forced with assembly.
+- `func_020a3ff0` (660 bytes), final attempt **61.21212%**: fully implemented
+  selection, camera-relative position, projection, direction switch, matrix
+  setup, descriptor draw, geometry-register stores and restoration. Tried
+  rounded products `(s64)distance * trig + 0x800`, shifted right 12, and
+  angle indexing `(u16)(angle % 65536) >> 4` for the interleaved sine/cosine
+  table. Moved the nine-word zero matrix initialization from function entry
+  into its observed post-translation scope, which restored its stack lifetime.
+  The unresolved camera-angle expression is concrete: original 0x020a4050
+  onward has `lsr; rsb; adds ... ror #16; addmi #65536; lsl #16; lsr #16`;
+  the attempted u16 remainder removes `addmi` and changes scheduling across
+  the two 64-bit products, keeping extra operands in r7/lr. `%65535` was also
+  compiled and rejected: it produces a different magic-multiply division
+  sequence, so it is not a valid substitute. The frame includes the same
+  vector/matrix storage, but the attempt also saves r3/r7, whereas the original
+  saves only r4-r6/lr. Projection argument scheduling and matrix-register
+  store allocation consequently still differ. Source-level recovery of the
+  angle conversion and camera layout remains necessary.
+
+Validation after excluding the three unmatched attempts: `ninja` (through the
+match gate), `python3 tools/anticheat.py`, all nine unittest tests,
+`python3 tools/match_gate.py`, and `python3 tools/checksum.py` pass. The five
+implemented card functions are each 100%; a passing gate only checks C
+functions and does not establish a match for the three excluded functions.
+The full built image remains byte-identical to the original.
