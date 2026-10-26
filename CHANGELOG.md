@@ -2,8 +2,12 @@
 
 ## Unreleased
 - M1-T993: match four large ScanVisor draw/refresh functions (020a43f4, 020a46d0, 020a32cc, 020a34ac) at 100% objdiff; document the four remaining hard functions, their instruction evidence and blockers.
+- M1-T997: match six `game/unit_0206ae94` updater, ring-walk, angle and random-ratio helpers at 100% objdiff; document the four-instruction vector-copy blocker for `func_0206ba4c` and `func_0206d268`.
+- M2-T033: match the three-operand `func_020b9b18` request handler, completing all nine C definitions in `libs/unknown/lib_020b9a38` at 100% objdiff.
 - M1-T992: match all eight ScanVisor lifecycle, mode dispatch, coordinate and drawing functions at 100% objdiff; document instruction evidence and ownership contracts.
 
+- Match eight NitroSDK sdk_020555bc scroll, blend, dispatch and transfer wrapper functions in readable C.
+- M2-T031: match the seven remaining NitroSDK sdk_020555bc main/sub BG scroll setters and the blend-register dispatcher at 100% objdiff, with register-address evidence.
 - Reconstruct seven matching command and record lookup functions in NitroSDK sdk_0204f7d4; document the remaining literal-pool mismatch.
 - Matched all six libs/unknown/lib_020296b8 texture-matrix and constant-result functions at 100% objdiff, with typed layouts and per-function evidence.
 - Added matching C for script command wrappers 84 and 85 in lib_020b9c3c.
@@ -430,6 +434,10 @@
 - Matched all eight M2-T022 CRI record helpers with typed fields and documented instruction evidence.
 
 - Added C for eight lib_020b9c3c script command wrappers with operand and result contracts.
+
+- Add matching C for the eight M2-T032 script request handlers in `libs/unknown/lib_020b9a38.c`.
+
+- Add matching C for the eight M2-T034 script request wrappers in `libs/unknown/lib_020ba474.c`.
 
 - Match all four game/unit_02112714 functions, including descriptor and work record initialization.
 - Match all four remaining game/unit_0203c6a4 handlers, including the shared worker dispatcher.
