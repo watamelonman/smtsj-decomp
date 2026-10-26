@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reconstruct and document the eight M2-T091 script command wrappers in `libs/unknown/lib_020b93cc.c`.
+
 - Match all four game/unit_02112714 functions, including descriptor and work record initialization.
 - Match all four remaining game/unit_0203c6a4 handlers, including the shared worker dispatcher.
 - Verified all eight M1-T296 handlers in `game/unit_0203c6a4` at 100% objdiff, with typed forwarding declarations and instruction-based contracts.

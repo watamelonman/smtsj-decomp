@@ -1,4 +1,5 @@
-/* Script wrappers reconstructed from ARM call sequences, not an identified SDK API. */
+/* Script wrappers reconstructed from original ARM call/relocation evidence.
+ * Command meanings are unknown; retain the original neutral symbol names. */
 
 /* Read the indexed operand from the active script; zero denotes the first operand. */
 extern int func_0203ac00(int operand_index);
