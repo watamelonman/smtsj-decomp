@@ -5,6 +5,9 @@
 - M2-T1101 attempt 2: record new integer square-root and float-add matching experiments and the unresolved two-function acceptance blocker.
 
 - M2-T1101: match MSL cosine, sine, floor, log10, decimal multiplication and binary64-to-decimal conversion; document square-root and float-add hard cases.
+- M2-T127: match seven resource-table and buffer lifetime helpers in `sdk_0205c1c8`; document the remaining table binder.
+- Match NitroSystem joint blending, material SBC, node-description SBC, and cached envelope matrix mixing in sdk_020222d8; document the remaining projection-map mismatch.
+
 - M2-T126: match both XSI texture-matrix constructors in `lib_0202923c`.
 
 - M2-T123: match the remaining script request wrappers for codes 57 and 60 in `lib_020b95f0`.

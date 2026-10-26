@@ -39,6 +39,10 @@ ownership; the work area owns display handles between allocation and teardown.
 provider declarations for the list teardown and paired drawing helpers.
 Offsets follow original loads and stores; resource providers retain ownership.
 
+`include/libs/NitroSDK/sdk_020222d8.h` adds borrowed NitroSystem material,
+joint-result, model-resource and SBC scratch views. The SBC handlers depend
+only on existing SDK providers and geometry hardware; model/animation storage
+stays with its provider, while the draw operation owns scratch and cache flags.
 `include/libs/MSL/msl_02017850.h` exposes a borrowed formatting-request prefix
 for the MSL decimal formatter: only the signed precision at offset two is read.
 The request and decimal output storage remain caller-owned; the helpers depend
@@ -57,3 +61,9 @@ existing MSL providers and base types.
 The text-library borrowed views also expose singleton mode bytes +0x54/+0x55,
 its enable word +0x70 and reset byte +0x74, and a four-word metric buffer
 whose +8 origin is caller supplied. Provider ownership remains unchanged.
+
+`include/libs/NitroSDK/sdk_0205c1c8.h` defines borrowed resource-prefix,
+12-byte entry and 40-byte record views for the resource wrapper helpers. The
+wrapper's flag distinguishes a borrowed resource from one released at teardown;
+the independent 320-byte buffer is caller-owned. These helpers depend only on
+base types and existing copy, fill, allocation, and resource-release providers.
