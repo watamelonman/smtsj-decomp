@@ -148,6 +148,11 @@ void Unk06fb70_AddClamped(s32 *p, s32 d, s32 lim)
     }
 }
 
+/* ARM 0x0207142c and 0x02071898 remain on the hard list and are still linked
+ * from the delink. A C body reproduces all 220 bytes except one register in
+ * one load: the original loads arg6 into r1 before the +0x220 store, and every
+ * source form that keeps that load early allocates r0 instead (or moves the
+ * first parameter out of r8). See docs/functions/game-unit-0206fb70.md. */
 void func_0207142c(int a, int b, int c, int d, int e, int option, int f, int g);
 void func_02071898(int a, int b, int c, int d, int e, int option, int f, int g);
 void func_020703b4(Unk06fb70Anim2 *anim, s32 *tick, s32 *state, s32 *limit, s32 *pos, s32 *vel, s32 *max, s32 *extra);

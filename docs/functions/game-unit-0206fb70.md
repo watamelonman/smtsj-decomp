@@ -211,15 +211,25 @@ helper `func_0206ff9c` is new. The two constructors remain on the hard list.
   +0x21c/+0x220/+0x228/+0x224, writes two -1 words at +0x230/+0x22c, calls
   0x02071068 and stores the halfword count at +0x2fc/+0x2fe. The original
   schedules the load of arg6 from [sp+0x30] between the +0x21c store and the
-  +0x220 store. Every source form tried (all statement orders of the three
-  stores and the two -1 stores, local/cast/register/volatile temporaries,
-  pointer/array/struct views, inline setter helpers, restrict, volatile fields,
-  and every `#pragma opt_*` flag on and off) either leaves the arg6 load after
-  the +0x220 store (220 bytes, one word different) or moves the first parameter
-  into r5 instead of r8. Reading arg6 through `*(u32 *)&a6` forces the early
-  load but enlarges the prologue. All bundled mwccarm 1.2/2.0/dsi versions and
-  -O2/-O3/-O4/-O4,s reproduce the same mismatch, so this stays in the delink
-  rather than being faked.
+  +0x220 store. The best C body reproduces all 55 instruction words and the
+  whole prologue; the residual is one register in that load and its store
+  (`ldr r1`/`str r1` in the original versus `ldr r0`/`str r0`, 99.82% fuzzy).
+  The original therefore materialises the arg6 load into r1 while keeping it
+  ahead of the volatile +0x220 store; the bundled compilers only produce that
+  combination when the load is coalesced into a later store, or keep the load
+  early but allocate r0. Every source shape tried (all 360 statement orders of
+  the +0x21c/+0x220/+0x228 stores, the temporary and the two -1 stores in a
+  generated sweep; local/cast/register/const/volatile temporaries; pointer,
+  array, `u32*`, `volatile u32*` and struct views; inline setter helpers with
+  and without their own temporary; `#pragma` matrices over `opt_*`,
+  `optimization_level 0..4`, `optimize_for_size/speed` and `peephole`) leaves
+  either the load after the +0x220 store or moves the first parameter out of
+  r8. `*(u32 *)&a6`, `*(volatile int *)&f`, ternary and comma forms force the
+  early load but change the prologue or add instructions. All bundled mwccarm
+  1.2/2.0/dsi versions and -O2/-O3/-O4/-O4,s reproduce the same mismatch, so
+  this stays in the delink rather than being faked.
 - `func_02071898` (0x02071898, 220 bytes): byte-identical to 0x0207142c except
-  that the allocator callback is 0x02071a14. It has the same scheduling blocker
-  and was tried with the same source forms.
+  that the allocator callback is 0x02071a14. It has the same one-register
+  residual and was tried with the same source forms.
+- Both constructors' declarations remain in the source so the two forwarding
+  callers still link; the bodies come from `build/delinks/src/game/unit_0206fb70.o`.

@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M1-T938: match `game/unit_0206fb70` key-copy helper `func_0206ff9c` and re-verify the five 0x02070834..0x02070cc0 key selectors at 100% objdiff; document the two constructors' measured instruction-scheduling blocker on the hard list.
+- M1-T938: match `game/unit_0206fb70` key-copy helper `func_0206ff9c` and re-verify the five 0x02070834..0x02070cc0 key selectors at 100% objdiff; the two constructors keep their declarations (bodies stay in the delink) because their only residual is one register in one load, measured across statement-order, view, helper and pragma sweeps and documented on the hard list.
 
 - Match eight more game/unit_020cf5e8 callback, slot, range and state functions in C.
 - M1-T937: match all eight requested `game/unit_0206fb70` float-ratio, second-animation channel-advance and key-selection functions at 100% objdiff; add the typed second animation view and document instruction evidence.
