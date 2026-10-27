@@ -1,9 +1,9 @@
-# CRI unit 02083954 — M2-T519, M2-T520, M2-T521
+# CRI unit 02083954 — M2-T519, M2-T520, M2-T521, M2-T522
 
-This translation unit implements the twenty-four functions assigned by M2-T519,
-M2-T520 and M2-T521. A public-source search for Nintendo DS CRI/ADX middleware
-found format tooling (including https://github.com/Youjose/CriCodecs) but no
-matching runtime source, so the implementation follows the original ARM
+This translation unit implements the thirty-two functions assigned by M2-T519,
+M2-T520, M2-T521 and M2-T522. A public-source search for Nintendo DS CRI/ADX
+middleware found format tooling (including https://github.com/Youjose/CriCodecs)
+but no matching runtime source, so the implementation follows the original ARM
 instructions. The configured `func_` symbols are retained because the
 middleware API names are not established. The remainder of the unit stays
 linked from the delinked original.
@@ -64,15 +64,39 @@ field offsets each target touches are recorded in the table.
 | `func_02083a38` | Tail thunk to `02085270(void *object, s32 value)`. The target rewrites bit 3 of the byte at object+1 under the `0207ae14`/`0207ae20` critical section and calls `020848d8` to switch player start/stop when the state byte at object+6 is 2. Caller 0207f528 loads record+12 in r0 and forwards its own r1. |
 | `func_02083a78` | `ldr r0, [pc]; bx lr` returning `data_021470e8`: the first word of that block is the function pointer `02083c9c` (relocation from 0x021470e8). Function 020831c8 registers this provider with `02082818`, which invokes it through a function pointer with the descriptor at `data_02147058` in r0; the body reads no argument, so the wrapper takes none. |
 
+## M2-T522 NITROCI request error, state and query helpers
+
+These eight functions operate on the request record published through the
+operation table at `data_021470e8` (entries `0x21470ec` through `0x2147120`).
+The error strings in `data_02147260`..`data_02147380` are NITROCI messages
+(for example `E0092912:handl is null.`), so the record is the NITROCI request
+object already seen by the `02083d38` dispatcher.
+
+| Function | Instruction evidence and contract |
+| --- | --- |
+| `func_02083984` | `push {r4,lr}; mov r4,r0; bl 020847cc; mov r0,r4; bl 02084720`. Target 020847cc is a lone `bx lr` no-op; 02084720 stops the player and clears its state. Caller 0207ebcc loads the player from record+12 into r0 and clears that slot first, so the object is forwarded to both operations. |
+| `func_02083a50` | Reads the callback pair at `data_021749b8`+0x728/+0x72c, returns when the callback is null, and otherwise calls it with r0 = the +0x72c user word, r1 = the caller's message and r2 = the caller's code. All twenty error sites in the unit pass code 0 and a literal message. |
+| `func_02083c6c` | Loads the record state at +0x50; when it is 1 calls `02083b70(object)`, then reloads +0x50 and when it is 2 calls `02083be8(object)`. The reload matters because the first step can change the state. Caller 02083cb8 walks the ten 132-byte entries at `data_021749b8`. |
+| `func_02083cd4` | `ldr r2, =data_021749b8; str r0, [r2, #0x728]; str r1, [r2, #0x72c]`: installs the error callback and its user word read by `func_02083a50`. The `0x21470ec` table entry points here. |
+| `func_02084098` | Null-safe getter for the +0x64 transfer position. A null record reports `data_02147260` (`E0092912:handl is null.`) through `func_02083a50` and returns 0. The `0x2147104` table entry points here. |
+| `func_020841e8` | Null-safe `ldrsb` getter for the signed state byte at +1. A null record reports `data_0214731c` (`E0092912:handl is null.`) and returns 0. The `0x2147114` table entry points here. |
+| `func_02084210` | Null-safe getter for the +0x58 block size. A null record reports the distinct `data_02147334` (`E0040301:handl is null.`) and returns 0. The `0x2147118` table entry points here. |
+| `func_020842e0` | Null-safe getter for the +0x68 block boundary. A null record reports `data_02147380` (`E0092912:handl is null.`) and returns 0. The `0x2147120` table entry points here. |
+
+The record struct now exposes the observed offsets +0x01, +0x50, +0x58, +0x5c,
++0x64 and +0x68; the bytes between them stay opaque padding. `data_021749b8`
+keeps its first 0x728 bytes opaque and exposes only the callback pair.
+
 ## Validation
 
-All M2-T519, M2-T520 and M2-T521 definitions match their delinked targets at
-100% in objdiff, and the checksum gate verifies the image built with this
-partial TU still delinked, as required by the card. The anticheat and unittest
-gates pass. No new behavioral tests are required by the card: instruction
-matching is the acceptance check for these forwarding and field-read
-operations.
+All M2-T519, M2-T520, M2-T521 and M2-T522 definitions match their delinked
+targets at 100% in objdiff, and the checksum gate verifies the image built with
+this partial TU still delinked, as required by the card. The anticheat and
+unittest gates pass. No new behavioral tests are required by the card:
+instruction matching is the acceptance check for these forwarding, register,
+field-read and error-report operations.
 
 ## Hard functions
 
-None; all functions assigned by M2-T519, M2-T520 and M2-T521 are implemented.
+None; all functions assigned by M2-T519, M2-T520, M2-T521 and M2-T522 are
+implemented.

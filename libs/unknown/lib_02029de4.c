@@ -5,6 +5,38 @@
  * human-owned, and the descriptive names appear in the comments. */
 #include "libs/unknown/lib_02029de4.h"
 
+/** SND_RecvCommandReply: receive a reply from the sound driver; nonzero while
+ * another reply is waiting. */
+extern int func_020096f0(int flags);
+/** NNSi_SndPlayerMain: update every sequence player once per frame. */
+extern void func_0202a2b0(void);
+/** NNSi_SndCaptureMain: update the capture ring buffers once per frame. */
+extern void func_0202aec8(void);
+/** NNSi_SndArcStrmMain: update streaming sequence playback once per frame. */
+extern void func_0202c6f8(void);
+/** SND_FlushCommand: submit the queued driver commands, optionally blocking. */
+extern void func_020098c0(int flags);
+/** NNSi_SndCaptureBeginSleep: quiesce capture before the console sleeps. */
+extern void func_0202b040(void);
+/** SND_StopTimer: stop the driver's hardware timer. */
+extern void func_02009350(int timer, int a, int b, int c);
+/** SND_GetCurrentCommandTag: tag of the last submitted driver command. */
+extern u32 func_02009ae8(void);
+/** SND_WaitForCommandProc: block until the driver has processed tag. */
+extern void func_02009a7c(u32 tag);
+/** SND_LockChannel: reserve a channel mask in the driver. */
+extern void func_020093f4(u32 chBitFlag, int flags);
+/** SND_UnlockChannel: release a channel mask in the driver. */
+extern void func_02009414(u32 chBitFlag, int flags);
+/** NNSi_SndFaderInit: reset a fader to its idle state. */
+extern void func_0202ca30(s32 *fader);
+/** SND_StopSeq: stop the sequence bound to the hardware player. */
+extern void func_02009248(u32 playerNo);
+/** SND_SetPlayerVolume: set the player's volume in driver decibels. */
+extern void func_020092d0(u32 playerNo, int volume);
+/** SetPlayerPriority: move a player inside the priority/player lists. */
+extern void func_0202a830(SndSeqPlayer *player, int prio);
+
 /** NNSi_SndCaptureEndSleep: clears the capture buffers and restarts capture
  * after the console wakes up. */
 extern void func_0202b0a0(void);
@@ -23,6 +55,37 @@ extern void func_0202a554(SndSeqPlayer *player, int flag);
  * lists and mark it free. */
 extern void func_0202a75c(SndSeqPlayer *player);
 
+/** NNS_SndMain: drain the driver's command replies, then run the player,
+ * capture and stream updates and flush the new commands. Called once per
+ * frame from the game loop. Evidence: snd_system.c NNS_SndMain; the ROM loops
+ * on SND_RecvCommandReply(0) and calls the three module updates in that order. */
+void func_02029e6c(void)
+{
+    while (func_020096f0(0)) {
+    }
+    func_0202a2b0();
+    func_0202aec8();
+    func_0202c6f8();
+    func_020098c0(0);
+}
+
+/** BeginSleep: NNS_SndInit's pre-sleep callback. Puts capture to sleep, stops
+ * the driver timer and blocks until the queued commands have been processed.
+ * arg is the power manager's opaque argument and is unused. Evidence:
+ * snd_system.c BeginSleep; the ROM stores the command tag in r4 across
+ * SND_FlushCommand(SND_CMD_FLAG_BLOCK) and waits on it. */
+void func_02029e9c(void *arg)
+{
+    u32 tag;
+
+    (void)arg;
+    func_0202b040();
+    func_02009350(0, 0, 0, 0);
+    tag = func_02009ae8();
+    func_020098c0(1);
+    func_02009a7c(tag);
+}
+
 /** EndSleep: NNS_SndInit's post-sleep callback. arg is the power manager's
  * opaque argument, unused by the capture path. */
 void func_02029ed4(void *arg)
@@ -31,11 +94,61 @@ void func_02029ed4(void *arg)
     func_0202b0a0();
 }
 
+/** NNS_SndLockChannel: reserve chBitFlag in the driver and remember it in the
+ * resource manager's locked-channel mask. An empty mask is trivially locked;
+ * a mask that overlaps an existing lock fails. Returns TRUE on success.
+ * Evidence: snd_resource_mgr.c NNS_SndLockChannel; the ROM tests (+0x8) and
+ * calls SND_LockChannel(chBitFlag, 0) before OR-ing the bit in. */
+int func_02029ee0(u32 chBitFlag)
+{
+    if (chBitFlag == 0) {
+        return 1;
+    }
+    if (chBitFlag & data_0215c0c0.lockedChannels) {
+        return 0;
+    }
+    func_020093f4(chBitFlag, 0);
+    data_0215c0c0.lockedChannels |= chBitFlag;
+    return 1;
+}
+
+/** NNS_SndUnlockChannel: release chBitFlag in the driver and clear it from
+ * the locked-channel mask. An empty mask is a no-op. Evidence:
+ * snd_resource_mgr.c NNS_SndUnlockChannel; the ROM returns early on zero and
+ * calls SND_UnlockChannel(chBitFlag, 0). */
+void func_02029f28(u32 chBitFlag)
+{
+    if (chBitFlag == 0) {
+        return;
+    }
+    func_02009414(chBitFlag, 0);
+    data_0215c0c0.lockedChannels &= ~chBitFlag;
+}
+
 /** NNS_SndUnlockCapture: clear capBitFlag in the locked-capture mask. The
  * driver keeps its own capture state; only the mask is released here. */
 void func_02029f58(u32 capBitFlag)
 {
     data_0215c0c0.lockedCaptures &= ~capBitFlag;
+}
+
+/** NNS_SndAllocAlarm: claim the first free alarm (0..7) in the resource
+ * manager's alarm mask and return its number, or -1 when all eight are busy.
+ * Evidence: snd_resource_mgr.c NNS_SndAllocAlarm; the ROM scans the +0x4 mask
+ * with a shifting bit and returns 0..7 or -1. */
+int func_02029f74(void)
+{
+    u32 mask = 1;
+    int alarmNo;
+    u32 allocated = data_0215c0c0.allocatedAlarms;
+
+    for (alarmNo = 0; alarmNo < 8; alarmNo++, mask <<= 1) {
+        if (!(allocated & mask)) {
+            data_0215c0c0.allocatedAlarms |= mask;
+            return alarmNo;
+        }
+    }
+    return -1;
 }
 
 /** NNS_SndFreeAlarm: release alarm alarmNo in the resource manager's alarm
@@ -162,6 +275,26 @@ void func_0202a4ac(SndSeqPlayer *player)
     func_0202a75c(player);
 }
 
+/** NNSi_SndPlayerStopSeq: stop the player. A free player is ignored, a zero
+ * fade stops it at once, otherwise the volume fades to zero over fadeFrame
+ * frames, the priority drops to the lowest value and the player enters the
+ * FADEOUT state. Evidence: snd_player.c NNSi_SndPlayerStopSeq; the ROM checks
+ * status (+0x2c) against FREE, calls ForceStopSeq directly when fadeFrame is
+ * zero and otherwise sets the fader (+0x1c) then +0x2c to FADEOUT. */
+void func_0202a508(SndSeqPlayer *player, int fadeFrame)
+{
+    if (player == 0 || player->status == SND_SEQ_PLAYER_STATUS_FREE) {
+        return;
+    }
+    if (fadeFrame == 0) {
+        func_0202a6bc(player);
+        return;
+    }
+    func_0202ca48(player->fader, 0, fadeFrame);
+    func_0202a830(player, 0);
+    player->status = SND_SEQ_PLAYER_STATUS_FADEOUT;
+}
+
 /** NNSi_SndPlayerPause: pause the player when flag is nonzero, resume it
  * otherwise. Pausing an already-paused (or resuming an already-running)
  * player is a no-op, and a null player is ignored. Evidence: snd_player.c
@@ -174,4 +307,35 @@ void func_0202a554(SndSeqPlayer *player, int flag)
     }
     func_020092b0(player->playerNo, flag);
     player->isPaused = flag;
+}
+
+/** InitPlayer: reset the per-sequence state of a player: pause/start/prepare
+ * flags, sequence type and current volume, with both initial and external
+ * volume at 127 (full scale). The fader is reinitialised and then set to
+ * 127 << 8 over one frame. Evidence: snd_player.c InitPlayer; the ROM stores
+ * the same bytes and passes 0x7f00, 1 to the fader. */
+void func_0202a5d0(SndSeqPlayer *player)
+{
+    player->isPaused = 0;
+    player->isStarted = 0;
+    player->isPrepared = 0;
+    player->seqType = 0;
+    player->volume = 0;
+    player->initVolume = 127;
+    player->extVolume = 127;
+    func_0202ca30(player->fader);
+    func_0202ca48(player->fader, 127 << 8, 1);
+}
+
+/** ForceStopSeq: silence a fading-out player before stopping it in the driver,
+ * then return it to the free pool. Evidence: snd_player.c ForceStopSeq; the
+ * ROM passes SND_DECIBEL_SILENT (-723 = 0xfffffd2d) when status (+0x2c) is
+ * FADEOUT, then calls SND_StopSeq(playerNo) and ShutdownPlayer. */
+void func_0202a6bc(SndSeqPlayer *player)
+{
+    if (player->status == SND_SEQ_PLAYER_STATUS_FADEOUT) {
+        func_020092d0(player->playerNo, -723);
+    }
+    func_02009248(player->playerNo);
+    func_0202a75c(player);
 }
