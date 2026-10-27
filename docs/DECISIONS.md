@@ -715,3 +715,13 @@ the checked accessor after testing the dictionary pointer. The borrowed layout
 marks that byte volatile to preserve these observed reads: ordinary access
 allows mwccarm to reuse the loop-bound read and removes one instruction from
 each function. This imposes no allocation or ownership change.
+
+## DEC-043 — Preserve the CRI 02082788 three-word callback registers
+
+The dispatcher at 020827d8 calls the installed callback with the stored
+context in `r0` while the caller's second and third words stay in `r1`/`r2`.
+Declaring the callback with three arguments reproduces the original `r3`
+instruction register; one- and two-argument forms move the callback into `r1`
+or `r2` and fail the match. The wrapper at 020827fc still passes
+`data_02174354` as its unused first word, so that address is declared as its
+own symbol to keep the literal relocation name identical to the original.
