@@ -14,8 +14,8 @@ extern u8 data_02172320;
 
 /* CRI context block at data_02172324. func_02079388 writes the work-area
  * words at +424/+428/+436/+440 and installs a callback at +508; func_02079530
- * invokes the callbacks at +428/+432/+436 with the words at +440/+436/+432 as
- * their argument. The prefix exposes only the signed guard byte, work slot
+ * invokes the callback at +428 with the words at +440/+436/+432 as
+ * its arguments in three successive calls. The prefix exposes only the signed guard byte, work slot
  * and callbacks used here; the remaining context storage stays opaque. */
 typedef struct Cri02079238Context {
     s8 unk_000;
@@ -23,7 +23,10 @@ typedef struct Cri02079238Context {
     void *unk_1a4;
     u32 unk_1a8;
     void (*unk_1ac)(void *argument);
-    u8 pad_1b0[0x4c];
+    void *unk_1b0;
+    void *unk_1b4;
+    void *unk_1b8;
+    u8 pad_1bc[0x40];
     void (*unk_1fc)(void *argument);
 } Cri02079238Context;
 
@@ -125,9 +128,11 @@ void func_02079d90(Cri02079238Object *self)
     func_0200bdb0(&self->unk_01c);
 }
 
-/** Borrowed channel prefix; only the two setup words are observed here. */
+/** Borrowed channel prefix; only the setup words used here are exposed. */
 typedef struct Cri02079238Channel {
-    u8 pad_000[0x48];
+    u8 pad_000[0x40];
+    s32 unk_040;
+    u32 unk_044;
     s32 unk_048;
     u8 pad_04c[8];
     s32 unk_054;
@@ -249,4 +254,166 @@ void func_02079e54(void)
         return;
     dispatch->unk_004(work);
     data_02172324.unk_1a4 = 0;
+}
+
+/** Provider-owned slot: the first word is the handle forwarded to CRI. */
+typedef struct Cri02079238Slot { void *handle; } Cri02079238Slot;
+/** Borrowed object prefix; +4 selects a provider-owned slot. */
+typedef struct Cri02079238Link { u32 unk_000; Cri02079238Slot *slot; } Cri02079238Link;
+/** Context slots are spaced 104 bytes apart, as the lookup loop establishes. */
+typedef struct Cri02079238Entry { u32 unk_000; Cri02079238Slot *slot; u8 pad_008[96]; } Cri02079238Entry;
+extern Cri02079238Entry data_02172328[];
+extern const char *data_02145b28[];
+extern void func_0208aab0(void);
+extern void func_0207c644(void);
+extern void func_02083720(void);
+extern void func_0208abd0(void *handle);
+extern void func_0208abf8(void *handle, s32 value);
+extern void func_0208aba0(void *handle, void *value);
+extern s32 func_0208ac28(void *handle);
+
+/** Maps modes to 1,3,7,5, clears channel +0x48 and enables +0x40;
+ * evidence is the jump table and stores at 02079268. Other modes pass through. */
+void func_02079268(Cri02079238Channel *channel, u32 mode)
+{
+    switch (mode) {
+    case 0: mode = 1; break;
+    case 1: mode = 3; break;
+    case 2: mode = 7; break;
+    case 3: mode = 5; break;
+    }
+    channel->unk_048 = 0;
+    channel->unk_040 = 1;
+    func_02077f8c(channel, mode);
+}
+
+/** Computes an eight-bit size class, with a minimum of one; the calls and
+ * integer arithmetic at 02079300 establish the special class-six result. */
+u32 func_02079300(s32 value)
+{
+    s32 base = func_02079350();
+    u32 result;
+    if (value == base) return 26;
+    result = ((37 * value / base + 50) * 31 / 100) & 255;
+    if (result == 0) result = 1;
+    return result;
+}
+
+/** Releases providers on the final registration, then decrements the byte
+ * reference count; context +0 enables the three owned-buffer callbacks. */
+void func_02079530(void)
+{
+    if (data_02172320 == 0) return;
+    if (data_02172320 == 1) {
+        func_02079e54();
+        func_02079e10();
+        func_0208aab0();
+        func_0207c644();
+        func_02083720();
+        if (data_02172324.unk_000 != 0) {
+            data_02172324.unk_1ac(data_02172324.unk_1b8);
+            data_02172324.unk_1ac(data_02172324.unk_1b4);
+            data_02172324.unk_1ac(data_02172324.unk_1b0);
+        }
+    }
+    data_02172320--;
+}
+
+/** Resolves object +4, or the first empty context slot when object is null;
+ * the original scans four 104-byte records and returns a borrowed address. */
+Cri02079238Slot *func_02079d38(Cri02079238Link *object)
+{
+    Cri02079238Slot *result = 0;
+    if (object == 0) {
+        s32 i;
+        Cri02079238Entry *entry;
+        entry = (Cri02079238Entry *)&data_02172324;
+        for (i = 0; i < 4; i++, entry++) {
+            if (entry->slot == 0) {
+                result = (Cri02079238Slot *)&data_02172328[i];
+                break;
+            }
+        }
+    } else result = object->slot;
+    return result;
+}
+
+/** Guards registration and object validity before using the borrowed slot;
+ * error strings come from table +44 at 02145b28, as in 020799d4. */
+s32 func_020799d4(Cri02079238Link *object)
+{
+    Cri02079238Slot *slot;
+    if (data_02172320 == 0) {
+        func_02079dd8(data_02145b28[11], data_02145b28[1]);
+        return 0;
+    }
+    if (object == 0) {
+        func_02079dd8(data_02145b28[11], data_02145b28[5]);
+        return 0;
+    }
+    slot = func_02079d38(object);
+    {
+        s32 state = func_0208ac28(slot->handle);
+        if (state == 0) return 0;
+        if (state == 1) return 1;
+        if (state == 2) return 2;
+        if (state == 3) return 3;
+        return 0;
+    }
+}
+
+/** Guards registration and object validity before using the borrowed slot;
+ * error strings come from table +40 at 02145b28, as in 02079a68. */
+void func_02079a68(Cri02079238Link *object, void *value)
+{
+    Cri02079238Slot *slot;
+    if (data_02172320 == 0) {
+        func_02079dd8(data_02145b28[10], data_02145b28[1]);
+        return;
+    }
+    if (object == 0) {
+        func_02079dd8(data_02145b28[10], data_02145b28[5]);
+        return;
+    }
+    if (value == 0) {
+        func_02079dd8(data_02145b28[10], data_02145b28[4]);
+        return;
+    }
+    slot = func_02079d38(object);
+    func_02079d90((Cri02079238Object *)slot);
+    func_0208aba0(slot->handle, value);
+}
+
+/** Guards registration and object validity before using the borrowed slot;
+ * error strings come from table +8 at 02145b28, as in 02079af0. */
+void func_02079af0(Cri02079238Link *object)
+{
+    Cri02079238Slot *slot;
+    if (data_02172320 == 0) {
+        func_02079dd8(data_02145b28[2], data_02145b28[1]);
+        return;
+    }
+    if (object == 0) {
+        func_02079dd8(data_02145b28[2], data_02145b28[5]);
+        return;
+    }
+    slot = func_02079d38(object);
+    func_0208abd0(slot->handle);
+}
+
+/** Guards registration and object validity before using the borrowed slot;
+ * error strings come from table +24 at 02145b28, as in 02079b4c. */
+void func_02079b4c(Cri02079238Link *object, s32 value)
+{
+    Cri02079238Slot *slot;
+    if (data_02172320 == 0) {
+        func_02079dd8(data_02145b28[6], data_02145b28[1]);
+        return;
+    }
+    if (object == 0) {
+        func_02079dd8(data_02145b28[6], data_02145b28[5]);
+        return;
+    }
+    slot = func_02079d38(object);
+    func_0208abf8(slot->handle, value);
 }

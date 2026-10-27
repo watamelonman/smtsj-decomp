@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T597: match eight CRI mode, size, teardown, slot lookup and guarded provider helpers.
 - M2-T596: match eight CRI channel setup, guarded dispatch, request and callback helpers.
 - M2-T591: match eight CRI state dispatch, flag, clearing and field-transfer helpers.
 - Match eight startup, list and NitroSystem heap helpers in `sdk_0201fb28`.
