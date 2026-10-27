@@ -142,6 +142,11 @@ The helpers depend only on the existing word-fill provider, format initializer
 registry and default blend callbacks. Resource ownership stays with providers;
 list attachment borrows animation chains and performs no allocation.
 
+`include/libs/NitroSDK/sdk_020276f8.h` exposes borrowed NitroSystem texture
+SRT resource/dictionary and model prefixes plus caller-owned animation objects
+with trailing material mappings. It reuses the existing material result layout;
+the evaluators depend only on dictionary-name lookup, halfword fill and the
+animation kernel callback registry. No resource ownership is transferred.
 `include/libs/NitroSDK/sdk_02053c08.h` exposes the borrowed five-entry
 touch-sample table: each 14-byte record holds the current and previous touch
 flag and calibrated x/y coordinates, plus one never-read alignment halfword.
