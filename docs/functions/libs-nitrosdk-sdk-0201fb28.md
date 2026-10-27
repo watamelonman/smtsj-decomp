@@ -125,3 +125,27 @@ card exempts new tests; the byte comparison covers the original machine-code
 behavior. The TU remains linked from its delink pending human completion.
 
 Hard list for M2-T581: none.
+
+## M2-T582 additions
+
+Public source was checked first: NitroSystem foundation
+[list.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/list.c),
+[expheap.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/expheap.c)
+and [frameheap.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/frameheap.c).
+The existing linker names and private borrowed layout conventions are retained.
+
+| Function | Evidence, behavior and contract | Match |
+| --- | --- | --- |
+| `func_0201fba8` | Registers callback 0201fb6c for IRQ bit zero, enables that IRQ, reads then writes hardware IME, enables CPU IRQs through 02007a44, and enables the display flag through 020027f0. The volatile IME read preserves the SDK enable operation's original read/write sequence. No callback context is transferred. | 100% |
+| `func_0201fbe8` | Original loop calls 020538dc twelve times with index zero, successive sixteen-bit masks, delay 30 and interval 6. The provider's wider purpose remains unassigned. | 100% |
+| `func_0201fc70` | Public `NNS_FndAppendListObject`: initialize an empty list through SetFirstObject, otherwise connect an unlinked object after the tail and increment the halfword count. The list borrows embedded links at its byte offset. | 100% |
+| `func_0201fcc4` | Public `NNS_FndPrependListObject`: initialize an empty list or connect an unlinked object before the head. Objects remain caller-owned. | 100% |
+| `func_020204a0` | Public `NNS_FndFreeToExpHeap`: recover the sixteen-byte block header, obtain its region, remove it from the used list at +44, and recycle into the free list at +36. Requires a live allocation from this heap. | 100% |
+| `func_020204dc` | Public `InitFrameHeap`: initialize the FRMH header with storage starting at +48, copy common start/end into frame boundaries, clear the snapshot chain. Caller supplies sufficient aligned storage and exclusive end. | 100% |
+| `func_02020580` | Public `AllocFromTail`: subtract size, round downward by positive power-of-two alignment, reject crossing the head, optionally zero consumed bytes using the low option byte, and advance the tail. Returns borrowed allocation or null. | 100% |
+| `func_020206f4` | Public `NNS_FndRecordStateForFrmHeap`: allocate a four-byte-aligned sixteen-byte snapshot from the head; save the prior head, current tail, tag and previous state, then link it. Returns zero on exhaustion, one on success. Snapshot storage belongs to the heap. | 100% |
+
+Validation uses standalone instruction/relocation comparison, objdiff for the
+combined TU, repository tests, anticheat, and the full build/checksum gate.
+The task exempts new tests. No module boundary or ownership changes.
+Hard list for M2-T582: none.

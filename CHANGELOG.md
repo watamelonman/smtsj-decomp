@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T582: match eight SDK interrupt/input initialization and NitroSystem list, expanded-heap free and frame-heap helpers.
 - M2-T581: match eight NitroSystem heap creation/allocation, block insertion, frame reset/capacity and SDK flag/counter helpers.
 - M2-T597: match eight CRI mode, size, teardown, slot lookup and guarded provider helpers.
 

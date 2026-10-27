@@ -334,3 +334,120 @@ u32 func_020206bc(FrameHeap *heap, s32 alignment)
     if ((u32)block > (u32)heap->tail) return 0;
     return (u32)heap->tail - (u32)block;
 }
+
+/** Expanded heap lists begin after the common 36-byte header. */
+typedef struct ExpHeap { HeapHead common; u32 attributes; BlockList freeBlocks, usedBlocks; } ExpHeap;
+/** Register a borrowed interrupt callback for the mask. */
+extern void func_020057d8(u32 mask, void (*handler)(void));
+/** Enable the requested IRQ bits. */
+extern u32 func_020059a8(u32 mask);
+/** Enable CPU IRQs; the original caller leaves one in the unused argument register. */
+extern u32 func_02007a44(u32 unused);
+/** Set the display enable state through the existing GX provider. */
+extern void func_020027f0(s32 enabled);
+/** Initialize one input mask with delay and repeat interval. */
+extern void func_020538dc(s32 index, u16 mask, s32 delay, s32 interval);
+/** Recycle the borrowed region into the expanded heap's free list. */
+extern s32 func_02020348(BlockList *freeBlocks, const Region *region);
+/** Initialize the common heap header with exclusive end and caller option bits. */
+extern void func_0201fe94(SDKFndHeap *heap, u32 signature, void *start, void *end, u16 options);
+/** Fill destination with size bytes of value. */
+extern void func_020086a0(u32 value, void *destination, u32 size);
+
+/** Observed calls register callback 0201fb6c for IRQ bit zero, then enable IME. */
+void func_0201fba8(void)
+{
+    func_020057d8(1, func_0201fb6c);
+    func_020059a8(1);
+    /* Preserve the SDK IME enable operation's read before its write. */
+    (void)*(volatile u16 *)0x04000208;
+    *(volatile u16 *)0x04000208 = 1;
+    func_02007a44(1);
+    func_020027f0(1);
+}
+
+/** The original loop supplies each of twelve mask bits with delay 30, interval 6. */
+void func_0201fbe8(void)
+{
+    s32 i;
+    for (i = 0; i < 12; i++) func_020538dc(0, (u16)(1 << i), 30, 6);
+}
+
+/** NNS_FndAppendListObject in fnd/src/list.c; objects remain caller-owned. */
+void func_0201fc70(FndList *list, void *object)
+{
+    if (list->head == 0) {
+        func_0201fc44(list, object);
+    } else {
+        SDKFndLink *link = (SDKFndLink *)((u8 *)object + list->offset);
+        link->prev = list->tail;
+        link->next = 0;
+        ((SDKFndLink *)((u8 *)list->tail + list->offset))->next = object;
+        list->tail = object;
+        list->count++;
+    }
+}
+
+/** NNS_FndPrependListObject in fnd/src/list.c; links use the list's byte offset. */
+void func_0201fcc4(FndList *list, void *object)
+{
+    if (list->head == 0) {
+        func_0201fc44(list, object);
+    } else {
+        SDKFndLink *link = (SDKFndLink *)((u8 *)object + list->offset);
+        link->prev = 0;
+        link->next = list->head;
+        ((SDKFndLink *)((u8 *)list->head + list->offset))->prev = object;
+        list->head = object;
+        list->count++;
+    }
+}
+
+/** NNS_FndFreeToExpHeap in fnd/src/expheap.c; the block header is sixteen bytes. */
+void func_020204a0(ExpHeap *heap, void *memory)
+{
+    Block *block = (Block *)memory - 1;
+    Region region;
+    func_0201ff40(&region, block);
+    func_0201ff6c(&heap->usedBlocks, block);
+    func_02020348(&heap->freeBlocks, &region);
+}
+
+/** InitFrameHeap in fnd/src/frameheap.c; FRMH signature corroborates the layout. */
+FrameHeap *func_020204dc(void *start, void *end, u16 options)
+{
+    FrameHeap *heap = start;
+    func_0201fe94((SDKFndHeap *)heap, 0x46524d48, heap + 1, end, options);
+    heap->head = heap->common.start;
+    heap->tail = heap->common.end;
+    heap->state = 0;
+    return heap;
+}
+
+/** AllocFromTail in fnd/src/frameheap.c; attribute bit zero requests zero filling. */
+void *func_02020580(FrameAllocator *frame, u32 size, s32 alignment)
+{
+    void *block = (void *)(((u32)frame->tail - size) & ~(alignment - 1));
+    if ((u32)block < (u32)frame->head) return 0;
+    {
+        u32 size = (u32)frame->tail - (u32)block;
+        u32 options = (u8)((FrameHeap *)((u8 *)frame - 36))->attributes;
+        if (options & 1) func_020086a0(0, block, size);
+    }
+    frame->tail = block;
+    return block;
+}
+
+/** NNS_FndRecordStateForFrmHeap in frameheap.c; snapshot allocation precedes linking. */
+s32 func_020206f4(FrameHeap *heap, u32 tag)
+{
+    void *head = heap->head;
+    FrameState *state = func_02020524((FrameAllocator *)&heap->head, sizeof(FrameState), 4);
+    if (!state) return 0;
+    state->tag = tag;
+    state->head = head;
+    state->tail = heap->tail;
+    state->prev = heap->state;
+    heap->state = state;
+    return 1;
+}
