@@ -748,3 +748,20 @@ order is not part of any gate and the branch resolves to the same symbol.
 **Cost accepted.** The tail of this TU is not in ROM address order.
 **What would make us revisit.** An objdiff release that resolves the forward
 local branch addend without this ordering constraint.
+
+## DEC-045 — Mark the 02010dec queue head volatile
+
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_02010dec` tests the list head at `data_02155720+0xc0` for
+null, then reloads it before the sentinel test and uses that second read for
+all non-empty paths (02010e14, 02010e20, 02010e34, 02010e38). A plain
+`Unk02010680Node *head` field lets mwccarm reuse the null-test load and drops
+four bytes; the function then reports 96.5%.
+**Decision.** Declare the head pointer `volatile` in the private
+`Unk02010680Queue` view so both observed loads are emitted. See the struct
+comment in `libs/NitroSDK/sdk_02010680.c`.
+**Cost accepted.** The qualifier describes the observed reload behaviour of a
+list that is already manipulated only under interrupt protection; callers must
+not cache the head across other queue operations.
+**What would make us revisit.** Evidence that the original field is not shared,
+or a non-volatile formulation that reproduces the same two loads.
