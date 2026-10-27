@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T573: match seven NitroSDK GX VRAM bank helpers; document the deferred sub BG setter.
+
 - M2-T483: match eight NitroSystem texture upload, material binding and model-set binding/release helpers.
 
 - M2-T490: match four BG control setters, a state initializer and two state comparators; document the deferred size-table helper.
