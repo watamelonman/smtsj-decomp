@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T530: match eight NitroSystem sound system, resource-manager and sequence-player helpers in `lib_02029de4.c`.
+
 - M2-T483: match eight NitroSystem texture upload, material binding and model-set binding/release helpers.
 
 - M2-T490: match four BG control setters, a state initializer and two state comparators; document the deferred size-table helper.
