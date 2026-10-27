@@ -1,4 +1,4 @@
-# CRI unit 02082788 — M2-T541 and M2-T542
+# CRI unit 02082788 — M2-T541, M2-T542 and M2-T543
 
 The public-source search for Nintendo DS CRI/ADX middleware did not identify
 matching source, so these functions are reconstructed from the original ARM
@@ -40,14 +40,35 @@ the `+0x14` release hook and `+0x60` command hook read by this unit; the
 message strings forwarded by the release/command paths are the only textual
 evidence for those operations.
 
+## M2-T543
+
+A public-source search for CRI `cvFs` middleware found no matching source.
+The [current CRI file-system documentation](https://game.criware.jp/manual/native/adx2_en/latest/cri__le__file__system_8h.html)
+describes a different interface and was not used to infer these hooks' names.
+The original ARM loads and indirect calls establish the contracts below.
+The private object view now exposes hooks at +4, +0x18, +0x1c, +0x20 and
++0x2c; object, handle, callback and string storage remain borrowed. No module
+boundary or ownership changes are introduced.
+
+| Function | Instruction evidence and contract |
+| --- | --- |
+| `func_02082818` | Rejects null name/object with `data_02146c98`/`data_02146cbc`, calls registration provider `func_02082888`, reports `data_02146ce0` on failure, then invokes the returned object's optional +4 hook with `func_020827d8` and zero (02082818..02082874). |
+| `func_020829b0` | Rejects null with `data_02146d04`; empty input clears `data_021746d4`. Otherwise uppercases the caller's string, checks registry membership with its original length, copies length+1 on success, or reports `data_02146d2c` (020829b0..02082a20). |
+| `func_02082e00` | Forwards the handle's +4 word to its object's +0x1c hook; returns zero and reports `data_02146e44` for null or `data_02146e60` for absent hook (02082e00..02082e4c). |
+| `func_02082e58` | Forwards handle argument and two opaque words to the +0x18 hook. Null/missing-hook paths report `data_02146e78`/`data_02146e94` and return zero (02082e58..02082ea4). |
+| `func_02082eb0` | Same forwarding contract through +0x20, with `data_02146eac`/`data_02146ec8` diagnostics and zero defaults (02082eb0..02082efc). |
+| `func_02082f40` | Forwards handle argument to +0x2c; default result is three. Null/missing-hook paths report `data_02146ee0`/`data_02146efc` (02082f40..02082f8c). |
+| `func_02083054` | Null handle reports `data_02146fac` and returns -1. Otherwise defaults to 0x7fffffff, invoking +0x60 with handle argument, command 300 and two zeros if available (02083054..020830a0). |
+| `func_02083108` | Null name uses `func_02082a78`. Only when `func_020830d0` returns one does it copy the path to `data_021745a8` with bound 297, then format the path using `data_02146fdc`, name and saved path with the same bound (02083108..0208315c). |
+
 ## Validation
 
-No new tests are required by the card. All sixteen C functions match at 100%
-in objdiff. The anticheat, unittest, match and checksum gates pass. The unit
-remains linked from the delink pending human completion, and only the sixteen
-functions assigned by M2-T541/M2-T542 are defined; the remaining functions in
-the TU stay in the delinked object until their own cards land.
+No new tests are required by these cards. All twenty-four implemented C
+functions match at 100% in objdiff, including all eight M2-T543 functions.
+The anticheat, unittest, match and checksum gates pass. The TU remains linked
+from the original delink pending human completion; other functions remain in
+that object.
 
 ## Hard functions
 
-None; all functions assigned by M2-T541 and M2-T542 are implemented.
+None; all functions assigned by M2-T541, M2-T542 and M2-T543 are implemented.

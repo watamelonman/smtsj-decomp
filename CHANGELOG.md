@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T543: match eight CRI registration, default-name, handle-hook and path-formatting wrappers in `cri_02082788.c`.
+
 - M2-T542: add the CRI acquire, name-lookup, ASCII case-conversion, name-membership, slot search, name-copy, handle release and handle command helpers in `cri_02082788.c`.
 - M2-T517: match eight CRI reset, position-report, header-validation and provider field-transfer helpers in `cri_02079ea0.c`.
 - M2-T541: match eight CRI callback dispatch, registry, name-buffer, record-clear and reporting helpers in `cri_02082788.c`.
