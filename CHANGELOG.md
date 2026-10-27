@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T574: match five NitroSDK GX setters for main BG/OBJ banks, BG extended palettes, textures and texture palettes.
 - Match seven NITROCI path, archive parsing, open, seek and transfer helpers in `cri_02083954.c`.
 
 - M2-T573: match seven NitroSDK GX VRAM bank helpers; document the deferred sub BG setter.
