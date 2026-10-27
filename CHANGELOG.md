@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T518 retry: pass the stream value explicitly to the hexadecimal formatter and correct parser and validation documentation.
+
 - M2-T518 retry: call the typed CRI header callback directly, removing its redundant function-pointer cast.
 - M2-T518: match four CRI work-area reinitialisation, slot-claim, decode-output and ADX header-parsing functions in `cri_02079ea0.c`; document `func_02079f64` in the hard list because its table addresses have no symbols.
 - M2-T523: match the NITROCI work-area init/clear, request poll, transfer step, operation dispatcher, record close/cancel and NitroFS file-size helpers in `cri_02083954.c`.

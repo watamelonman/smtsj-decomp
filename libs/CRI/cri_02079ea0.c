@@ -592,13 +592,12 @@ s32 func_0207a7ec(Cri02079ea0Work *self, u32 type, u32 size, s32 arg3,
 {
     char buffer[16];
 
-    (void)arg3;
     if (type < 4) {
         *out0 = 0;
         *out1 = 0;
         *out2 = 0;
     } else if (size >= 16) {
-        func_0208d6d4(buffer, 16, data_02145d70);
+        func_0208d6d4(buffer, 16, data_02145d70, (u32)arg3);
         func_02079f64((s8 *)buffer, 8, out0, out1, out2);
     } else if (size >= 8) {
         if (self->unk_0a0 == 0 && self->unk_0a2 == 0 && self->unk_0a4 == 0) {
@@ -620,8 +619,8 @@ s32 func_0207a7ec(Cri02079ea0Work *self, u32 type, u32 size, s32 arg3,
 /** Parses one ADX header into the work area (0207a2b0). An odd data pointer is
  * only accepted after 0207a0cc reports the module registration word, otherwise
  * the alignment error pair data_02145cc4/data_02145ce4 is logged and -1 is
- * returned. 0207afe0 copies the header fields; a negative result leaves the
- * work area untouched and returns 0. A header type above 4 is the AHX path: it
+ * returned. After setting +0x02, 0207afe0 parses into the work area; a
+ * negative result returns 0 immediately. A header type above 4 is the AHX path: it
  * requires the +0xb8 handle (logging data_02145d04/data_02145d24 and returning
  * -1 otherwise), fills the fixed format fields, probes the stream through
  * 0207b160, decodes the sample configuration through 0207a7ec and reports the
