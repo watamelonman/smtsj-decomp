@@ -5,6 +5,7 @@
 
 - M2-T585: match eight display-register, attribute, work-lookup and queue helpers in `sdk_02056090.c`.
 
+- M2-T579: match eight NitroSystem list, heap reset/finalization and SDK release helpers.
 - M2-T573: match seven NitroSDK GX VRAM bank helpers; document the deferred sub BG setter.
 
 - M2-T534: match the six remaining NitroSystem sound initialization, heap creation, player allocation, frame update and shutdown helpers in `lib_02029de4.c`.
