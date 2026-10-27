@@ -725,3 +725,75 @@ instruction register; one- and two-argument forms move the callback into `r1`
 or `r2` and fail the match. The wrapper at 020827fc still passes
 `data_02174354` as its unused first word, so that address is declared as its
 own symbol to keep the literal relocation name identical to the original.
+## DEC-043 — Declare 020898d4's context first and source second
+
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_02087350` calls the cross-unit decoder `func_020898d4` with
+`player->unk_1b4` in r0 and `player->unk_000 + offset` in r1. The delinked
+callee reads its frame table, stream handle and callback table from r0
+(+0x4/+0xc/+0x10), so r0 is the context and r1 is the source buffer.
+**Decision.** Declare the boundary as `(void *context, void *source, s32 index,
+void *dest)` and pass the +0x1b4 slot first. The parameter names follow the
+callee's observed use, even though the source buffer lives earlier in the
+player record. See the comment in `libs/CRI/cri_02087268.c`.
+**Cost accepted.** This local prototype is independent of any future shared
+header for the 020881d0 unit.
+**What would make us revisit.** Matching `func_020898d4` in C and publishing a
+shared prototype, or evidence that the two registers were swapped at the
+original call site.
+
+## DEC-044 — Place 02010f50 before 02010cc8 for the report's section merge
+
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_02010cc8` passes `func_02010cbc` to `func_02010f50` and
+`objdiff-cli diff` shows identical instructions, but the report
+(`combineTextSections=true`, the `match_gate` input) scores the forward local
+`bl` to `func_02010f50` as an argument mismatch, leaving the function at
+99.86%. Moving the callee before the caller reports 100%, the same behaviour
+recorded in DEC-011.
+**Decision.** Define `func_02010f50` before `func_02010cc8` in
+`libs/NitroSDK/sdk_02010680.c` even though the ROM address is higher. Source
+order is not part of any gate and the branch resolves to the same symbol.
+**Cost accepted.** The tail of this TU is not in ROM address order.
+**What would make us revisit.** An objdiff release that resolves the forward
+local branch addend without this ordering constraint.
+
+## DEC-045 — Mark the 02010dec queue head volatile
+
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_02010dec` tests the list head at `data_02155720+0xc0` for
+null, then reloads it before the sentinel test and uses that second read for
+all non-empty paths (02010e14, 02010e20, 02010e34, 02010e38). A plain
+`Unk02010680Node *head` field lets mwccarm reuse the null-test load and drops
+four bytes; the function then reports 96.5%.
+**Decision.** Declare the head pointer `volatile` in the private
+`Unk02010680Queue` view so both observed loads are emitted. See the struct
+comment in `libs/NitroSDK/sdk_02010680.c`.
+**Cost accepted.** The qualifier describes the observed reload behaviour of a
+list that is already manipulated only under interrupt protection; callers must
+not cache the head across other queue operations.
+**What would make us revisit.** Evidence that the original field is not shared,
+or a non-volatile formulation that reproduces the same two loads.
+
+## DEC-046 — Stage double2hex's argument through a long double and reverse its bytes
+
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_020125c8` (`double2hex` in `libs/NitroSDK/sdk_02012080.c`)
+matches the delinked original only if it first stores the incoming double to a
+`long double` local and reads that local through a `signed short *`, and if it
+byte-reverses the local double before walking the mantissa. Neither step is
+required by the algorithm: `func_0201c7c8` supplies the decimal form and the
+mantissa walk reads the same `double` object. The first reproduces the
+original's early argument copies and stack frame (an 8-byte argument copied
+through the 16-byte extended slot the ARM EABI uses for `long double`); the
+second turns the little-endian in-memory double into the big-endian element
+order that the original's nibble indexing assumes.
+**Decision.** Keep both forms, with comments explaining that they reproduce the
+original code generation rather than behaviour. The staging read through
+`sptr` is dead by design: it exists for the argument copy, so removing it as
+"unused" would drop instructions and fail the match gate. See the comments at
+the `long double ld` and `srev` blocks in that file.
+**Cost accepted.** Two apparently redundant operations remain in readable C,
+and `sptr`/`ld` are only used for their side effects on the generated frame.
+**What would make us revisit.** A formulation that matches without the staging
+copy, or a compiler change that makes the byte reversal unnecessary.
