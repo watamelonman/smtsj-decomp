@@ -132,3 +132,74 @@ Cri0208995cHandle *func_0208a0e0(Cri0208995cHandle *handle)
     handle->unk_00c = 1;
     return handle;
 }
+
+extern u32 data_02175c1c;
+extern const u32 data_0214895c[2];
+extern void *func_020119c0(void *destination, s32 value, u32 bytes);
+extern void func_02086f98(void *player);
+extern void func_02089de0(Cri0208995cHandle *handle);
+extern void func_02089da0(Cri0208995cHandle *handle);
+
+/** Normalize the flag at +0x34, as shown by the original conditional moves. */
+void func_0208a0ec(Cri0208995cHandle *handle, s32 flag)
+{
+    if (flag == 0) {
+        handle->unk_034 = 0;
+    } else {
+        handle->unk_034 = 1;
+    }
+}
+
+/** Decode source bytes +2/+3 in big-endian order into output +0x0e. */
+void func_0208a1b4(const u8 *source, Cri0208995cOutput *output)
+{
+    output->unk_00e = (source[2] << 8) | source[3];
+}
+
+/** Decrement 02175c1c with word wraparound; its meaning is not established. */
+void func_02089a2c(void)
+{
+    --data_02175c1c;
+}
+
+/** Clear caller work: the original passes literal size 0x814 to memset. */
+void func_02089a8c(void *work)
+{
+    func_020119c0(work, 0, 0x814);
+}
+
+/** Reset the borrowed child, then mark state zero at +9 (instruction evidence). */
+void func_02089d84(Cri0208995cHandle *handle)
+{
+    func_02086f98(handle->player);
+    handle->state = 0;
+}
+
+/** Clear all 44 bytes of a non-null reader, matching the 0208a520 reset size. */
+void func_0208a504(CriBitStream *stream)
+{
+    if (stream != 0) {
+        func_020119c0(stream, 0, 44);
+    }
+}
+
+/** Dispatch on signed state +9; the original selects only states two and one. */
+void func_0208a064(Cri0208995cHandle *handle)
+{
+    if (handle->state == 2) {
+        func_02089de0(handle);
+    } else if (handle->state == 1) {
+        func_02089da0(handle);
+    }
+}
+
+/** Read provider words 0214895c/+4 only for the corresponding non-null output. */
+void func_0208a100(u32 *first, u32 *second)
+{
+    if (first != 0) {
+        *first = data_0214895c[0];
+    }
+    if (second != 0) {
+        *second = data_0214895c[1];
+    }
+}

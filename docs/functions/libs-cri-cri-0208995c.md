@@ -75,3 +75,27 @@ slots remain externally owned. No behavioural tests are required by this card;
 validation passed: all eight functions are 100% in objdiff, all nine existing
 tests pass, anti-cheat passes, and all checksum artifacts are byte-identical.
 Hard list: none.
+
+
+## M2-T591: state dispatch, clearing and field transfers
+
+A public-source search found standalone ADX decoders, including
+[libadx](https://github.com/sega-dreamcast/libadx), but no matching DS CRI
+wrapper source. These implementations follow the original ARM instructions;
+existing neutral symbol names are retained because no public identity is established.
+
+| Function | Contract and instruction evidence |
+| --- | --- |
+| `func_0208a0ec` | Compare the caller word with zero and store exactly zero or one at handle +0x34. Explicit branches reproduce the original conditional move order. |
+| `func_0208a1b4` | Load unsigned source bytes +2/+3, combine them big-endian and store a halfword at output +0x0e. No alignment requirement is imposed on the source. |
+| `func_02089a2c` | Decrement the word at `data_02175c1c`; unsigned arithmetic preserves the original word wraparound. The counter's purpose remains unknown. |
+| `func_02089a8c` | Tail-call memset provider 020119c0 with zero and literal byte count 0x814; the caller supplies writable storage. |
+| `func_02089d84` | Call 02086f98 with the borrowed child at +0, then clear the signed state byte at +9. |
+| `func_0208a504` | Accept null; otherwise clear the 44-byte bit reader through 020119c0, the same size used by 0208a520. |
+| `func_0208a064` | Read signed state +9, call 02089de0 for two or 02089da0 for one, and return without a call for other values. |
+| `func_0208a100` | Independently test two output pointers and copy the corresponding word from `data_0214895c` or +4. Outputs stay caller-owned. |
+
+The output view exposes only its written halfword, and the handle now exposes
++0x34. No allocation or ownership transfer is added. All eight pass local
+instruction/relocation comparison. Validation uses objdiff and the original-image
+checksum; the card requires no new behavioural tests. Hard list: none.
