@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T598: match five CRI registration, request creation, release and numeric parameter helpers.
 - M2-T597: match eight CRI mode, size, teardown, slot lookup and guarded provider helpers.
 
 - Match eight more CRI 0208995c reset, setup, release and byte-range helpers (M2-T592).
