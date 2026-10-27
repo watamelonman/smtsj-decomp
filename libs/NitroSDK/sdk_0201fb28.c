@@ -227,3 +227,110 @@ void func_020205ec(FrameHeap *heap)
     }
     heap->tail = heap->common.end;
 }
+
+/** Borrowed SDK state prefix; only the counter at +0x10 is observed here. */
+typedef struct SDKFbState {
+    u8 pad_0000[16];
+    u32 counter;
+} SDKFbState;
+
+/** Frame allocator subheader at heap +0x24; storage remains heap-owned. */
+typedef struct FrameAllocator {
+    void *head;
+    void *tail;
+    FrameState *state;
+} FrameAllocator;
+
+/* DTCM linker base; the SDK IRQ-check word is fixed at base +0x3ff8. */
+extern u8 data_027e0000[];
+extern SDKFbState data_0213d338;
+extern void func_020523b8(void);
+extern void func_0208dab8(void);
+extern HeapHead *func_0201fff0(void *start, void *end, u16 options);
+extern void *func_020201e4(HeapHead *heap, u32 size, s32 alignment);
+extern void *func_02020298(HeapHead *heap, u32 size, s32 alignment);
+extern FrameHeap *func_020204dc(void *start, void *end, u16 options);
+extern void *func_02020524(FrameAllocator *allocator, u32 size, s32 alignment);
+extern void *func_02020580(FrameAllocator *allocator, u32 size, s32 alignment);
+extern s32 func_02011804(s32 value);
+
+/** Original 0201fb6c calls both providers, sets shared flag bit zero and increments +0x10. */
+void func_0201fb6c(void)
+{
+    func_020523b8();
+    func_0208dab8();
+    ((volatile u32 *)&data_027e0000)[0x3ff8/4] |= 1;
+    data_0213d338.counter++;
+}
+
+/** InsertMBlock in NitroSystem fnd/expheap.c; borrows an unlinked block and optional predecessor. */
+Block *func_0201ff94(BlockList *list, Block *block, Block *prev)
+{
+    Block *next;
+    block->prev = prev;
+    if (prev) {
+        next = prev->next;
+        prev->next = block;
+    } else {
+        next = list->head;
+        list->head = block;
+    }
+    block->next = next;
+    if (next) next->prev = block;
+    else list->tail = block;
+    return block;
+}
+
+/** NNS_FndCreateExpHeapEx in fnd/expheap.c; aligns caller storage inward, requiring 76 bytes. */
+HeapHead *func_02020438(void *start, u32 size, u16 options)
+{
+    void *end = (void *)((size + (u32)start) & ~3U);
+    start = (void *)(((u32)start + 3) & ~3U);
+    if ((u32)start > (u32)end || (u32)end - (u32)start < 76) return 0;
+    return func_0201fff0(start, end, options);
+}
+
+/** NNS_FndAllocFromExpHeapEx in fnd/expheap.c; signed alignment selects head or tail allocation. */
+void *func_02020470(HeapHead *heap, u32 size, s32 alignment)
+{
+    if (size == 0) size = 1;
+    size = (size + 3) & ~3U;
+    if (alignment >= 0) return func_020201e4(heap, size, alignment);
+    else return func_02020298(heap, size, -alignment);
+}
+
+/** NNS_FndCreateFrmHeapEx in fnd/frameheap.c; aligns caller storage inward, requiring 48 bytes. */
+FrameHeap *func_02020618(void *start, u32 size, u16 options)
+{
+    void *end = (void *)((size + (u32)start) & ~3U);
+    start = (void *)(((u32)start + 3) & ~3U);
+    if ((u32)start > (u32)end || (u32)end - (u32)start < 48) return 0;
+    return func_020204dc(start, end, options);
+}
+
+/** NNS_FndAllocFromFrmHeapEx in fnd/frameheap.c; alignment is a signed multiple of four, magnitude 4..32. */
+void *func_0202065c(FrameHeap *heap, u32 size, s32 alignment)
+{
+    FrameAllocator *allocator = (FrameAllocator *)&heap->head;
+    if (size == 0) size = 1;
+    size = (size + 3) & ~3U;
+    if (alignment >= 0) return func_02020524(allocator, size, alignment);
+    else return func_02020580(allocator, size, -alignment);
+}
+
+/** NNS_FndFreeToFrmHeap in fnd/frameheap.c; mode bits 1/2 invalidate head/tail allocations. */
+void func_02020690(SDKFndHeap *heap, s32 mode)
+{
+    if (mode & 1) func_020205d8(heap);
+    if (mode & 2) func_020205ec((FrameHeap *)heap);
+}
+
+/** NNS_FndGetAllocatableSizeForFrmHeapEx in fnd/frameheap.c; returns bytes available at alignment 4..32. */
+u32 func_020206bc(FrameHeap *heap, s32 alignment)
+{
+    void *block;
+    alignment = func_02011804(alignment);
+    block = (void *)(((alignment - 1) + (u32)heap->head) & ~(alignment - 1));
+    if ((u32)block > (u32)heap->tail) return 0;
+    return (u32)heap->tail - (u32)block;
+}

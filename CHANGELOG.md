@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T581: match eight NitroSystem heap creation/allocation, block insertion, frame reset/capacity and SDK flag/counter helpers.
 - Match eight startup, list and NitroSystem heap helpers in `sdk_0201fb28`.
 - M2-T586: match eight more display, work-record, buffer, arithmetic and attribute helpers in `sdk_02056090.c`.
 - M2-T590: match eight CRI global-storage, child-player forwarding and request/parameter setters.
