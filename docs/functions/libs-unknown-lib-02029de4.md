@@ -1,6 +1,6 @@
 # libs/unknown/lib_02029de4
 
-The sixteen matched functions below reach 100% with the configured mwccarm
+The twenty-four matched functions below reach 100% with the configured mwccarm
 2.0/sp1p5. They are NitroSystem sound system, resource-manager and
 sequence-player helpers from `snd_system.c`, `snd_resource_mgr.c` and
 `snd_player.c`. Linker names remain neutral because
@@ -15,11 +15,14 @@ contains the exact implementations, and
 [`lib/include/nnsys/snd_internal.h`](https://github.com/ctrl-cheeb-del/pokeheartgold/blob/master/lib/include/nnsys/snd_internal.h)
 defines the layouts:
 
-- `snd_system.c` — `BeginSleep` (`func_02029e9c`), `EndSleep` (`func_02029ed4`)
-  and `NNS_SndInit` (`func_02029de4`), whose call sequence
-  (`NNSi_SndInitResourceMgr`, `NNSi_SndCaptureInit`, `NNSi_SndPlayerInit`)
-  fixes the identities of the other functions in the unit.
-- `snd_resource_mgr.c` — `NNS_SndUnlockCapture` (`func_02029f58`) above
+- `snd_system.c` — `NNS_SndMain` (`func_02029e6c`), `BeginSleep`
+  (`func_02029e9c`), `EndSleep` (`func_02029ed4`) and `NNS_SndInit`
+  (`func_02029de4`), whose call sequence (`NNSi_SndInitResourceMgr`,
+  `NNSi_SndCaptureInit`, `NNSi_SndPlayerInit`) fixes the identities of the
+  other functions in the unit.
+- `snd_resource_mgr.c` — `NNS_SndLockChannel`/`NNS_SndUnlockChannel`
+  (`func_02029ee0`/`func_02029f28`), `NNS_SndUnlockCapture`
+  (`func_02029f58`) above
   `NNS_SndAllocAlarm`/`NNS_SndFreeAlarm`/`NNSi_SndInitResourceMgr`
   (`func_02029f74`/`func_02029fbc`/`func_02029fdc`). `SndResourceMgr` is the
   three-word mask block at `data_0215c0c0`: `lockedCaptures` at +0,
@@ -33,8 +36,10 @@ defines the layouts:
   `NNS_SndPlayerMoveVolume` (`func_0202a184`),
   `NNS_SndPlayerSetChannelPriority` (`func_0202a1b0`),
   `NNS_SndPlayerSetSeqArcNo` (`func_0202a1d0`),
-  `NNSi_SndPlayerFreeSeqPlayer` (`func_0202a4ac`), `ShutdownPlayer`
-  (`func_0202a75c`) and `NNSi_SndPlayerPause` (`func_0202a554`).
+  `NNSi_SndPlayerFreeSeqPlayer` (`func_0202a4ac`), `NNSi_SndPlayerStopSeq`
+  (`func_0202a508`), `InitPlayer` (`func_0202a5d0`), `ForceStopSeq`
+  (`func_0202a6bc`), `ShutdownPlayer` (`func_0202a75c`) and
+  `NNSi_SndPlayerPause` (`func_0202a554`).
 
 `NNSSndSeqPlayer` is 68 bytes (`SND_SEQ_PLAYER_NUM` is 16): the fader occupies
 +0x1c..+0x2b, `status`/`isStarted`/`isPaused`/`isPrepared` are +0x2c..+0x2f,
@@ -53,8 +58,13 @@ setter and not `NNS_SndPlayerSetVolume` (which would write +0x41).
 
 | Linker name | Size | NitroSystem name and behavior |
 | --- | --- | --- |
+| `func_02029e6c` | 48 | `NNS_SndMain` — drains driver replies with `SND_RecvCommandReply(0)`, then runs `NNSi_SndPlayerMain`, `NNSi_SndCaptureMain`, `NNSi_SndArcStrmMain` and `SND_FlushCommand(0)`. |
+| `func_02029e9c` | 56 | `BeginSleep` — pre-sleep callback; quiesces capture, stops the driver timer, flushes with the block flag and waits for the saved command tag. |
 | `func_02029ed4` | 12 | `EndSleep` — post-sleep callback; discards the power manager's opaque argument and resumes capture via `NNSi_SndCaptureEndSleep`. |
+| `func_02029ee0` | 72 | `NNS_SndLockChannel` — returns TRUE for an empty mask; returns FALSE if `chBitFlag` overlaps `lockedChannels`; otherwise calls `SND_LockChannel(chBitFlag, 0)` and ORs the mask in. |
+| `func_02029f28` | 48 | `NNS_SndUnlockChannel` — no-op for an empty mask; calls `SND_UnlockChannel(chBitFlag, 0)` and clears the mask from `lockedChannels`. |
 | `func_02029f58` | 28 | `NNS_SndUnlockCapture` — clears `capBitFlag` in `gSndResourceMgr.lockedCaptures`; the driver's capture state is untouched. |
+| `func_02029f74` | 72 | `NNS_SndAllocAlarm` — scans the eight bits of `allocatedAlarms`, sets the first free one and returns its index, or -1 when all eight are taken. |
 | `func_02029fbc` | 32 | `NNS_SndFreeAlarm` — clears bit `alarmNo` in `gSndResourceMgr.allocatedAlarms`. |
 | `func_02029fdc` | 28 | `NNSi_SndInitResourceMgr` — zeroes the channel, capture and alarm masks (stores +8, +0, +4 in that order). |
 | `func_02029ff8` | 32 | `NNS_SndPlayerSetPlayableSeqCount` — stores `(u16)seqCount` into the 36-byte `gSndPlayerInfo[playerNo].playableSeqCount` record. |
@@ -68,16 +78,19 @@ setter and not `NNS_SndPlayerSetVolume` (which would write +0x41).
 | `func_0202a1b0` | 32 | `NNS_SndPlayerSetChannelPriority` — forwards the player number (+0x3c) and the unchanged `prio` to `SND_SetPlayerChannelPriority`. |
 | `func_0202a1d0` | 44 | `NNS_SndPlayerSetSeqArcNo` — sets `seqType = SND_SEQ_TYPE_SEQARC`, `seqNo = seqArcNo`, `seqArcIdx = index`, re-reading the borrowed player between stores. |
 | `func_0202a4ac` | 12 | `NNSi_SndPlayerFreeSeqPlayer` — forwards the borrowed player to `ShutdownPlayer`, which detaches handle/heap, unlinks both lists and marks the player free. |
+| `func_0202a508` | 76 | `NNSi_SndPlayerStopSeq` — ignores a null or FREE player; a zero fade calls `ForceStopSeq`, otherwise fades the volume to zero, lowers the priority to 0 and sets `status = FADEOUT`. |
 | `func_0202a554` | 40 | `NNSi_SndPlayerPause` — ignores a null player or an unchanged state; otherwise calls the driver's `SND_PauseSeq(playerNo, flag)` and records `flag` in `isPaused`. |
+| `func_0202a5d0` | 72 | `InitPlayer` — clears the pause/start/prepare flags, `seqType` and `volume`, sets both volume bytes to 127, then reinits the fader and sets it to `127 << 8` over one frame. |
+| `func_0202a6bc` | 56 | `ForceStopSeq` — when `status` is FADEOUT, sets the player volume to `SND_DECIBEL_SILENT` (-723), then calls `SND_StopSeq(playerNo)` and `ShutdownPlayer`. |
 
-Statistics: 424 bytes of code, 16 functions, 16 at 100%. The forwarding
+Statistics: 924 bytes of code, 24 functions, 24 at 100%. The forwarding
 helpers (`func_0202a0c4`, `func_0202a0d4`, `func_0202a4ac`) compile to the
 original `ldr ip,[pc]; bx ip` tail-call form. No inline assembly, byte blobs
 or special cases are used.
 
 ## Validation
 
-`tools/match_gate.py` reports 100% for all sixteen functions,
+`tools/match_gate.py` reports 100% for all twenty-four functions,
 `tools/checksum.py` reports the image byte-identical to the original, the
 anticheat gate is clean, and the existing unit tests pass. The TU remains
 linked from its delinked original until a human marks it `complete`.
