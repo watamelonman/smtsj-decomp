@@ -260,6 +260,10 @@ Binding uses the existing SDK dictionary-name lookup and Q12 division providers;
 texture upload uses the existing GX providers. Model-set traversal borrows all
 models and binding indices, and neither binding nor release allocates storage.
 
+`include/libs/NitroSDK/sdk_020029f8.h` declares GX bank-mask setters and the
+borrowed halfword bank-slot reset helper. The C unit keeps its SDK-owned GX
+state view private (LCDC at +0, palette/sub-engine slots at +16..+24) and
+accesses volatile GX registers directly; it allocates and retains no storage.
 `libs/unknown/lib_02029de4.c` adds private borrowed sound-main/sleep-callback
 views and uses the provider-owned sixteen-player pool and signed decibel table.
 Initialization registers SDK-owned callback records; heap creation carves storage

@@ -4,6 +4,7 @@
 - Match seven NITROCI path, archive parsing, open, seek and transfer helpers in `cri_02083954.c`.
 
 - M2-T579: match eight NitroSystem list, heap reset/finalization and SDK release helpers.
+- M2-T573: match seven NitroSDK GX VRAM bank helpers; document the deferred sub BG setter.
 
 - M2-T534: match the six remaining NitroSystem sound initialization, heap creation, player allocation, frame update and shutdown helpers in `lib_02029de4.c`.
 - M2-T518 retry: pass the stream value explicitly to the hexadecimal formatter and correct parser and validation documentation.
