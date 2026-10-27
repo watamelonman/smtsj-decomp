@@ -2,7 +2,7 @@
 
 /** Callback pair used by the CRI logging bridge: the dispatcher at 020827d8
  * calls `callback(argument, value, flags)` once a callback has been installed.
- * See DEC-043. */
+ * See DEC-047. */
 typedef struct Unk02082788Callback {
     u32 unk_000;
     void (*callback)(u32 context, u32 value, u32 flags);
@@ -87,9 +87,11 @@ void func_020830a8(void (*callback)(u32 context, u32 value, u32 flags), u32 argu
     }
 }
 
-/** Look up a registered object by name and invoke its +0x60 hook with command
- * 100 and zeroed side arguments. Returns zero when the object or hook is
- * absent; otherwise the hook's result is returned unchanged. */
+/** Look up a registered object by name and invoke its +0x60 hook with the raw
+ * command literal 100 and zeroed side arguments. The argument order follows the
+ * `mov r1, #100` at 020830f0; no symbol or name evidence identifies the command,
+ * so it stays a literal. Returns zero when the object or hook is absent;
+ * otherwise the hook's result is returned unchanged. */
 u32 func_020830d0(const char *name)
 {
     void *object = func_0208291c(name);
