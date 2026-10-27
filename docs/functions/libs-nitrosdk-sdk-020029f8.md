@@ -17,6 +17,11 @@ at `data_021521a4`; these functions allocate and retain no storage.
 | `func_02003434` | `GX_SetBankForSubBGExtPltt`: assign H (128); zero disables sub display bit 30. | 100% |
 | `func_020034b4` | `GX_SetBankForSubOBJExtPltt`: assign I (256); zero disables sub display bit 31. | 100% |
 | `func_02003534` | `resetBankForX_`: borrow a writable SDK halfword slot, clear it, remap its former banks to LCDC, and return the old mask. | 100% |
+| `func_02002ab0` | `GX_SetBankForBG`: assign supported main BG bank combinations A–G; remap the former selection to LCDC. | 100% |
+| `func_02002d40` | `GX_SetBankForOBJ`: assign supported main OBJ bank combinations A/B or E/F/G; remap the former selection to LCDC. | 100% |
+| `func_02002e90` | `GX_SetBankForBGExtPltt`: select E, F, G or F+G; zero clears main display bit 30. | 100% |
+| `func_0200303c` | `GX_SetBankForTex`: assign texture banks A–D and update the 3D texturing enable bit; zero disables texturing. | 100% |
+| `func_02003214` | `GX_SetBankForTexPltt`: assign supported palette combinations of E/F/G; remap the former selection to LCDC. | 100% |
 
 ## Hard list
 
