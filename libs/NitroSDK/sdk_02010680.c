@@ -4,13 +4,16 @@
 typedef struct Unk02010680Packet Unk02010680Packet;
 typedef struct Unk02010680Request Unk02010680Request;
 
-/* Status block reached through Unk02010680Work::status. Only the state
- * halfword (0201085c) and the ready handle at +0xc (02010bb8) are read; the
- * gap and the remaining bytes belong to the provider that owns the block. */
+/* Status block reached through Unk02010680Work::status. The state halfword
+ * (0201085c), the ready handle at +0xc (02010bb8) and the command mask at
+ * +0x182 (02010b0c) are read; the gaps and the remaining bytes belong to the
+ * provider that owns the block. */
 typedef struct Unk02010680Status {
     u16 state;
     u8 pad_02[10];
     u32 field12;
+    u8 pad_10[0x172];
+    u16 mask182;
 } Unk02010680Status;
 
 /* The callback table at +0x18 is indexed by command (0201068c); the two
@@ -96,10 +99,38 @@ typedef struct Unk02010680Provider {
     Unk02010680ProviderState *state;
 } Unk02010680Provider;
 
+/* Node of the priority-ordered list rooted at Unk02010680Queue::head. The
+ * word at +4 is a bitfield in the original: bit 0 is forced on when the node
+ * is linked (02010e70 stores the old word with bit 0 set) and bits 1..31
+ * hold the priority compared against the caller's value (02010ee0/02010f20
+ * shift the word right by one for every comparison). */
+typedef struct Unk02010680Node Unk02010680Node;
+
+struct Unk02010680Node {
+    Unk02010680Node *next;
+    u32 linked : 1;
+    u32 priority : 31;
+    u32 field8;
+    u32 field0c;
+};
+
+/* Provider-side queue: only the head pointer at +0xc0, the embedded
+ * sentinel node at +0xc4 and the priority returned by the +0x70 accessor are
+ * observed by func_02010dec (02010e14..02010f40). The head is volatile
+ * because the original reloads it after the empty-list test and again after
+ * the sentinel test; see DEC-045. */
+typedef struct Unk02010680Queue {
+    u8 pad_00[0x70];
+    u32 field70;
+    u8 pad_74[0x4c];
+    Unk02010680Node *volatile head;
+    Unk02010680Node sentinel;
+} Unk02010680Queue;
+
 extern Unk02010680Provider data_021556e0;
 extern Unk02010680Global data_02154c40;
 extern u8 data_02154c48[];
-extern void *data_02155720;
+extern Unk02010680Queue *data_02155720;
 extern u32 func_02007a58(void);
 extern void func_02007a6c(u32 state);
 extern void func_02007e94(void *thread);
@@ -111,7 +142,10 @@ extern s32 func_020069d8(void *queue, u16 *message, u32 block);
 extern void func_02008848(void *dst, int value, u32 size);
 extern void func_02007c60(void *dst);
 extern s32 func_0200a4a0(u32 tag, u32 data, u32 error);
-extern void func_02010dec(void *request, u32 value, u32 argument, u32 priority);
+extern u32 func_020065f4(void *thread);
+extern void func_020064e0(void *thread);
+extern void func_02010dec(Unk02010680Node *node, u32 field8, u32 field0c,
+                          u32 priority);
 extern s32 func_020106f0(u32 command, u16 count, ...);
 extern s32 func_02010810(u32 count, ...);
 extern s32 func_02010bec(Unk02010680Request *request);
@@ -225,6 +259,34 @@ s32 func_02010a54(void (*callback)(void *))
         return result;
     func_02010680(9, callback);
     result = func_020106f0(9, 0);
+    return result == 0 ? 2 : result;
+}
+
+/* Requires provider state 7/8/9/10/11 and then submits command 13 with the
+ * caller's callback and a one-word mask for index. States 7 and 9 accept
+ * indices 1..15 and additionally require the cached command mask at
+ * status+0x182 to have that index's bit set; any other state accepts only
+ * index 0. The state list comes from the literals at 02010aa8..02010ac8,
+ * the mask test from 02010b0c..02010b30, and error 6/7 from 02010b00 and
+ * 02010b34. */
+s32 func_02010a94(void (*callback)(void *), u32 index)
+{
+    Unk02010680Work *work = func_0201079c();
+    s32 result = func_02010810(5, 7, 9, 8, 10, 11);
+
+    if (result != 0)
+        return result;
+    if (work->status->state == 7 || work->status->state == 9) {
+        if (index < 1 || index > 15)
+            return 6;
+        func_02006c5c(&work->status->mask182, 2);
+        if ((work->status->mask182 & (1 << index)) == 0)
+            return 7;
+    } else if (index != 0) {
+        return 6;
+    }
+    func_02010680(13, callback);
+    result = func_020106f0(13, 1, 1 << index);
     return result == 0 ? 2 : result;
 }
 
@@ -423,6 +485,65 @@ s32 func_02010bec(Unk02010680Request *request)
     return 0;
 }
 
+/* Inserts node into the priority-ordered list at data_02155720 under
+ * interrupt protection. The caller's field8/field0c words are stored in the
+ * node, and priorities 32..34 are remapped from the provider's current
+ * priority at +0x70 (32 -> one lower, 33 -> one higher, 34 -> unchanged;
+ * any other out-of-range value becomes 31). The embedded sentinel node at
+ * +0xc4 is appended without a comparison and drops the provider pointer;
+ * evidence is the body at 02010dec..02010f48. */
+void func_02010dec(Unk02010680Node *node, u32 field8, u32 field0c, u32 priority)
+{
+    Unk02010680Queue *queue = data_02155720;
+    Unk02010680Node *current;
+    u32 saved;
+
+    if (!func_02010dd0())
+        return;
+    if (node->linked)
+        return;
+    if (priority > 31) {
+        u32 base = func_020065f4(queue);
+
+        if (priority == 32)
+            priority = base != 0 ? base - 1 : 0;
+        else if (priority == 33)
+            priority = base < 31 ? base + 1 : 31;
+        else if (priority == 34)
+            priority = base;
+        else
+            priority = 31;
+    }
+    saved = func_02007a58();
+    node->linked = 1;
+    node->priority = priority;
+    node->field8 = field8;
+    node->field0c = field0c;
+    if (queue->head == 0) {
+        if (node == &queue->sentinel)
+            data_02155720 = 0;
+        queue->head = node;
+        func_020064e0(queue);
+    } else {
+        current = queue->head;
+        if (node == &queue->sentinel) {
+            while (current->next != 0)
+                current = current->next;
+            current->next = node;
+            data_02155720 = 0;
+        } else if (priority < current->priority) {
+            queue->head = node;
+            node->next = current;
+        } else {
+            while (current->next != 0 && priority >= current->next->priority)
+                current = current->next;
+            node->next = current->next;
+            current->next = node;
+        }
+    }
+    func_02007a6c(saved);
+}
+
 /* Under interrupt protection, forwards value to the node list rooted at
  * data_02155720+0xc4 through func_02010dec when the provider pointer exists
  * (02010f60..02010f84); the saved interrupt state is restored on both paths.
@@ -432,7 +553,7 @@ void func_02010f50(u32 value)
     u32 saved = func_02007a58();
 
     if (func_02010dd0())
-        func_02010dec((u8 *)data_02155720 + 0xc4, 0, value, 0);
+        func_02010dec(&data_02155720->sentinel, 0, value, 0);
     func_02007a6c(saved);
 }
 
