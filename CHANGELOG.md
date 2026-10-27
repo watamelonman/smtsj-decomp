@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T233: match NitroSDK 2x2 and X-axis 3x3 rotation helpers; document six assembly matrix helpers on the hard list.
+
 - Match two SDK pair-state guard/advance helpers; document the remaining GX helper.
 - M2-T229: reconstruct eight message submission wrappers in `libs/NitroSDK/sdk_0204f520.c`.
 

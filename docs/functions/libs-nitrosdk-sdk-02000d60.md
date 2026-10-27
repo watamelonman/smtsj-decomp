@@ -1,0 +1,63 @@
+# libs/NitroSDK/sdk_02000d60
+
+## Source evidence and contract
+
+The target routines are the matrix helpers in pret/pokediamond:
+
+- [FX_mtx22.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/FX_mtx22.c)
+- [FX_mtx33.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/FX_mtx33.c)
+- [FX_mtx43.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/FX_mtx43.c)
+
+The reference implements all eight requested routines in assembly. Their
+instruction sequences establish their identities, including the Q12 unit
+constant 4096, rotation sign conventions and matrix dimensions. Existing linker
+names are retained. The C implementations use caller-owned, word-aligned s32
+matrix storage and caller-supplied Q12 sine/cosine; they allocate nothing.
+Rotation callers must supply a sine whose negation is representable in s32.
+The two retained functions are Thumb, as marked in the symbol configuration.
+
+| Function | Known SDK identity and behavior | Result |
+| --- | --- | --- |
+| `func_02000d60` | `MTX_Identity22_`: write four Q12 entries forming a 2x2 identity. | Delink; hard list |
+| `func_02000d78` | `MTX_Rot22_`: write `{cos, sin, -sin, cos}` to four entries. | 100% |
+| `func_02000ddc` | `MTX_Identity33_`: write a nine-entry Q12 identity. | Delink; hard list |
+| `func_02000ec0` | `MTX_RotX33_`: write a nine-entry Q12 X-axis rotation, with sine at entry 5 and negative sine at entry 7. | 100% |
+| `func_02000edc` | `MTX_RotY33_`: write a nine-entry Q12 Y-axis rotation, with sine at entry 6 and negative sine at entry 2. | Delink; hard list |
+| `func_02000ef8` | `MTX_RotZ33_`: write a nine-entry Q12 Z-axis rotation, with sine at entry 1 and negative sine at entry 3. | Delink; hard list |
+| `func_02000f8c` | `MTX_Identity43_`: write a twelve-entry Q12 affine identity, including zero translation. | Delink; hard list |
+| `func_02000fb4` | `MTX_Copy43To44_`: expand four three-entry rows into four four-entry rows, appending 0, 0, 0, 4096. | Delink; hard list |
+
+## Matching attempts and hard list
+
+The original object is the instruction oracle; this card requires no new tests.
+Direct scalar assignments reproduced `func_02000d78`. Splitting chained zero
+assignments into ascending stores made `func_02000ec0` identical as well.
+No assembly from the reference is included in C.
+
+The six functions below remain available for human decomp.me investigation via
+`tools/decompme.py`; their attempted nonmatching definitions were removed.
+Incomplete TUs already link from the original delink, so no assembly stubs or
+configuration changes are needed.
+
+- `func_02000d60`: scalar identity stores reached 51.33%; pair-struct copies
+  introduced constant-pool loads instead of the original two writeback stores.
+- `func_02000ddc`: scalar identity stores reached 32.78%; pair-struct copies
+  introduced stack temporaries and constant-pool loads instead of paired stores.
+- `func_02000edc`: ascending stores reached 68.50%. Reordering the negative
+  sine and diagonal assignments still reused r2 for zero instead of r3 and
+  scheduled the negation/diagonal differently from the original.
+- `func_02000ef8`: scalar stores reached 17.83%. Pair-struct row copies
+  introduced temporaries rather than the target's Thumb writeback stores.
+- `func_02000f8c`: scalar stores reached 8%; pair-struct copies did not reproduce
+  the six paired writeback stores and introduced constant-pool materialization.
+- `func_02000fb4`: scalar row expansion and triple-to-quadruple struct copies
+  both reached 0%; neither reproduced the repeated three-register loads and
+  four-register stores with r12 holding the homogeneous column value.
+
+## Local validation
+
+`python3 tools/match_gate.py` passes, including both retained definitions at
+100%. Its Ninja build succeeds. `python3 tools/anticheat.py` passes; the
+unittest suite passes all nine tests; `python3 tools/checksum.py` reports all
+artifacts byte-identical to the original. The checksum validates the existing
+delink linkage; it does not claim the six omitted definitions were matched.
