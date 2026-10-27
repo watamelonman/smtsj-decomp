@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Match seven NITROCI path, archive parsing, open, seek and transfer helpers in `cri_02083954.c`.
 
 - M2-T523: match the NITROCI work-area init/clear, request poll, transfer step, operation dispatcher, record close/cancel and NitroFS file-size helpers in `cri_02083954.c`.
 - M2-T542: add the CRI acquire, name-lookup, ASCII case-conversion, name-membership, slot search, name-copy, handle release and handle command helpers in `cri_02082788.c`.
