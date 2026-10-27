@@ -74,3 +74,61 @@ void func_02089abc(void *base, u32 size)
     (void)size;
     func_02086e34(base);
 }
+
+extern void *data_02175c30;
+extern void *data_02175c2c;
+extern void func_02086e40(void *address);
+extern s32 func_020873f4(void *player);
+extern s32 func_02087400(void *player);
+extern void func_0208742c(void *player, const u8 *source);
+
+/** Store borrowed storage at 02175c30, the slot read by 0208997c. */
+void func_0208995c(void *address)
+{
+    data_02175c30 = address;
+}
+
+/** Store borrowed storage in the distinct 02175c2c global slot. */
+void func_0208996c(void *address)
+{
+    data_02175c2c = address;
+}
+
+/** Forward setup storage to 02086e40; like the adjacent wrappers, ignore size. */
+void func_02089ac8(void *base, u32 size)
+{
+    (void)size;
+    func_02086e40(base);
+}
+
+/** Preserve the two caller parameters in +0x50/+0x54; 02087f20 supplies them. */
+void func_0208a09c(Cri0208995cHandle *handle, s32 first, s32 second)
+{
+    handle->unk_050 = first;
+    handle->unk_054 = second;
+}
+
+/** Forward the borrowed child at +0 to the signed flag query 020873f4. */
+s32 func_0208a0a8(const Cri0208995cHandle *handle)
+{
+    return func_020873f4(handle->player);
+}
+
+/** Forward the child at +0 to 02087400, which returns the frame size. */
+s32 func_0208a0b8(const Cri0208995cHandle *handle)
+{
+    return func_02087400(handle->player);
+}
+
+/** Forward the child and eight-byte source to the copy provider 0208742c. */
+void func_0208a0c8(Cri0208995cHandle *handle, const u8 *source)
+{
+    func_0208742c(handle->player, source);
+}
+
+/** Set +0x0c to one and preserve r0, also returned through caller 020880c8. */
+Cri0208995cHandle *func_0208a0e0(Cri0208995cHandle *handle)
+{
+    handle->unk_00c = 1;
+    return handle;
+}

@@ -269,3 +269,8 @@ views and uses the provider-owned sixteen-player pool and signed decibel table.
 Initialization registers SDK-owned callback records; heap creation carves storage
 from the supplied parent heap, while allocation/shutdown borrow handles and
 return sequence heaps to their owner's list. No game-layer dependency is added.
+
+The CRI `cri_0208995c.h` view additionally exposes the borrowed child at +0,
+the request word at +0x0c and caller parameters at +0x50/+0x54. Child wrappers
+use the existing 02087268 providers; setup/global setters borrow storage through
+02086e40 and the externally owned 02175c30/02175c2c slots. No ownership changes.
