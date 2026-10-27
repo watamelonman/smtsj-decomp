@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- M2-T514: match eight CRI work-area word, byte and halfword accessors in `cri_02079ea0.c`.
 - M2-T491: match the two-engine BG setup pass and its per-slot mode/bitmap dispatchers in `sdk_020546d8.c`.
 - M2-T511: match eight growth-curve, experience-consumption and level-table helpers in `lib_020b80c8.c`.
 
@@ -20,6 +21,7 @@
 
 - M2-T485: match eight background stride, transfer, dirty-buffer, page-selection and bounded pixel-write helpers in `sdk_020557c0.c`.
 - M2-T486: match the remaining eight background update dispatch, pixel-write and tile-pointer helpers in `sdk_020557c0.c`.
+- M2-T487: match the background size helper and the normal/extended palette upload and map-fill helpers in `sdk_020557c0.c`.
 
 - M2-T489: match five BG control updates and three state initialization wrappers in sdk_020546d8.
 - M2-T482: match eight NitroSystem texture/palette key, upload and model-binding release helpers.
