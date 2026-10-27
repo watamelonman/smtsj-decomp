@@ -7,6 +7,7 @@
 - M2-T514: match eight CRI work-area word, byte and halfword accessors in `cri_02079ea0.c`.
 - M2-T491: match the two-engine BG setup pass and its per-slot mode/bitmap dispatchers in `sdk_020546d8.c`.
 - M2-T511: match eight growth-curve, experience-consumption and level-table helpers in `lib_020b80c8.c`.
+- M2-T512: match six growth-base expansion, area reset and level-up helpers in `lib_020b80c8.c`; document the deferred weighted-stat helper.
 
 - M2-T609: match eight CRI player/frame accessor, frame-builder and blob-copy helpers in `cri_02087268.c`.
 - M2-T589: match eight CRI 0208995c accessor, setter and setup-forwarding helpers; expose the borrowed handle layout.
@@ -19,6 +20,7 @@
 - M2-T495: match eight NitroSDK shared-state, protected-read and forwarding helpers in `sdk_02010680.c`.
 - M2-T496: match eight NitroSDK readiness, command-submission, event-callback and error-reporting helpers in `sdk_02010680.c`.
 - M2-T497: match eight NitroSDK message-queue, command-packet, callback-table and provider-handshake helpers in `sdk_02010680.c`.
+- M2-T498: match the remaining NitroSDK command-13 submission and priority-list insertion helpers in `sdk_02010680.c`.
 
 - M2-T485: match eight background stride, transfer, dirty-buffer, page-selection and bounded pixel-write helpers in `sdk_020557c0.c`.
 - M2-T486: match the remaining eight background update dispatch, pixel-write and tile-pointer helpers in `sdk_020557c0.c`.

@@ -1,9 +1,8 @@
 # sdk_02010680
 
-This partial C unit implements the twenty-four reconstructed functions below.
-The two larger routines (`func_02010a94`, `func_02010dec`) and the linked image
-still come from the delink; completion configuration is human-owned. Every entry
-reports 100% in `build/report.json`.
+This partial C unit implements the twenty-six reconstructed functions below.
+The linked image still comes from the delink; completion configuration is
+human-owned. Every entry reports 100% in `build/report.json`.
 
 Public-source search: searched for NitroSDK WM/PXI queue and callback
 implementations in pret/pokeheartgold and pret/pokeplatinum. Network retrieval
@@ -26,6 +25,7 @@ without speculative SDK API names.
 | `func_020109dc` | Validates readiness, registers the borrowed callback for command 1, submits that command with a zero count, and maps submission success to status 2 (020109f4..02010a0c). | 100% |
 | `func_02010a14` | Requires provider state 2 through `func_02010810`, registers the callback for command 2, submits it, and maps success to status 2 (02010a1c..02010a4c). | 100% |
 | `func_02010a54` | Requires provider state 7, registers the callback for command 9, submits it, and maps success to status 2 (02010a5c..02010a8c). | 100% |
+| `func_02010a94` | Requires provider state 7/8/9/10/11 through `func_02010810(5, 7, 9, 8, 10, 11)` (02010aa8..02010ac8). States 7 and 9 accept indices 1..15 and require the cached command mask at status+0x182 to have that index's bit set (02010b0c..02010b30, else 7); any other state accepts only index 0 (else 6). Then registers the callback for command 13 and submits it with a one-word mask `1 << index` (02010b50..02010b78); success maps to 2. | 100% |
 | `func_02010b7c` | Requires state 9 or 10 through `func_02010810(2, 9, 10)` (02010b98), checks the ready handle at status+0xc (02010bb8), then registers and submits command 16 with the caller's callback (02010bd0..02010bdc); success maps to 2. | 100% |
 | `func_02010bec` | Cancels the request record: returns 6 for a null pointer and 3 when +0x80e is clear, otherwise clears the callback slot for the +0x816 index through `func_02010904` and erases +0x80e/+0x81c (02010bfc..02010c30). | 100% |
 | `func_02010c34` | Literal indirect tail call to `func_02010bec`, forwarding caller-owned work and returning the signed status. | 100% |
@@ -36,6 +36,7 @@ without speculative SDK API names.
 | `func_02010d5c` | Under interrupt protection, wakes the optional state thread at +0x1320, runs `func_02010cc8`, and restores the saved interrupt state (02010d60..02010d8c). | 100% |
 | `func_02010d98` | Returns immediately for results 0/2; otherwise reports event 255 with a four-byte stack packet holding command and result. The two halfwords are declared volatile so the compiler keeps the original `strh` order and the callback's borrowed view at sp+0/sp+2 (02010db8..02010dd0). | 100% |
 | `func_02010dd0` | Reads the provider pointer at `data_02155720` and returns its nonzero test as 0 or 1. | 100% |
+| `func_02010dec` | Inserts the caller's node into the priority-ordered list at `data_02155720` under interrupt protection. Returns without linking when the provider is absent or the node's bit 0 is already set (02010e14..02010e20); priorities above 31 are remapped from the provider's +0x70 word (32 -> -1 clamped at 0, 33 -> +1 clamped at 31, 34 -> unchanged, other -> 31; 02010e24..02010e70). The +4 word stores bit 0 set plus the priority in bits 1..31 (02010e74..02010e94), and +8/+0xc hold the caller's words. An empty list installs the node and wakes the provider (02010ea8..02010ec4); the embedded sentinel at +0xc4 is appended and clears `data_02155720` (02010ec8..02010f00); other nodes are inserted by descending priority (02010f04..02010f3c). The head is volatile to keep the original reloads; see DEC-045. | 100% |
 | `func_02010f50` | Under interrupt protection, forwards `value` to the node list at `data_02155720+0xc4` through `func_02010dec` when the provider pointer exists (02010f74..02010f84), then restores the saved interrupt state. | 100% |
 
 The work/global layout views remain private to the C unit. The callback table's
@@ -56,5 +57,7 @@ helpers (`func_020106f0`, `func_02010810`) read their arguments through the
 aligned home-area pointer because the repo has no `stdarg.h`; the emitted
 prologue and argument walk match the original.
 
-Hard list: none of the twenty-four reconstructed functions. The remaining two
-functions of the TU (`func_02010a94`, `func_02010dec`) are card M2-T498.
+Hard list: none of the twenty-six reconstructed functions. `func_02010dec`
+needed the volatile head documented in DEC-045 to reproduce the two original
+priority-list head reloads; a non-volatile field lets mwccarm coalesce them and
+drops four bytes.
