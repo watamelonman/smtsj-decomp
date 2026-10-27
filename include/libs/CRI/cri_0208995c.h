@@ -22,7 +22,8 @@ typedef struct Cri0208995cHandle {
     s32 unk_028;                          /* +0x28: accumulated block offset */
     u32 unk_02c;                          /* +0x2c: not touched here */
     u32 unk_030;                          /* +0x30: written by func_0208a0d8 */
-    u8 pad_034[0x1c];
+    u32 unk_034;                          /* +0x34: normalized caller flag */
+    u8 pad_038[0x18];
     s32 unk_050;                          /* +0x50: caller parameter */
     s32 unk_054;                          /* +0x54: caller parameter */
 } Cri0208995cHandle;
@@ -68,5 +69,28 @@ s32 func_0208a0b8(const Cri0208995cHandle *handle);
 void func_0208a0c8(Cri0208995cHandle *handle, const u8 *source);
 /** Set the request word at +0x0c to one; r0 remains the handle. */
 Cri0208995cHandle *func_0208a0e0(Cri0208995cHandle *handle);
+
+/** Caller-owned output prefix; only the halfword at +0x0e is written. */
+typedef struct Cri0208995cOutput {
+    u8 pad_000[14];
+    u16 unk_00e;
+} Cri0208995cOutput;
+
+/** Normalize the caller flag into the word at +0x34. */
+void func_0208a0ec(Cri0208995cHandle *handle, s32 flag);
+/** Copy the big-endian halfword at source +2 into output +0x0e. */
+void func_0208a1b4(const u8 *source, Cri0208995cOutput *output);
+/** Decrement the provider-owned counter at 02175c1c. */
+void func_02089a2c(void);
+/** Clear 0x814 bytes of caller-owned work storage. */
+void func_02089a8c(void *work);
+/** Reset the child through 02086f98 and clear the handle state byte. */
+void func_02089d84(Cri0208995cHandle *handle);
+/** Clear a non-null caller-owned bit reader; null is accepted. */
+void func_0208a504(CriBitStream *stream);
+/** Dispatch states two and one to the existing update providers. */
+void func_0208a064(Cri0208995cHandle *handle);
+/** Copy the two provider words to independently optional caller outputs. */
+void func_0208a100(u32 *first, u32 *second);
 
 #endif

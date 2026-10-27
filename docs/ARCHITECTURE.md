@@ -274,3 +274,8 @@ The CRI `cri_0208995c.h` view additionally exposes the borrowed child at +0,
 the request word at +0x0c and caller parameters at +0x50/+0x54. Child wrappers
 use the existing 02087268 providers; setup/global setters borrow storage through
 02086e40 and the externally owned 02175c30/02175c2c slots. No ownership changes.
+
+The CRI `cri_0208995c.h` view also exposes the normalized word at +0x34 and a
+caller-owned output prefix with a halfword at +0x0e. State dispatch uses the
+existing CRI providers; clearing uses the existing memory-fill provider. The
+0214895c word pair and 02175c1c counter remain provider-owned.
