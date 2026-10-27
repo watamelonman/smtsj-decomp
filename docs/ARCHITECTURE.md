@@ -149,3 +149,8 @@ The sample shift, three touch-state queries, the rectangle hit test and the
 integer-distance check depend only on base types and the existing touch-panel,
 integer-distance and GX providers. The table and calibration storage remain
 provider-owned; this unit allocates and releases nothing.
+
+`include/libs/unknown/lib_0205f70c.h` exposes the borrowed callback-state words
+at +0x14 (text slot) and +0x44 (poll flag). The creation thunk and polling
+callback depend only on existing library providers and base types; the provider
+retains ownership of state and text, and the unmatched renderer stays delinked.
