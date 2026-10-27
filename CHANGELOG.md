@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T588: match six display-configuration, buffer-publication and sprite-attribute helpers; document two remaining hard functions.
 - M2-T587: match eight display, format-size, double-buffer, attribute-filter and upload helpers in `sdk_02056090.c`.
 - M2-T596: match eight CRI channel setup, guarded dispatch, request and callback helpers.
 - M2-T591: match eight CRI state dispatch, flag, clearing and field-transfer helpers.
