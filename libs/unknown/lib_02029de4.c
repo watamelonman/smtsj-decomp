@@ -8,6 +8,23 @@
 /** SND_RecvCommandReply: receive a reply from the sound driver; nonzero while
  * another reply is waiting. */
 extern int func_020096f0(int flags);
+/** SND_PrepareSeq: queue the player's sequence data (base + byte offset) and
+ * sound bank with the driver. */
+extern void func_02009268(u32 playerNo, const void *seqBase, u32 seqOffset, void *bank);
+/** SND_SetTrackAllocatableChannel: restrict every track of playerNo to the
+ * channel mask. trackBitMask 0xFFFF selects all tracks. */
+extern void func_02009300(u32 playerNo, u32 trackBitMask, u32 chBitMask);
+/** NNS_FndGetNextListObject: next object after object, or the head for null. */
+extern void *func_0201fdd8(NNSFndList *list, void *object);
+/** NNS_FndRemoveListObject: unlink object from list. */
+extern void func_0201fd78(NNSFndList *list, void *object);
+/** NNS_FndInsertListObject: insert object before target, or at the tail when
+ * target is null. */
+extern void func_0201fd14(NNSFndList *list, void *target, void *object);
+/** NNS_SndHeapDestroy: release a sequence heap. */
+extern void func_0202b7d8(void *heap);
+/** NNS_SndHeapClear: free every allocation in a sequence heap. */
+extern int func_0202b7f0(void *heap);
 /** NNSi_SndPlayerMain: update every sequence player once per frame. */
 extern void func_0202a2b0(void);
 /** NNSi_SndCaptureMain: update the capture ring buffers once per frame. */
@@ -219,6 +236,29 @@ void func_0202a0f0(SndHandle *handle)
     }
 }
 
+/** Count the allocated players whose sequence is seqArcNo[index]: the player
+ * list is walked through gSndSeqPlayerPrioList and every player with
+ * seqType == SEQARC, seqNo == seqArcNo and seqArcIdx == index is counted.
+ * Evidence: the caller func_0205e740 turns the result into a boolean, so this
+ * is the "is that sequence-archive entry playing?" query. The matching public
+ * NitroSystem helper is not in the pokeheartgold reconstruction, but the
+ * layout and list walk are the same as NNS_SndPlayerCountPlayingSeqByPlayerNo. */
+int func_0202a110(int seqArcNo, int index)
+{
+    int count = 0;
+    SndSeqPlayer *player = func_0201fdd8(&data_0215c0d8, 0);
+
+    while (player != 0) {
+        if (player->seqType == SND_SEQ_TYPE_SEQARC &&
+            player->seqNo == seqArcNo &&
+            player->seqArcIdx == index) {
+            count++;
+        }
+        player = func_0201fdd8(&data_0215c0d8, player);
+    }
+    return count;
+}
+
 /** NNS_SndPlayerSetInitialVolume: set the initial volume (0..127) of the
  * handle's player. The player may have shut down and cleared the handle, so
  * the handle is re-read through the volatile view. */
@@ -275,6 +315,26 @@ void func_0202a4ac(SndSeqPlayer *player)
     func_0202a75c(player);
 }
 
+/** NNSi_SndPlayerStartSeq: queue the sequence data and bank with the driver,
+ * apply the owning player's allocatable-channel mask when it has one, reset
+ * the player with InitPlayer, then remember the prepare command tag and mark
+ * the player prepared and playing. Evidence: snd_player.c
+ * NNSi_SndPlayerStartSeq; the ROM passes the four arguments straight through
+ * to SND_PrepareSeq and uses trackBitMask 0xffff for the channel mask. */
+void func_0202a4b8(SndSeqPlayer *player, const void *seqBase, u32 seqOffset, void *bank)
+{
+    SndPlayerInfo *info = player->playerInfo;
+
+    func_02009268(player->playerNo, seqBase, seqOffset, bank);
+    if (info->allocChBitFlag) {
+        func_02009300(player->playerNo, 0xFFFF, info->allocChBitFlag);
+    }
+    func_0202a5d0(player);
+    player->prepareTag = func_02009ae8();
+    player->isPrepared = 1;
+    player->status = SND_SEQ_PLAYER_STATUS_PLAY;
+}
+
 /** NNSi_SndPlayerStopSeq: stop the player. A free player is ignored, a zero
  * fade stops it at once, otherwise the volume fades to zero over fadeFrame
  * frames, the priority drops to the lowest value and the player enters the
@@ -309,6 +369,27 @@ void func_0202a554(SndSeqPlayer *player, int flag)
     player->isPaused = flag;
 }
 
+/** NNSi_SndPlayerAllocHeap: take the first free sequence heap of playerNo off
+ * its heapList, attach it to the player, clear the heap's allocations and
+ * return the NNS_SndHeap handle. Returns null when the owner has no free heap.
+ * Evidence: snd_player.c NNSi_SndPlayerAllocHeap; the ROM removes the record
+ * from the list at gSndPlayerInfo[playerNo]+0x0c, stores player at +0x0c and
+ * the record at player+0x08, clears +0x08 and returns the reloaded handle. */
+void *func_0202a57c(int playerNo, SndSeqPlayer *player)
+{
+    SndPlayerInfo *info = &data_0215c524[playerNo];
+    SndPlayerHeap *playerHeap = func_0201fdd8(&info->heapList, 0);
+
+    if (playerHeap == 0) {
+        return 0;
+    }
+    func_0201fd78(&info->heapList, playerHeap);
+    playerHeap->player = player;
+    player->heap = playerHeap;
+    func_0202b7f0(playerHeap->heap);
+    return playerHeap->heap;
+}
+
 /** InitPlayer: reset the per-sequence state of a player: pause/start/prepare
  * flags, sequence type and current volume, with both initial and external
  * volume at 127 (full scale). The fader is reinitialised and then set to
@@ -327,6 +408,42 @@ void func_0202a5d0(SndSeqPlayer *player)
     func_0202ca48(player->fader, 127 << 8, 1);
 }
 
+/** InsertPlayerList: insert the player into info->playerList in priority order
+ * (lowest first) and record info as its owner. A sequence player only keeps one
+ * set of links, so this list and the global priority list cannot both contain
+ * it at once. Evidence: snd_player.c InsertPlayerList; the ROM walks the list
+ * at info+0 until it finds a higher priority, inserts before it and stores info
+ * to player+0x04. */
+void func_0202a618(SndPlayerInfo *info, SndSeqPlayer *player)
+{
+    SndSeqPlayer *next = func_0201fdd8(&info->playerList, 0);
+
+    while (next != 0) {
+        if (player->priority < next->priority) {
+            break;
+        }
+        next = func_0201fdd8(&info->playerList, next);
+    }
+    func_0201fd14(&info->playerList, next, player);
+    player->playerInfo = info;
+}
+
+/** InsertPrioList: insert the player into gSndSeqPlayerPrioList in priority
+ * order (lowest first). Evidence: snd_player.c InsertPrioList; the ROM walks
+ * data_0215c0d8 and inserts before the first higher-priority player. */
+void func_0202a668(SndSeqPlayer *player)
+{
+    SndSeqPlayer *next = func_0201fdd8(&data_0215c0d8, 0);
+
+    while (next != 0) {
+        if (player->priority < next->priority) {
+            break;
+        }
+        next = func_0201fdd8(&data_0215c0d8, next);
+    }
+    func_0201fd14(&data_0215c0d8, next, player);
+}
+
 /** ForceStopSeq: silence a fading-out player before stopping it in the driver,
  * then return it to the free pool. Evidence: snd_player.c ForceStopSeq; the
  * ROM passes SND_DECIBEL_SILENT (-723 = 0xfffffd2d) when status (+0x2c) is
@@ -338,4 +455,74 @@ void func_0202a6bc(SndSeqPlayer *player)
     }
     func_02009248(player->playerNo);
     func_0202a75c(player);
+}
+
+/** AllocSeqPlayer: take the first free sequence player for priority prio. When
+ * no player is free, steal the lowest-priority playing player, but only if prio
+ * is not lower than that player's priority; otherwise return null. The stolen
+ * player is force-stopped and returned to the free list first. Evidence:
+ * snd_player.c AllocSeqPlayer; the ROM reads gSndFreeSeqPlayerList
+ * (data_0215c0cc), falls back to gSndSeqPlayerPrioList (data_0215c0d8), and
+ * compares prio with the victim's priority using a signed less-than. */
+SndSeqPlayer *func_0202a6f4(int prio)
+{
+    SndSeqPlayer *player = func_0201fdd8(&data_0215c0cc, 0);
+
+    if (player == 0) {
+        player = func_0201fdd8(&data_0215c0d8, 0);
+        if (prio < player->priority) {
+            return 0;
+        }
+        func_0202a6bc(player);
+    }
+    func_0201fd78(&data_0215c0cc, player);
+    player->priority = prio;
+    func_0202a668(player);
+    return player;
+}
+
+/** PlayerHeapDisposeCallback: NNS_SndHeapAlloc's dispose callback for a player
+ * heap. Destroy the heap, then either clear the borrowing player's heap pointer
+ * or, when the heap was free, unlink it from its owner's heapList. The size and
+ * user-data arguments are unused. Evidence: snd_player.c
+ * PlayerHeapDisposeCallback; the ROM calls NNS_SndHeapDestroy on +0x08 and
+ * walks gSndPlayerInfo[playerNo].heapList at +0x0c when +0x0c(player) is null. */
+void func_0202a7e0(void *mem, u32 size, u32 data1, u32 data2)
+{
+    SndPlayerHeap *playerHeap = mem;
+
+    (void)size;
+    (void)data1;
+    (void)data2;
+    if (playerHeap->heap == 0) {
+        return;
+    }
+    func_0202b7d8(playerHeap->heap);
+    if (playerHeap->player != 0) {
+        playerHeap->player->heap = 0;
+    } else {
+        func_0201fd78(&data_0215c524[playerHeap->playerNo].heapList, playerHeap);
+    }
+}
+
+/** SetPlayerPriority: move the player to priority prio. Unlink it from its
+ * owner's player list and the global priority list, store the new priority, then
+ * reinsert it in both (the owner list first) so both stay sorted. Evidence:
+ * snd_player.c SetPlayerPriority; the ROM saves playerInfo, removes from both
+ * lists, stores the byte at +0x3d and reinserts through InsertPlayerList and
+ * InsertPrioList. */
+void func_0202a830(SndSeqPlayer *player, int prio)
+{
+    SndPlayerInfo *info = player->playerInfo;
+
+    if (info != 0) {
+        func_0201fd78(&info->playerList, player);
+        player->playerInfo = 0;
+    }
+    func_0201fd78(&data_0215c0d8, player);
+    player->priority = prio;
+    if (info != 0) {
+        func_0202a618(info, player);
+    }
+    func_0202a668(player);
 }
