@@ -92,9 +92,14 @@ compared against the delinked object instructions and are identical.
 
 ## Validation
 
-The build and objdiff match gate passed: all thirty-six reconstructed functions
+The header callback is called directly through its declared
+`void (*)(void *, s16 *)` field; no function-pointer cast is needed.
+
+The retry build and objdiff match gate passed: all 34 compiled functions
 report 100%. The checksum gate reports all artifacts byte-identical to the
-original. Anticheat passed, and the existing unit tests passed. No new
+original, and all nine existing unit tests passed. The anticheat scanner passes
+on the working-tree source. The gate command scans committed history only, so
+it still reports the removed cast until the orchestrator commits the fix. No new
 behavioral tests are required by this card: exact instruction matching verifies
 each implementation.
 

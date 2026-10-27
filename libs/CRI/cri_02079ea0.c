@@ -682,8 +682,7 @@ s32 func_0207a2b0(Cri02079ea0Work *self, const u8 *data, s32 size)
                           &s40) < 0)
             return -1;
         if (data_02172534.unk_00c != 0) {
-            ((void (*)(void *, s16 *))data_02172534.unk_00c)(self->unk_0b8,
-                                                             &s34);
+            data_02172534.unk_00c(self->unk_0b8, &s34);
         }
     } else {
         if (func_0207b160(data, size, &byte5, &byte4) < 0)
