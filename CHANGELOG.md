@@ -6,6 +6,8 @@
 
 - M2-T518 retry: call the typed CRI header callback directly, removing its redundant function-pointer cast.
 - M2-T518: match four CRI work-area reinitialisation, slot-claim, decode-output and ADX header-parsing functions in `cri_02079ea0.c`; document `func_02079f64` in the hard list because its table addresses have no symbols.
+- M2-T543: match eight CRI registration, default-name, handle-hook and path-formatting wrappers in `cri_02082788.c`.
+
 - M2-T523: match the NITROCI work-area init/clear, request poll, transfer step, operation dispatcher, record close/cancel and NitroFS file-size helpers in `cri_02083954.c`.
 - M2-T542: add the CRI acquire, name-lookup, ASCII case-conversion, name-membership, slot search, name-copy, handle release and handle command helpers in `cri_02082788.c`.
 - M2-T517: match eight CRI reset, position-report, header-validation and provider field-transfer helpers in `cri_02079ea0.c`.
