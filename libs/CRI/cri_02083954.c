@@ -1,18 +1,49 @@
 #include "types.h"
 
-/* Partial CRI state layout. func_02083d9c and func_02084310 are both called
- * with the same caller word in r0 (02083d74 and 02083d84), and load +0x5c and
- * +0x68 respectively. The gap between the observed words is opaque. */
+/* Partial NITROCI request layout. The same word seen by the 02083d38
+ * dispatcher (02083d74/02083d84) is passed to func_02084098, func_020841e8,
+ * func_02084210, func_020842e0 and func_02083c6c, which read +0x64, +1, +0x58,
+ * +0x68 and +0x50. Fields between the observed offsets stay opaque. */
 typedef struct Unk02083954State {
-    u8 pad_000[0x5c];
+    u8 pad_000[1];
+    s8 unk_001;
+    u8 pad_002[0x4e];
+    u32 unk_050;
+    u8 pad_054[4];
+    u32 unk_058;
     u32 unk_05c;
-    u8 pad_060[8];
+    u8 pad_060[4];
+    u32 unk_064;
     u32 unk_068;
 } Unk02083954State;
+
+/* The error callback installed by func_02083cd4 and invoked by func_02083a50.
+ * It receives the registered user word, the caller's message and its code. */
+typedef void (*Unk02083954ErrorHandler)(u32 context, const char *message, u32 code);
+
+/* Partial layout of the bss block at data_021749b8. Its first 0x728 bytes hold
+ * the ten 132-byte request records used by the delinked neighbours; only the
+ * callback pair at the end is observable here. */
+typedef struct Unk02083954Globals {
+    u8 pad_000[0x728];
+    Unk02083954ErrorHandler unk_728;
+    u32 unk_72c;
+} Unk02083954Globals;
+
+extern Unk02083954Globals data_021749b8;
+
+extern const char data_02147260[];
+extern const char data_0214731c[];
+extern const char data_02147334[];
+extern const char data_02147380[];
 
 extern void func_020843a8(void);
 extern void func_02084444(void);
 extern void func_0208439c(u32 object, u32 value);
+extern void func_020847cc(void *object);
+extern void func_02084720(void *object);
+extern void func_02083b70(Unk02083954State *state);
+extern void func_02083be8(Unk02083954State *state);
 
 /* The thunks below forward to the CRI ADX player operations that are still
  * linked from the delinked original, so their prototypes restate the registers
@@ -70,6 +101,16 @@ void func_0208396c(u32 object, u32 value)
 s32 func_02083978(u32 *entries, s32 count, s32 value)
 {
     return func_020844dc(entries, count, value);
+}
+
+/** Releases a player object: func_020847cc is a verified no-op (a lone bx lr),
+ * then func_02084720 stops the player and clears its state. Caller 0207ebcc
+ * loads the player from +12 of its record, clears that slot and invokes this
+ * wrapper, so the object parameter is forwarded to both operations. */
+void func_02083984(void *object)
+{
+    func_020847cc(object);
+    func_02084720(object);
 }
 
 /** Tail-forwards to func_020847d0, the player start/state switch. Callers
@@ -209,6 +250,18 @@ u32 func_02083a48(u32 object, u32 value)
     return 0;
 }
 
+/** Reports a NITROCI error through the callback registered by func_02083cd4.
+ * The callback receives the registered user word in r0, the message in r1 and
+ * the caller's code in r2; a null callback makes the report a no-op. All
+ * twenty error sites in this unit pass code 0 and a literal message. */
+void func_02083a50(u32 code, const char *message)
+{
+    Unk02083954ErrorHandler handler = data_021749b8.unk_728;
+
+    if (handler != 0)
+        handler(data_021749b8.unk_72c, message, code);
+}
+
 /** Returns the address of the block at data_021470e8, whose first word is the
  * function pointer func_02083c9c (relocation from 0x021470e8). Function
  * 020831c8 registers this provider with func_02082818, which calls it through
@@ -219,11 +272,76 @@ u32 *func_02083a78(void)
     return data_021470e8;
 }
 
+/** Advances a NITROCI request record: state 1 is completed by func_02083b70,
+ * and state 2 by func_02083be8. The two states are tested separately because
+ * the first step can change the state before the second test. Caller 02083cb8
+ * walks the ten entries at data_021749b8 and invokes this for live records. */
+void func_02083c6c(Unk02083954State *state)
+{
+    if (state->unk_050 == 1)
+        func_02083b70(state);
+    if (state->unk_050 == 2)
+        func_02083be8(state);
+}
+
+/** Installs the NITROCI error callback and its user word in the final two words
+ * of data_021749b8, where func_02083a50 reads them. The 0x21470ec entry of the
+ * request operation table at data_021470e8 points here. */
+void func_02083cd4(Unk02083954ErrorHandler handler, u32 context)
+{
+    data_021749b8.unk_728 = handler;
+    data_021749b8.unk_72c = context;
+}
+
 /** Read the state word at +0x5c. Called by the 02083d38 dispatcher for command
  * 300; the value is returned to the caller unchanged. */
 u32 func_02083d9c(Unk02083954State *state)
 {
     return state->unk_05c;
+}
+
+/** Reads the current transfer position at +0x64. A null record reports the
+ * shared "handle is null" error (data_02147260) and returns zero; the
+ * 0x2147104 table entry publishes this request query. */
+u32 func_02084098(Unk02083954State *state)
+{
+    if (state != 0)
+        return state->unk_064;
+    func_02083a50(0, data_02147260);
+    return 0;
+}
+
+/** Reads the handle's signed state byte at +1. A null record reports the shared
+ * "handle is null" error (data_0214731c) and returns zero; the 0x2147114 table
+ * entry publishes this query. */
+s32 func_020841e8(Unk02083954State *state)
+{
+    if (state != 0)
+        return state->unk_001;
+    func_02083a50(0, data_0214731c);
+    return 0;
+}
+
+/** Reads the transfer block size at +0x58. A null record reports the distinct
+ * "E0040301:handl is null." error (data_02147334) and returns zero; the
+ * 0x2147118 table entry publishes this query. */
+u32 func_02084210(Unk02083954State *state)
+{
+    if (state != 0)
+        return state->unk_058;
+    func_02083a50(0, data_02147334);
+    return 0;
+}
+
+/** Reads the current block boundary at +0x68. A null record reports the shared
+ * "handle is null" error (data_02147380) and returns zero; the 0x2147120 table
+ * entry publishes this query. */
+u32 func_020842e0(Unk02083954State *state)
+{
+    if (state != 0)
+        return state->unk_068;
+    func_02083a50(0, data_02147380);
+    return 0;
 }
 
 /** Always reports zero for dispatcher command 200 (02083d7c). No state is
