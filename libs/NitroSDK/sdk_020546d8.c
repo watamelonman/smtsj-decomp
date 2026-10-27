@@ -9,7 +9,11 @@ typedef struct Unk0546d8State {
     u8 reserved16;
     u8 flag;
     u16 value;
-    u8 reserved20[20];
+    u32 screenBase;
+    u32 charBase;
+    void *charData;
+    u32 dataSize;
+    void *data;
 } Unk0546d8State;
 extern u32 func_020557cc(const Unk0546d8State *state);
 extern Unk0546d8State *func_0205410c(u32 index);
@@ -164,4 +168,85 @@ s32 func_02054c0c(const u32 *left, const u32 *right)
     if (b->mode <= 1) return -1;
     size = func_020557cc(b);
     return size - func_020557cc(a);
+}
+
+extern u32 func_02054a08(const Unk0546d8State *state, u32 large);
+
+/* Initializes bitmap slot mode five, excluding BG0/BG1 on either engine.
+ * Evidence: original index switch, mode reset and stores at +4..+18/+32.
+ * The provider owns the slot; large selects the size helper's large buffer. */
+void func_02054b14(u32 index, u32 size, u32 wrap, u32 large)
+{
+    Unk0546d8State *state;
+    switch (index) {
+    case 0: case 1: case 4: case 5: return;
+    }
+    state = func_0205410c(index);
+    func_02054120(state, 5);
+    state->format = 1;
+    state->selector = size;
+    state->shape.word = wrap;
+    state->dataSize = func_02054a08(state, large);
+    state->flag = 0;
+    state->value = state->dataSize >> 10;
+    if (state->value == 0) state->value = 1;
+}
+
+/* Dispatches bitmap control for BG2/BG3. Evidence: mode-five/six callback
+ * tables and mode-seven main BG2 MMIO at 0x0400000c. Storage is borrowed. */
+void func_02054958(u32 index, const Unk0546d8State *state, u32 screenBase)
+{
+    typedef void (*Control)(u32, u32, u32);
+    switch (index) {
+    case 0: case 1: case 4: case 5: return;
+    }
+    switch (state->mode) {
+    case 5:
+        ((Control *)0x0212e270)[index](state->selector, state->shape.word, screenBase);
+        break;
+    case 6:
+        ((Control *)0x0212e2b0)[index](state->selector, state->shape.word, screenBase);
+        break;
+    case 7:
+        if (index == 2) {
+            volatile u16 *control = (volatile u16 *)0x0400000c;
+            *control = (*control & 0x43) | (state->selector << 14) |
+                       (state->shape.word << 13);
+        }
+        break;
+    }
+}
+
+/* Dispatches character BG control by slot mode. Evidence: three original
+ * callback tables, mode-eight selector adjustment and affine slot switch.
+ * All control fields use the provider's unshifted hardware encodings. */
+void func_02054704(u32 index, const Unk0546d8State *state, u32 charBase, u32 screenBase)
+{
+    typedef void (*TextControl)(u32, u32, u32, u32, u32);
+    typedef void (*AffineControl)(u32, u32, u32, u32);
+    typedef void (*BitmapControl)(u32, u32, u32);
+    extern TextControl data_02143a90[];
+    u32 affine = 0;
+    u32 size, extra;
+    switch (index) {
+    case 2: case 3: case 6: case 7: affine = 1; break;
+    }
+    switch (state->mode) {
+    case 2: case 8:
+        if (state->mode == 8) { size = 0; extra = state->selector; }
+        else { size = state->selector; extra = state->shape.word; }
+        if (!affine)
+            data_02143a90[index](size, state->format, charBase, screenBase, extra);
+        else
+            ((AffineControl *)0x0212e290)[index](size, state->format, charBase, screenBase);
+        break;
+    case 3:
+        if (affine)
+            ((BitmapControl *)0x0212e250)[index](state->selector, state->shape.word, charBase);
+        break;
+    case 4:
+        if (affine)
+            ((BitmapControl *)0x0212e250)[index](state->selector, state->shape.word, charBase);
+        break;
+    }
 }
