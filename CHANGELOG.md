@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Match eight startup, list and NitroSystem heap helpers in `sdk_0201fb28`.
 - Match seven NITROCI path, archive parsing, open, seek and transfer helpers in `cri_02083954.c`.
 
 - M2-T579: match eight NitroSystem list, heap reset/finalization and SDK release helpers.
