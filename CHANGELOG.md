@@ -3,6 +3,7 @@
 ## Unreleased
 
 - M2-T516: match eight CRI registration-counter, callback-dispatch, null-safe byte/word query and stream-offset helpers in `cri_02079ea0.c`.
+- M2-T519: match eight CRI forwarding thunks, no-op/zero-return helpers and state word getters in `cri_02083954.c`.
 - M2-T515: match eight CRI work-area query, callback-install, indexed-halfword and registration-block helpers in `cri_02079ea0.c`.
 - M2-T514: match eight CRI work-area word, byte and halfword accessors in `cri_02079ea0.c`.
 - M2-T491: match the two-engine BG setup pass and its per-slot mode/bitmap dispatchers in `sdk_020546d8.c`.
