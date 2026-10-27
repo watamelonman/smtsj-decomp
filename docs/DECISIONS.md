@@ -715,3 +715,20 @@ the checked accessor after testing the dictionary pointer. The borrowed layout
 marks that byte volatile to preserve these observed reads: ordinary access
 allows mwccarm to reuse the loop-bound read and removes one instruction from
 each function. This imposes no allocation or ownership change.
+
+## DEC-043 — Declare 020898d4's context first and source second
+
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_02087350` calls the cross-unit decoder `func_020898d4` with
+`player->unk_1b4` in r0 and `player->unk_000 + offset` in r1. The delinked
+callee reads its frame table, stream handle and callback table from r0
+(+0x4/+0xc/+0x10), so r0 is the context and r1 is the source buffer.
+**Decision.** Declare the boundary as `(void *context, void *source, s32 index,
+void *dest)` and pass the +0x1b4 slot first. The parameter names follow the
+callee's observed use, even though the source buffer lives earlier in the
+player record. See the comment in `libs/CRI/cri_02087268.c`.
+**Cost accepted.** This local prototype is independent of any future shared
+header for the 020881d0 unit.
+**What would make us revisit.** Matching `func_020898d4` in C and publishing a
+shared prototype, or evidence that the two registers were swapped at the
+original call site.
