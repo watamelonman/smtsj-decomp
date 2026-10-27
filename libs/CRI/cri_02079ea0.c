@@ -15,7 +15,7 @@ typedef struct Cri02079ea0Work {
     s16 unk_024;    /* signed halfword returned by 0207a740 */
     u8 unk_026[2];
     s32 unk_028;    /* word returned by 0207a748 */
-    u32 unk_02c;    /* word returned by 0207a750, zero for a null work area */
+    s32 unk_02c;    /* word returned by 0207a750, zero for a null work area */
     s32 unk_030;    /* word returned by 0207a760 */
     s32 unk_034;    /* word returned by 0207a768 */
     u8 unk_038[4];
@@ -54,11 +54,15 @@ typedef struct Cri02079ea0Global {
  * cri_02087ef8.c assigns those same slots (`data_02172524 = func_020880c8`,
  * etc.), so they are function pointers rather than data words. 02079ec4
  * forwards its second word to slot +4 and 02079ea0 forwards its second word
- * to slot +8, so those two slots take a handle plus a caller value. */
+ * to slot +8, so those two slots take a handle plus a caller value. Slots
+ * +0/+4/+8 return s32: the delinked wrappers end in `blx r2`/`blx r1`
+ * followed by `pop {r3,pc}`, so the callback's r0 survives as the wrapper's
+ * result, and the sibling units declare the same targets as s32
+ * (libs/CRI/cri_0207c82c.c, libs/CRI/cri_02087ef8.c). */
 typedef struct Cri02079ea0Callbacks {
-    void (*unk_00)(void *handle);
-    void (*unk_04)(void *handle, s32 value);
-    void (*unk_08)(void *handle, s32 value);
+    s32 (*unk_00)(void *handle);
+    s32 (*unk_04)(void *handle, s32 value);
+    s32 (*unk_08)(void *handle, s32 value);
     void (*unk_0c)(void *handle);
 } Cri02079ea0Callbacks;
 
@@ -227,10 +231,11 @@ s32 func_0207a6fc(Cri02079ea0Work *self)
     return -1;
 }
 
-/** Returns the word at +0x2c, or zero when the work pointer is null
+/** Returns the signed word at +0x2c, or zero when the work pointer is null
  * (0207a750: `cmp r0,#0; moveq r0,#0; ldrne r0,[r0,#44]`). Caller
- * 0207d800 forwards a possibly-null provider and propagates this zero. */
-u32 func_0207a750(Cri02079ea0Work *self)
+ * func_0207d800 declares `extern s32 func_0207a750(void *)` and propagates
+ * the result, so the query word is signed; no storage changes hands. */
+s32 func_0207a750(Cri02079ea0Work *self)
 {
     if (self == 0)
         return 0;
@@ -240,35 +245,54 @@ u32 func_0207a750(Cri02079ea0Work *self)
 
 /** Advances the two stream offsets at +0x8c and +0x88 by the third argument
  * (0207a150: `ldr/add/str` for +0x8c then the same for +0x88). The function
- * is installed as the context callback at +0x80 by 0207a1ac and invoked from
- * 0207ac9c as `(context, r1, r2)`; only the context and r2 are used, so the
- * middle argument is kept for the callback prototype. */
-void func_0207a150(Cri02079ea0Work *self, s32 unused, s32 delta)
+ * is installed as the context callback at +0x80 by 0207a1ac, whose slot is
+ * typed `void (*)(void *, u32, u32)` in libs/CRI/cri_0207a8d0.c, and invoked
+ * from 0207ac9c as `(context, r1, r2)`; only the context and r2 are used, so
+ * the middle argument is kept for the callback prototype. The offsets are
+ * signed fields, hence the conversion of the unsigned callback delta. */
+void func_0207a150(Cri02079ea0Work *self, u32 unused, u32 delta)
 {
-    self->unk_08c += delta;
-    self->unk_088 += delta;
+    self->unk_08c += (s32)delta;
+    self->unk_088 += (s32)delta;
 }
 
 /** Forwards the work handle at +0xb8 and the caller's value to callback slot
  * +8 when the handle is present (02079ea0: `ldr r0,[r0,#184]; cmp r0,#0;
  * popeq`, then `ldr r2,[data_02172524,#8]; blx r2`; r1 is left untouched as
- * the callback's second argument). Caller 0207c9c0 stores the value at +0x8
- * and tail-calls this function, so the signature is `(self, value)`. The
- * handle is borrowed, not owned. */
-void func_02079ea0(Cri02079ea0Work *self, s32 value)
+ * the callback's second argument). The slot returns s32, so the callback's r0
+ * is propagated as this function's result; the zero handle path returns the
+ * already-zero r0. Caller 0207c9c0 stores the value at +0x8 and tail-calls
+ * this function, and libs/CRI/cri_0207c82c.c declares and returns the s32
+ * result. The handle is borrowed, not owned. */
+s32 func_02079ea0(Cri02079ea0Work *self, s32 value)
 {
-    if (self->unk_0b8 != 0)
-        data_02172524.unk_08(self->unk_0b8, value);
+    void *handle = self->unk_0b8;
+
+    if (handle != 0)
+        return data_02172524.unk_08(handle, value);
+
+    /* The compare left the null handle (zero) in r0, so the delinked
+     * `popeq` returns it directly without a fresh move. */
+    return (s32)handle;
 }
 
 /** Forwards the work handle at +0xb8 to callback slot +0 when it is present
  * (02079f24: `ldr r0,[r0,#184]; cmp r0,#0; popeq`, then
- * `ldr r1,[data_02172524]; blx r1`). 0207c9e8 tail-calls this function with
- * the secondary object as r0. The handle stays caller-owned. */
-void func_02079f24(Cri02079ea0Work *self)
+ * `ldr r1,[data_02172524]; blx r1`). The slot returns s32, so the callback's
+ * r0 is propagated as this function's result; the zero handle path returns
+ * the already-zero r0. 0207c9e8 tail-calls this function and
+ * libs/CRI/cri_0207c82c.c declares and returns the s32 result. The handle
+ * stays caller-owned. */
+s32 func_02079f24(Cri02079ea0Work *self)
 {
-    if (self->unk_0b8 != 0)
-        data_02172524.unk_00(self->unk_0b8);
+    void *handle = self->unk_0b8;
+
+    if (handle != 0)
+        return data_02172524.unk_00(handle);
+
+    /* The compare left the null handle (zero) in r0, so the delinked
+     * `popeq` returns it directly without a fresh move. */
+    return (s32)handle;
 }
 
 /** Forwards its argument to callback slot +0xc (02079f0c: `ldr

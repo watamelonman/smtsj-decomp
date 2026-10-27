@@ -30,7 +30,11 @@ while the cleanup path in `func_0207a0dc` passes zero to clear it. The four
 callback slots at `data_02172524` are function pointers, not data words: the
 neighbouring unit `libs/CRI/cri_02087ef8.c` assigns the slots in
 `func_02087f20`, and `func_02079ea0`/`func_02079f24`/`func_02079f0c` load and
-branch through them.
+branch through them. Slots +0/+4/+8 are typed as returning `s32`: the
+delinked wrappers end in `blx` followed by `pop {r3,pc}`, so the callback's r0
+survives as the wrapper result, and the sibling units
+`libs/CRI/cri_0207c82c.c` and `libs/CRI/cri_02087ef8.c` declare the same
+targets as `s32`.
 
 ## Evidence and interpretation
 
@@ -53,12 +57,12 @@ branch through them.
 | `func_0207a770` | `ldr r0,[r0,#196]`: returns the signed word at +0xc4; caller `func_0207d83c` tests it for a positive value. | 100% |
 | `func_0207a778` | `ldrsh r0,[r0,#216]`: returns the signed halfword at +0xd8 after the `0207a770` guard. | 100% |
 | `func_0207a780` | `add r0,r0,r1,lsl #1; ldrsh r0,[r0,#218]`: returns the signed halfword at +0xda indexed by two-byte steps. Caller `func_0207d884` forwards the index under the same guard. Valid indices are 0..10; there is no bounds check. | 100% |
-| `func_02079f48` | `ldr r1,=data_02172534; ldr r2,[r1,#8]; add r2,r2,#1; str r2,[r1,#8]; mov r0,#0`: bumps the registration counter and reports zero; caller `func_02079f64` calls it when the counter is still clear. | 100% |
+| `func_02079f48` | `ldr r1,=data_02172534; ldr r2,[r1,#8]; add r2,r2,#1; str r2,[r1,#8]; mov r0,#0`: bumps the registration counter and returns zero. It is called from the setup path (`func_02079f64` calls it when the counter is still clear) and again at offset 0x244 of the `func_0207a0dc` reset/teardown path; the meaning of the increment is not established by this TU. | 100% |
 | `func_0207a6fc` | `cmp r0,#0; ldrsbne r0,[r0,#14]; popne; ...`: returns the signed byte at +0x0e, or calls `func_0207c1e0(data_02145d48)` and returns -1 for a null work pointer. Callers `func_0207ca2c`/`func_0207ccb0` treat the result as signed. | 100% |
-| `func_0207a750` | `cmp r0,#0; moveq r0,#0; ldrne r0,[r0,#44]`: returns the word at +0x2c, or zero for a null work pointer; `func_0207d800` propagates the zero. | 100% |
-| `func_0207a150` | `ldr/add/str` for +0x8c then +0x88: advances both stream offsets by r2 (the third argument); installed as the +0x80 callback by `func_0207a1ac` and invoked from `func_0207ac9c` as `(context, r1, r2)`. | 100% |
-| `func_02079ea0` | `ldr r0,[r0,#184]; cmp r0,#0; popeq; ldr r2,[data_02172524,#8]; blx r2`: forwards the handle at +0xb8 and the caller's r1 value to callback slot +8. `func_0207c9c0` stores r1 at +0x8 and tail-calls this function with the secondary object. | 100% |
-| `func_02079f24` | `ldr r0,[r0,#184]; cmp r0,#0; popeq; ldr r1,[data_02172524]; blx r1`: forwards the handle at +0xb8 to callback slot +0. `func_0207c9e8` tail-calls it. | 100% |
+| `func_0207a750` | `cmp r0,#0; moveq r0,#0; ldrne r0,[r0,#44]`: returns the signed word at +0x2c, or zero for a null work pointer; `func_0207d800` declares it `s32` and propagates the result. | 100% |
+| `func_0207a150` | `ldr/add/str` for +0x8c then +0x88: advances both stream offsets by r2 (the third argument); installed as the +0x80 callback by `func_0207a1ac`, whose slot is `void (*)(void *, u32, u32)` in `libs/CRI/cri_0207a8d0.c`, and invoked from `func_0207ac9c` as `(context, r1, r2)`. | 100% |
+| `func_02079ea0` | `ldr r0,[r0,#184]; cmp r0,#0; popeq; ldr r2,[data_02172524,#8]; blx r2`: forwards the handle at +0xb8 and the caller's r1 value to callback slot +8, whose s32 result is returned by the trailing `pop {r3,pc}` (the zero-handle path returns the already-zero r0). `func_0207c9c0` stores r1 at +0x8 and tail-calls this function; `libs/CRI/cri_0207c82c.c` declares and returns the s32 result. | 100% |
+| `func_02079f24` | `ldr r0,[r0,#184]; cmp r0,#0; popeq; ldr r1,[data_02172524]; blx r1`: forwards the handle at +0xb8 to callback slot +0, whose s32 result is returned by the trailing `pop {r3,pc}` (the zero-handle path returns the already-zero r0). `func_0207c9e8` tail-calls it; `libs/CRI/cri_0207c82c.c` declares and returns the s32 result. | 100% |
 | `func_02079f0c` | `ldr r1,=data_02172524; ldr r1,[r1,#12]; blx r1`: forwards r0 (the work pointer supplied by caller `func_0207ad3c`) to callback slot +0xc. | 100% |
 
 Every accessor only reads or writes caller-owned storage; no function
