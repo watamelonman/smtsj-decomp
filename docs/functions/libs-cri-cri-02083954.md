@@ -1,12 +1,12 @@
-# CRI unit 02083954 — M2-T519, M2-T520, M2-T521, M2-T522
+# CRI unit 02083954 — M2-T519, M2-T520, M2-T521, M2-T522, M2-T523
 
-This translation unit implements the thirty-two functions assigned by M2-T519,
-M2-T520, M2-T521 and M2-T522. A public-source search for Nintendo DS CRI/ADX
-middleware found format tooling (including https://github.com/Youjose/CriCodecs)
-but no matching runtime source, so the implementation follows the original ARM
-instructions. The configured `func_` symbols are retained because the
-middleware API names are not established. The remainder of the unit stays
-linked from the delinked original.
+This translation unit implements the forty functions assigned by M2-T519,
+M2-T520, M2-T521, M2-T522 and M2-T523. A public-source search for Nintendo DS
+CRI/ADX middleware found format tooling (including
+https://github.com/Youjose/CriCodecs) but no matching runtime source, so the
+implementation follows the original ARM instructions. The configured `func_`
+symbols are retained because the middleware API names are not established. The
+remainder of the unit stays linked from the delinked original.
 
 ## M2-T519 accessors and helpers
 
@@ -87,16 +87,39 @@ The record struct now exposes the observed offsets +0x01, +0x50, +0x58, +0x5c,
 +0x64 and +0x68; the bytes between them stay opaque padding. `data_021749b8`
 keeps its first 0x728 bytes opaque and exposes only the callback pair.
 
+## M2-T523 NITROCI init, transfer, dispatch and file-size helpers
+
+The startup routine clears the `data_021749b8` block and the remaining
+functions drive one request record (132 bytes, `Unk02083954State`) or size a
+NitroFS file. The record's embedded 72-byte file context at +4 and the pointer
+at +0x4c are the only file fields these functions observe; the loader struct
+itself stays opaque.
+
+| Function | Instruction evidence and contract |
+| --- | --- |
+| `func_02083a84` | `str r4,[ip]` with r4 = the absolute `0x0212ec7c` (the NITROCI build string) stores into `data_02147150`, then a 57-iteration `stmia` loop plus 4-word and 2-word tails clears 0x738 bytes at `data_021749b8`. The clear is the `__builtin__clear` intrinsic expansion, not a call. |
+| `func_02083b70` | Reads the transfer mode words `data_021749b8`+0x730/+0x734; when +0x734 is clear it calls `0200bf04` (mode word set) or `0200bef4` with the record's +0x4c file, +0x54 buffer and +0x74 length. A non-negative +0x74 clamps a negative result to 0 and otherwise stores the result at +0x74 and sets +0x50 = 2. Returns `(result + +0x58 - 1) / +0x58` through `_s32_div_f`. |
+| `func_02083c9c` | Walks the ten records with `ldr r5,=data_021749b8; add r5,#132` and calls `func_02083c6c` when the signed state byte at +0 is 1. This is the per-frame poll over the request array. |
+| `func_02083ce8` | Reserves a 512-byte path buffer and calls `func_02083ad4(path, name)` then `func_02084318(path)`. A null name reports `data_02147154` (`E0092901:fname is null.(nitroCiGetFileSize)`) and returns 0; a negative size becomes `0x7ffff800`. The literal constant is loaded with `ldrlt`, not `mvn`, so the source value is the positive word `0x7ffff800`. |
+| `func_02083d38` | Switch on the second word: 300 tail-calls `02083d9c`, 200 calls `02084308`, 201 calls `02084310`, 400 returns 1, anything else returns -1. The code blocks are emitted in source case order 300, 200, 201, 400; the comparisons form the same 300/201/200/400 binary tree as the target. |
+| `func_02083fc4` | Null-safe close: when the +0x4c file pointer equals the embedded context at +4, calls `0200bdb0` to close it, then stores 0 at +0 and clears the full 132-byte record through `func_020119c0`. |
+| `func_0208419c` | Saves the signed +1 state byte, clears +1 and +0x50 inside the `020821e0`/`020821f0` critical section, then calls `0200beac` on the +0x4c file only when the saved state was 2. A null record reports `data_02147304` (`E0092912:handl is null.`). |
+| `func_02084318` | Calls `func_02083da4(path, &a, &b, &size)`; an archive member returns the parser's third word directly. Otherwise it initializes and opens a 72-byte NitroFS context, returns 0 when the open fails, and returns the span between the context words at +0x28 and +0x24 before closing it. |
+
+The global struct now has the ten records followed by the callback pair and the
+two transfer-mode words, so its size is exactly the 0x738 bytes cleared by
+`func_02083a84`.
+
 ## Validation
 
-All M2-T519, M2-T520, M2-T521 and M2-T522 definitions match their delinked
-targets at 100% in objdiff, and the checksum gate verifies the image built with
-this partial TU still delinked, as required by the card. The anticheat and
-unittest gates pass. No new behavioral tests are required by the card:
-instruction matching is the acceptance check for these forwarding, register,
-field-read and error-report operations.
+All M2-T519, M2-T520, M2-T521, M2-T522 and M2-T523 definitions match their
+delinked targets at 100% in objdiff, and the checksum gate verifies the image
+built with this partial TU still delinked, as required by the card. The
+anticheat and unittest gates pass. No new behavioral tests are required by the
+card: instruction matching is the acceptance check for these forwarding,
+register, field-read, transfer and error-report operations.
 
 ## Hard functions
 
-None; all functions assigned by M2-T519, M2-T520, M2-T521 and M2-T522 are
-implemented.
+None; all functions assigned by M2-T519, M2-T520, M2-T521, M2-T522 and M2-T523
+are implemented.

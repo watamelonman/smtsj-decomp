@@ -1,33 +1,52 @@
 #include "types.h"
 
-/* Partial NITROCI request layout. The same word seen by the 02083d38
- * dispatcher (02083d74/02083d84) is passed to func_02084098, func_020841e8,
- * func_02084210, func_020842e0 and func_02083c6c, which read +0x64, +1, +0x58,
- * +0x68 and +0x50. Fields between the observed offsets stay opaque. */
+/* NitroSDK file context. func_02084318 opens one on its stack and reads the
+ * two words at +0x24/+0x28 to size the file, and func_02083fc4 compares a
+ * record's +0x4c pointer against an embedded context at +4. The layout beyond
+ * those words belongs to the file helper and stays opaque here. */
+typedef struct Unk02083954File {
+    u32 words[18];
+} Unk02083954File;
+
+/* NITROCI request record, 132 bytes. func_02083c9c walks ten of them at
+ * data_021749b8 and func_02083b70 drives one transfer block through them. The
+ * fields below are the offsets observed in this unit; the unlisted bytes stay
+ * opaque. */
 typedef struct Unk02083954State {
-    u8 pad_000[1];
+    s8 unk_000;
     s8 unk_001;
-    u8 pad_002[0x4e];
-    u32 unk_050;
-    u8 pad_054[4];
-    u32 unk_058;
-    u32 unk_05c;
-    u8 pad_060[4];
-    u32 unk_064;
-    u32 unk_068;
+    u8 pad_002[2];
+    Unk02083954File unk_004;
+    Unk02083954File *unk_04c;
+    s32 unk_050;
+    void *unk_054;
+    s32 unk_058;
+    s32 unk_05c;
+    s32 unk_060;
+    s32 unk_064;
+    s32 unk_068;
+    s32 unk_06c;
+    u8 pad_070[4];
+    s32 unk_074;
+    u8 pad_078[4];
+    s32 unk_07c;
+    s32 unk_080;
 } Unk02083954State;
 
 /* The error callback installed by func_02083cd4 and invoked by func_02083a50.
  * It receives the registered user word, the caller's message and its code. */
 typedef void (*Unk02083954ErrorHandler)(u32 context, const char *message, u32 code);
 
-/* Partial layout of the bss block at data_021749b8. Its first 0x728 bytes hold
- * the ten 132-byte request records used by the delinked neighbours; only the
- * callback pair at the end is observable here. */
+/* NITROCI global block at data_021749b8: ten request records followed by the
+ * error callback pair and the two transfer-mode words read by func_02083b70.
+ * func_02083a84 clears the whole 0x738-byte block at startup. */
 typedef struct Unk02083954Globals {
-    u8 pad_000[0x728];
+    Unk02083954State records[10];
+    u8 pad_528[0x200];
     Unk02083954ErrorHandler unk_728;
     u32 unk_72c;
+    u32 unk_730;
+    u32 unk_734;
 } Unk02083954Globals;
 
 extern Unk02083954Globals data_021749b8;
@@ -42,7 +61,7 @@ extern void func_02084444(void);
 extern void func_0208439c(u32 object, u32 value);
 extern void func_020847cc(void *object);
 extern void func_02084720(void *object);
-extern void func_02083b70(Unk02083954State *state);
+extern s32 func_02083b70(Unk02083954State *state);
 extern void func_02083be8(Unk02083954State *state);
 
 /* The thunks below forward to the CRI ADX player operations that are still
@@ -68,6 +87,39 @@ extern void func_02085270(void *object, s32 value);
 /* First word of this block is the function pointer func_02083c9c (relocation
  * from 0x021470e8 on main); the rest of the block's layout is opaque. */
 extern u32 data_021470e8[];
+
+/* Word at data_02147150 that func_02083a84 sets to the NITROCI build string
+ * address. The literal is an absolute address in the original, not an
+ * inter-object relocation, so it is spelled as a constant here too. */
+extern u32 data_02147150;
+
+extern const char data_02147154[];
+extern const char data_02147304[];
+
+/* NitroFS helpers used by the file-size path. func_0200ba88 initializes a
+ * file context, func_0200bd68 opens a path, func_0200bdb0 closes it and
+ * func_0200beac releases the read stream; func_0200bef4/func_0200bf04 are the
+ * raw and buffered block reads used by func_02083b70. */
+extern void func_0200ba88(Unk02083954File *file);
+extern s32 func_0200bd68(Unk02083954File *file, const char *path);
+extern s32 func_0200bdb0(Unk02083954File *file);
+extern void func_0200beac(Unk02083954File *file);
+extern s32 func_0200bef4(Unk02083954File *file, void *buffer, s32 size);
+extern s32 func_0200bf04(Unk02083954File *file, void *buffer, s32 size);
+
+/* Builds a NitroFS path into the 512-byte buffer, returning 1 and the file
+ * size through its last argument when the name is an archive member. */
+extern s32 func_02083ad4(char *path, const char *name);
+extern s32 func_02083da4(const char *name, s32 *arg1, s32 *arg2, s32 *size);
+
+/* Little-endian block clear helper used by func_02083fc4; the startup clear in
+ * func_02083a84 uses the compiler's __builtin__clear intrinsic instead, which
+ * the original expanded into the 0x738-byte stmia loop. */
+extern void func_020119c0(void *destination, u32 value, u32 size);
+
+/* Critical-section brackets around request state updates. */
+extern void func_020821e0(void);
+extern void func_020821f0(void);
 
 /** Tail-forwards to the CRI setup routine at 020843a8, which initializes the
  * 021750f0-owned state and calls func_02085b80. No arguments or result are
@@ -356,4 +408,153 @@ u32 func_02084308(void)
 u32 func_02084310(Unk02083954State *state)
 {
     return state->unk_068;
+}
+
+/** Initializes the NITROCI work area: publishes the build string address in
+ * data_02147150 and clears the whole 0x738-byte global block at data_021749b8.
+ * Called once from the middleware setup path at 020831f0; no arguments or
+ * result. */
+void func_02083a84(void)
+{
+    data_02147150 = 0x0212ec7c;
+    __builtin__clear(&data_021749b8, sizeof(data_021749b8));
+}
+
+/** Drives the next transfer block of a request record. Reads or writes one
+ * +0x58-byte block through func_0200bf04/func_0200bef4 (chosen by the global
+ * transfer mode at +0x730 when +0x734 is clear), clamps a successful transfer
+ * length into +0x74 and moves the record to state 2. Returns the number of
+ * +0x58-byte blocks that fit in the transferred span, rounded up; callers at
+ * 02083c6c use the result to advance the request. */
+s32 func_02083b70(Unk02083954State *state)
+{
+    s32 result = 0;
+
+    if (data_021749b8.unk_734 == 0) {
+        if (data_021749b8.unk_730 != 0)
+            result = func_0200bf04(state->unk_04c, state->unk_054, state->unk_074);
+        else
+            result = func_0200bef4(state->unk_04c, state->unk_054, state->unk_074);
+
+        if (state->unk_074 < 0 || result < 0) {
+            result = 0;
+        } else {
+            state->unk_074 = result;
+            state->unk_050 = 2;
+        }
+    }
+    return (result + state->unk_058 - 1) / state->unk_058;
+}
+
+/** Walks the ten request records at data_021749b8 and advances each live one
+ * (state byte 0 == 1) through func_02083c6c, which performs the pending read
+ * or write step. Called once per frame by the CRI poll loop; no result. */
+void func_02083c9c(void)
+{
+    s32 i;
+
+    for (i = 0; i < 10; i++) {
+        Unk02083954State *state = &data_021749b8.records[i];
+
+        if (state->unk_000 == 1)
+            func_02083c6c(state);
+    }
+}
+
+/** Returns the file size of `name` through the NitroFS path builder, or
+ * 0x7ffff800 when the lookup fails. A null name reports the
+ * `E0092901:fname is null.(nitroCiGetFileSize)` error and returns 0. */
+s32 func_02083ce8(const char *name)
+{
+    char path[0x200];
+    s32 size;
+
+    if (name == 0) {
+        func_02083a50(0, data_02147154);
+        return 0;
+    }
+    func_02083ad4(path, name);
+    size = func_02084318(path);
+    if (size < 0)
+        size = 0x7ffff800;
+    return size;
+}
+
+/** Dispatches a request operation code. 200 returns zero, 201 reads the
+ * record's +0x68 block boundary and 300 reads its +0x5c state word, while 400
+ * reports success (1) without touching the record. Unknown codes report -1.
+ * Evidence: the 0x21470ec..0x2147120 operation table entries point at the
+ * three callees. */
+s32 func_02083d38(Unk02083954State *state, s32 command)
+{
+    switch (command) {
+    case 300:
+        return func_02083d9c(state);
+    case 200:
+        return func_02084308();
+    case 201:
+        return func_02084310(state);
+    case 400:
+        return 1;
+    default:
+        return -1;
+    }
+}
+
+/** Closes a request record: releases the file object when it is the record's
+ * embedded context at +4, clears the state byte and wipes the whole 132-byte
+ * record. A null record is ignored; no result. */
+void func_02083fc4(Unk02083954State *state)
+{
+    if (state == 0)
+        return;
+    if (state->unk_04c == &state->unk_004)
+        func_0200bdb0(state->unk_04c);
+    state->unk_000 = 0;
+    func_020119c0(state, 0, sizeof(*state));
+}
+
+/** Cancels a request: remembers the signed state byte at +1, clears +1 and the
+ * request state at +0x50 inside the critical section, then releases the read
+ * stream when the saved state says a transfer was active. A null record
+ * reports `E0092912:handl is null.` and does nothing else. */
+void func_0208419c(Unk02083954State *state)
+{
+    s32 savedState;
+
+    if (state == 0) {
+        func_02083a50(0, data_02147304);
+        return;
+    }
+    savedState = state->unk_001;
+    func_020821e0();
+    state->unk_001 = 0;
+    state->unk_050 = 0;
+    func_020821f0();
+    if (savedState == 2)
+        func_0200beac(state->unk_04c);
+}
+
+/** Returns the size of the file named by the already-built NitroFS path. An
+ * archive member reports its size directly from the parser at sp+0; otherwise
+ * the path is opened and the span between the context's +0x24/+0x28 words is
+ * returned, or 0 when the open fails. */
+s32 func_02084318(const char *path)
+{
+    Unk02083954File file;
+    s32 arg1;
+    s32 arg2;
+    s32 parsedSize;
+    s32 size;
+
+    if (func_02083da4(path, &arg1, &arg2, &parsedSize) == 1) {
+        size = parsedSize;
+    } else {
+        func_0200ba88(&file);
+        if (func_0200bd68(&file, path) == 0)
+            return 0;
+        size = file.words[10] - file.words[9];
+        func_0200bdb0(&file);
+    }
+    return size;
 }
