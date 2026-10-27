@@ -1,11 +1,13 @@
-# CRI unit 02083954 — M2-T519
+# CRI unit 02083954 — M2-T519, M2-T520
 
-This translation unit implements the eight functions assigned by M2-T519.
-A public-source search for Nintendo DS CRI/ADX middleware found format tooling
-(including https://github.com/Youjose/CriCodecs) but no matching runtime source,
-so the implementation follows the original ARM instructions. The configured
-`func_` symbols are retained because the middleware API names are not
+This translation unit implements the sixteen functions assigned by M2-T519 and
+M2-T520. A public-source search for Nintendo DS CRI/ADX middleware found format
+tooling (including https://github.com/Youjose/CriCodecs) but no matching runtime
+source, so the implementation follows the original ARM instructions. The
+configured `func_` symbols are retained because the middleware API names are not
 established. The remainder of the unit stays linked from the delinked original.
+
+## M2-T519 accessors and helpers
 
 | Function | Instruction evidence and contract |
 | --- | --- |
@@ -23,6 +25,24 @@ The private state prefix exposes only the two observed read offsets, +0x5c and
 transfer occurs in these accessors; the two thunks forward the caller's words
 unchanged.
 
+## M2-T520 ADX player forwarders
+
+All eight are 12-byte interworking tail thunks: `ldr ip, [pc]`, `bx ip`, then
+the target word. The parameter lists come from the registers each target reads
+and from the argument setup at the recorded call sites; the player object layout
+is not yet recovered, so those parameters stay `void *object`.
+
+| Function | Target and evidence |
+| --- | --- |
+| `func_02083978` | Tail thunk to `020844dc`. Target reads r0 as a word array (`ldr r1, [r0, r2, lsl #2]`), r1 as the entry count and r2 as a value; caller 0207ea10 passes `record+24`, the count and an `mla`-computed word, and 0207ea18 stores the result, so it returns `s32`. |
+| `func_0208399c` | Tail thunk to `020847d0`, a player start/state switch that returns void. Callers 0207ef34, 02080318 and 02080588 load the player object from record+12 and pass command 0 or 1. |
+| `func_020839a8` | Tail thunk to `020848d8`, the matching player stop/pause switch (void). Callers 0207ef40 and 020803f8 use the same object/command contract as `func_0208399c`. |
+| `func_020839b4` | Tail thunk to `020849c8`, which queries the stream object at player+32. Callers 02080390 and 020805ac pass only the object; 020805b4 stores the result, so it returns `s32`. |
+| `func_020839c0` | Tail thunk to `020849e4`, the second stream-object query. Caller 0208039c passes only the object and 020803a8 compares the result, so it returns `s32`. |
+| `func_020839cc` | Tail thunk to `02084a00`, which returns the player state byte at +6 (or -1 for null). Caller 020805bc compares the result with 2, so it returns `s32`. |
+| `func_020839d8` | Tail thunk to `02085014`, which walks the four 72-byte rows at 021750f4 and releases state-1 rows. Caller 0207f3bc passes nothing; target returns void. |
+| `func_020839e4` | Tail thunk to `0208504c`, which stores the low byte of r1 at object+3 when the object is non-null. Caller 02080284 passes the object from 02080270 and the value in r1; target returns void. |
+
 ## Validation
 
 All eight definitions match their delinked targets at 100% in objdiff, and the
@@ -33,4 +53,4 @@ these forwarding and field-read operations.
 
 ## Hard functions
 
-None; all functions assigned by M2-T519 are implemented.
+None; all functions assigned by M2-T519 and M2-T520 are implemented.

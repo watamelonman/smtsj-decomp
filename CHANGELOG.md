@@ -4,6 +4,7 @@
 
 - M2-T530: match eight NitroSystem sound system, resource-manager and sequence-player helpers in `lib_02029de4.c`.
 
+- M2-T520: match eight CRI ADX player forwarding thunks in `cri_02083954.c`, with the target call contracts documented.
 - M2-T519: match eight CRI forwarding thunks, no-op/zero-return helpers and state word getters in `cri_02083954.c`.
 - M2-T515: match eight CRI work-area query, callback-install, indexed-halfword and registration-block helpers in `cri_02079ea0.c`.
 - M2-T514: match eight CRI work-area word, byte and halfword accessors in `cri_02079ea0.c`.
