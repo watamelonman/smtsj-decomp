@@ -124,3 +124,7 @@ caller- or provider-owned, and this unit allocates and retains nothing.
 28-byte transfer requests and 128-slot ring. Buffers, status words and callback
 contexts remain borrowed through completion. The unit depends only on existing
 lock, interrupt, cache, copy and termination providers plus VCOUNT hardware.
+`include/libs/NitroSDK/sdk_02052b58.h` exposes the borrowed 16-byte state
+prefix used by the SDK helpers: index/count/flag words and a pointer to
+caller-owned two-byte records. The provider owns the state and callers retain
+the record storage; the wrappers depend only on existing library providers.
