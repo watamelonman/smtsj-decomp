@@ -61,14 +61,32 @@ boundary or ownership changes are introduced.
 | `func_02083054` | Null handle reports `data_02146fac` and returns -1. Otherwise defaults to 0x7fffffff, invoking +0x60 with handle argument, command 300 and two zeros if available (02083054..020830a0). |
 | `func_02083108` | Null name uses `func_02082a78`. Only when `func_020830d0` returns one does it copy the path to `data_021745a8` with bound 297, then format the path using `data_02146fdc`, name and saved path with the same bound (02083108..0208315c). |
 
+## M2-T544
+
+A public-source search for CRI middleware implementations found codec tools
+rather than this cvFs provider registry; no matching implementation was found.
+The original instructions determine these six contracts. All storage remains
+borrowed. The existing registration wrapper's second parameter is corrected to
+a factory callback, as established by `blx r4` at 02082898. Its unused third
+context word is retained for the setup caller. Registry name bytes are signed,
+as established by the original `ldrsb` instructions.
+
+| Function | Instruction evidence and contract |
+| --- | --- |
+| `func_02082888` | Uppercases the mutable name, calls the factory, and returns its object immediately if the name already exists. Otherwise finds the first slot with an empty name among 32 entries and stores the borrowed object plus the NUL-terminated name. Returns null when full (02082888..02082918). |
+| `func_02082a84` | Fills an empty provider name from the default and applies path formatting before lookup. An immediate match returns directly. Only fallback lookup copies the original path back with bound 297; absent defaults/providers return null (02082a84..02082b04). |
+| `func_02082c94` | Splits at a colon or NUL with signed-byte scans bounded by 297. No colon copies the scanned text to the path and clears the provider. A one-character prefix is treated as part of the path; otherwise the prefix is uppercased. Outputs require room for the scanned bytes plus NUL; null source leaves them untouched (02082c94..02082d6c). |
+| `func_02082b08` | Uses two 298-byte stack buffers, selects an unused handle, resolves its provider and calls +0x10 with path and two words. Failed provider/hook/open clears the handle and reports the original distinct diagnostics at 02146d54..02146df0 (02082b08..02082c44). |
+| `func_02082f98` | Uses two 297-byte stack buffers and calls the resolved provider's +8 hook with the path. Null/empty input and missing hooks report their diagnostic and return zero. Missing provider reports 02146f68 then continues to the original dereference; this behavior is preserved without a silent fallback (02082f98..02083050). |
+| `func_020831c8` | Reads the version-pointer table, rejects repeated setup using the ADXNITRO_SetupFs diagnostic, initializes the provider state, installs the report callback, registers MFS/NITRO factories and selects NITRO by default, then sets the guard. See DEC-048 for the unrelocated version read (020831c8..02083258). |
+
 ## Validation
 
-No new tests are required by these cards. All twenty-four implemented C
-functions match at 100% in objdiff, including all eight M2-T543 functions.
-The anticheat, unittest, match and checksum gates pass. The TU remains linked
-from the original delink pending human completion; other functions remain in
-that object.
+No new tests are required by these cards. All thirty implemented C functions
+match at 100% in objdiff, including all six M2-T544 functions. The anticheat,
+unittest, match and checksum gates pass. The TU remains linked from the
+original delink pending human completion.
 
 ## Hard functions
 
-None; all functions assigned by M2-T541, M2-T542 and M2-T543 are implemented.
+None; all functions assigned by M2-T541 through M2-T544 are implemented.

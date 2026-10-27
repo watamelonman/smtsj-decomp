@@ -819,6 +819,19 @@ either would drop or change instructions and fail the match gate.
 really returns a value, or a formulation that matches without the post-memset
 halfword store.
 
+
+## DEC-048 — Preserve the CRI setup version-pointer read
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_020831c8` loads a pointer from 0x0212ec74 before checking
+its initialization guard. The literal at 02083238 has no configured relocation
+or named symbol; the word at 0212ec74 points to `data_02147010`.
+**Decision.** Express this as a volatile read of a borrowed string pointer at
+the observed absolute data address. Its unused result remains explicit; the
+initialization guard is also volatile to preserve the two reads' order.
+**Cost accepted.** One absolute data address stays in C until the human-owned
+symbol and relocation configuration identifies the table.
+**What would make us revisit.** A configured symbol and relocation for this
+pointer table, allowing the same read through a named provider-owned object.
 ## DEC-534 — Preserve the SDK decibel combination helper
 
 The sound-player frame update at 0202a2b0 uses the public NitroSystem
