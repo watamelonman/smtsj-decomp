@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Match eight more CRI 0208995c reset, setup, release and byte-range helpers (M2-T592).
+- M2-T587: match eight display, format-size, double-buffer, attribute-filter and upload helpers in `sdk_02056090.c`.
+- M2-T596: match eight CRI channel setup, guarded dispatch, request and callback helpers.
 - M2-T591: match eight CRI state dispatch, flag, clearing and field-transfer helpers.
 - Match eight startup, list and NitroSystem heap helpers in `sdk_0201fb28`.
 - M2-T586: match eight more display, work-record, buffer, arithmetic and attribute helpers in `sdk_02056090.c`.
