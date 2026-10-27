@@ -3,6 +3,7 @@
 ## Unreleased
 
 - M2-T542: add the CRI acquire, name-lookup, ASCII case-conversion, name-membership, slot search, name-copy, handle release and handle command helpers in `cri_02082788.c`.
+- M2-T517: match eight CRI reset, position-report, header-validation and provider field-transfer helpers in `cri_02079ea0.c`.
 - M2-T541: match eight CRI callback dispatch, registry, name-buffer, record-clear and reporting helpers in `cri_02082788.c`.
 
 - M2-T522: match the NITROCI request error-callback pair, request-state advance and four null-safe record getters in `cri_02083954.c`.
