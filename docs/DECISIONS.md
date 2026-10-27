@@ -675,3 +675,15 @@ r9/sl split and the two-instruction assignment order. The body still reads the
 selection with the absolute index and indexes `slots[]` with the relative one;
 no assembly, volatile access or byte blob is involved.
 
+
+## DEC-039 — Preserve CRI request/result temporary lifetimes
+
+The two large helpers in `libs/CRI/cri_0207a8d0.c` keep declarations separate
+from assignments so mwccarm 2.0/sp1p5 can reproduce the original saved-register
+allocation and three stack slots. The setup helper computes the row span before
+its bounds comparison, preserving the original multiply followed by an optional
+addition rather than a multiply-add inside the branch. The result helper reuses
+its rounded-count temporary for the quotient before comparing the scaled bound.
+An inline quotient expression instead changes the product destination and delays
+the scale reload. These choices preserve the original arithmetic and yield exact
+instruction matches without changing compiler settings or adding storage access.

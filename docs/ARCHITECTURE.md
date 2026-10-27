@@ -79,6 +79,12 @@ wrapper's flag distinguishes a borrowed resource from one released at teardown;
 the independent 320-byte buffer is caller-owned. These helpers depend only on
 base types and existing copy, fill, allocation, and resource-release providers.
 
+`include/libs/unknown/lib_0205f1d8.h` defines borrowed FBIN resource header,
+size-table and 12-byte file-locator views for the resource container helpers.
+The payload offset and entry sizes are read from the file header; the helpers
+never allocate or own the resource, and the 0x48-byte NitroSDK file context is
+stack-owned only while one open/read/close sequence runs.
+
 `include/libs/NitroSDK/sdk_02005a08.h` exposes the borrowed volatile `OSLockWord`
 view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
 helpers; callers retain the lock storage and the OS boot state owns it.
@@ -154,3 +160,50 @@ The sample shift, three touch-state queries, the rectangle hit test and the
 integer-distance check depend only on base types and the existing touch-panel,
 integer-distance and GX providers. The table and calibration storage remain
 provider-owned; this unit allocates and releases nothing.
+
+`include/libs/unknown/lib_0205fb4c.h` exposes borrowed 204-byte text-work and
+caller-owned rectangle views. The four helpers depend only on existing
+allocation, slot initialization, fill, font metric, glyph sampling and surface
+providers. The provider owns allocated work; rectangle and pixel storage remain
+caller-owned, and synchronous pixel copying retains no pointers.
+`include/libs/NitroSDK/sdk_0205de1c.h` exposes borrowed object/provider and
+range-table prefixes, caller-owned 24-byte records, and the 56-byte submission
+packet. The wrappers depend only on existing drawing and provider-state helpers
+and geometry stack registers. Providers retain all table and resource storage;
+auxiliary state is temporarily rebound and restored around submission.
+`libs/CRI/cri_0207a8d0.c` keeps its partial CRI work-area view private: the
+state word at +4, the released child pointer at +8, the result words at
++0x90/+0x94 and the boolean flag at +0xac. The accessors, state setter, release
+path and halfword row-shift helpers depend only on base types and the
+neighbouring CRI release provider (0x0208095c). The caller owns the work area
+and its child object; this unit allocates and retains nothing.
+
+`include/libs/NitroSDK/sdk_020054d0.h` declares nine argument-free IRQ
+entry points in this partial TU: eight dispatch fixed callback indices and one
+returns immediately. It also declares the borrowed IRQ queue initializer,
+three unsigned IRQ-mask helpers, and the GX texture/palette load and cleanup
+helpers. The IRQ mask helpers access volatile IME/IE hardware
+registers and preserve IME; they return the previous IE mask. Queue storage
+stays with the SDK, and no callback ownership crosses this boundary.
+The CRI work-area view also exposes format bytes +0xd/+0xe/+0xf, borrowed
+input/output pointers +0x48/+0x5c, row bookkeeping +0x64..+0x74 and callbacks
+with contexts at +0x78/+0x7c, +0x80/+0x84 and +0xe8/+0xec. Child-state
+providers control progression; callbacks borrow the work-area fields during
+calls. The result and progress words extend through +0xe4; ownership remains
+with the caller and existing providers.
+The CRI setup/result paths additionally expose signed row boundaries +0x40/+0x44
+and divisors/scales +0x50/+0x54/+0x58. They bound requests using the existing
+child submission providers and shift caller-owned rows through the existing
+halfword helpers; no new module dependency or ownership transfer is introduced.
+
+`libs/NitroSDK/sdk_020054d0.c` also keeps private borrowed GX texture-load and
+12-byte IRQ callback record views. The shared GX state at `data_021521dc`
+exposes `sTexLCDCBlk1` at +4, `sTexPlttLCDCBlk` at +8, `sTexPltt` at +12,
+`sTex` at +20, `sTexLCDCBlk2` at +24 and `sSzTexBlk1` at +28, matching the
+`TexLoadState` already documented for `sdk_02005238.c`. The load helper copies
+caller-owned source into the LCDC block plus byte offset; the cleanup helpers
+wait on `GXi_DmaId` (`data_0213ce44`) and restore the saved texture/palette bank
+masks. DMA/timer registration borrows callbacks and arguments and uses the
+existing IRQ-mask provider; the timer symbols alias records 4..7 of the same
+OSIrqCallbackInfo table. The header exposes typed registration and GX cleanup
+contracts.
