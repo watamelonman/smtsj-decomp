@@ -119,3 +119,8 @@ views of the neighbouring cgtool units. The texture-matrix constructor table at
 0x0213d584 and the geometry submission routine belong to their existing
 providers; the packet matrix, the joint result and the material result are all
 caller- or provider-owned, and this unit allocates and retains nothing.
+
+`include/libs/NitroSDK/sdk_0205bf18.h` exposes the caller-owned record stack,
+28-byte transfer requests and 128-slot ring. Buffers, status words and callback
+contexts remain borrowed through completion. The unit depends only on existing
+lock, interrupt, cache, copy and termination providers plus VCOUNT hardware.

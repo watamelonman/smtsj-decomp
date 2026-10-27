@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T224: match five stack and scanline-budgeted transfer-ring helpers in `sdk_0205bf18`; document the remaining chunk helper on the hard list.
+
 - M2-T219: match four NitroSystem 3ds Max texture SRT helpers in `lib_02028d00`.
 
 - M2-T214: match eight small NitroSDK state-block accessors and GX-port writers in `libs/NitroSDK/sdk_02052b58.c`.
