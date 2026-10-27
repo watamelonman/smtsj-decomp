@@ -12,6 +12,7 @@
 - M2-T490: match four BG control setters, a state initializer and two state comparators; document the deferred size-table helper.
 - M2-T495: match eight NitroSDK shared-state, protected-read and forwarding helpers in `sdk_02010680.c`.
 - M2-T496: match eight NitroSDK readiness, command-submission, event-callback and error-reporting helpers in `sdk_02010680.c`.
+- M2-T497: match eight NitroSDK message-queue, command-packet, callback-table and provider-handshake helpers in `sdk_02010680.c`.
 
 - M2-T485: match eight background stride, transfer, dirty-buffer, page-selection and bounded pixel-write helpers in `sdk_020557c0.c`.
 
