@@ -15,11 +15,15 @@ extern u8 data_02172320;
 /* CRI context block at data_02172324. func_02079388 writes the work-area
  * words at +424/+428/+436/+440 and installs a callback at +508; func_02079530
  * invokes the callbacks at +428/+432/+436 with the words at +440/+436/+432 as
- * their argument. Only the callback slot used by func_02079db8 is typed; the
- * rest of the block stays opaque until another translation unit establishes
- * it. */
+ * their argument. The prefix exposes only the signed guard byte, work slot
+ * and callbacks used here; the remaining context storage stays opaque. */
 typedef struct Cri02079238Context {
-    u8 pad_000[0x1fc];
+    s8 unk_000;
+    u8 pad_001[0x1a3];
+    void *unk_1a4;
+    u32 unk_1a8;
+    void (*unk_1ac)(void *argument);
+    u8 pad_1b0[0x4c];
     void (*unk_1fc)(void *argument);
 } Cri02079238Context;
 
@@ -119,4 +123,130 @@ void func_02079d90(Cri02079238Object *self)
     if (release == 0)
         return;
     func_0200bdb0(&self->unk_01c);
+}
+
+/** Borrowed channel prefix; only the two setup words are observed here. */
+typedef struct Cri02079238Channel {
+    u8 pad_000[0x48];
+    s32 unk_048;
+    u8 pad_04c[8];
+    s32 unk_054;
+} Cri02079238Channel;
+
+/** Caller-owned five-word request consumed synchronously by the provider. */
+typedef struct Cri02079238Request {
+    s32 unk_000;
+    s32 unk_004;
+    s32 unk_008;
+    s32 unk_00c;
+    s32 unk_010;
+} Cri02079238Request;
+
+/** Borrowed release dispatch table; the second slot releases a work pointer. */
+typedef struct Cri02079238Dispatch {
+    void (*unk_000)(void);
+    void (*unk_004)(void *work);
+} Cri02079238Dispatch;
+
+extern Cri02079238Channel *ImageObj_Unk_0778e8(s32 index);
+extern void func_02077f8c(Cri02079238Channel *channel, u32 value);
+extern void func_02079670(Cri02079238Request *request);
+extern void func_0208325c(void);
+extern void func_02083898(s32 value);
+extern void *func_0208d94c(void);
+extern void func_0208d938(void);
+extern s32 func_02013c3c(char *buffer, const char *format, ...);
+extern char data_021724e0[];
+extern const char data_02145cbc[];
+extern Cri02079238Dispatch data_021724cc;
+
+/** Maps mode indices 0..3 to provider values 2,4,8,6; other values pass
+ * through unchanged, as established by the original jump table. */
+void func_020792bc(Cri02079238Channel *channel, u32 mode)
+{
+    switch (mode) {
+    case 0: mode = 2; break;
+    case 1: mode = 4; break;
+    case 2: mode = 8; break;
+    case 3: mode = 6; break;
+    }
+    func_02077f8c(channel, mode);
+}
+
+/** Looks up a borrowed channel, sets +0x48/+0x54 to 1/-1 and applies
+ * the mode mapping; a failed lookup leaves all channel storage untouched. */
+void func_02079238(s32 index, u32 mode)
+{
+    Cri02079238Channel *channel = ImageObj_Unk_0778e8(index);
+    if (channel == 0)
+        return;
+    channel->unk_048 = 1;
+    channel->unk_054 = -1;
+    func_020792bc(channel, mode);
+}
+
+/** Passes zero to the CRI provider only while registration and the signed
+ * context byte are nonzero (ldrb/ldrsb at 020795d8). */
+void func_020795d8(void)
+{
+    if (data_02172320 != 0 && data_02172324.unk_000 != 0)
+        func_02083898(0);
+}
+
+/** Runs the CRI dispatch provider under the same two-byte guard as 020795d8. */
+void func_0207960c(void)
+{
+    if (data_02172320 != 0 && data_02172324.unk_000 != 0)
+        func_0208325c();
+}
+
+/** Submits a stack-owned request with fixed second/fifth words 0/1;
+ * the remaining three words are caller supplied and no pointer is retained. */
+void func_0207963c(s32 first, s32 third, s32 fourth)
+{
+    Cri02079238Request request;
+    request.unk_000 = first;
+    request.unk_004 = 0;
+    request.unk_008 = third;
+    request.unk_00c = fourth;
+    request.unk_010 = 1;
+    func_02079670(&request);
+}
+
+/** Formats two borrowed strings into the provider-owned message buffer;
+ * data_02145cbc contains "%s:%s". The callback borrows the resulting buffer. */
+void func_02079dd8(const char *first, const char *second)
+{
+    func_02013c3c(data_021724e0, data_02145cbc, first, second);
+    data_02172324.unk_1fc(data_021724e0);
+}
+
+/** Takes and clears the provider's current buffer before delivering a
+ * nonnull buffer to the context callback at +0x1ac, only while registered. */
+void func_02079e10(void)
+{
+    void *buffer;
+    if (data_02172320 == 0)
+        return;
+    buffer = func_0208d94c();
+    func_0208d938();
+    if (buffer == 0)
+        return;
+    data_02172324.unk_1ac(buffer);
+}
+
+/** Releases the registered context work pointer through dispatch slot +4
+ * and clears it after the callback; an absent pointer is left alone. */
+void func_02079e54(void)
+{
+    void *work;
+    Cri02079238Dispatch *dispatch;
+    if (data_02172320 == 0)
+        return;
+    work = data_02172324.unk_1a4;
+    dispatch = &data_021724cc;
+    if (work == 0)
+        return;
+    dispatch->unk_004(work);
+    data_02172324.unk_1a4 = 0;
 }
