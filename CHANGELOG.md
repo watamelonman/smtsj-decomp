@@ -3,6 +3,10 @@
 ## Unreleased
 
 - M2-T233: match NitroSDK 2x2 and X-axis 3x3 rotation helpers; record further C matching attempts for six unresolved assembly matrix helpers.
+- M2-T237: match the remaining eight provider, slot-allocation and level wrappers in `sdk_0205e53c`.
+
+- M2-T235: match the NitroSystem frame texture search, initialization and reset routines plus the adjacent failure callback; document the allocator register-allocation mismatch.
+- M2-T236: match eight shared-state and provider wrappers in `sdk_0205e53c`.
 
 - M2-T230: match the three command payload wrappers at 0204f68c, 0204f6d8 and 0204f788.
 
