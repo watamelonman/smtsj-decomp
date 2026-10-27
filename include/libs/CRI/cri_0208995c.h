@@ -17,13 +17,18 @@ typedef struct Cri0208995cHandle {
     u8 pad_00a[2];
     u32 unk_00c;                          /* +0x0c: request flag */
     CriBitStreamSource *source;           /* +0x10: installed by func_0208a520 */
-    u8 pad_014[0x10];
+    u8 pad_014[8];
+    u32 unk_01c;
+    u32 unk_020;
     s32 unk_024;                          /* +0x24: whole bytes read so far */
     s32 unk_028;                          /* +0x28: accumulated block offset */
     u32 unk_02c;                          /* +0x2c: not touched here */
     u32 unk_030;                          /* +0x30: written by func_0208a0d8 */
     u32 unk_034;                          /* +0x34: normalized caller flag */
-    u8 pad_038[0x18];
+    u32 unk_038;
+    u32 unk_03c;
+    u32 unk_040;
+    u8 pad_044[12];
     s32 unk_050;                          /* +0x50: caller parameter */
     s32 unk_054;                          /* +0x54: caller parameter */
 } Cri0208995cHandle;
@@ -92,5 +97,33 @@ void func_0208a504(CriBitStream *stream);
 void func_0208a064(Cri0208995cHandle *handle);
 /** Copy the two provider words to independently optional caller outputs. */
 void func_0208a100(u32 *first, u32 *second);
+
+/** Caller-owned setup prefix; offsets follow stores in 02089a44. */
+typedef struct Cri0208995cWork {
+    u8 active;
+    u8 pad_001[3];
+    u32 unk_004;
+    u32 unk_008;
+    u32 unk_00c;
+    u32 unk_010;
+} Cri0208995cWork;
+
+/** Reset counters and sentinel words without changing borrowed providers. */
+void func_02089bac(Cri0208995cHandle *handle);
+/** Reset the handle and connect its reader/source before setting state one. */
+void func_02089d58(Cri0208995cHandle *handle);
+/** Initialize global storage on the first reference, then increment its count. */
+void func_0208997c(void);
+/** Release provider setup on the last reference, then decrement its count. */
+void func_02089b7c(void);
+/** Start child processing when source method +0x24 reports at least 36 bytes. */
+void func_02089da0(Cri0208995cHandle *handle);
+/** Split a borrowed byte range at the signed byte limit; outputs must be writable. */
+void func_0208a020(const CriBitStreamChunk *source, s32 bytes,
+    CriBitStreamChunk *part, CriBitStreamChunk *rest);
+/** Clear the supplied byte extent and initialize its setup prefix. */
+Cri0208995cWork *func_02089a44(Cri0208995cWork *work, u32 bytes);
+/** Release borrowed reader/child through their providers and clear 88 handle bytes. */
+void func_02089cf8(Cri0208995cHandle *handle);
 
 #endif

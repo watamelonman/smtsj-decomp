@@ -279,3 +279,10 @@ The CRI `cri_0208995c.h` view also exposes the normalized word at +0x34 and a
 caller-owned output prefix with a halfword at +0x0e. State dispatch uses the
 existing CRI providers; clearing uses the existing memory-fill provider. The
 0214895c word pair and 02175c1c counter remain provider-owned.
+
+
+The CRI 0208995c handle view additionally exposes reset words +0x1c/+0x20
+and +0x38..+0x40. Its caller-owned setup prefix is distinct from the player
+handle. The private global view describes the count and setup words at
+02175c1c/+4/+8; the separate 02175c34 count remains provider-owned. Setup,
+release and range splitting depend only on existing CRI and memory providers.
