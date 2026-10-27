@@ -43,6 +43,26 @@ all register arguments are unshifted SDK encodings and must fit their fields.
 The private state view exposes only instruction-established fields and retains
 provider ownership. No allocation or new module boundary is introduced.
 
+## M2-T491
+
+The remaining wrappers follow the original instructions; the public NitroSDK
+headers describe the register fields but not these state/dispatch wrappers.
+Slot indices 0/1 are the text BGs and 2/3 the affine/bitmap BGs; the callback
+tables at 0x0212e250..0x0212e2b0 hold entries only for the affine slot set
+{2,3,6,7}, as shown by `config/arm9/relocs.txt`.
+
+| Function | Contract and instruction evidence |
+| --- | --- |
+| `func_02054704` | Marks indices 2/3/6/7 affine, then dispatches the slot mode. Mode 8 uses size zero and the selector as the extra word; mode 2 uses selector/shape. Non-affine mode 2/8 calls the five-argument table at 0x02143a90, the affine form calls the same table with four arguments. Mode 3 dispatches the table at 0x0212e290 and mode 4 the table at 0x0212e250, both with selector, shape, character base and screen base. |
+| `func_02054958` | Ignores indices 0/1/4/5. Mode 5 and 6 call the three-argument tables at 0x0212e270 and 0x0212e2b0; mode 7 with index 2 rewrites main BG2 control at 0x0400000c from selector bits 14..15 and shape bit 13, preserving 0x43. |
+| `func_02054b14` | Initializes an affine/bitmap slot to mode five: format 1, selector and shape from the arguments, data size from `func_02054a08`, flag cleared, and value `dataSize >> 10` clamped to at least one. Indices 0/1/4/5 are ignored. |
+| `func_02054c60` | Runs the two-engine BG setup pass. It derives the engine mode from the BG2/BG3 state pair, sorts the four indices with the two comparators, allocates screen and character bases with `func_02054294`, propagates shared bases to dependent flagged slots, dispatches each slot through `func_02054704`/`func_02054958`, and publishes the used-bank mask 0x0212e220 into DISPCNT (0x04000000 or 0x04001000, bits 8..12). |
+
+The `data_0212e220` bank mask and the 0x0212e250..0x0212e2b0 callback tables
+are addressed as extern arrays because the protected symbol map has no entries
+at those addresses. objdiff resolves them against the original absolute
+literals; the TU remains linked from the delink.
+
 ## Hard list
 
 - `func_02054a08`: switch ordering, multiplication, format test and size arithmetic

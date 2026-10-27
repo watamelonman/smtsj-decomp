@@ -178,3 +178,128 @@ void func_02055fcc(SDK557c0Record *record, u32 x, u32 y, u32 value)
     if (x < width && y < data_0212e328[layout])
         record->pixels[y * width + x] = value;
 }
+
+extern void (*data_02143b30[])(const void *, u32, u32);
+extern void (*data_02143b50[])(const void *, u32, u32);
+extern const u16 data_0212e320[], data_0212e318[];
+
+/* Flushes borrowed source and dispatches the observed kind-dependent transfer.
+ * Kinds 5/6/7 use offset zero; others multiply slot by the record stride. */
+void func_0205590c(u32 index, u32 slot, const void *source, u32 size)
+{
+    SDK557c0Record *record = func_0205410c(index);
+    func_02006c94(source, size);
+    switch (record->kind) {
+    case 5:
+    case 6:
+    case 7:
+        data_02143b30[index](source, 0, size);
+        break;
+    default:
+        data_02143b50[index](source, slot * func_020558dc(record), size);
+        break;
+    }
+}
+
+/* Services dirty map/pixel flags only when size +0x20 is nonzero.
+ * Evidence: original guard and independent byte-flag tests after each upload. */
+void func_02055ce4(s32 index)
+{
+    SDK557c0Record *record = func_0205410c(index);
+    if (record->size == 0) return;
+    if (record->flags & 1) func_02055ac0(index);
+    if (record->flags & 2) func_02055afc(index);
+}
+
+/* Writes a four-bit pixel in caller-owned column-interleaved tile storage.
+ * Evidence: x bit two selects the halfword and low two bits select its nibble. */
+void func_02055da4(u16 *pixels, u32 x, u32 y, u32 value)
+{
+    u32 offset;
+    u32 shift;
+    x &= 7;
+    offset = ((x & 4) != 0);
+    offset += (y & 7) << 1;
+    shift = (x & 3) << 2;
+    u16 *destination = pixels + offset;
+    u16 mask = 15 << shift;
+    u16 bits = value << shift;
+    *destination = (*destination & ~mask) | bits;
+}
+
+/* Writes a four-bit pixel in caller-owned row-major tile storage.
+ * Evidence: y selects four halfwords and x parity selects the byte's nibble. */
+void func_02055df8(u16 *pixels, u32 x, u32 y, u32 value)
+{
+    u32 ty = y & 7;
+    u32 tx = x & 7;
+    u32 offset;
+    u32 shift;
+    offset = tx >> 1;
+    offset += ty << 2;
+    shift = (tx & 1) << 3;
+    u16 *destination = pixels + offset;
+    u16 mask = 15 << shift;
+    u16 bits = value << shift;
+    *destination = (*destination & ~mask) | bits;
+}
+
+/* Returns borrowed tile storage using page/stride helpers and 32-tile wrapping.
+ * Evidence: original page multiplication, even-byte mask and halfword offset. */
+u16 *func_02055e44(SDK557c0Record *record, u32 x, u32 y)
+{
+    u32 pageSize = func_02055d84(record->format);
+    u32 stride = func_02055d94(record->format);
+    u32 page = func_02055d4c(record->layout, x, y);
+    pageSize *= page;
+    u32 pageOffset = pageSize;
+    u16 *base = (u16 *)record->pixels + (pageOffset >> 1);
+    return base + (stride >> 1) * ((x & 31) + ((y & 31) << 5));
+}
+
+/* Bounds-checks against layout tables before selecting the format's pixel writer.
+ * Evidence: tables 0212e320/0212e318 and format cases zero/one. */
+void func_02055ea8(SDK557c0Record *record, u32 x, u32 y, u32 value)
+{
+    u32 layout = record->layout;
+    u16 *pixels;
+    if (x >= data_0212e320[layout] || y >= data_0212e318[layout]) return;
+    pixels = func_02055e44(record, x >> 3, y >> 3);
+    switch (record->format) {
+    case 0: func_02055da4(pixels, x, y, value); break;
+    case 1: func_02055df8(pixels, x, y, value); break;
+    }
+}
+
+/* Writes within byte-sized record bounds, reserving the first tile in storage.
+ * Evidence: tile index plus one, stride helper and format-dependent dispatch. */
+void func_02055f34(SDK557c0Record *record, u32 x, u32 y, u32 value)
+{
+    int width = record->width;
+    u32 stride, offset;
+    u8 *pixels;
+    if (x >= width || y >= record->height) return;
+    stride = func_02055d94(record->format);
+    offset = (y >> 3) * (width >> 3) + (x >> 3) + 1;
+    u32 tileOffset = offset * stride;
+    u16 *tile = (u16 *)record->pixels + (tileOffset >> 1);
+    pixels = (u8 *)tile;
+    switch (record->format) {
+    case 0: func_02055da4((u16 *)pixels, x, y, value); break;
+    case 1: func_02055df8((u16 *)pixels, x, y, value); break;
+    }
+}
+
+/* Updates allocated pixel storage using the observed kind dispatch, then marks
+ * dirty bit two even for unsupported kinds; no ownership is transferred. */
+void func_02056008(u32 index, u32 x, u32 y, u32 value)
+{
+    SDK557c0Record *record = func_0205410c(index);
+    if (record->pixels == 0) return;
+    switch (record->kind) {
+    case 8: func_02055f34(record, x, y, value); break;
+    case 2: func_02055ea8(record, x, y, value); break;
+    case 5: func_02055fcc(record, x, y, value); break;
+    }
+    func_02055ab0(record, 2);
+}
