@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T587: match eight display, format-size, double-buffer, attribute-filter and upload helpers in `sdk_02056090.c`.
 - M2-T586: match eight more display, work-record, buffer, arithmetic and attribute helpers in `sdk_02056090.c`.
 - M2-T590: match eight CRI global-storage, child-player forwarding and request/parameter setters.
 - M2-T574: match five NitroSDK GX setters for main BG/OBJ banks, BG extended palettes, textures and texture palettes.
