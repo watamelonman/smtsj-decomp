@@ -788,3 +788,23 @@ the `long double ld` and `srev` blocks in that file.
 and `sptr`/`ld` are only used for their side effects on the generated frame.
 **What would make us revisit.** A formulation that matches without the staging
 copy, or a compiler change that makes the byte reversal unnecessary.
+
+## DEC-047 — Keep two redundant-but-match-required forms in cri_02079ea0
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_02079ec4` is declared `s32` by `libs/CRI/cri_0207c82c.c:38`,
+which also returns its result at line 140, yet the delinked original leaves only
+the sign scratch of the `/96` division (`smull` by 0x2aaaaaab plus a four-bit
+shift) in r0 rather than a defined return value. Separately,
+`func_0207a278` stores 0 to `+0x00` after `func_020119c0` has already zeroed all
+0xf0 bytes, because the original ends with `strh r0,[r4]` where r0 is zero.
+**Decision.** Declare `func_02079ec4` as `void` and keep the trailing
+`strh r0` store as `self->unk_000 = 0`. Both reproduce the observed code
+generation; the callers' `s32` declarations stay as they are because they
+describe their own translation units. See the comments on both functions in
+`libs/CRI/cri_02079ea0.c`.
+**Cost accepted.** One historical prototype mismatch remains across the unit
+boundary, and one store that is dead by design stays in readable C; removing
+either would drop or change instructions and fail the match gate.
+**What would make us revisit.** Evidence that the original `func_02079ec4`
+really returns a value, or a formulation that matches without the post-memset
+halfword store.

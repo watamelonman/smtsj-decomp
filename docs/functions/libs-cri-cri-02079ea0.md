@@ -12,13 +12,13 @@ belong to follow-up cards.
 The private work-area view in `libs/CRI/cri_02079ea0.c` exposes only offsets
 established by these instructions: the state halfword at +0x00, the record
 pointer at +0x08, the signed bytes at +0x0d/+0x0e, the words at
-+0x10/+0x14/+0x18, the signed query words at +0x28/+0x30/+0x34/+0x3c, the
-position word at +0x40, the callback/context pairs at +0x78/+0x7c and
-+0x80/+0x84, the stream offsets at +0x88/+0x8c, the signed
++0x10/+0x14/+0x18, the signed query words at +0x28/+0x30/+0x34, the unsigned
+word at +0x3c, the position word at +0x40, the callback/context pairs at
++0x78/+0x7c and +0x80/+0x84, the stream offsets at +0x88/+0x8c, the signed
 halfwords at +0x24/+0x98/+0xa6/+0xa8/+0xaa/+0xd8, the interleaved pairs at
-+0xb0/+0xb4, the handle at +0xb8, the position words at +0xbc/+0xc0, the state
-word at +0xc4, the 16-byte block at +0xc8, and the indexed halfword array at
-+0xda. The same layout matches the neighbouring CRI unit
++0xb0/+0xb4, the handle at +0xb8, the stored value at +0xbc and its /96
+quotient at +0xc0, the state word at +0xc4, the 16-byte block at +0xc8, and
+the indexed halfword array at +0xda. The same layout matches the neighbouring CRI unit
 `libs/CRI/cri_0207a8d0.c`, whose format bytes begin at +0xd and whose work
 area continues past +0xac, so all work-area parameters are typed as
 `Cri02079ea0Work *`. The record extent is 0xf0 bytes, which is the stride used
@@ -30,7 +30,7 @@ names the individual entry points, so the linker-visible names stay neutral.
 The module-wide registration block at `data_02172534` is typed through the two
 observed words: the counter at +0x8 is incremented by `func_02079f48`, and the
 word at +0x18 is stored by `func_0207a0bc` and read back by `func_0207a0cc`,
-while the cleanup path in `func_0207a0dc` passes zero to clear it. The four
+while the reset path in `func_0207a0dc` passes zero to clear it. The four
 callback slots at `data_02172524` are function pointers, not data words: the
 neighbouring unit `libs/CRI/cri_02087ef8.c` assigns the slots in
 `func_02087f20`, and `func_02079ea0`/`func_02079f24`/`func_02079f0c` load and
@@ -46,7 +46,7 @@ targets as `s32`.
 | --- | --- | --- |
 | `func_0207a0bc` | `ldr r1,=data_02172534; str r0,[r1,#24]`: stores its argument as the registration-block word at +0x18. | 100% |
 | `func_0207a0cc` | `ldr r0,=data_02172534; ldr r0,[r0,#24]`: returns the registration word written by `func_0207a0bc`; caller `func_0207ca2c` tests it for null. | 100% |
-| `func_0207a0dc` | `bl 0208073c; bl 02079f48`, then a `stmia` loop clearing 30 × 32 bytes at `data_02172550`, then `bl 0207a0bc` with zero: resets the four audio records, increments the registration counter, clears the four 0xf0-byte work slots, and clears the module registration word. Caller `func_0207c788` uses it for module teardown. | 100% |
+| `func_0207a0dc` | `bl 0208073c; bl 02079f48`, then a `stmia` loop clearing 30 × 32 bytes at `data_02172550`, then `bl 0207a0bc` with zero: resets the four audio records, increments the registration counter, clears the four 0xf0-byte work slots, and clears the module registration word. Caller `func_0207c774` (call site 0207c788) invokes it when the word at `data_02172d98+0xc` is zero, then clears the four records at `data_02172dac` and increments that word: first-use reset, not teardown. | 100% |
 | `func_0207a120` | Reads +0x8c into the first output, +0x40 − +0x8c into the second, +0x18 − +0x88 into the third, and returns +0x3c: reports the current position triple. Installed as the +0x78 callback by `func_0207a1ac`; the invoke site at `0207ac9c` passes the three output pointers at +0x68/+0x6c/+0x70. | 100% |
 | `func_0207a16c` | `str r2,[r0,#0xc4]; strh r2,[r0,#0xd8]; mov r1,#-128; strh r1,[r0,#0xda]; strh r1,[r0,#0xdc`, then a four-iteration four-byte store loop over +0xc8: resets the status/position fields and the 16-byte block. Called by `func_0207a1ac` after setup and by `func_0207a690` before header parsing. | 100% |
 | `func_0207a278` | Null accepts; loads +0x08, stores zero there, calls `func_020808ac` on the detached record, fills 0xf0 bytes with zero through `func_020119c0`, then `strh r0,[r4]`: releases the owned record and clears the work area. Called on `func_0207a1ac` failure and from `func_0207c978` after detaching the handle. | 100% |
@@ -69,7 +69,7 @@ targets as `s32`.
 | `func_0207a770` | `ldr r0,[r0,#196]`: returns the signed word at +0xc4; caller `func_0207d83c` tests it for a positive value. | 100% |
 | `func_0207a778` | `ldrsh r0,[r0,#216]`: returns the signed halfword at +0xd8 after the `0207a770` guard. | 100% |
 | `func_0207a780` | `add r0,r0,r1,lsl #1; ldrsh r0,[r0,#218]`: returns the signed halfword at +0xda indexed by two-byte steps. Caller `func_0207d884` forwards the index under the same guard. Valid indices are 0..10; there is no bounds check. | 100% |
-| `func_02079f48` | `ldr r1,=data_02172534; ldr r2,[r1,#8]; add r2,r2,#1; str r2,[r1,#8]; mov r0,#0`: bumps the registration counter and returns zero. It is called from the setup path (`func_02079f64` calls it when the counter is still clear) and again at offset 0x244 of the `func_0207a0dc` reset/teardown path; the meaning of the increment is not established by this TU. | 100% |
+| `func_02079f48` | `ldr r1,=data_02172534; ldr r2,[r1,#8]; add r2,r2,#1; str r2,[r1,#8]; mov r0,#0`: bumps the registration counter and returns zero. It is called from the setup path (`func_02079f64` calls it when the counter is still clear) and again at offset 0x244 of the `func_0207a0dc` reset path; the meaning of the increment is not established by this TU. | 100% |
 | `func_0207a6fc` | `cmp r0,#0; ldrsbne r0,[r0,#14]; popne; ...`: returns the signed byte at +0x0e, or calls `func_0207c1e0(data_02145d48)` and returns -1 for a null work pointer. Callers `func_0207ca2c`/`func_0207ccb0` treat the result as signed. | 100% |
 | `func_0207a750` | `cmp r0,#0; moveq r0,#0; ldrne r0,[r0,#44]`: returns the signed word at +0x2c, or zero for a null work pointer; `func_0207d800` declares it `s32` and propagates the result. | 100% |
 | `func_0207a150` | `ldr/add/str` for +0x8c then +0x88: advances both stream offsets by r2 (the third argument); installed as the +0x80 callback by `func_0207a1ac`, whose slot is `void (*)(void *, u32, u32)` in `libs/CRI/cri_0207a8d0.c`, and invoked from `func_0207ac9c` as `(context, r1, r2)`. | 100% |

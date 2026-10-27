@@ -349,8 +349,11 @@ s32 func_0207a120(Cri02079ea0Work *self, s32 *first, s32 *second, s32 *third)
 
 /** Releases the record at +0x08 and clears the work area (0207a278: detaches
  * the pointer, calls 020808ac on it, fills 0xf0 bytes with zero through
- * 020119c0, then clears the halfword at +0). A null work pointer returns
- * immediately; the work area and its record are caller-owned. */
+ * 020119c0, then clears the halfword at +0). 0xf0 is the work-record stride
+ * established by the 0207a1ac slot walk. The trailing halfword store only
+ * repeats the clear because the original does `strh r0,[r4]` with r0 = 0;
+ * See DEC-047. A null work pointer returns immediately; the work area and its
+ * record are caller-owned. */
 void func_0207a278(Cri02079ea0Work *self)
 {
     struct Unk0208073cRecord *record;
@@ -367,10 +370,11 @@ void func_0207a278(Cri02079ea0Work *self)
 
 /** Resets the status and position fields used by the provider (0207a16c:
  * clears the word at +0xc4, the halfword at +0xd8, and the first two entries
- * of the +0xda array to -128, then clears the 16-byte block at +0xc8). The
- * setup routine 0207a1ac calls it before returning the work area, and
- * 0207a690 calls it before parsing a stream header. All storage is
- * caller-owned. */
+ * of the +0xda array to -128, then clears the 16-byte block at +0xc8). -128
+ * is the only value the original writes to those entries, so its meaning is
+ * not otherwise established. The setup routine 0207a1ac calls it before
+ * returning the work area, and 0207a690 calls it before parsing a stream
+ * header. All storage is caller-owned. */
 void func_0207a16c(Cri02079ea0Work *self)
 {
     self->unk_0c4 = 0;
@@ -438,8 +442,8 @@ void func_0207a0dc(void)
  * then stores the value at +0xbc and `value / 96` at +0xc0). The division is
  * the signed `smull` by 0x2aaaaaab with a four-bit shift. Caller 0207c9d4
  * declares the entry as s32, but the original leaves only the division's
- * sign scratch in r0, so the function has no defined result. The handle is
- * borrowed, not owned. */
+ * sign scratch in r0, so the function has no defined result. See DEC-047.
+ * The handle is borrowed, not owned. */
 void func_02079ec4(Cri02079ea0Work *self, s32 value)
 {
     if (self->unk_0b8 != 0)
