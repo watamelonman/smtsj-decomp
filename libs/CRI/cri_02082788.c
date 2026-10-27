@@ -17,7 +17,9 @@ typedef struct Unk02082788Callback {
 typedef struct Unk02082788Object {
     void (*callback)(void);                 /* +0x00 */
     void (*setup)(void (*report)(void *, u32, u32), u32 context); /* +0x04 */
-    u8 unk_08[0x0c];
+    u32 (*unk_08)(const char *path);
+    u32 unk_0c;
+    u32 (*unk_10)(const char *path, u32 arg1, u32 arg2);
     void (*release)(u32 argument);          /* +0x14 */
     u32 (*unk_18)(u32 argument, u32 arg1, u32 arg2);
     u32 (*unk_1c)(u32 argument);
@@ -40,7 +42,7 @@ typedef struct Unk02082788Handle {
  * lookup key compared by func_0208291c. */
 typedef struct Unk02082788Slot {
     Unk02082788Object *object;
-    char name[12];
+    s8 name[12];
 } Unk02082788Slot;
 
 /** Eight-byte entry of the ten-entry table at data_02174558. A nonzero second
@@ -124,7 +126,7 @@ Unk02082788Object *func_0208291c(const char *name)
     u32 i;
 
     for (i = 0; i < 32; i++) {
-        if (func_020153e0(name, data_02174358[i].name, length) == 0)
+        if (func_020153e0(name, (const char *)data_02174358[i].name, length) == 0)
             return data_02174358[i].object;
     }
     return 0;
@@ -155,7 +157,7 @@ u32 func_02082a2c(const char *name, u32 length)
     int i;
 
     for (i = 0; i < 32; i++) {
-        if (func_020153e0(name, data_02174358[i].name, length) == 0)
+        if (func_020153e0(name, (const char *)data_02174358[i].name, length) == 0)
             return 1;
     }
     return 0;
@@ -306,23 +308,24 @@ extern const char data_02146eac[], data_02146ec8[];
 extern const char data_02146ee0[], data_02146efc[], data_02146fac[];
 extern const char data_02146fdc[];
 extern char data_021745a8[];
-extern Unk02082788Object *func_02082888(const char *name, Unk02082788Object *object);
+extern Unk02082788Object *func_02082888(char *name, Unk02082788Object *(*factory)(void));
 extern char *func_0208d68c(char *destination, u32 size, const char *source);
 extern s32 func_0208d6d4(char *buffer, u32 size, const char *format, ...);
 
 /** Register the borrowed named object and install the reporting bridge through
  * its +4 hook; null inputs and registration failure report distinct messages. */
-void func_02082818(const char *name, Unk02082788Object *object)
+void func_02082818(char *name, Unk02082788Object *(*factory)(void), u32 context)
 {
+    Unk02082788Object *object;
     if (name == 0) {
         func_020827fc((u32)data_02146c98);
         return;
     }
-    if (object == 0) {
+    if (factory == 0) {
         func_020827fc((u32)data_02146cbc);
         return;
     }
-    object = func_02082888(name, object);
+    object = func_02082888(name, factory);
     if (object == 0) {
         func_020827fc((u32)data_02146ce0);
         return;
@@ -447,4 +450,175 @@ void func_02083108(const char *name, char *path)
         return;
     func_0208d68c(data_021745a8, 297, path);
     func_0208d6d4(path, 297, data_02146fdc, name, data_021745a8);
+}
+
+extern const char data_02146d54[], data_02146d74[], data_02146d94[];
+extern const char data_02146db8[], data_02146dd8[], data_02146df0[];
+extern const char data_02146f18[], data_02146f40[], data_02146f68[], data_02146f8c[];
+extern const char data_02147024[];
+extern char data_02147054[], data_02147058[];
+extern char data_02147060[];
+extern volatile u32 data_021746e0;
+extern void func_02083a84(void);
+extern Unk02082788Object *func_02085464(void), *func_02083a78(void);
+
+/** Register a factory's borrowed object in the first unused name slot.
+ * The BLX at 02082898 establishes the factory contract; names are uppercased. */
+Unk02082788Object *func_02082888(char *name, Unk02082788Object *(*factory)(void))
+{
+    int i;
+    Unk02082788Object *object;
+    func_02082970((s8 *)name);
+    object = factory();
+    if (func_0208291c(name) != 0)
+        return object;
+    for (i = 0; i < 32; i++) {
+        if (data_02174358[i].name[0] == 0)
+            break;
+    }
+    if (i == 32)
+        return 0;
+    data_02174358[i].object = object;
+    func_020119a0(data_02174358[i].name, name, func_02015118(name) + 1);
+    return object;
+}
+
+/** Resolve a provider using the default name when necessary, then preserve
+ * the fallback path in the caller's buffer with the observed 297-byte bound. */
+Unk02082788Object *func_02082a84(char *name, char *path, char *saved)
+{
+    Unk02082788Object *object;
+    if (((s8 *)name)[0] == 0) {
+        func_02082d70(name);
+        if (((s8 *)name)[0] == 0)
+            return 0;
+    }
+    func_02083108(name, path);
+    object = func_0208291c(name);
+    if (object == 0) {
+        func_02082d70(name);
+        object = func_0208291c(name);
+        if (object == 0)
+            return 0;
+        func_0208d68c(path, 297, saved);
+    }
+    return object;
+}
+
+/** Split a borrowed path at its colon, uppercasing the provider prefix.
+ * A one-character prefix stays part of the path; each scan stops at 297. */
+void func_02082c94(char *name, char *path, const s8 *source)
+{
+    int i, j;
+    if (source == 0)
+        return;
+    for (i = 0; i < 297; i++) {
+        int c = source[i];
+        if (c == ':' || c == 0)
+            break;
+        name[i] = c;
+    }
+    if (source[i] == 0) {
+        name[i] = 0;
+        func_020119a0(path, name, func_02015118(name) + 1);
+        name[0] = 0;
+        return;
+    }
+    name[i] = 0;
+    i++;
+    if (i == 2) {
+        i = 0;
+        name[0] = 0;
+    }
+    for (j = i; j < 297; j++) {
+        int c = source[j];
+        if (c == 0)
+            break;
+        path[j - i] = c;
+    }
+    path[j - i] = 0;
+    func_02082970((s8 *)name);
+}
+
+/** Open through the provider's +0x10 hook into a free borrowed handle slot.
+ * Diagnostic strings at 02146d54..02146df0 establish the cvFsOpen errors. */
+Unk02082788Handle *func_02082b08(const char *source, u32 arg1, u32 arg2)
+{
+    char name[298], path[298];
+    Unk02082788Handle *handle;
+    if (source == 0) {
+        func_020827fc((u32)data_02146d54);
+        return 0;
+    }
+    func_02082c94(name, path, (const s8 *)source);
+    if (((s8 *)path)[0] == 0) {
+        func_020827fc((u32)data_02146d74);
+        return 0;
+    }
+    handle = (Unk02082788Handle *)func_02082c48();
+    if (handle == 0) {
+        func_020827fc((u32)data_02146d94);
+        return 0;
+    }
+    handle->object = func_02082a84(name, path, (char *)source);
+    if (handle->object == 0) {
+        func_02082c84((u32 *)handle);
+        func_020827fc((u32)data_02146db8);
+        return 0;
+    }
+    if (handle->object->unk_10 != 0)
+        handle->argument = handle->object->unk_10(path, arg1, arg2);
+    else {
+        func_02082c84((u32 *)handle);
+        func_020827fc((u32)data_02146dd8);
+        return 0;
+    }
+    if (handle->argument != 0)
+        return handle;
+    func_02082c84((u32 *)handle);
+    func_020827fc((u32)data_02146df0);
+    return 0;
+}
+
+/** Query a provider's +8 hook with a resolved path. Missing providers report
+ * an error and continue as in 02083010; the reporter may terminate execution. */
+u32 func_02082f98(const char *source)
+{
+    char name[297], path[297];
+    Unk02082788Object *object;
+    if (source == 0) {
+        func_020827fc((u32)data_02146f18);
+        return 0;
+    }
+    func_02082c94(name, path, (const s8 *)source);
+    if (((s8 *)path)[0] == 0) {
+        func_020827fc((u32)data_02146f40);
+        return 0;
+    }
+    object = func_02082a84(name, path, (char *)source);
+    if (object == 0)
+        func_020827fc((u32)data_02146f68);
+    if (object->unk_08 != 0)
+        return object->unk_08(path);
+    func_020827fc((u32)data_02146f8c);
+    return 0;
+}
+
+/** Initialize the MFS/NITRO providers once. The repeated-call diagnostic
+ * says ADXNITRO_SetupFs; the registration strings identify both providers. */
+void func_020831c8(void)
+{
+    /* The unrelocated literal at 02083238 reads the version-string pointer
+     * table at 0212ec74 even though the result is unused. See DEC-048. */
+    const char *version = *(const char * volatile *)0x0212ec74;
+    if (data_021746e0 == 1) {
+        func_0207c1e0(data_02147024);
+        return;
+    }
+    func_02083a84();
+    func_020830a8((void (*)(u32, u32, u32))func_020831b8, 0);
+    func_02082818(data_02147054, func_02085464, 0);
+    func_02082818(data_02147058, func_02083a78, 0);
+    func_020829b0(data_02147060);
+    data_021746e0 = 1;
 }
