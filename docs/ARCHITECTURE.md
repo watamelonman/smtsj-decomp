@@ -149,3 +149,8 @@ The sample shift, three touch-state queries, the rectangle hit test and the
 integer-distance check depend only on base types and the existing touch-panel,
 integer-distance and GX providers. The table and calibration storage remain
 provider-owned; this unit allocates and releases nothing.
+
+`include/libs/unknown/lib_0204f064.h` defines the caller-owned 56-byte queue
+record used by the record-construction wrappers. The unit depends only on base
+types and existing fill, resource-lookup, queue and state providers; submission
+copies the record, and provider-owned state and table entries remain borrowed.
