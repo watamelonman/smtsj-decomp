@@ -99,3 +99,26 @@ The output view exposes only its written halfword, and the handle now exposes
 +0x34. No allocation or ownership transfer is added. All eight pass local
 instruction/relocation comparison. Validation uses objdiff and the original-image
 checksum; the card requires no new behavioural tests. Hard list: none.
+
+
+## M2-T592: reset, setup, reference counts and byte-range splitting
+
+A public-source search for CRI Nintendo DS player implementations found no
+matching source. The [official CRI API reference](https://game.criware.jp/manual/native/adx2_en/latest/criapi_refman.html)
+describes current APIs rather than these DS bodies. Reconstruction uses the
+original ARM instructions and keeps the existing neutral symbol names.
+
+| Function | Contract and instruction evidence |
+| --- | --- |
+| `func_02089d58` | Reset through 02089bac, install source into reader through 0208a520, bind child/reader through 02087054, then store state one at +9. |
+| `func_0208997c` | Call 020899ac when the 02175c1c count is zero, then increment that word with unsigned wraparound. |
+| `func_02089b7c` | Call 02086e7c when the distinct 02175c34 count is one, then decrement it with unsigned wraparound. |
+| `func_02089bac` | Clear +0x0c and +0x1c..+0x2c; store 0x7fffffff at +0x30 and 0xffffffff at +0x38; clear +0x3c/+0x40. Borrowed pointers remain attached. |
+| `func_02089da0` | Invoke source vtable +0x24 with kind one; return for signed results below 36. Otherwise call 0208706c and 02087268 on the child, then set state two. The existing vtable member name `atEnd` does not establish the meaning of this threshold. |
+| `func_0208a020` | Copy a two-word byte range, clamp the prefix size with a signed comparison, subtract that size for the suffix, and use a null suffix pointer when the remainder is zero. The original reloads outputs, so no additional alias restrictions are imposed. |
+| `func_02089a44` | Clear the caller-supplied byte extent; set +8/+4 to 64, copy global 02175c1c +4/+8 into +0x10/+0x0c, set byte zero to one, and return the work pointer. The caller must provide storage for the setup prefix. |
+| `func_02089cf8` | Accept null; otherwise detach and reset a non-null reader, detach and release a non-null child through 02086f60, then clear 88 handle bytes. |
+
+All eight match the original instructions and relocations exactly. No new
+behavioural tests are required by this card; objdiff and checksum validate the
+reconstruction. Hard list: none.
