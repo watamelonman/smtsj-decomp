@@ -9,6 +9,7 @@
 - M2-T530: match eight NitroSystem sound system, resource-manager and sequence-player helpers in `lib_02029de4.c`.
 - M2-T531: match eight NitroSystem resource-manager alarm init/free, playable-count, handle-release and player volume/pause/priority helpers in `lib_02029de4.c`.
 - M2-T532: match eight NitroSystem frame-update, sleep, channel-lock, alarm-alloc, player-stop/init and force-stop helpers in `lib_02029de4.c`.
+- M2-T533: match eight NitroSystem sequence start/heap/priority-list helpers, the archive-sequence counting query and the player-heap dispose callback in `lib_02029de4.c`.
 
 - M2-T520: match eight CRI ADX player forwarding thunks in `cri_02083954.c`, with the target call contracts documented.
 - M2-T519: match eight CRI forwarding thunks, no-op/zero-return helpers and state word getters in `cri_02083954.c`.
