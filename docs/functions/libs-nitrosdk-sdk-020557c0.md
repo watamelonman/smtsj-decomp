@@ -1,6 +1,6 @@
-# sdk_020557c0 — M2-T484 / M2-T485 / M2-T486
+# sdk_020557c0 — M2-T484 / M2-T485 / M2-T486 / M2-T487
 
-The twenty-four requested ARM functions are implemented in readable C and each reports
+The twenty-seven requested ARM functions are implemented in readable C and each reports
 100% in `build/report.json`. Remaining functions stay in the delinked object;
 this change does not mark the translation unit complete.
 
@@ -85,3 +85,23 @@ data_0212e310 or data_0212e328 (nor relocations at 02055908, 02056000 and
 02056004). The C declarations name those observed table addresses. A human must
 establish those symbols/relocations before marking the whole TU complete; the
 current match gate accepts their relocations and checksum uses the delink.
+
+## M2-T487
+
+The three remaining requested helpers are implemented in C and report 100% in
+the match gate. They sit on the same record/map path as M2-T484..T486: the
+record and map buffer remain provider-owned and no ownership changes. The
+public-source reconnaissance recorded in the earlier sections found no matching
+implementation of these size/fill routines; the contracts below come from the
+target instructions and immediate providers.
+
+| Function | Contract and evidence | Match |
+| --- | --- | --- |
+| `func_020557cc` | Returns the record's byte size from kind/layout. Kind 8 is the conditional immediate 2048; kinds 2 and 3 dispatch on layout through four-entry jump tables and shift a base of 2 or 1 (2→2048/4096/4096/8192, 3→256/1024/4096/16384). Other kinds return zero. | 100% |
+| `func_020559f8` | Uploads `count << 9` bytes. 0200389c/020038fc report whether extended palette loading is available for the engine; 02006c94 flushes the borrowed source, then the normal 020046b4/02004708 or extended 0200500c/020051d4 provider is used, the extended path bracketed by 02004f6c/0200507c or 020051bc/02005238. | 100% |
+| `func_02055b40` | Fills the map pointer at record +0x1c, then marks dirty flag one through 02055ab0. Kind 2 writes sequential halfwords, one 32x32 block per 2048 bytes of the 020557cc size. Kind 3 writes sequential bytes for layout 0..3 (16/32/64/128 loops); layouts outside 0..3 leave the original loop counters indeterminate, so callers must pass a valid layout. Kind 8 writes a halfword tile grid: tiles inside the width/height `>> 3` rectangle are numbered sequentially from `(value << 12) + 1`, other tiles store `value << 12`. | 100% |
+
+All three are 100% in the objdiff match gate. The card sets
+`tests_required = false`, so instruction matching is the acceptance check; the
+full build, checksum, anticheat and repository tests also pass with the TU still
+linked from the delink. None of the three is deferred.
