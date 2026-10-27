@@ -193,16 +193,19 @@ void func_02010d5c(void)
     func_02007a6c(saved);
 }
 
-/* Reports errors other than 0/2 as event 255 with two stack halfwords.
- * The callback borrows the packet only during the call (02010d9c..02010dc4). */
+/* Reports errors other than 0/2 as event 255 with a four-byte packet.
+ * The packet is the two halfwords at sp+0/sp+2 (02010db8..02010dc0); both are
+ * volatile because the callback consumes the borrowed stack view directly.
+ * The callback reads it only during the call (02010dc4..02010dd0). */
 void func_02010d98(u32 command, s32 result)
 {
-    struct { u16 command; u16 result; } packet;
+    volatile u16 packet_result;
+    volatile u16 packet_command;
     Unk02010680ProviderWork *work;
     if (result == 2 || result == 0)
         return;
-    packet.command = command;
+    packet_command = command;
     work = data_021556e0.work;
-    packet.result = result;
-    work->callback51c(255, &packet);
+    packet_result = result;
+    work->callback51c(255, (void *)&packet_command);
 }
