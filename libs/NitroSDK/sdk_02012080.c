@@ -1,5 +1,11 @@
 #include "types.h"
 
+/** Largest digit/precision count both formatters accept. MSL formats into a
+ * 512-byte working buffer per conversion; 509 leaves headroom for the sign,
+ * the `0x`/`0X` prefix, the radix point and the terminator. The original tests
+ * this bound literally, so the value is not adjustable. */
+#define MAX_FORMAT_DIGITS 509
+
 /** MSL conversion format flags. The integers match the print_format byte
  * fields parsed by func_02011af0 in the neighbouring unit. */
 enum justification_options { left_justification, right_justification, zero_fill };
@@ -55,7 +61,8 @@ typedef struct decform {
 /** Unsigned 32-bit division intrinsic: returns the quotient in r0 and the
  * remainder in r1. */
 extern u32 _u32_div_f(u32 value, u32 divisor);
-/** MSL double equality comparison; returns nonzero when the values differ. */
+/** MSL double equality comparison; returns nonzero (1) when the values are
+ * equal and zero otherwise (the MSL `_deq` contract). */
 extern int _deq(double left, double right);
 /** MSL fabs: clears the sign bit of the double. */
 extern double func_0201b3ec(double value);
@@ -68,7 +75,7 @@ extern const char data_0213d1bc[], data_0213d1c4[], data_0213d1cc[];
 extern const char data_0213d1d4[], data_0213d1d8[], data_0213d1dc[];
 extern const char data_0213d1e4[], data_0213d1ec[], data_0213d1f0[];
 
-/** Integer-to-ASCII conversion (public MSL `long2str`, also named `_Ldtob`).
+/** Integer-to-ASCII conversion (public MSL `long2str`).
  * Writes backwards from `buff`, returns a pointer to the first digit and stores
  * a NUL at buff[-1], so the caller passes the end of its digit storage. The
  * zero case returns the empty string unless a precision or alternate octal
@@ -148,7 +155,7 @@ char *func_02012080(s32 num, char *buff, print_format format)
             format.precision -= 2;
     }
 
-    if ((s8 *)buff - p + format.precision > 509)
+    if ((s8 *)buff - p + format.precision > MAX_FORMAT_DIGITS)
         return 0;
 
     while (digits < format.precision) {
@@ -177,7 +184,9 @@ char *func_02012080(s32 num, char *buff, print_format format)
  * with the shared strings above. `buff` is caller-owned; for the special
  * values the returned pointer is up to six bytes before it, matching the
  * original's negative write headroom. The machine is little-endian, so the
- * local double is byte-reversed before the big-endian-style mantissa walk. */
+ * local double is byte-reversed before the big-endian-style mantissa walk.
+ * See DEC-046 for why both that reversal and the `long double` staging below
+ * are kept. */
 char *func_020125c8(double num, char *buff, print_format format)
 {
     char *p;
@@ -195,13 +204,13 @@ char *func_020125c8(double num, char *buff, print_format format)
     /* The original stages the argument through a long-double local and takes
      * its short view before the precision test; retaining both reproduces its
      * early argument copies and stack layout (the values are otherwise
-     * unread once func_0201c7c8 supplies the decimal form). */
+     * unread once func_0201c7c8 supplies the decimal form). See DEC-046. */
     long double ld;
     signed short *sptr;
     p = buff;
     ld = num;
     sptr = (signed short *)&ld;
-    if (format.precision > 509) {
+    if (format.precision > MAX_FORMAT_DIGITS) {
         return 0;
     }
 
@@ -247,8 +256,8 @@ char *func_020125c8(double num, char *buff, print_format format)
         return p;
     }
 
-    exp_format.justification_options = 1;
-    exp_format.sign_options = 1;
+    exp_format.justification_options = right_justification;
+    exp_format.sign_options = sign_always;
     exp_format.precision_specified = 0;
     exp_format.alternate_form = 0;
     exp_format.argument_options = 0;
@@ -256,6 +265,8 @@ char *func_020125c8(double num, char *buff, print_format format)
     exp_format.precision = 1;
     exp_format.conversion_char = 'd';
 
+    /* Reverse the local double to the big-endian element order the mantissa
+     * walk below assumes. See DEC-046. */
     {
         int i;
         s8 *rev = (s8 *)&num;
@@ -333,9 +344,9 @@ char *func_020125c8(double num, char *buff, print_format format)
 
     if (dec.sign) {
         *--p = '-';
-    } else if (format.sign_options == 1) {
+    } else if (format.sign_options == sign_always) {
         *--p = '+';
-    } else if (format.sign_options == 2) {
+    } else if (format.sign_options == space_holder) {
         *--p = ' ';
     }
 

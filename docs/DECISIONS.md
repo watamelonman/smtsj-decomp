@@ -765,3 +765,26 @@ list that is already manipulated only under interrupt protection; callers must
 not cache the head across other queue operations.
 **What would make us revisit.** Evidence that the original field is not shared,
 or a non-volatile formulation that reproduces the same two loads.
+
+## DEC-046 — Stage double2hex's argument through a long double and reverse its bytes
+
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_020125c8` (`double2hex` in `libs/NitroSDK/sdk_02012080.c`)
+matches the delinked original only if it first stores the incoming double to a
+`long double` local and reads that local through a `signed short *`, and if it
+byte-reverses the local double before walking the mantissa. Neither step is
+required by the algorithm: `func_0201c7c8` supplies the decimal form and the
+mantissa walk reads the same `double` object. The first reproduces the
+original's early argument copies and stack frame (an 8-byte argument copied
+through the 16-byte extended slot the ARM EABI uses for `long double`); the
+second turns the little-endian in-memory double into the big-endian element
+order that the original's nibble indexing assumes.
+**Decision.** Keep both forms, with comments explaining that they reproduce the
+original code generation rather than behaviour. The staging read through
+`sptr` is dead by design: it exists for the argument copy, so removing it as
+"unused" would drop instructions and fail the match gate. See the comments at
+the `long double ld` and `srev` blocks in that file.
+**Cost accepted.** Two apparently redundant operations remain in readable C,
+and `sptr`/`ld` are only used for their side effects on the generated frame.
+**What would make us revisit.** A formulation that matches without the staging
+copy, or a compiler change that makes the byte reversal unnecessary.
