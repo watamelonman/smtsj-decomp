@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T544: match six CRI provider registration, path parsing/resolution, open, query and setup functions in `cri_02082788.c`.
+
 - M2-T543: match eight CRI registration, default-name, handle-hook and path-formatting wrappers in `cri_02082788.c`.
 
 - M2-T523: match the NITROCI work-area init/clear, request poll, transfer step, operation dispatcher, record close/cancel and NitroFS file-size helpers in `cri_02083954.c`.
