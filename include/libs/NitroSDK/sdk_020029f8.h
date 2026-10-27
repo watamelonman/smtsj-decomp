@@ -24,4 +24,19 @@ void func_020034b4(s32 subobjextpltt);
 /* Reset a caller-selected bank-state slot, map its banks to LCDC and return its old mask. */
 u32 func_02003534(u16 *ptr);
 
+/* Assign main BG banks, returning the old selection to LCDC. Bank masks must be supported by this engine. */
+void func_02002ab0(s32 bg);
+
+/* Assign main OBJ banks, returning the old selection to LCDC. Bank masks must be supported by this engine. */
+void func_02002d40(s32 obj);
+
+/* Assign main BG extended palette banks; zero disables the palette. Bank masks must be supported by this engine. */
+void func_02002e90(s32 bgextpltt);
+
+/* Assign texture banks and enable texturing exactly when the mask is nonzero. Bank masks must be supported by this engine. */
+void func_0200303c(s32 tex);
+
+/* Assign texture palette banks, returning the old selection to LCDC. Bank masks must be supported by this engine. */
+void func_02003214(s32 texpltt);
+
 #endif
