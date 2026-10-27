@@ -95,3 +95,28 @@ above; this records investigation, not resolution of the review rejection.
 unittest suite passes all nine tests; `python3 tools/checksum.py` reports all
 artifacts byte-identical to the original. The checksum validates the existing
 delink linkage; it does not claim the six omitted definitions were matched.
+
+## Attempt 3: blocking requirement remains unresolved
+
+No additional matching definitions were found. The six missing definitions still
+block the eight-function acceptance criterion; no task-owner approval for partial
+completion has been received.
+
+Two additional C formulations were compiled in temporary files with the configured
+compiler and inspected against the original object:
+
+- A volatile destination for `MTX_RotY33_` preserved the requested store order,
+  but still assigned zero to r2 instead of r3 and deferred negation and unit
+  materialization until after the sine store. It did not match. Volatile was
+  only an experiment; ordinary matrix storage has no volatile contract.
+- For `MTX_Copy43To44_`, copying each three-word row directly through a nested
+  row structure avoided the earlier stack aggregate. It produced three-register
+  loads and stores, but separate homogeneous-column stores, extra pointer
+  arithmetic, and a different prologue. It still did not produce the target's
+  four-register stores. A two-word identity aggregate initialization also
+  continued to load constants from a pool instead of immediate registers.
+
+These experiments were not retained in production. The handwritten assembly
+reference is evidence for behavior, not a permitted implementation under the
+card's C-only rules. The six hard-list entries above remain unresolved, and a
+passing retained-definition match gate must not be interpreted as eight matches.
