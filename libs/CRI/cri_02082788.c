@@ -16,9 +16,15 @@ typedef struct Unk02082788Callback {
  * because the original call sites pass different registers. */
 typedef struct Unk02082788Object {
     void (*callback)(void);                 /* +0x00 */
-    u8 unk_04[0x10];
+    void (*setup)(void (*report)(void *, u32, u32), u32 context); /* +0x04 */
+    u8 unk_08[0x0c];
     void (*release)(u32 argument);          /* +0x14 */
-    u8 unk_18[0x48];
+    u32 (*unk_18)(u32 argument, u32 arg1, u32 arg2);
+    u32 (*unk_1c)(u32 argument);
+    u32 (*unk_20)(u32 argument, u32 arg1, u32 arg2);
+    u8 unk_24[8];
+    u32 (*unk_2c)(u32 argument);
+    u8 unk_30[0x30];
     u32 (*command)(u32 argument, u32 operation, u32 arg2, u32 arg3); /* +0x60 */
 } Unk02082788Object;
 
@@ -290,4 +296,155 @@ u32 func_0208316c(Unk02082788Handle *handle)
 void func_020831b8(void *unused, const char *message, u32 flags)
 {
     func_0207c1e0(message);
+}
+
+extern const char data_02146c98[], data_02146cbc[], data_02146ce0[];
+extern const char data_02146d04[], data_02146d2c[];
+extern const char data_02146e44[], data_02146e60[];
+extern const char data_02146e78[], data_02146e94[];
+extern const char data_02146eac[], data_02146ec8[];
+extern const char data_02146ee0[], data_02146efc[], data_02146fac[];
+extern const char data_02146fdc[];
+extern char data_021745a8[];
+extern Unk02082788Object *func_02082888(const char *name, Unk02082788Object *object);
+extern char *func_0208d68c(char *destination, u32 size, const char *source);
+extern s32 func_0208d6d4(char *buffer, u32 size, const char *format, ...);
+
+/** Register the borrowed named object and install the reporting bridge through
+ * its +4 hook; null inputs and registration failure report distinct messages. */
+void func_02082818(const char *name, Unk02082788Object *object)
+{
+    if (name == 0) {
+        func_020827fc((u32)data_02146c98);
+        return;
+    }
+    if (object == 0) {
+        func_020827fc((u32)data_02146cbc);
+        return;
+    }
+    object = func_02082888(name, object);
+    if (object == 0) {
+        func_020827fc((u32)data_02146ce0);
+        return;
+    }
+    if (object->setup != 0)
+        object->setup(func_020827d8, 0);
+}
+
+/** Select a registered provider name after uppercasing the caller-owned string.
+ * Empty input clears the default; only an existing registry key is copied. */
+void func_020829b0(char *name)
+{
+    int length;
+    if (name == 0) {
+        func_020827fc((u32)data_02146d04);
+        return;
+    }
+    length = func_02015118(name);
+    if (length == 0) {
+        data_021746d4[0] = 0;
+        return;
+    }
+    func_02082970((s8 *)name);
+    if (func_02082a2c(name, length) == 1)
+        func_020119a0(data_021746d4, name, length + 1);
+    else
+        func_020827fc((u32)data_02146d2c);
+}
+
+/** Forward the handle argument through the +0x1c hook; missing handles or
+ * hooks report their own diagnostic and return zero. Storage stays borrowed. */
+u32 func_02082e00(Unk02082788Handle *handle)
+{
+    u32 result;
+    if (handle == 0) {
+        func_020827fc((u32)data_02146e44);
+        return 0;
+    }
+    if (handle->object->unk_1c != 0)
+        result = handle->object->unk_1c(handle->argument);
+    else {
+        result = 0;
+        func_020827fc((u32)data_02146e60);
+    }
+    return result;
+}
+
+/** Forward two opaque words through the borrowed object's +0x18 hook;
+ * either missing handle or missing hook reports an error and returns zero. */
+u32 func_02082e58(Unk02082788Handle *handle, u32 arg1, u32 arg2)
+{
+    u32 result;
+    if (handle == 0) {
+        func_020827fc((u32)data_02146e78);
+        return 0;
+    }
+    if (handle->object->unk_18 != 0)
+        result = handle->object->unk_18(handle->argument, arg1, arg2);
+    else {
+        result = 0;
+        func_020827fc((u32)data_02146e94);
+    }
+    return result;
+}
+
+/** Forward two opaque words through the borrowed object's +0x20 hook;
+ * error paths report distinct messages and return zero. */
+u32 func_02082eb0(Unk02082788Handle *handle, u32 arg1, u32 arg2)
+{
+    u32 result;
+    if (handle == 0) {
+        func_020827fc((u32)data_02146eac);
+        return 0;
+    }
+    if (handle->object->unk_20 != 0)
+        result = handle->object->unk_20(handle->argument, arg1, arg2);
+    else {
+        result = 0;
+        func_020827fc((u32)data_02146ec8);
+    }
+    return result;
+}
+
+/** Query the borrowed object's +0x2c hook. Missing handles or hooks report
+ * their diagnostic and preserve the original default result of three. */
+u32 func_02082f40(Unk02082788Handle *handle)
+{
+    u32 result = 3;
+    if (handle == 0) {
+        func_020827fc((u32)data_02146ee0);
+        return result;
+    }
+    if (handle->object->unk_2c != 0)
+        result = handle->object->unk_2c(handle->argument);
+    else
+        func_020827fc((u32)data_02146efc);
+    return result;
+}
+
+/** Dispatch command 300 through the borrowed handle's +0x60 hook. The
+ * instruction-defined defaults are -1 for null and 0x7fffffff without a hook. */
+u32 func_02083054(Unk02082788Handle *handle)
+{
+    u32 result;
+    if (handle == 0) {
+        func_020827fc((u32)data_02146fac);
+        return -1;
+    }
+    result = 0x7fffffff;
+    if (handle->object->command != 0)
+        result = handle->object->command(handle->argument, 300, 0, 0);
+    return result;
+}
+
+/** Prefix the caller-owned path only when command 100 returns one. A null
+ * name borrows the default name; both provider calls use the original 297 bound. */
+void func_02083108(const char *name, char *path)
+{
+    if (name == 0)
+        name = func_02082a78();
+    if (func_020830d0(name) != 1)
+        return;
+    func_0208d68c(data_021745a8, 297, path);
+    func_0208d6d4(path, 297, data_02146fdc, name, data_021745a8);
 }
