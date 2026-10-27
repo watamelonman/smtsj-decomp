@@ -137,6 +137,7 @@ typedef struct Cri0208995cGlobals {
     u32 references;
     u32 unk_004;
     u32 unk_008;
+    u32 initialized;
 } Cri0208995cGlobals;
 extern Cri0208995cGlobals data_02175c1c;
 extern const u32 data_0214895c[2];
@@ -315,4 +316,183 @@ void func_02089cf8(Cri0208995cHandle *handle)
         func_02086f60(player);
     }
     func_020119c0(handle, 0, 88);
+}
+
+/** Align the two global tables to cache lines and copy backwards, including
+ * indices 1024 and 4096, exactly as the original signed-byte loops do. */
+void func_020899ac(void)
+{
+    s32 i;
+    s8 *source;
+    s8 *destination;
+    if (data_02175c1c.initialized != 0) return;
+    source = data_02175c2c;
+    destination = (s8 *)(((u32)source + 31) & ~31);
+    data_02175c1c.unk_004 = (u32)destination;
+    for (i = 1024; i >= 0; --i) destination[i] = source[i];
+    source = data_02175c30;
+    destination = (s8 *)(((u32)source + 31) & ~31);
+    data_02175c1c.unk_008 = (u32)destination;
+    for (i = 4096; i >= 0; --i) destination[i] = source[i];
+    data_02175c1c.initialized = 1;
+}
+
+/* Original unrelocated literal: this word is read twice during setup. */
+extern void func_0208d8e8(void **base, u32 *bytes);
+extern void func_0208d910(void **base, u32 *bytes);
+extern void func_02087ef8(void **base, u32 *bytes);
+extern void func_02086e4c(void);
+extern void *func_02086ea0(void *work, u32 bytes);
+
+/** 02089ad4 registers four work-area pairs before starting the provider once.
+ * Volatile reads preserve the original repeated access to 02175c38. */
+void func_02089ad4(void)
+{
+    void *base;
+    u32 bytes;
+    u32 references = data_02175c34;
+    u32 observed = *(volatile u32 *)0x0212ed0c;
+    observed = *(volatile u32 *)0x0212ed0c;
+    if (references == 0) {
+        func_0208d8e8(&base, &bytes);
+        func_02089aa4(base, bytes);
+        func_0208d910(&base, &bytes);
+        func_02089ab0(base, bytes);
+        func_02087ef8(&base, &bytes);
+        func_02089abc(base, bytes);
+        func_0208a100((u32 *)&base, &bytes);
+        func_02089ac8(base, bytes);
+        func_02086e4c();
+    }
+    (void)observed;
+    ++data_02175c34;
+}
+
+/** Decode big-endian fields; +14/+15 are stored at output +60/+61. */
+void func_0208a128(const u8 *source, Cri0208995cHeader *output)
+{
+    const s8 *signedSource = (const s8 *)source;
+    output->bytes[0] = signedSource[0];
+    output->bytes[1] = signedSource[1];
+    output->bytes[2] = signedSource[2];
+    output->bytes[3] = signedSource[3];
+    output->words[0] = (source[4] << 24) | (source[5] << 16) | (source[6] << 8) | source[7];
+    output->words[1] = (source[8] << 24) | (source[9] << 16) | (source[10] << 8) | source[11];
+    output->half = (source[12] << 8) | source[13];
+    output->tail[0] = signedSource[14];
+    output->tail[1] = signedSource[15];
+}
+
+/** Decode the two halfwords and four words observed in 0208a1c8. */
+void func_0208a1c8(const u8 *source, Cri0208995cRecord *output)
+{
+    output->halves[0] = (source[0] << 8) | source[1];
+    output->halves[1] = (source[2] << 8) | source[3];
+    output->words[0] = (source[4] << 24) | (source[5] << 16) | (source[6] << 8) | source[7];
+    output->words[1] = (source[8] << 24) | (source[9] << 16) | (source[10] << 8) | source[11];
+    output->words[2] = (source[12] << 24) | (source[13] << 16) | (source[14] << 8) | source[15];
+    output->words[3] = (source[16] << 24) | (source[17] << 16) | (source[18] << 8) | source[19];
+}
+
+/** Preserve absent fields: each second signed byte is copied only when its
+ * first byte is positive; a nonpositive signed count leaves all pairs alone. */
+void func_0208a27c(const u8 *source, Cri0208995cPairs *output)
+{
+    const s8 *signedSource = (const s8 *)source;
+    output->count = (source[0] << 8) | source[1];
+    if (output->count > 0) {
+        output->half = (source[2] << 8) | source[3];
+    }
+    output->pairs[0] = signedSource[4];
+        if (output->pairs[0] > 0) output->pairs[1] = signedSource[5];
+        output->pairs[2] = signedSource[6];
+        if (output->pairs[2] > 0) output->pairs[3] = signedSource[7];
+        output->pairs[4] = signedSource[8];
+        if (output->pairs[4] > 0) output->pairs[5] = signedSource[9];
+        output->pairs[6] = signedSource[10];
+        if (output->pairs[6] > 0) output->pairs[7] = signedSource[11];
+}
+
+/** Align caller storage to eight bytes and initialize a borrowed-source reader;
+ * the original requires 44 bytes plus eight bytes of alignment allowance. */
+CriBitStream *func_0208a464(CriBitStreamSource *source, void *work, u32 bytes)
+{
+    CriBitStream *reader;
+    s32 first, total;
+    if (bytes < 52) return 0;
+    reader = (CriBitStream *)(((u32)work + 7) & ~7);
+    func_020119c0(reader, 0, 44);
+    reader->source = source;
+    reader->consumed = 0;
+    first = source->vtable->atEnd(source, 1);
+    total = first + source->vtable->atEnd(source, 0);
+    *(s32 *)reader->pad_014 = total;
+    reader->requestBytes = total / 4;
+    reader->remaining = 0;
+    reader->buffer.data = 0;
+    reader->buffer.size = 0;
+    reader->cursor = 0;
+    reader->unk_000 = (void *)1;
+    return reader;
+}
+
+/** Reset 44 caller-owned bytes and set the request size to one quarter of the
+ * sum returned by source methods +0x24 for kinds one and zero. Null is accepted. */
+void func_0208a520(CriBitStream *reader, CriBitStreamSource *source)
+{
+    s32 first, total;
+    if (reader == 0) return;
+    func_020119c0(reader, 0, 44);
+    reader->source = source;
+    reader->consumed = 0;
+    first = source->vtable->atEnd(source, 1);
+    total = first + source->vtable->atEnd(source, 0);
+    *(s32 *)reader->pad_014 = total;
+    reader->requestBytes = total / 4;
+    reader->remaining = 0;
+    reader->buffer.data = 0;
+    reader->buffer.size = 0;
+    reader->cursor = 0;
+    reader->unk_000 = (void *)1;
+}
+
+/** Carve an aligned handle, reader and 4688-byte child from caller storage.
+ * The original clears the handle before checking child capacity; on failure it
+ * resets an already-created reader, and never releases the caller's storage. */
+Cri0208995cHandle *func_02089be4(CriBitStreamSource *source, s32 count,
+    const u32 *parameters, void *work, u32 bytes)
+{
+    Cri0208995cHandle *handle = (Cri0208995cHandle *)(((u32)work + 7) & ~7);
+    void *readerWork;
+    u8 *next;
+    void *childWork;
+    s32 i;
+    bytes += (u32)work;
+    func_020119c0(handle, 0, 88);
+    readerWork = (void *)(((u32)handle + 95) & ~7);
+    next = (u8 *)readerWork + 52;
+    if ((u32)next > bytes) return 0;
+    handle->reader = func_0208a464(source, readerWork, 52);
+    if (handle->reader == 0) return 0;
+    childWork = (void *)(((u32)next + 7) & ~7);
+    if ((u32)childWork + 4688 > bytes) {
+        func_0208a504(handle->reader);
+        return 0;
+    }
+    handle->player = func_02086ea0(childWork, 4688);
+    if (handle->player == 0) {
+        func_0208a504(handle->reader);
+        return 0;
+    }
+    handle->pad_00a[0] = count;
+    handle->source = source;
+    for (i = 0; i < count; ++i) handle->parameters[i] = parameters[i];
+    handle->state = 0;
+    func_02089bac(handle);
+    handle->unk_048 = 0;
+    handle->unk_04c = 0;
+    handle->unk_050 = 0;
+    handle->unk_054 = 0;
+    handle->unk_008 = 1;
+    return handle;
 }

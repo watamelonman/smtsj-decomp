@@ -17,7 +17,7 @@ typedef struct Cri0208995cHandle {
     u8 pad_00a[2];
     u32 unk_00c;                          /* +0x0c: request flag */
     CriBitStreamSource *source;           /* +0x10: installed by func_0208a520 */
-    u8 pad_014[8];
+    u32 parameters[2];
     u32 unk_01c;
     u32 unk_020;
     s32 unk_024;                          /* +0x24: whole bytes read so far */
@@ -28,7 +28,9 @@ typedef struct Cri0208995cHandle {
     u32 unk_038;
     u32 unk_03c;
     u32 unk_040;
-    u8 pad_044[12];
+    u32 unk_044;
+    u32 unk_048;
+    u32 unk_04c;
     s32 unk_050;                          /* +0x50: caller parameter */
     s32 unk_054;                          /* +0x54: caller parameter */
 } Cri0208995cHandle;
@@ -125,5 +127,43 @@ void func_0208a020(const CriBitStreamChunk *source, s32 bytes,
 Cri0208995cWork *func_02089a44(Cri0208995cWork *work, u32 bytes);
 /** Release borrowed reader/child through their providers and clear 88 handle bytes. */
 void func_02089cf8(Cri0208995cHandle *handle);
+
+/** Caller-owned decoded header; byte offsets follow 0208a128 stores. */
+typedef struct Cri0208995cHeader {
+    s8 bytes[4];
+    u32 words[2];
+    u16 half;
+    u8 pad_00e[46];
+    s8 tail[2];
+} Cri0208995cHeader;
+/** Caller-owned decoded record; source words are big-endian. */
+typedef struct Cri0208995cRecord {
+    u16 halves[2];
+    u32 words[4];
+} Cri0208995cRecord;
+/** Caller-owned optional signed byte pairs, gated by the signed count. */
+typedef struct Cri0208995cPairs {
+    s16 count;
+    u16 half;
+    s8 pairs[8];
+} Cri0208995cPairs;
+/** Align and copy global setup tables once; providers retain storage. */
+void func_020899ac(void);
+/** Register four provider work areas on the first reference. */
+void func_02089ad4(void);
+/** Decode a 16-byte header into caller-owned storage of at least 62 bytes. */
+void func_0208a128(const u8 *source, Cri0208995cHeader *output);
+/** Decode a 20-byte big-endian record into caller-owned storage. */
+void func_0208a1c8(const u8 *source, Cri0208995cRecord *output);
+/** Decode positive-count records, preserving absent optional pair values. */
+void func_0208a27c(const u8 *source, Cri0208995cPairs *output);
+/** Construct a reader in caller storage; requires 52 bytes including alignment. */
+CriBitStream *func_0208a464(CriBitStreamSource *source, void *work, u32 bytes);
+/** Reset a non-null reader and bind its borrowed source. */
+void func_0208a520(CriBitStream *reader, CriBitStreamSource *source);
+/** Construct a player in caller storage; return null if child storage is short.
+ * The parameter count must fit the handle's two-word parameter array. */
+Cri0208995cHandle *func_02089be4(CriBitStreamSource *source, s32 count,
+    const u32 *parameters, void *work, u32 bytes);
 
 #endif
