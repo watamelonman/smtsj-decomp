@@ -1,6 +1,6 @@
 # libs/unknown/lib_02029de4
 
-The thirty-two matched functions below reach 100% with the configured mwccarm
+The thirty-eight matched functions below reach 100% with the configured mwccarm
 2.0/sp1p5. They are NitroSystem sound system, resource-manager and
 sequence-player helpers from `snd_system.c`, `snd_resource_mgr.c` and
 `snd_player.c`. Linker names remain neutral because
@@ -42,8 +42,7 @@ defines the layouts:
   `NNSi_SndPlayerAllocHeap` (`func_0202a57c`), `InitPlayer`
   (`func_0202a5d0`), `InsertPlayerList` (`func_0202a618`), `InsertPrioList`
   (`func_0202a668`), `ForceStopSeq` (`func_0202a6bc`), `AllocSeqPlayer`
-  (`func_0202a6f4`), `ShutdownPlayer` (`func_0202a75c`, still linked from the
-  delink), `PlayerHeapDisposeCallback` (`func_0202a7e0`) and
+  (`func_0202a6f4`), `ShutdownPlayer` (`func_0202a75c`), `PlayerHeapDisposeCallback` (`func_0202a7e0`) and
   `SetPlayerPriority` (`func_0202a830`).
 
 `func_0202a110` is not present in the pokeheartgold `snd_player.c`, so its
@@ -74,6 +73,12 @@ setter and not `NNS_SndPlayerSetVolume` (which would write +0x41).
 
 | Linker name | Size | NitroSystem name and behavior |
 | --- | --- | --- |
+| `func_02029de4` | 136 | `NNS_SndInit` — guarded SDK initialization; registers pre/post-sleep callbacks, initializes resources/capture/players and resets driver-info flags. |
+| `func_0202a030` | 148 | `NNS_SndPlayerCreateHeap` — allocates a heap record plus requested storage in the parent heap, creates its subheap and appends it to the owner's free heap list; returns false on allocation or creation failure. |
+| `func_0202a1fc` | 180 | `NNSi_SndPlayerInit` — initializes both global lists, sixteen 68-byte sequence players and thirty-two 36-byte owner records with full volume and one playable sequence. |
+| `func_0202a2b0` | 356 | `NNSi_SndPlayerMain` — checks driver status and preparation tags, releases finished sequences, advances fades, combines and clamps decibels, stops completed fade-outs and starts prepared sequences. |
+| `func_0202a414` | 152 | `NNSi_SndPlayerAllocSeqPlayer` — releases an existing handle binding, enforces the owner's playable limit with priority-based stealing, and attaches an allocated player to the owner and handle. |
+| `func_0202a75c` | 132 | `ShutdownPlayer` — detaches the handle, returns its heap to the owner, removes both active-list links and returns the player to the global free list. |
 | `func_02029e6c` | 48 | `NNS_SndMain` — drains driver replies with `SND_RecvCommandReply(0)`, then runs `NNSi_SndPlayerMain`, `NNSi_SndCaptureMain`, `NNSi_SndArcStrmMain` and `SND_FlushCommand(0)`. |
 | `func_02029e9c` | 56 | `BeginSleep` — pre-sleep callback; quiesces capture, stops the driver timer, flushes with the block flag and waits for the saved command tag. |
 | `func_02029ed4` | 12 | `EndSleep` — post-sleep callback; discards the power manager's opaque argument and resumes capture via `NNSi_SndCaptureEndSleep`. |
@@ -107,14 +112,14 @@ setter and not `NNS_SndPlayerSetVolume` (which would write +0x41).
 | `func_0202a7e0` | 80 | `PlayerHeapDisposeCallback` — destroys the player heap, then clears the borrowing player's heap pointer or unlinks the free heap from `gSndPlayerInfo[playerNo].heapList`. |
 | `func_0202a830` | 96 | `SetPlayerPriority` — unlinks the player from its owner's list and the priority list, stores the new priority, and reinserts it into both (owner list first) when it still has an owner. |
 
-Statistics: 1628 bytes of code, 32 functions, 32 at 100%. The forwarding
+Statistics: 2732 bytes of code, 38 functions, 38 at 100%. The forwarding
 helpers (`func_0202a0c4`, `func_0202a0d4`, `func_0202a4ac`) compile to the
 original `ldr ip,[pc]; bx ip` tail-call form. No inline assembly, byte blobs
 or special cases are used.
 
 ## Validation
 
-`tools/match_gate.py` reports 100% for all thirty-two functions,
+`tools/match_gate.py` reports 100% for all thirty-eight functions,
 `tools/checksum.py` reports the image byte-identical to the original, the
 anticheat gate is clean, and the existing unit tests pass. The TU remains
 linked from its delinked original until a human marks it `complete`.
@@ -122,3 +127,15 @@ linked from its delinked original until a human marks it `complete`.
 ## Hard list
 
 None.
+
+## M2-T534 matching details
+
+All six remaining implementations come directly from the public SDK source
+cited above. The original `CombineDecibels` inline helper preserves the final
+addition operand order in `NNSi_SndPlayerMain`. The ROM's decibel table is at
+0x0212a510; the C declaration names its borrowed signed-halfword view
+`data_0212a510`. That address has no entry in the human-owned symbols file;
+a human must add the data symbol before enabling C linkage for this TU.
+The original delink remains the image provider, as required by the card.
+No new behavioral test is required: instruction matching checks these SDK
+implementations against the original, including allocation failure paths.
