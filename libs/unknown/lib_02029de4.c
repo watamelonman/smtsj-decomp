@@ -526,3 +526,221 @@ void func_0202a830(SndSeqPlayer *player, int prio)
     }
     func_0202a668(player);
 }
+
+/** SDK list initialization; offset identifies the embedded caller-owned link. */
+extern void func_0201fc2c(NNSFndList *list, u16 offset);
+/** SDK list append; borrows object storage. */
+extern void func_0201fc70(NNSFndList *list, void *object);
+/** Allocate sound heap storage with a disposal callback and two user words. */
+extern void *func_0202b8ac(void *heap, u32 size,
+    void (*dispose)(void *, u32, u32, u32), u32 data1, u32 data2);
+/** Create a sound heap in caller-supplied storage of size bytes. */
+extern void *func_0202b768(void *buffer, u32 size);
+/** Return the hardware player's active-bit mask. */
+extern u32 func_02009df0(void);
+/** Test whether the driver has processed the supplied command tag. */
+extern int func_02009b14(u32 tag);
+/** Advance the caller-owned fixed-point fader by one frame. */
+extern void func_0202caa4(s32 *fader);
+/** Read the caller-owned fader's current fixed-point value. */
+extern s32 func_0202ca70(s32 *fader);
+/** Test whether the caller-owned fader has reached its target. */
+extern int func_0202cabc(s32 *fader);
+/** Start a sequence previously prepared for this hardware player. */
+extern void func_02009290(u32 playerNo);
+/** Initialize the SDK sound driver and capture subsystem, respectively. */
+extern void func_020095bc(void);
+extern void func_0202aeb0(void);
+/** Register borrowed power-manager callback records. */
+extern void func_0200e774(void *callback);
+extern void func_0200e78c(void *callback);
+/** Provider-owned sequence-player pool and amplitude-to-decibel table. */
+extern SndSeqPlayer data_0215c0e4[16];
+extern const s16 data_0212a510[];
+
+/** Power-manager callback record; the SDK owns the linked-list linkage. */
+typedef struct SndSleepCallback {
+    void (*func)(void *);
+    void *arg;
+    void *next;
+} SndSleepCallback;
+/** Borrowed sound-main state; field offsets follow snd_system.c and ROM loads. */
+typedef struct SndMainState {
+    s8 driverInfoIdx;
+    u8 padding[3];
+    int isFirstUpdate;
+    u32 driverInfoTag;
+    int initialized;
+    SndSleepCallback preSleep;
+    SndSleepCallback postSleep;
+} SndMainState;
+extern SndMainState data_02159cc0;
+extern SndSleepCallback data_02159cd0, data_02159cdc;
+
+/** NNS_SndInit: initialize sound once and register sleep callbacks. Evidence:
+ * pokeheartgold snd_system.c; callback records remain SDK-owned. */
+void func_02029de4(void)
+{
+    if (data_02159cc0.initialized) {
+        return;
+    }
+    data_02159cc0.initialized = 1;
+    func_020095bc();
+    data_02159cc0.preSleep.func = func_02029e9c;
+    data_02159cc0.preSleep.arg = 0;
+    data_02159cc0.postSleep.func = func_02029ed4;
+    data_02159cc0.postSleep.arg = 0;
+    func_0200e774(&data_02159cd0);
+    func_0200e78c(&data_02159cdc);
+    func_02029fdc();
+    func_0202aeb0();
+    func_0202a1fc();
+    data_02159cc0.driverInfoIdx = -1;
+    data_02159cc0.isFirstUpdate = 1;
+}
+
+/** Carve a sequence heap from the supplied parent heap; returns success.
+ * Evidence: pokeheartgold snd_player.c NNS_SndPlayerCreateHeap. */
+int func_0202a030(int playerNo, void *heap, u32 size)
+{
+    SndPlayerHeap *playerHeap = func_0202b8ac(heap, size + sizeof(SndPlayerHeap), func_0202a7e0, 0, 0);
+    void *subHeap;
+    if (playerHeap == 0) {
+        return 0;
+    }
+    playerHeap->player = 0;
+    playerHeap->playerNo = playerNo;
+    playerHeap->heap = 0;
+    subHeap = func_0202b768(playerHeap->buffer, size);
+    if (subHeap == 0) {
+        return 0;
+    }
+    playerHeap->heap = subHeap;
+    func_0201fc70(&data_0215c524[playerNo].heapList, playerHeap);
+    return 1;
+}
+
+/** Initialize the sixteen sequence players and thirty-two owner records.
+ * Evidence: pokeheartgold snd_player.c NNSi_SndPlayerInit. */
+void func_0202a1fc(void)
+{
+    int i;
+    SndSeqPlayer *player;
+    SndPlayerInfo *info;
+
+    func_0201fc2c(&data_0215c0d8, 20);
+    func_0201fc2c(&data_0215c0cc, 20);
+    for (i = 0, player = data_0215c0e4; i < 16; i++, player++) {
+        player->status = SND_SEQ_PLAYER_STATUS_FREE;
+        player->playerNo = i;
+        func_0201fc70(&data_0215c0cc, player);
+    }
+    for (i = 0, info = data_0215c524; i < 32; i++, info++) {
+        func_0201fc2c(&info->playerList, 12);
+        func_0201fc2c(&info->heapList, 0);
+        info->volume = 127;
+        info->playableSeqCount = 1;
+        info->allocChBitFlag = 0;
+    }
+}
+
+/* Keep the SDK's decibel combination order across the fader read. See DEC-534. */
+static inline int CombineDecibels(int player, int init, int ext, int fade)
+{
+    return fade + (player + (init + ext));
+}
+
+/** Advance fades, start prepared sequences and release finished players.
+ * Evidence: pokeheartgold snd_player.c NNSi_SndPlayerMain. */
+void func_0202a2b0(void)
+{
+    u32 playerStatus = func_02009df0();
+    SndSeqPlayer *player = func_0201fdd8(&data_0215c0d8, 0);
+    while (player != 0) {
+        SndSeqPlayer *next = func_0201fdd8(&data_0215c0d8, player);
+        int volume;
+        if (!player->isStarted) {
+            if (func_02009b14(player->prepareTag)) {
+                player->isStarted = 1;
+            }
+        }
+        if (player->isStarted && !(playerStatus & (1U << player->playerNo))) {
+            func_0202a75c(player);
+        } else {
+            s32 extDecibel, initDecibel, playerDecibel;
+            func_0202caa4(player->fader);
+            extDecibel = data_0212a510[player->extVolume];
+            initDecibel = data_0212a510[player->initVolume];
+            playerDecibel = data_0212a510[player->playerInfo->volume];
+            volume = CombineDecibels(playerDecibel, initDecibel, extDecibel, data_0212a510[func_0202ca70(player->fader) >> 8]);
+            if (volume < -32768) {
+                volume = -32768;
+            } else if (volume > 32767) {
+                volume = 32767;
+            }
+            if (volume != player->volume) {
+                func_020092d0(player->playerNo, volume);
+                player->volume = volume;
+            }
+            if (player->status == SND_SEQ_PLAYER_STATUS_FADEOUT && func_0202cabc(player->fader)) {
+                func_0202a6bc(player);
+            }
+            if (player->isPrepared) {
+                func_02009290(player->playerNo);
+                player->isPrepared = 0;
+            }
+        }
+        player = next;
+    }
+}
+
+/** Borrow a sequence player for a handle, stealing only at sufficient priority.
+ * Evidence: pokeheartgold snd_player.c NNSi_SndPlayerAllocSeqPlayer. */
+SndSeqPlayer *func_0202a414(SndHandle *handle, int playerNo, int prio)
+{
+    SndPlayerInfo *info = &data_0215c524[playerNo];
+    SndSeqPlayer *player = handle->player;
+    if (player != 0) {
+        func_0202a0f0(handle);
+    }
+    if (info->playerList.numObjects >= info->playableSeqCount) {
+        player = func_0201fdd8(&info->playerList, 0);
+        if (player == 0) {
+            return 0;
+        }
+        if (prio < player->priority) {
+            return 0;
+        }
+        func_0202a6bc(player);
+    }
+    player = func_0202a6f4(prio);
+    if (player == 0) {
+        return 0;
+    }
+    func_0202a618(info, player);
+    player->handle = handle;
+    handle->player = player;
+    return player;
+}
+
+/** Detach the handle and heap and return the player to the free list.
+ * Evidence: pokeheartgold snd_player.c ShutdownPlayer. */
+void func_0202a75c(SndSeqPlayer *player)
+{
+    SndPlayerInfo *info;
+    if (player->handle != 0) {
+        player->handle->player = 0;
+        player->handle = 0;
+    }
+    info = player->playerInfo;
+    func_0201fd78(&info->playerList, player);
+    player->playerInfo = 0;
+    if (player->heap != 0) {
+        func_0201fc70(&info->heapList, player->heap);
+        player->heap->player = 0;
+        player->heap = 0;
+    }
+    func_0201fd78(&data_0215c0d8, player);
+    func_0201fc70(&data_0215c0cc, player);
+    player->status = SND_SEQ_PLAYER_STATUS_FREE;
+}

@@ -832,3 +832,11 @@ initialization guard is also volatile to preserve the two reads' order.
 symbol and relocation configuration identifies the table.
 **What would make us revisit.** A configured symbol and relocation for this
 pointer table, allowing the same read through a named provider-owned object.
+## DEC-534 — Preserve the SDK decibel combination helper
+
+The sound-player frame update at 0202a2b0 uses the public NitroSystem
+`CombineDecibels` inline helper. An equivalent flattened expression swaps the
+last ADD instruction's operands under mwccarm 2.0/sp1p5. Keeping the original
+small helper reproduces the ROM's arithmetic order without changing behavior.
+The signed-halfword amplitude table at 0212a510 is borrowed original data;
+its missing linker symbol must be added by a human before completing the TU.

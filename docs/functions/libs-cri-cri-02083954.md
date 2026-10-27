@@ -75,7 +75,7 @@ object already seen by the `02083d38` dispatcher.
 | Function | Instruction evidence and contract |
 | --- | --- |
 | `func_02083984` | `push {r4,lr}; mov r4,r0; bl 020847cc; mov r0,r4; bl 02084720`. Target 020847cc is a lone `bx lr` no-op; 02084720 stops the player and clears its state. Caller 0207ebcc loads the player from record+12 into r0 and clears that slot first, so the object is forwarded to both operations. |
-| `func_02083a50` | Reads the callback pair at `data_021749b8`+0x728/+0x72c, returns when the callback is null, and otherwise calls it with r0 = the +0x72c user word, r1 = the caller's message and r2 = the caller's code. All twenty error sites in the unit pass code 0 and a literal message. |
+| `func_02083a50` | Reads the callback pair at `data_021749b8`+0x728/+0x72c, returns when the callback is null, and otherwise calls it with r0 = the +0x72c user word, r1 = the caller's message and r2 = the caller's code. Error sites pass a literal message; the read-validation paths preserve the non-null handle word as their code. |
 | `func_02083c6c` | Loads the record state at +0x50; when it is 1 calls `02083b70(object)`, then reloads +0x50 and when it is 2 calls `02083be8(object)`. The reload matters because the first step can change the state. Caller 02083cb8 walks the ten 132-byte entries at `data_021749b8`. |
 | `func_02083cd4` | `ldr r2, =data_021749b8; str r0, [r2, #0x728]; str r1, [r2, #0x72c]`: installs the error callback and its user word read by `func_02083a50`. The `0x21470ec` table entry points here. |
 | `func_02084098` | Null-safe getter for the +0x64 transfer position. A null record reports `data_02147260` (`E0092912:handl is null.`) through `func_02083a50` and returns 0. The `0x2147104` table entry points here. |
@@ -110,9 +110,31 @@ The global struct now has the ten records followed by the callback pair and the
 two transfer-mode words, so its size is exactly the 0x738 bytes cleared by
 `func_02083a84`.
 
+## M2-T524 NITROCI path, open, seek and transfer operations
+
+A public-source search for CRI ADX middleware implementations found
+[crowded-street/3s-decomp](https://github.com/crowded-street/3s-decomp/blob/main/cri-progress.md),
+but did not establish a matching NITROCI implementation. These bodies were
+reconstructed from the original ARM instructions and existing SDK providers.
+Neutral function symbols are retained because the original API names are unknown.
+
+| Function | Instruction evidence and contract |
+| --- | --- |
+| `func_02083da4` | Compares seven bytes with `02147180`, then scans using `02147188` into three caller-owned words. Three conversions return 1; zero size becomes INT_MAX. Failure clears all outputs and returns 0. |
+| `func_02083be8` | Tests file +0x0c bit zero unless global +0x730 is set. Once idle, clears request +0x50, marks +1 ready, advances +0x64 by transferred bytes / block size, publishes +0x68 and clears +0x6c under the existing critical section. |
+| `func_02083ad4` | Uses prefix `02174ee0`, also global +0x528. Null or empty names copy the prefix; a leading backslash copies its two drive bytes; a colon at name +1 suppresses the prefix. Non-null names are appended. Caller supplies adequate output capacity. |
+| `func_02083ffc` | Origins 0/2/1 select start/end/current block position. Clamps to [0, +0x60], stores +0x64 under the critical section, then seeks the file to +0x80 + position * block size. Null reports `02147248`. |
+| `func_02084238` | Requires a signed multiple of 32, reporting `02147364` otherwise. Preserves byte position while changing block size, rounds file span up only for a positive remainder, and updates +0x68 from queued blocks. Zero is accepted by the original validation; division behavior stays with the existing provider. |
+| `func_020840c0` | Rejects null handles/buffers and counts outside [0, 0x100000). Rejects transfer state 2; zero count marks ready. Otherwise stores queued blocks, byte length, borrowed buffer and pending state under the critical section. The three non-null validation errors pass the handle word as the error code, as observed in r0 at 020840f4/0208410c/02084124. |
+| `func_02083e24` | Requires a name and zero third argument; second argument is unused. Selects the first free of ten 132-byte records, builds the path, then borrows a parsed archive file/offset or opens its embedded NitroFS context. Initializes a 2048-byte block size and rounded-up span, clears transfer bookkeeping and marks the record active. Errors use literals `021471a0` through `02147224`. |
+
+The path builder has a void contract: callers ignore its result and the original
+null-name branch returns without defining a result. All new views remain private
+and reuse the existing borrowed request/file layouts. The TU remains delinked.
+
 ## Validation
 
-All M2-T519, M2-T520, M2-T521, M2-T522 and M2-T523 definitions match their
+All M2-T519, M2-T520, M2-T521, M2-T522, M2-T523 and M2-T524 definitions match their
 delinked targets at 100% in objdiff, and the checksum gate verifies the image
 built with this partial TU still delinked, as required by the card. The
 anticheat and unittest gates pass. No new behavioral tests are required by the
@@ -121,5 +143,5 @@ register, field-read, transfer and error-report operations.
 
 ## Hard functions
 
-None; all functions assigned by M2-T519, M2-T520, M2-T521, M2-T522 and M2-T523
+None; all functions assigned by M2-T519, M2-T520, M2-T521, M2-T522, M2-T523 and M2-T524
 are implemented.

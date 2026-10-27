@@ -107,9 +107,9 @@ extern void func_0200beac(Unk02083954File *file);
 extern s32 func_0200bef4(Unk02083954File *file, void *buffer, s32 size);
 extern s32 func_0200bf04(Unk02083954File *file, void *buffer, s32 size);
 
-/* Builds a NitroFS path into the 512-byte buffer, returning 1 and the file
- * size through its last argument when the name is an archive member. */
-extern s32 func_02083ad4(char *path, const char *name);
+/* Builds a NitroFS path in caller-owned storage; the archive parser below
+ * returns one and fills its three output words for an archive member. */
+extern void func_02083ad4(char *path, const char *name);
 extern s32 func_02083da4(const char *name, s32 *arg1, s32 *arg2, s32 *size);
 
 /* Little-endian block clear helper used by func_02083fc4; the startup clear in
@@ -304,8 +304,8 @@ u32 func_02083a48(u32 object, u32 value)
 
 /** Reports a NITROCI error through the callback registered by func_02083cd4.
  * The callback receives the registered user word in r0, the message in r1 and
- * the caller's code in r2; a null callback makes the report a no-op. All
- * twenty error sites in this unit pass code 0 and a literal message. */
+ * the caller's code in r2; a null callback makes the report a no-op. Read
+ * validation preserves the handle word as code for its non-null errors. */
 void func_02083a50(u32 code, const char *message)
 {
     Unk02083954ErrorHandler handler = data_021749b8.unk_728;
@@ -533,6 +533,172 @@ void func_0208419c(Unk02083954State *state)
     func_020821f0();
     if (savedState == 2)
         func_0200beac(state->unk_04c);
+}
+
+
+extern const char data_02147180[], data_02147188[], data_02174ee0[];
+extern const char data_021471a0[], data_021471c8[], data_021471f0[], data_02147224[];
+extern const char data_02147248[], data_02147278[], data_02147290[], data_021472b4[];
+extern const char data_021472d8[], data_0214734c[], data_02147364[];
+extern s32 func_02011a00(const void *a, const void *b, u32 length);
+extern s32 func_020150f0(const char *text, const char *format, ...);
+extern char *func_02015134(char *destination, const char *source);
+extern char *func_0201524c(char *destination, const char *source);
+extern s32 func_0200bf14(Unk02083954File *file, s32 offset, s32 origin);
+
+/** Parse the seven-byte archive prefix (02147180) using format 02147188.
+ * All three outputs are caller-owned; a zero parsed size means INT_MAX. */
+s32 func_02083da4(const char *name, s32 *arg1, s32 *arg2, s32 *size)
+{
+    if (func_02011a00(data_02147180, name, 7) == 0) {
+        if (func_020150f0(name, data_02147188, arg1, arg2, size) == 3) {
+            if (*size == 0) *size = 0x7fffffff;
+            return 1;
+        }
+    }
+    *arg1 = 0;
+    *arg2 = 0;
+    *size = 0;
+    return 0;
+}
+
+/** Complete a read once the NitroFS busy bit (+0x0c bit zero) clears.
+ * Position and byte count are published under the existing critical section. */
+void func_02083be8(Unk02083954State *state)
+{
+    s32 busy;
+    if (data_021749b8.unk_730 == 0)
+        busy = (state->unk_04c->words[3] & 1) != 0;
+    else
+        busy = 0;
+    if (busy != 0) return;
+    func_020821e0();
+    state->unk_050 = 0;
+    state->unk_001 = 1;
+    state->unk_064 += state->unk_074 / state->unk_058;
+    state->unk_068 = state->unk_074;
+    state->unk_06c = 0;
+    func_020821f0();
+}
+
+/** Prefix a borrowed name with the configured path at global +0x528.
+ * Rooted names use only its drive prefix; destination must have enough space. */
+void func_02083ad4(char *path, const char *name)
+{
+    if (name == 0) {
+        func_02015134(path, data_02174ee0);
+    } else if (*(const s8 *)name == 0) {
+        func_02015134(path, data_02174ee0);
+    } else if (*(const s8 *)name == 92) {
+        path[0] = ((s8 *)&data_021749b8)[0x528];
+        path[1] = ((s8 *)&data_021749b8)[0x529];
+        path[2] = 0;
+    } else if (((const s8 *)name)[1] == ':') {
+        path[0] = 0;
+    } else {
+        func_02015134(path, data_02174ee0);
+    }
+    if (name != 0) func_0201524c(path, name);
+}
+
+/** Seek in request blocks; origins 0, 2 and 1 mean start, end and current.
+ * Clamp to the request span before translating to the underlying byte offset. */
+s32 func_02083ffc(Unk02083954State *state, s32 offset, s32 origin)
+{
+    s32 position = 0;
+    if (state == 0) {
+        func_02083a50(0, data_02147248);
+        return 0;
+    }
+    func_020821e0();
+    if (origin == 0) position = offset;
+    else if (origin == 2) position = state->unk_060 + offset;
+    else if (origin == 1) position = state->unk_064 + offset;
+    if (position >= state->unk_060) position = state->unk_060;
+    if (position <= 0) position = 0;
+    state->unk_064 = position;
+    func_020821f0();
+    func_0200bf14(state->unk_04c, state->unk_080 + state->unk_064 * state->unk_058, 0);
+    return state->unk_064;
+}
+
+/** Queue fewer than 0x100000 blocks into caller-owned storage. Diagnostic
+ * literals 02147278..021472d8 identify invalid handle, count and buffer cases. */
+s32 func_020840c0(Unk02083954State *state, s32 count, void *buffer)
+{
+    if (state == 0) { func_02083a50(0, data_02147278); return 0; }
+    if (count < 0) { func_02083a50((u32)state, data_02147290); return 0; }
+    if (buffer == 0) { func_02083a50((u32)state, data_021472b4); return 0; }
+    if (count >= 0x100000) { func_02083a50((u32)state, data_021472d8); return 0; }
+    if (state->unk_050 == 2) return 0;
+    if (count == 0) { state->unk_001 = 1; return 0; }
+    func_020821e0();
+    state->unk_06c = count;
+    state->unk_074 = state->unk_06c * state->unk_058;
+    state->unk_050 = 1;
+    state->unk_054 = buffer;
+    state->unk_001 = 2;
+    func_020821f0();
+    return state->unk_06c;
+}
+
+/** Change block units, preserving the byte position. The original accepts
+ * signed multiples of 32 and leaves zero-divisor handling to the provider. */
+void func_02084238(Unk02083954State *state, s32 size)
+{
+    s32 position;
+    if (state == 0) { func_02083a50(0, data_0214734c); return; }
+    if (size % 32 != 0) { func_02083a50(0, data_02147364); return; }
+    position = state->unk_064 * state->unk_058;
+    state->unk_058 = size;
+    state->unk_060 = state->unk_05c / state->unk_058 + (state->unk_05c % state->unk_058 > 0);
+    state->unk_064 = position / state->unk_058;
+    state->unk_068 = state->unk_06c * state->unk_058;
+}
+
+/** Reserve the first free NITROCI record and open a file or borrow a parsed
+ * archive file handle. Strings 021471a0..02147224 identify failure cases. */
+Unk02083954State *func_02083e24(const char *name, s32 unused, s32 mode)
+{
+    char path[512];
+    s32 file, offset, size, length;
+    s32 i;
+    Unk02083954State *state, *cursor;
+    if (name == 0) { func_02083a50(0, data_021471a0); return 0; }
+    if (mode != 0) { func_02083a50(0, data_021471c8); return 0; }
+    cursor = data_021749b8.records;
+    for (i = 0; i < 10; i++, cursor++) {
+        state = cursor;
+        if (cursor->unk_000 == 0) break;
+    }
+    if (i == 10) { func_02083a50(0, data_021471f0); return 0; }
+    state->unk_07c = i;
+    func_02083ad4(path, name);
+    if (func_02083da4(name, &file, &offset, &size) == 1) {
+        state->unk_04c = (Unk02083954File *)file;
+        state->unk_080 = offset;
+        length = size;
+    } else {
+        func_0200ba88(&state->unk_004);
+        state->unk_04c = &state->unk_004;
+        if (func_0200bd68(&state->unk_004, path) == 0) {
+            func_02083a50(0, data_02147224);
+            return 0;
+        }
+        state->unk_080 = 0;
+        length = state->unk_04c->words[10] - state->unk_04c->words[9];
+    }
+    state->unk_05c = length;
+    state->unk_058 = 2048;
+    state->unk_060 = state->unk_05c / state->unk_058 + (state->unk_05c % state->unk_058 > 0);
+    state->unk_064 = 0;
+    state->unk_054 = 0;
+    state->unk_06c = 0;
+    state->unk_068 = 0;
+    state->unk_001 = 0;
+    state->unk_000 = 1;
+    state->unk_050 = 0;
+    return state;
 }
 
 /** Returns the size of the file named by the already-built NitroFS path. An
