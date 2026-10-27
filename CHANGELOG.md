@@ -3,6 +3,7 @@
 ## Unreleased
 
 - M2-T511: match eight growth-curve, experience-consumption and level-table helpers in `lib_020b80c8.c`.
+- M2-T512: match six growth-base expansion, area reset and level-up helpers in `lib_020b80c8.c`; document the deferred weighted-stat helper.
 
 - M2-T609: match eight CRI player/frame accessor, frame-builder and blob-copy helpers in `cri_02087268.c`.
 - M2-T589: match eight CRI 0208995c accessor, setter and setup-forwarding helpers; expose the borrowed handle layout.
