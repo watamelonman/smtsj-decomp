@@ -17,12 +17,18 @@ typedef struct Cri0208995cHandle {
     u8 pad_00a[2];
     u32 unk_00c;                          /* +0x0c: request flag */
     CriBitStreamSource *source;           /* +0x10: installed by func_0208a520 */
-    u8 pad_014[0x10];
+    u8 pad_014[8];
+    u32 unk_01c;
+    u32 unk_020;
     s32 unk_024;                          /* +0x24: whole bytes read so far */
     s32 unk_028;                          /* +0x28: accumulated block offset */
     u32 unk_02c;                          /* +0x2c: not touched here */
     u32 unk_030;                          /* +0x30: written by func_0208a0d8 */
-    u8 pad_034[0x1c];
+    u32 unk_034;                          /* +0x34: normalized caller flag */
+    u32 unk_038;
+    u32 unk_03c;
+    u32 unk_040;
+    u8 pad_044[12];
     s32 unk_050;                          /* +0x50: caller parameter */
     s32 unk_054;                          /* +0x54: caller parameter */
 } Cri0208995cHandle;
@@ -68,5 +74,56 @@ s32 func_0208a0b8(const Cri0208995cHandle *handle);
 void func_0208a0c8(Cri0208995cHandle *handle, const u8 *source);
 /** Set the request word at +0x0c to one; r0 remains the handle. */
 Cri0208995cHandle *func_0208a0e0(Cri0208995cHandle *handle);
+
+/** Caller-owned output prefix; only the halfword at +0x0e is written. */
+typedef struct Cri0208995cOutput {
+    u8 pad_000[14];
+    u16 unk_00e;
+} Cri0208995cOutput;
+
+/** Normalize the caller flag into the word at +0x34. */
+void func_0208a0ec(Cri0208995cHandle *handle, s32 flag);
+/** Copy the big-endian halfword at source +2 into output +0x0e. */
+void func_0208a1b4(const u8 *source, Cri0208995cOutput *output);
+/** Decrement the provider-owned counter at 02175c1c. */
+void func_02089a2c(void);
+/** Clear 0x814 bytes of caller-owned work storage. */
+void func_02089a8c(void *work);
+/** Reset the child through 02086f98 and clear the handle state byte. */
+void func_02089d84(Cri0208995cHandle *handle);
+/** Clear a non-null caller-owned bit reader; null is accepted. */
+void func_0208a504(CriBitStream *stream);
+/** Dispatch states two and one to the existing update providers. */
+void func_0208a064(Cri0208995cHandle *handle);
+/** Copy the two provider words to independently optional caller outputs. */
+void func_0208a100(u32 *first, u32 *second);
+
+/** Caller-owned setup prefix; offsets follow stores in 02089a44. */
+typedef struct Cri0208995cWork {
+    u8 active;
+    u8 pad_001[3];
+    u32 unk_004;
+    u32 unk_008;
+    u32 unk_00c;
+    u32 unk_010;
+} Cri0208995cWork;
+
+/** Reset counters and sentinel words without changing borrowed providers. */
+void func_02089bac(Cri0208995cHandle *handle);
+/** Reset the handle and connect its reader/source before setting state one. */
+void func_02089d58(Cri0208995cHandle *handle);
+/** Initialize global storage on the first reference, then increment its count. */
+void func_0208997c(void);
+/** Release provider setup on the last reference, then decrement its count. */
+void func_02089b7c(void);
+/** Start child processing when source method +0x24 reports at least 36 bytes. */
+void func_02089da0(Cri0208995cHandle *handle);
+/** Split a borrowed byte range at the signed byte limit; outputs must be writable. */
+void func_0208a020(const CriBitStreamChunk *source, s32 bytes,
+    CriBitStreamChunk *part, CriBitStreamChunk *rest);
+/** Clear the supplied byte extent and initialize its setup prefix. */
+Cri0208995cWork *func_02089a44(Cri0208995cWork *work, u32 bytes);
+/** Release borrowed reader/child through their providers and clear 88 handle bytes. */
+void func_02089cf8(Cri0208995cHandle *handle);
 
 #endif

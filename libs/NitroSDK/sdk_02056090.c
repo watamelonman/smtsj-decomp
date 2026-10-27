@@ -162,3 +162,130 @@ void func_02056c54(s32 index, u32 arg1, u32 arg2, u32 arg3, u32 arg4)
 {
     func_0205be68(func_02056110(index)->queue, arg1, arg2, arg3, arg4);
 }
+
+/* Computes the byte extent for formats 3, 4 and 7; evidence: original
+ * format comparisons and unsigned shifts. Other formats have zero extent. */
+u32 func_020563dc(u32 format, u32 width, u32 height)
+{
+    switch (format) {
+    case 3: return (width * height) >> 1;
+    case 4: return width * height;
+    case 7: return (width * height) << 1;
+    default: return 0;
+    }
+}
+
+/* Toggles bit 12 through the five-bit DISPCNT field; evidence: original
+ * addresses 04000000/04001000 and mask 1f00. Zero selects main display. */
+void func_02056128(s32 display, s32 enabled)
+{
+    u32 bits;
+    if (display == 0) {
+        bits = (*(volatile u32 *)0x04000000 & 0x1f00) >> 8;
+    } else {
+        bits = (*(volatile u32 *)0x04001000 & 0x1f00) >> 8;
+    }
+    if (enabled) bits |= 0x10;
+    else bits &= ~0x10;
+    if (display == 0) {
+        volatile u32 *reg = (volatile u32 *)0x04000000;
+        *reg = (*reg & ~0x1f00) | (bits << 8);
+    } else {
+        volatile u32 *reg = (volatile u32 *)0x04001000;
+        *reg = (*reg & ~0x1f00) | (bits << 8);
+    }
+}
+
+extern u32 data_02143b90[];
+
+/* Clears both work prefixes and the display flag, then invalidates the
+ * shared +10 word; evidence: original two-iteration loop and stores. */
+void func_0205657c(void)
+{
+    s32 i;
+    for (i = 0; i < 2; i++) {
+        Unk056090Work *work = func_02056110(i);
+        work->state = 0;
+        work->value = 0;
+        func_02056128(0, 0);
+    }
+    data_02143b90[4] = -1;
+}
+
+/* Resets each active record's selected buffer; evidence: signed selector
+ * +3a32, base +2e28 and stride 604. Storage remains provider-owned. */
+void func_02056688(void)
+{
+    s32 i;
+    for (i = 0; i < 2; i++) {
+        Unk056090Work *work = func_02056110(i);
+        if (work->state != 0) {
+            func_0205665c((Unk056090Buffer *)((u8 *)work + 0x2e28 +
+                *(s8 *)((u8 *)work + 0x3a32) * 0x604));
+        }
+    }
+}
+
+extern void func_02006c94(const void *source, u32 size);
+extern void func_02004810(const void *source, u32 offset, u32 size);
+extern void func_02004864(const void *source, u32 offset, u32 size);
+extern void func_020059d8(u32 mask);
+extern void func_020059a8(u32 mask);
+extern void func_0205677c(void *buffer, const void *input, u32 value, u32 mode);
+
+/* Flushes and uploads eight-byte entries through the selected display
+ * provider; evidence: original calls 02006c94, 02004810 and 02004864.
+ * Source storage is borrowed for the synchronous operation. */
+void func_02056c04(s32 index, u32 offset, const void *source, u32 count)
+{
+    func_02056110(index);
+    count <<= 3;
+    func_02006c94(source, count);
+    if (index == 0) func_02004810(source, offset << 3, count);
+    else func_02004864(source, offset << 3, count);
+}
+
+/* Submits to the opposite buffer of active work; evidence: signed selector
+ * +3a30, base +2e28, stride 604 and the 0205677c relocation. */
+void func_02056900(s32 index, const void *input, u32 value, u32 mode)
+{
+    Unk056090Work *work = func_02056110(index);
+    if (work->state == 0) return;
+    func_0205677c((u8 *)work + 0x2e28 +
+        (1 - *(s8 *)((u8 *)work + 0x3a30)) * 0x604, input, value, mode);
+}
+
+/* Filters eight-byte attributes before submission; evidence: original masks
+ * 300/30000000 and excluded value 200. The input array remains borrowed. */
+void func_02056954(s32 index, const Unk056090Attributes *entries, u32 count, u32 mode)
+{
+    u32 i = 0;
+    const Unk056090Attributes *entry;
+    if (count == 0) return;
+    entry = entries;
+    do {
+        u32 word = entries[i].attribute0;
+        u32 flags = word & 0x300;
+        if (flags != 0x100 && flags != 0x300) flags |= word & 0x30000000;
+        if (flags != 0x200) func_02056900(index, entry, -1, mode);
+        i++;
+        entry++;
+    } while (i < count);
+}
+
+/* Flushes selected active buffers while the provider mask is held, then
+ * records their selector; evidence: calls and offsets +3a32/+3a31. */
+void func_020566d4(void)
+{
+    s32 i;
+    func_020059d8(1);
+    for (i = 0; i < 2; i++) {
+        Unk056090Work *work = func_02056110(i);
+        if (work->state != 0) {
+            func_02006c94((u8 *)work + 0x2e28 +
+                *(s8 *)((u8 *)work + 0x3a32) * 0x604, 0x604);
+            *((u8 *)work + 0x3a31) = *(s8 *)((u8 *)work + 0x3a32);
+        }
+    }
+    func_020059a8(1);
+}

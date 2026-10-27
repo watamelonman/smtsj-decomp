@@ -40,11 +40,61 @@ bytes.
 
 ## Validation
 
-The build and objdiff match gate report all eight C functions in
+The build and objdiff match gate report all twenty-four C functions in
 `libs/CRI/cri_02079238.c` at 100%. The checksum gate reports all artifacts
 byte-identical to the original, and anticheat passes. This card requires no new
 behavioural tests: exact instruction matching verifies each implementation.
 
 ## Hard list
 
-None. All eight functions in the delinked range match at 100%.
+None. All twenty-four implemented functions in the delinked range match at 100%.
+
+## M2-T596 additions
+
+Public-source search found CRI's modern C# library and file-format tools, but
+no matching Nintendo DS middleware implementation. These eight additions use
+original ARM instructions and relocations; existing linker names remain neutral.
+No behavioral tests are required by this card; objdiff checks exact code generation.
+
+| Function | Instruction evidence and contract | Match |
+| --- | --- | --- |
+| `func_02079238` | Looks up a channel through `ImageObj_Unk_0778e8`; null returns. Writes 1/-1 at +0x48/+0x54 and forwards mode to `func_020792bc`. | 100% |
+| `func_020792bc` | Four-entry jump table maps indices 0,1,2,3 to 2,4,8,6; default passes through to `func_02077f8c`. | 100% |
+| `func_020795d8` | Tests registration with `ldrb`, context +0 with `ldrsb`; calls `func_02083898(0)` when both are nonzero. | 100% |
+| `func_0207960c` | Same two-byte guard, followed by `func_0208325c()`. | 100% |
+| `func_0207963c` | Five stack words contain argument 0, zero, argument 1, argument 2, one; passes their address to `func_02079670`. | 100% |
+| `func_02079dd8` | Formats two borrowed strings through `func_02013c3c` using format `data_02145cbc` (`%s:%s`) and buffer `data_021724e0`, then invokes context +0x1fc with the buffer. | 100% |
+| `func_02079e10` | Registration guard; reads `func_0208d94c`, clears via `func_0208d938`, and delivers a nonzero result through context +0x1ac. | 100% |
+| `func_02079e54` | Registration guard; nonnull context +0x1a4 passes to dispatch `data_021724cc` +4, then clears the slot. | 100% |
+
+The private context prefix now includes its signed byte at +0, owned work
+slot +0x1a4 and callback +0x1ac. The channel prefix exposes only +0x48 and
++0x54. Provider ownership is unchanged; the request record is stack-owned.
+The dispatch address is materialized before the null work test in
+`func_02079e54`, preserving the original load ordering and separate guards.
+
+## M2-T597 additions
+
+A public-source search found [3s-decomp's CRI reconstruction](https://github.com/crowded-street/3s-decomp/blob/main/cri-progress.md),
+but did not establish matching Nintendo DS source for this unit. These additions
+therefore follow the original ARM instructions and relocations. Existing neutral
+linker names are retained. The card explicitly requires no behavioral tests;
+objdiff checks exact instruction matching instead.
+
+| Function | Instruction evidence and contract | Match |
+| --- | --- | --- |
+| `func_02079300` | Calls class getter (6), returns 26 for that class; otherwise computes `((37 * value / 6 + 50) * 31 / 100) & 255`, replacing zero with one. Signed division follows the original provider and signed multiply-high. | 100% |
+| `func_02079268` | Jump table maps modes 0..3 to 1,3,7,5; default passes through. Writes 0 at channel +0x48 and 1 at +0x40 before calling `func_02077f8c`. | 100% |
+| `func_02079d38` | Nonnull object resolves its +4 pointer. Null scans four 104-byte context records for an empty +4 slot, returning the corresponding address based at `data_02172328`, or null when full. | 100% |
+| `func_02079af0` | Registration/object guards report table +8 with error +4/+20; resolves object +4 and forwards its first word to `func_0208abd0`. | 100% |
+| `func_02079b4c` | Same guards with table +24; forwards the slot's first word and caller's signed word to `func_0208abf8`. | 100% |
+| `func_02079530` | Zero registration returns; final registration releases providers and, if signed context byte is nonzero, calls +0x1ac with +0x1b8/+0x1b4/+0x1b0. Decrements registration byte afterward. | 100% |
+| `func_02079a68` | Guards registration, object and value using table +40. Resolves slot, reinitializes its resource via `func_02079d90`, then forwards its first word and value to `func_0208aba0`. | 100% |
+| `func_020799d4` | Guards use table +44; forwards slot's first word to `func_0208ac28` and maps states 0..3 to themselves, all others to zero. Explicit comparisons preserve the original branch sequence. | 100% |
+
+All layouts are private borrowed views. The context teardown words are buffers
+passed to the existing callback, not independent callback slots. No module
+boundary or ownership contract changes. The lookup's declaration order preserves
+the original register allocation. All eight additions pass objdiff at 100%; the
+build, nine tool tests, anticheat and byte-identical checksum gates pass. Hard
+list: none for M2-T597.
