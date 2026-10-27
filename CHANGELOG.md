@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T586: match eight more display, work-record, buffer, arithmetic and attribute helpers in `sdk_02056090.c`.
 - Match seven NITROCI path, archive parsing, open, seek and transfer helpers in `cri_02083954.c`.
 
 - M2-T585: match eight display-register, attribute, work-lookup and queue helpers in `sdk_02056090.c`.
