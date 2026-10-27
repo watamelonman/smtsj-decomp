@@ -60,6 +60,27 @@ s32 func_0205c00c(s32 bytes)
     return bytes & ~3;
 }
 
+/** Original request offsets and cache/copy calls establish budgeted transfer progress. */
+int func_0205c064(Unk05bf18_Request *request, Unk05bf18_Copy copy)
+{
+    u32 remaining;
+    s32 bytes;
+    u32 offset;
+    const u8 *source;
+    u8 *destination;
+    if (request->progress >= request->size)
+        return 1;
+    remaining = request->size - request->progress;
+    bytes = func_0205c00c(remaining);
+    if (bytes > 0) {
+        destination = request->destination;
+        func_02006c94((source = request->source, offset = request->size - remaining, source + offset), bytes);
+        copy(source + offset, destination + offset, bytes);
+        request->progress += bytes;
+    }
+    return request->progress >= request->size;
+}
+
 /** Original VCOUNT polling and bit-26 updates establish the completion window and notification. */
 void func_0205c0ec(Unk05bf18_Work *work)
 {
