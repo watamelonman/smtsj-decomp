@@ -178,6 +178,13 @@ path and halfword row-shift helpers depend only on base types and the
 neighbouring CRI release provider (0x0208095c). The caller owns the work area
 and its child object; this unit allocates and retains nothing.
 
+`include/libs/CRI/cri_0208995c.h` exposes the borrowed CRI player handle only
+as far as this unit observes it: the bit-reader pointer at +4, signed state byte
+at +9, bit-stream source at +0x10, byte position at +0x24, accumulated offset
+at +0x28 and owner-defined word at +0x30. The accessors and setters borrow the
+handle, and the three setup wrappers tail-call the existing providers in
+`cri_02086b70.c`; no storage is allocated or retained here.
+
 `include/libs/NitroSDK/sdk_020054d0.h` declares nine argument-free IRQ
 entry points in this partial TU: eight dispatch fixed callback indices and one
 returns immediately. It also declares the borrowed IRQ queue initializer,
@@ -252,3 +259,9 @@ material dimensions and Q12 magnifications, and an embedded model-set dictionary
 Binding uses the existing SDK dictionary-name lookup and Q12 division providers;
 texture upload uses the existing GX providers. Model-set traversal borrows all
 models and binding indices, and neither binding nor release allocates storage.
+
+`libs/unknown/lib_02029de4.c` adds private borrowed sound-main/sleep-callback
+views and uses the provider-owned sixteen-player pool and signed decibel table.
+Initialization registers SDK-owned callback records; heap creation carves storage
+from the supplied parent heap, while allocation/shutdown borrow handles and
+return sequence heaps to their owner's list. No game-layer dependency is added.
