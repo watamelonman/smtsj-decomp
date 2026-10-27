@@ -50,3 +50,28 @@ None. Every function on this card matches at 100%.
 
 No tests are required by this card: validation is objdiff at 100% for the eight
 C functions plus the full-image checksum.
+
+## M2-T590: global storage, child forwarding and request setters
+
+A public-source search for CRI Nintendo DS decoder code found no matching
+implementation. These bodies are reconstructed from the original ARM instructions
+and the existing neighbouring CRI providers; neutral symbol names are retained.
+The previous card's eight functions remain unchanged.
+
+| Function | Contract and instruction evidence |
+| --- | --- |
+| `func_0208995c` | Store the borrowed pointer in `data_02175c30`; literal load, store, return. The slot is read by 0208997c. |
+| `func_0208996c` | Store the borrowed pointer in the distinct `data_02175c2c` slot. |
+| `func_02089ac8` | Tail-call 02086e40 with the base; setup-path size is unused, like the adjacent three wrappers. |
+| `func_0208a09c` | Store r1/r2 at handle +0x50/+0x54; 02087f20 supplies the parent words +0x58/+0x5c. Their semantics remain unknown. |
+| `func_0208a0a8` | Load the child pointer at +0 and tail-call 020873f4, which returns its signed byte at +0x1ab. |
+| `func_0208a0b8` | Load the child pointer at +0 and tail-call 02087400, the frame-size query. Its provider ignores the argument, but this wrapper forwards it exactly as the original does. |
+| `func_0208a0c8` | Load the child pointer at +0 and tail-call 0208742c with the caller's source; that provider copies eight bytes into child +0xa24. |
+| `func_0208a0e0` | Store one at +0x0c, preserving r0. The pointer return documents the observed register contract consumed through 020880c8; no success-code meaning is inferred. |
+
+The handle view now includes the borrowed child, the request word and the
+caller pair. No storage is allocated or ownership transferred. The global
+slots remain externally owned. No behavioural tests are required by this card;
+validation passed: all eight functions are 100% in objdiff, all nine existing
+tests pass, anti-cheat passes, and all checksum artifacts are byte-identical.
+Hard list: none.
