@@ -38,6 +38,21 @@ completion; enqueuing copies the descriptor rather than the buffer contents.
   the copy provider with source+offset, destination+offset and bytes, then
   increment progress. Return the unsigned comparison progress >= size.
 
+### Attempt 2 follow-up
+
+The requested sixth C definition is still unresolved. Reconstructed the chunk
+helper again and compared its 34 ARM instructions directly against the delink.
+The straightforward candidate still has the exact 136-byte instruction shape,
+but the register assignment differs as described above. Additional experiments
+covered all declaration permutations, register-qualified local/parameter subsets,
+local size/progress snapshots, signed chunk and remaining types, expression and
+load ordering, conditional/early-return forms, one-iteration loops, reuse of the
+chunk variable for the completion result, and an inlined copy helper. None
+produced the required register assignment. The definition remains omitted under
+the card's hard-function rule; the six-function acceptance criterion is **not met**.
+A successful match gate for the five existing definitions does not establish
+completion of this card.
+
 ## Validation
 
 The five implemented functions compare identically with the original and pass
