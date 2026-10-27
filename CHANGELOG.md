@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- M2-T515: match eight CRI work-area query, callback-install, indexed-halfword and registration-block helpers in `cri_02079ea0.c`.
 - M2-T514: match eight CRI work-area word, byte and halfword accessors in `cri_02079ea0.c`.
 - M2-T491: match the two-engine BG setup pass and its per-slot mode/bitmap dispatchers in `sdk_020546d8.c`.
 - M2-T511: match eight growth-curve, experience-consumption and level-table helpers in `lib_020b80c8.c`.
