@@ -1,7 +1,7 @@
 # CRI unit 02079ea0
 
-This partial translation unit reconstructs twenty-four small CRI work-area and
-registration-block accessors in the CRI translation unit that spans
+This partial translation unit reconstructs thirty-two small CRI work-area,
+provider and registration-block routines in the CRI translation unit that spans
 0x02079ea0..0x0207a8d0. The repository and the known public CRI/ADX Nintendo DS
 middleware reconstructions were searched first; no matching public source was
 found, so the functions are written from their delinked ARM instruction
@@ -10,17 +10,21 @@ evidence. The unit stays linked from the delink until a human marks it
 belong to follow-up cards.
 
 The private work-area view in `libs/CRI/cri_02079ea0.c` exposes only offsets
-established by these instructions: the signed bytes at +0x0d/+0x0e, the words
-at +0x10/+0x14/+0x18, the query words at +0x28/+0x30/+0x34/+0x3c, the
-callback/context pairs at +0x78/+0x7c and +0x80/+0x84, the stream offsets at
-+0x88/+0x8c, the state word at +0xc4, the handle at +0xb8, and the signed
-halfwords at +0x24/+0x98/+0xd8 plus the indexed halfword array at +0xda. The
-same layout matches the neighbouring CRI unit `libs/CRI/cri_0207a8d0.c`, whose
-format bytes begin at +0xd and whose work area continues past +0xac, so all
-work-area parameters are typed as `Cri02079ea0Work *`. The record extent is
-0xf0 bytes, which is the stride used by the neighbouring setup routine
-`func_0207a1ac` when it walks four slots at `data_02172550`; that establishes
-the eleven signed halfwords from +0xda to +0xf0. No string or caller evidence
+established by these instructions: the state halfword at +0x00, the record
+pointer at +0x08, the signed bytes at +0x0d/+0x0e, the words at
++0x10/+0x14/+0x18, the signed query words at +0x28/+0x30/+0x34/+0x3c, the
+position word at +0x40, the callback/context pairs at +0x78/+0x7c and
++0x80/+0x84, the stream offsets at +0x88/+0x8c, the signed
+halfwords at +0x24/+0x98/+0xa6/+0xa8/+0xaa/+0xd8, the interleaved pairs at
++0xb0/+0xb4, the handle at +0xb8, the position words at +0xbc/+0xc0, the state
+word at +0xc4, the 16-byte block at +0xc8, and the indexed halfword array at
++0xda. The same layout matches the neighbouring CRI unit
+`libs/CRI/cri_0207a8d0.c`, whose format bytes begin at +0xd and whose work
+area continues past +0xac, so all work-area parameters are typed as
+`Cri02079ea0Work *`. The record extent is 0xf0 bytes, which is the stride used
+by the neighbouring setup routine `func_0207a1ac` when it walks four slots at
+`data_02172550`; that establishes the eleven signed halfwords from +0xda to
++0xf0 and the 0x3c0-byte clear in `func_0207a0dc`. No string or caller evidence
 names the individual entry points, so the linker-visible names stay neutral.
 
 The module-wide registration block at `data_02172534` is typed through the two
@@ -42,6 +46,14 @@ targets as `s32`.
 | --- | --- | --- |
 | `func_0207a0bc` | `ldr r1,=data_02172534; str r0,[r1,#24]`: stores its argument as the registration-block word at +0x18. | 100% |
 | `func_0207a0cc` | `ldr r0,=data_02172534; ldr r0,[r0,#24]`: returns the registration word written by `func_0207a0bc`; caller `func_0207ca2c` tests it for null. | 100% |
+| `func_0207a0dc` | `bl 0208073c; bl 02079f48`, then a `stmia` loop clearing 30 × 32 bytes at `data_02172550`, then `bl 0207a0bc` with zero: resets the four audio records, increments the registration counter, clears the four 0xf0-byte work slots, and clears the module registration word. Caller `func_0207c788` uses it for module teardown. | 100% |
+| `func_0207a120` | Reads +0x8c into the first output, +0x40 − +0x8c into the second, +0x18 − +0x88 into the third, and returns +0x3c: reports the current position triple. Installed as the +0x78 callback by `func_0207a1ac`; the invoke site at `0207ac9c` passes the three output pointers at +0x68/+0x6c/+0x70. | 100% |
+| `func_0207a16c` | `str r2,[r0,#0xc4]; strh r2,[r0,#0xd8]; mov r1,#-128; strh r1,[r0,#0xda]; strh r1,[r0,#0xdc`, then a four-iteration four-byte store loop over +0xc8: resets the status/position fields and the 16-byte block. Called by `func_0207a1ac` after setup and by `func_0207a690` before header parsing. | 100% |
+| `func_0207a278` | Null accepts; loads +0x08, stores zero there, calls `func_020808ac` on the detached record, fills 0xf0 bytes with zero through `func_020119c0`, then `strh r0,[r4]`: releases the owned record and clears the work area. Called on `func_0207a1ac` failure and from `func_0207c978` after detaching the handle. | 100% |
+| `func_0207a690` | Calls `func_0207a16c`, combines header bytes `[0]`/`[1]` big-endian into a `u16`, and rejects anything other than 0x8000 with -1; on success forwards `(work, data, third argument)` to `func_0207a2b0`. Caller `func_0207ca2c` passes the received header and its third word. | 100% |
+| `func_0207a78c` | Loads the record at +0x08 and calls `func_0208085c` with +0xb0/+0xb4, then `func_02080890` with +0xa6/+0xa8/+0xaa: copies the record's interleaved pairs and three values into the provider. Caller `func_0207d8dc` forwards the borrowed provider. | 100% |
+| `func_0207a7bc` | Loads the record at +0x08 and calls `func_02080838` with +0xb0/+0xb4, then reads the signed halfwords at +0xa6/+0xa8/+0xaa and calls `func_02080880`: submits the provider's pairs and three values to the record. Caller `func_0207d8ec` forwards the borrowed provider. | 100% |
+| `func_02079ec4` | Loads the +0xb8 handle; when non-null calls callback slot +4 with the handle and value, then stores the value at +0xbc and its signed /96 quotient at +0xc0 (the `smull` by 0x2aaaaaab and four-bit shift). Reached through `func_0207c9d4`, which supplies the handle and value. | 100% |
 | `func_0207a6d8` | `str r1,[r0,#120]; str r2,[r0,#124]`: installs the callback at +0x78 and its context at +0x7c. Caller `func_0207c868` passes `func_0207ccb0` and the record pointer. | 100% |
 | `func_0207a6e4` | `ldr r0,[r0,#60]`: returns the borrowed word at +0x3c. | 100% |
 | `func_0207a6ec` | `ldrsh r0,[r0,#152]`: returns the signed halfword at +0x98. | 100% |
@@ -69,12 +81,12 @@ Every accessor only reads or writes caller-owned storage; no function
 allocates memory. `func_0207a0bc` writes the module-owned registration block
 without taking ownership of the stored pointer. Unsigned word fields use `u32`,
 query words and the byte/halfword fields use signed types, matching the
-`ldr`/`ldrsb`/`ldrsh` forms in the original. All twenty-four implementations were
+`ldr`/`ldrsb`/`ldrsh` forms in the original. All thirty-two implementations were
 compared against the delinked object instructions and are identical.
 
 ## Validation
 
-The build and objdiff match gate passed: all twenty-four reconstructed functions
+The build and objdiff match gate passed: all thirty-two reconstructed functions
 report 100%. The checksum gate reports all artifacts byte-identical to the
 original. Anticheat passed, and the existing unit tests passed. No new
 behavioral tests are required by this card: exact instruction matching verifies

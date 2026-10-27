@@ -4,7 +4,10 @@
 #include "types.h"
 
 typedef struct Cri02079ea0Work {
-    u8 unk_000[0x0d];
+    s16 unk_000;    /* halfword cleared by 0207a278 */
+    u8 unk_002[6];
+    void *unk_008;  /* record owned by this work area, detached by 0207a278 */
+    u8 unk_00c;
     s8 unk_00d;     /* signed byte returned by 0207a720 */
     s8 unk_00e;     /* signed byte returned by 0207a6fc */
     u8 unk_00f;
@@ -19,21 +22,29 @@ typedef struct Cri02079ea0Work {
     s32 unk_030;    /* word returned by 0207a760 */
     s32 unk_034;    /* word returned by 0207a768 */
     u8 unk_038[4];
-    u32 unk_03c;    /* word returned by 0207a6e4 */
-    u8 unk_040[0x38];
+    u32 unk_03c;    /* word returned by 0207a6e4 and 0207a120 */
+    s32 unk_040;    /* current position used by 0207a120 */
+    u8 unk_044[0x34];
     void (*unk_078)(void *, s32 *, s32 *, s32 *); /* installed by 0207a6d8 */
     void *unk_07c;  /* context stored alongside unk_078 by 0207a6d8 */
-    void (*unk_080)(void *, s32, s32); /* installed by 0207a1ac */
+    void (*unk_080)(void *, u32, u32); /* installed by 0207a1ac */
     void *unk_084;  /* context for unk_080, also installed by 0207a1ac */
     s32 unk_088;    /* stream offset advanced by 0207a150 */
     s32 unk_08c;    /* stream offset advanced by 0207a150 */
     u8 unk_090[8];
     s16 unk_098;    /* signed halfword returned by 0207a6ec */
-    u8 unk_09a[0x1e];
-    void *unk_0b8;  /* handle forwarded by 02079ea0 and 02079f24 */
-    u8 unk_0bc[8];
+    u8 unk_09a[0x0c];
+    s16 unk_0a6;    /* first value exchanged with the +8 record by 0207a78c/0207a7bc */
+    s16 unk_0a8;    /* second value exchanged by 0207a78c/0207a7bc */
+    s16 unk_0aa;    /* third value exchanged by 0207a78c/0207a7bc */
+    u8 unk_0ac[4];
+    s16 unk_0b0[2]; /* first interleaved pair read/written by 0207a78c/0207a7bc */
+    s16 unk_0b4[2]; /* second interleaved pair read/written by 0207a78c/0207a7bc */
+    void *unk_0b8;  /* handle forwarded by 02079ea0, 02079f24 and 02079ec4 */
+    s32 unk_0bc;    /* value stored by 02079ec4 */
+    s32 unk_0c0;    /* value / 96 stored by 02079ec4 */
     s32 unk_0c4;    /* word returned by 0207a770 */
-    u8 unk_0c8[0x10];
+    u8 unk_0c8[0x10]; /* byte block cleared by 0207a16c */
     s16 unk_0d8;    /* signed halfword returned by 0207a778 */
     s16 unk_0da[11]; /* 0207a780 index array; extent from the 0xf0-byte record
                       * stride in 0207a1ac (0xda..0xf0) */
@@ -70,6 +81,26 @@ extern Cri02079ea0Global data_02172534;
 extern Cri02079ea0Callbacks data_02172524;
 extern char data_02145d48[];
 extern void func_0207c1e0(const char *message);
+
+/* Four 0xf0-byte work slots cleared by 0207a0dc; the record stride is fixed by
+ * the setup loop in 0207a1ac. */
+extern Cri02079ea0Work data_02172550[4];
+
+/* The audio record API belongs to libs/CRI/cri_0208073c.c. An incomplete type
+ * is enough here: this unit only forwards pointers supplied at +0x08. */
+struct Unk0208073cRecord;
+extern void func_0208073c(void);
+extern void func_020808ac(struct Unk0208073cRecord *record);
+extern void func_0208085c(struct Unk0208073cRecord *record, s16 *first,
+                          s16 *second);
+extern void func_02080890(struct Unk0208073cRecord *record, s16 *first,
+                          s16 *second, s16 *third);
+extern void func_02080838(struct Unk0208073cRecord *record,
+                          const s16 *first, const s16 *second);
+extern void func_02080880(struct Unk0208073cRecord *record, s16 first,
+                          s16 second, s16 third);
+extern void *func_020119c0(void *destination, int value, u32 size);
+extern s32 func_0207a2b0(Cri02079ea0Work *self, const u8 *data, s32 arg2);
 
 /** Stores value as the registration-block word at offset 0x18 (0207a0bc:
  * `ldr r1,=data_02172534; str r0,[r1,#24]; bx lr`). The cleanup path at
@@ -301,4 +332,119 @@ s32 func_02079f24(Cri02079ea0Work *self)
 void func_02079f0c(Cri02079ea0Work *self)
 {
     data_02172524.unk_0c(self);
+}
+
+/** Reports the current stream position triple and returns the word at +0x3c
+ * (0207a120: reads +0x8c, then +0x40/+0x8c, then +0x18/+0x88, and finally
+ * +0x3c). It is installed as the +0x78 provider callback by 0207a1ac, whose
+ * invoke site passes the three output pointers (`r1..r3`). The callback's
+ * first argument is the borrowed work area; the outputs are caller-owned. */
+s32 func_0207a120(Cri02079ea0Work *self, s32 *first, s32 *second, s32 *third)
+{
+    *first = self->unk_08c;
+    *second = self->unk_040 - self->unk_08c;
+    *third = self->unk_018 - self->unk_088;
+    return self->unk_03c;
+}
+
+/** Releases the record at +0x08 and clears the work area (0207a278: detaches
+ * the pointer, calls 020808ac on it, fills 0xf0 bytes with zero through
+ * 020119c0, then clears the halfword at +0). A null work pointer returns
+ * immediately; the work area and its record are caller-owned. */
+void func_0207a278(Cri02079ea0Work *self)
+{
+    struct Unk0208073cRecord *record;
+
+    if (self == 0)
+        return;
+
+    record = self->unk_008;
+    self->unk_008 = 0;
+    func_020808ac(record);
+    func_020119c0(self, 0, 0xf0);
+    self->unk_000 = 0;
+}
+
+/** Resets the status and position fields used by the provider (0207a16c:
+ * clears the word at +0xc4, the halfword at +0xd8, and the first two entries
+ * of the +0xda array to -128, then clears the 16-byte block at +0xc8). The
+ * setup routine 0207a1ac calls it before returning the work area, and
+ * 0207a690 calls it before parsing a stream header. All storage is
+ * caller-owned. */
+void func_0207a16c(Cri02079ea0Work *self)
+{
+    self->unk_0c4 = 0;
+    self->unk_0d8 = 0;
+    self->unk_0da[0] = -128;
+    self->unk_0da[1] = -128;
+    __builtin__clear(self->unk_0c8, sizeof(self->unk_0c8));
+}
+
+/** Validates a stream header and starts decoding (0207a690: after 0207a16c
+ * resets the work area, the first two header bytes are combined big-endian
+ * and must equal 0x8000; otherwise -1 is returned. On success it forwards the
+ * work area, header and third argument to 0207a2b0 and returns its result).
+ * `data` must hold at least two readable bytes; the work area stays
+ * caller-owned. */
+s32 func_0207a690(Cri02079ea0Work *self, const u8 *data, s32 arg2)
+{
+    u16 header;
+
+    func_0207a16c(self);
+    header = (u16)((data[0] << 8) | data[1]);
+    if (header != 0x8000)
+        return -1;
+
+    return func_0207a2b0(self, data, arg2);
+}
+
+/** Copies two interleaved pairs and three values out of the record at +0x08
+ * (0207a78c: calls 0208085c with the pairs at +0xb0/+0xb4, then 02080890 with
+ * the values at +0xa6/+0xa8/+0xaa). Caller 0207d8dc forwards the borrowed
+ * provider, so this only updates caller-owned provider fields. */
+void func_0207a78c(Cri02079ea0Work *self)
+{
+    func_0208085c(self->unk_008, self->unk_0b0, self->unk_0b4);
+    func_02080890(self->unk_008, &self->unk_0a6, &self->unk_0a8,
+                  &self->unk_0aa);
+}
+
+/** Submits two interleaved pairs and three values to the record at +0x08
+ * (0207a7bc: calls 02080838 with the pairs at +0xb0/+0xb4, then 02080880
+ * with the values at +0xa6/+0xa8/+0xaa). Caller 0207d8ec forwards the
+ * borrowed provider; no storage changes hands. */
+void func_0207a7bc(Cri02079ea0Work *self)
+{
+    func_02080838(self->unk_008, self->unk_0b0, self->unk_0b4);
+    func_02080880(self->unk_008, self->unk_0a6, self->unk_0a8,
+                  self->unk_0aa);
+}
+
+/** Resets the module state and every work slot (0207a0dc: calls 0208073c to
+ * clear the four audio records, increments the registration counter through
+ * 02079f48, clears the 0x3c0 bytes at data_02172550, then clears the module
+ * registration word by calling 0207a0bc with zero). All cleared storage is
+ * module-owned. */
+void func_0207a0dc(void)
+{
+    func_0208073c();
+    func_02079f48();
+    __builtin__clear(data_02172550, sizeof(data_02172550));
+    func_0207a0bc(0);
+}
+
+/** Stores a value and its /96 quotient in the work area (02079ec4: when the
+ * handle at +0xb8 is non-null, forwards it and the value to callback slot +4;
+ * then stores the value at +0xbc and `value / 96` at +0xc0). The division is
+ * the signed `smull` by 0x2aaaaaab with a four-bit shift. Caller 0207c9d4
+ * declares the entry as s32, but the original leaves only the division's
+ * sign scratch in r0, so the function has no defined result. The handle is
+ * borrowed, not owned. */
+void func_02079ec4(Cri02079ea0Work *self, s32 value)
+{
+    if (self->unk_0b8 != 0)
+        data_02172524.unk_04(self->unk_0b8, value);
+
+    self->unk_0bc = value;
+    self->unk_0c0 = value / 96;
 }

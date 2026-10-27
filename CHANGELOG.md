@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- M2-T517: match eight CRI reset, position-report, header-validation and provider field-transfer helpers in `cri_02079ea0.c`.
 - M2-T516: match eight CRI registration-counter, callback-dispatch, null-safe byte/word query and stream-offset helpers in `cri_02079ea0.c`.
 - M2-T530: match eight NitroSystem sound system, resource-manager and sequence-player helpers in `lib_02029de4.c`.
 
