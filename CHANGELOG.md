@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- M2-T513: match the MSL integer-to-string and hexadecimal-double formatters in `sdk_02012080.c`; document the deferred 64-bit formatter's runtime-symbol mismatch.
 - M2-T483: match eight NitroSystem texture upload, material binding and model-set binding/release helpers.
 
 - M2-T490: match four BG control setters, a state initializer and two state comparators; document the deferred size-table helper.
