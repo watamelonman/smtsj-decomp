@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T579: match eight NitroSystem list, heap reset/finalization and SDK release helpers.
+
 - M2-T483: match eight NitroSystem texture upload, material binding and model-set binding/release helpers.
 
 - M2-T490: match four BG control setters, a state initializer and two state comparators; document the deferred size-table helper.
