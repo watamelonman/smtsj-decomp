@@ -3,6 +3,7 @@
 ## Unreleased
 - Match seven NITROCI path, archive parsing, open, seek and transfer helpers in `cri_02083954.c`.
 
+- M2-T534: match the six remaining NitroSystem sound initialization, heap creation, player allocation, frame update and shutdown helpers in `lib_02029de4.c`.
 - M2-T518 retry: pass the stream value explicitly to the hexadecimal formatter and correct parser and validation documentation.
 
 - M2-T518 retry: call the typed CRI header callback directly, removing its redundant function-pointer cast.

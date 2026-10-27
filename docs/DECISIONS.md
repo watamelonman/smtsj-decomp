@@ -818,3 +818,12 @@ either would drop or change instructions and fail the match gate.
 **What would make us revisit.** Evidence that the original `func_02079ec4`
 really returns a value, or a formulation that matches without the post-memset
 halfword store.
+
+## DEC-534 — Preserve the SDK decibel combination helper
+
+The sound-player frame update at 0202a2b0 uses the public NitroSystem
+`CombineDecibels` inline helper. An equivalent flattened expression swaps the
+last ADD instruction's operands under mwccarm 2.0/sp1p5. Keeping the original
+small helper reproduces the ROM's arithmetic order without changing behavior.
+The signed-halfword amplitude table at 0212a510 is borrowed original data;
+its missing linker symbol must be added by a human before completing the TU.

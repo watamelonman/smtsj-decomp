@@ -218,4 +218,12 @@ void func_0202a7e0(void *mem, u32 size, u32 data1, u32 data2);
  * player's list and the global priority list. */
 void func_0202a830(SndSeqPlayer *player, int prio);
 
+/** Initialize SDK sound once; storage remains owned by the SDK. */
+void func_02029de4(void);
+/** Create size-byte sequence heap storage for playerNo in the parent heap. */
+int func_0202a030(int playerNo, void *heap, u32 size);
+/** Initialize provider-owned sequence-player and owner pools. */
+void func_0202a1fc(void);
+/** Allocate a borrowed sequence player for handle, or return null. */
+SndSeqPlayer *func_0202a414(SndHandle *handle, int playerNo, int prio);
 #endif
