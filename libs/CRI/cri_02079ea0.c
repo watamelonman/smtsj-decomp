@@ -5,26 +5,37 @@
 
 typedef struct Cri02079ea0Work {
     s16 unk_000;    /* halfword cleared by 0207a278 */
-    u8 unk_002[6];
+    s16 unk_002;    /* set to 1 by 0207a1ac and 0207a5ec */
+    u8 unk_004[4];
     void *unk_008;  /* record owned by this work area, detached by 0207a278 */
-    u8 unk_00c;
+    s8 unk_00c;     /* header type compared by 0207a2b0 */
     s8 unk_00d;     /* signed byte returned by 0207a720 */
     s8 unk_00e;     /* signed byte returned by 0207a6fc */
-    u8 unk_00f;
+    s8 unk_00f;
     u32 unk_010;    /* word returned by 0207a730 */
     u32 unk_014;    /* word returned by 0207a6f4 */
     u32 unk_018;    /* word returned by 0207a738 */
-    u8 unk_01c[8];
+    s16 unk_01c;
+    s16 unk_01e;
+    s32 unk_020;
     s16 unk_024;    /* signed halfword returned by 0207a740 */
-    u8 unk_026[2];
+    s16 unk_026;
     s32 unk_028;    /* word returned by 0207a748 */
     s32 unk_02c;    /* word returned by 0207a750, zero for a null work area */
     s32 unk_030;    /* word returned by 0207a760 */
     s32 unk_034;    /* word returned by 0207a768 */
-    u8 unk_038[4];
+    s32 unk_038;    /* first setup argument stored by 0207a1ac */
     u32 unk_03c;    /* word returned by 0207a6e4 and 0207a120 */
     s32 unk_040;    /* current position used by 0207a120 */
-    u8 unk_044[0x34];
+    s32 unk_044;    /* fourth setup argument stored by 0207a1ac */
+    u8 unk_048[8];
+    s32 unk_050;    /* snapshot of unk_00e written by 0207a2b0/0207a5ec */
+    s32 unk_054;    /* snapshot of unk_00f written by 0207a2b0/0207a5ec */
+    s32 unk_058;    /* snapshot of unk_010 written by 0207a2b0/0207a5ec */
+    s32 unk_05c;    /* snapshot of unk_03c written by 0207a2b0/0207a5ec */
+    s32 unk_060;    /* snapshot of unk_040 written by 0207a2b0/0207a5ec */
+    s32 unk_064;    /* snapshot of unk_044 written by 0207a2b0/0207a5ec */
+    u8 unk_068[0x10];
     void (*unk_078)(void *, s32 *, s32 *, s32 *); /* installed by 0207a6d8 */
     void *unk_07c;  /* context stored alongside unk_078 by 0207a6d8 */
     void (*unk_080)(void *, u32, u32); /* installed by 0207a1ac */
@@ -33,7 +44,12 @@ typedef struct Cri02079ea0Work {
     s32 unk_08c;    /* stream offset advanced by 0207a150 */
     u8 unk_090[8];
     s16 unk_098;    /* signed halfword returned by 0207a6ec */
-    u8 unk_09a[0x0c];
+    s16 unk_09a;
+    s16 unk_09c;
+    s16 unk_09e;
+    s16 unk_0a0;    /* pan/sample state read by 0207a7ec */
+    s16 unk_0a2;
+    s16 unk_0a4;
     s16 unk_0a6;    /* first value exchanged with the +8 record by 0207a78c/0207a7bc */
     s16 unk_0a8;    /* second value exchanged by 0207a78c/0207a7bc */
     s16 unk_0aa;    /* third value exchanged by 0207a78c/0207a7bc */
@@ -52,11 +68,16 @@ typedef struct Cri02079ea0Work {
 
 /* Module-wide registration block at data_02172534. The counter at +0x8 is
  * incremented by 02079f48 and the word at +0x18 is stored by 0207a0bc and
- * read back by 0207a0cc. */
+ * read back by 0207a0cc. The callback at +0xc is invoked by 0207a2b0 with the
+ * +0xb8 handle and a halfword output, and the halfwords at +0x10/+0x12/+0x14
+ * seed the 0207a7ec pan state. */
 typedef struct Cri02079ea0Global {
     u8 unk_000[8];
     u32 unk_008;
-    u8 unk_00c[0xc];
+    void (*unk_00c)(void *handle, s16 *out);
+    s16 unk_010;
+    s16 unk_012;
+    s16 unk_014;
     void *unk_018;
 } Cri02079ea0Global;
 
@@ -100,7 +121,39 @@ extern void func_02080838(struct Unk0208073cRecord *record,
 extern void func_02080880(struct Unk0208073cRecord *record, s16 first,
                           s16 second, s16 third);
 extern void *func_020119c0(void *destination, int value, u32 size);
-extern s32 func_0207a2b0(Cri02079ea0Work *self, const u8 *data, s32 arg2);
+extern s32 func_0207a2b0(Cri02079ea0Work *self, const u8 *data, s32 size);
+extern s32 func_02079f64(const s8 *data, s32 len, s16 *out0, s16 *out1,
+                         s16 *out2);
+
+/* Header parser at 0207afe0: validates a 16-byte ADX header and copies the
+ * format bytes/words to the supplied fields. arg2 receives the returned
+ * halfword; arg10 receives the computed block size. */
+extern s32 func_0207afe0(const u8 *data, s32 size, s16 *out, s8 *type,
+                         s8 *byte6, s8 *byte5, s8 *byte7, u32 *word8,
+                         u32 *word12, u32 *block_size);
+extern void *func_02080774(void);
+
+/* Narrow header probes used by 0207a2b0. They write format bytes at the two
+ * byte outputs; 0207b0d0 and 0207b1e4 write signed halfword outputs. */
+extern s32 func_0207b160(const u8 *data, s32 size, u8 *out5, u8 *out4);
+extern s32 func_0207b0d0(const u8 *data, s32 size, s16 *out);
+extern s32 func_0207b1e4(const u8 *data, s32 size, s16 *out1, s16 *out0);
+extern s32 func_0207b318(const u8 *data, s32 size, s32 *a, s16 *b, s16 *c,
+                         s32 *d, s32 *e, s32 *f, s32 *g);
+extern s32 func_0207b510(const u8 *data, s32 size, s32 *a, u8 *b, s16 *c,
+                         s16 *d);
+
+/* Formatting/error helpers shared with the surrounding CRI units. */
+extern s32 func_0208d6d4(char *buffer, u32 size, const char *format, ...);
+extern void func_0207c23c(const char *message, const char *detail);
+extern void func_0208081c(struct Unk0208073cRecord *record, s32 second,
+                          s32 first);
+
+extern const char data_02145cc4[];
+extern const char data_02145ce4[];
+extern const char data_02145d04[];
+extern const char data_02145d24[];
+extern const char data_02145d70[];
 
 /** Stores value as the registration-block word at offset 0x18 (0207a0bc:
  * `ldr r1,=data_02172534; str r0,[r1,#24]; bx lr`). The cleanup path at
@@ -451,4 +504,211 @@ void func_02079ec4(Cri02079ea0Work *self, s32 value)
 
     self->unk_0bc = value;
     self->unk_0c0 = value / 96;
+}
+
+/** Reinitialises a work area for a fresh stream (0207a5ec). The delinked
+ * stores pin every written constant: state +0x02 = 1, rate-sized word +0x14 =
+ * 0xbb80 (48000), format bytes +0x0d/+0x0e/+0x0f = 16/2/127, the +0x10 word =
+ * 1024 and the +0x18 sentinel = 0x7fffffff. It also seeds +0x98 from +0x9a,
+ * snapshots the format/position fields into +0x50..+0x64, and clears +0x88/
+ * +0x8c and the query words. Caller 0207ca2c invokes it when the live +0x9a
+ * halfword is nonzero; all storage is caller-owned. */
+void func_0207a5ec(Cri02079ea0Work *self)
+{
+    self->unk_002 = 1;
+    self->unk_014 = 0xbb80;
+    self->unk_00e = 2;
+    self->unk_00d = 16;
+    self->unk_018 = 0x7fffffff;
+    self->unk_00f = 127;
+    self->unk_010 = 1024;
+    self->unk_098 = self->unk_09a;
+    self->unk_050 = self->unk_00e;
+    self->unk_054 = self->unk_00f;
+    self->unk_058 = self->unk_010;
+    self->unk_05c = self->unk_03c;
+    self->unk_060 = self->unk_040;
+    self->unk_064 = self->unk_044;
+    self->unk_08c = 0;
+    self->unk_01c = 0;
+    self->unk_024 = 0;
+    self->unk_026 = 0;
+    self->unk_020 = 0;
+    self->unk_028 = 0;
+    self->unk_02c = 0;
+    self->unk_030 = 0;
+    self->unk_034 = 0;
+    self->unk_088 = 0;
+}
+
+/** Claims the first free 0xf0-byte work slot and wires up its callbacks
+ * (0207a1ac). A slot is free when its +0x00 halfword is zero; the loop scans
+ * data_02172550[0..3] with the 0xf0 stride established by the delinked walk,
+ * and returns null when all four are in use. The chosen slot is cleared, its
+ * state halfword set to 1, and its +0x08 record claimed through 02080774; a
+ * failed claim releases the slot through 0207a278 and reports null. Otherwise
+ * the four setup args are stored at +0x38..+0x44 (caller 0207c868 passes count,
+ * first sample, half length and half+total), the +0x78/+0x80 provider
+ * callbacks are installed with the slot as their context, and 0207a16c resets
+ * the decode fields. The returned slot stays module-owned. */
+Cri02079ea0Work *func_0207a1ac(s32 count, s32 value, s32 half, s32 total)
+{
+    Cri02079ea0Work *slot;
+    s32 i;
+
+    for (i = 0; i < 4; i++) {
+        if (data_02172550[i].unk_000 == 0) break;
+    }
+    if (i == 4) return 0;
+    slot = &data_02172550[i];
+    func_020119c0(slot, 0, 0xf0);
+    data_02172550[i].unk_000 = 1;
+    slot->unk_008 = func_02080774();
+    if (slot->unk_008 == 0) {
+        func_0207a278(slot);
+        return 0;
+    }
+    slot->unk_038 = count;
+    slot->unk_03c = value;
+    slot->unk_040 = half;
+    slot->unk_044 = total;
+    slot->unk_078 = (void (*)(void *, s32 *, s32 *, s32 *))func_0207a120;
+    slot->unk_07c = slot;
+    slot->unk_080 = (void (*)(void *, u32, u32))func_0207a150;
+    slot->unk_084 = slot;
+    func_0207a16c(slot);
+    return slot;
+}
+
+/** Produces the three decoded halfwords for one stream step (0207a7ec). The
+ * delinked branches define the contract: types below 4 leave all outputs zero;
+ * sizes of at least 16 format the stream value as eight hex digits and decode
+ * that text through 02079f64; sizes of at least 8 copy the pan/sample triple
+ * at +0xa0/+0xa2/+0xa4, seeding it from the module block's +0x10/+0x12/+0x14
+ * halfwords when all three are still zero. Smaller sizes leave the outputs
+ * zero. The work area and outputs stay caller-owned. */
+s32 func_0207a7ec(Cri02079ea0Work *self, u32 type, u32 size, s32 arg3,
+                  s16 *out0, s16 *out1, s16 *out2)
+{
+    char buffer[16];
+
+    if (type < 4) {
+        *out0 = 0;
+        *out1 = 0;
+        *out2 = 0;
+    } else if (size >= 16) {
+        func_0208d6d4(buffer, 16, data_02145d70, (u32)arg3);
+        func_02079f64((s8 *)buffer, 8, out0, out1, out2);
+    } else if (size >= 8) {
+        if (self->unk_0a0 == 0 && self->unk_0a2 == 0 && self->unk_0a4 == 0) {
+            self->unk_0a0 = data_02172534.unk_010;
+            self->unk_0a2 = data_02172534.unk_012;
+            self->unk_0a4 = data_02172534.unk_014;
+        }
+        *out0 = self->unk_0a0;
+        *out1 = self->unk_0a2;
+        *out2 = self->unk_0a4;
+    } else {
+        *out0 = 0;
+        *out1 = 0;
+        *out2 = 0;
+    }
+    return 0;
+}
+
+/** Parses one ADX header into the work area (0207a2b0). An odd data pointer is
+ * only accepted after 0207a0cc reports the module registration word, otherwise
+ * the alignment error pair data_02145cc4/data_02145ce4 is logged and -1 is
+ * returned. After setting +0x02, 0207afe0 parses into the work area; a
+ * negative result returns 0 immediately. A header type above 4 is the AHX path: it
+ * requires the +0xb8 handle (logging data_02145d04/data_02145d24 and returning
+ * -1 otherwise), fills the fixed format fields, probes the stream through
+ * 0207b160, decodes the sample configuration through 0207a7ec and reports the
+ * new value through the module callback at data_02172534+0xc. Types at or
+ * below 4 are the ADX path: the same probe/decode pair fills the record's
+ * three values, then 0207b0d0/0207b1e4/0207b318/0207b510 read the remaining
+ * header fields. Both paths snapshot the format/position fields into
+ * +0x50..+0x64, clear +0x8c and return the header's +0x20 halfword. The
+ * argument pair (data, size) is borrowed; the work area stays caller-owned. */
+s32 func_0207a2b0(Cri02079ea0Work *self, const u8 *data, s32 size)
+{
+    /* Four-halfword scratch: the original writes the second 0207b1e4 output
+     * at frame offset 0x2e, so only entry [1] is used. */
+    s16 s46[4];
+    s16 s42;
+    s16 s40;
+    s16 s38;
+    s16 s36;
+    s16 s34;
+    s16 ret;
+    s16 s30;
+    s16 s28;
+    s16 s26;
+    u8 byte5;
+    u8 byte4;
+
+    if (((u32)data & 1) && func_0207a0cc() == 0) {
+        func_0207c23c(data_02145cc4, data_02145ce4);
+        return -1;
+    }
+    self->unk_002 = 1;
+    if (func_0207afe0(data, size, &ret, &self->unk_00c, &self->unk_00d,
+                      &self->unk_00f, &self->unk_00e, &self->unk_014,
+                      &self->unk_018, &self->unk_010) < 0)
+        return 0;
+    if (self->unk_00c > 4) {
+        if (self->unk_0b8 == 0) {
+            func_0207c23c(data_02145d04, data_02145d24);
+            return -1;
+        }
+        self->unk_00d = 8;
+        self->unk_00f = self->unk_00e * 0xc0;
+        self->unk_010 = 0x60;
+        self->unk_098 = 10;
+        self->unk_01c = 0;
+        self->unk_024 = 0;
+        self->unk_026 = 0;
+        self->unk_020 = 0;
+        self->unk_028 = 0;
+        self->unk_02c = 0;
+        self->unk_030 = 0;
+        self->unk_034 = 0;
+        self->unk_088 = 0;
+        if (func_0207b160(data, size, &byte5, &byte4) < 0)
+            return 0;
+        s34 = 0;
+        if (func_0207a7ec(self, byte5, byte4, self->unk_018, &s36, &s38,
+                          &s40) < 0)
+            return -1;
+        if (data_02172534.unk_00c != 0) {
+            data_02172534.unk_00c(self->unk_0b8, &s34);
+        }
+    } else {
+        if (func_0207b160(data, size, &byte5, &byte4) < 0)
+            return 0;
+        if (func_0207a7ec(self, byte5, byte4, self->unk_018, &s30, &s28,
+                          &s26) < 0)
+            return -1;
+        func_02080880(self->unk_008, s30, s28, s26);
+        if (func_0207b0d0(data, size, &self->unk_01c) < 0)
+            return 0;
+        if (func_0207b1e4(data, size, &s46[1], &s42) < 0)
+            return 0;
+        func_0208081c(self->unk_008, self->unk_014, self->unk_01c);
+        func_02080838(self->unk_008, &s46[1], &s42);
+        func_0207b318(data, size, &self->unk_020, &self->unk_024,
+                      &self->unk_026, &self->unk_028, &self->unk_02c,
+                      &self->unk_030, &self->unk_034);
+        func_0207b510(data, size, &self->unk_0c4, self->unk_0c8,
+                      &self->unk_0d8, &self->unk_0da[0]);
+        self->unk_098 = 0;
+    }
+    self->unk_050 = self->unk_00e;
+    self->unk_054 = self->unk_00f;
+    self->unk_058 = self->unk_010;
+    self->unk_05c = self->unk_03c;
+    self->unk_060 = self->unk_040;
+    self->unk_064 = self->unk_044;
+    self->unk_08c = 0;
+    return ret;
 }
