@@ -4,6 +4,26 @@
 
 - M2-T224: match five stack and scanline-budgeted transfer-ring helpers in `sdk_0205bf18`; document the remaining chunk helper on the hard list, including the unsuccessful second-attempt register-allocation investigation.
 
+- M2-T280: match the NitroSDK GX display helpers (V-blank enable, display on/off, sub BG mode, master brightness and GX state init) in `libs/NitroSDK/sdk_020026a0.c`.
+- M2-T278: match the eight bit-stream allocation, copy, bit-write and bit-read helpers in `libs/unknown/lib_0205ee84.c`.
+- M2-T272: match the CRI "RIFF" marker scan at 0208d5ac and the 16-bit sample crossfade at 0208d710 in `cri_0208d5ac.c`.
+- M2-T277: match the `.cmp` path builder and resource parser in `libs/NitroSDK/sdk_0205dacc.c`.
+- M2-T271: match the CRI string/format wrappers at 0208d674–0208d6fc and the zero-returning 0208d648 in `cri_0208d5ac.c`.
+- M2-T276: match eight resource-record, entry-table, lookup and wrapper helpers in `libs/NitroSDK/sdk_0205dacc.c`.
+
+- M2-T270: match and document eight more CRI no-op entry points at 0208d654–0208d670.
+- M2-T259: match the bounded halfword copier and token-to-slot resolver in `sdk_0204f9d8`.
+
+- M2-T269: match and document eight CRI no-op entry points in `cri_0208d5ac.c`.
+- M2-T258: match eight token, area-selector, slot and halfword-buffer helpers in `sdk_0204f9d8`.
+
+- M2-T248: match the touch-panel FIFO callback; document the two math context assembly routines on the hard list.
+- M2-T247: match six NitroSystem G3D animation allocation, initialization, chain and render attachment helpers.
+
+- Reconstruct all seven CRI callback/state helpers in `cri_02087ef8.c`.
+- M2-T242: match the SI3D texture SRT sender and general 3ds Max texture matrix constructor.
+
+- M2-T240: match all five singleton setup, teardown, resource submission and object update wrappers in `lib_02048e90`.
 - M2-T237: match the remaining eight provider, slot-allocation and level wrappers in `sdk_0205e53c`.
 
 - M2-T235: match the NitroSystem frame texture search, initialization and reset routines plus the adjacent failure callback; document the allocator register-allocation mismatch.
