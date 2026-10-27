@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- M2-T491: match the two-engine BG setup pass and its per-slot mode/bitmap dispatchers in `sdk_020546d8.c`.
+- M2-T511: match eight growth-curve, experience-consumption and level-table helpers in `lib_020b80c8.c`.
+
 - M2-T609: match eight CRI player/frame accessor, frame-builder and blob-copy helpers in `cri_02087268.c`.
 - M2-T589: match eight CRI 0208995c accessor, setter and setup-forwarding helpers; expose the borrowed handle layout.
 - M2-T595: match eight CRI work-area registration, size-constant, register-update and callback-dispatch helpers in `cri_02079238.c`.
