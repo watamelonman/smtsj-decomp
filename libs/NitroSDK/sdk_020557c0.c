@@ -189,16 +189,15 @@ void func_0205590c(u32 index, u32 slot, const void *source, u32 size)
 {
     SDK557c0Record *record = func_0205410c(index);
     func_02006c94(source, size);
-    int zeroOffset;
     switch (record->kind) {
-    case 5: case 6: case 7: zeroOffset = 1; break;
-    default: zeroOffset = 0; break;
-    }
-    if (zeroOffset) {
+    case 5:
+    case 6:
+    case 7:
         data_02143b30[index](source, 0, size);
-    } else {
-        u32 offset = slot * func_020558dc(record);
-        data_02143b50[index](source, offset, size);
+        break;
+    default:
+        data_02143b50[index](source, slot * func_020558dc(record), size);
+        break;
     }
 }
 
@@ -232,10 +231,13 @@ void func_02055da4(u16 *pixels, u32 x, u32 y, u32 value)
  * Evidence: y selects four halfwords and x parity selects the byte's nibble. */
 void func_02055df8(u16 *pixels, u32 x, u32 y, u32 value)
 {
-    y = (y & 7) << 2;
-    x &= 7;
-    u32 offset = y + (x >> 1);
-    u32 shift = (x & 1) << 3;
+    u32 ty = y & 7;
+    u32 tx = x & 7;
+    u32 offset;
+    u32 shift;
+    offset = tx >> 1;
+    offset += ty << 2;
+    shift = (tx & 1) << 3;
     u16 *destination = pixels + offset;
     u16 mask = 15 << shift;
     u16 bits = value << shift;

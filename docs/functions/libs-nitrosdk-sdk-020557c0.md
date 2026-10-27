@@ -1,6 +1,6 @@
-# sdk_020557c0 — M2-T484 / M2-T485
+# sdk_020557c0 — M2-T484 / M2-T485 / M2-T486
 
-The sixteen requested ARM functions are implemented in readable C and each reports
+The twenty-four requested ARM functions are implemented in readable C and each reports
 100% in `build/report.json`. Remaining functions stay in the delinked object;
 this change does not mark the translation unit complete.
 
@@ -56,6 +56,27 @@ All eight report 100% in the objdiff match gate; no functions are added to the
 hard list. Tests are not required by this card: matching instructions provide
 the acceptance check. The full build, checksum, anticheat and repository tests
 are run with the TU still linked from the delink.
+
+## M2-T486
+
+The eight remaining requested helpers are implemented in C and all report 100%
+in the match gate. They are reached only through the record-based update path;
+buffers and records remain provider-owned and no ownership changes.
+
+| Function | Contract and evidence | Match |
+| --- | --- | --- |
+| `func_02055ce4` | Reads size +0x20 and returns early when zero; otherwise services dirty flag one through 02055ac0 and flag two through 02055afc. Evidence: word load, test, then two independent byte-bit tests. | 100% |
+| `func_0205590c` | Flushes the borrowed source with 02006c94, then dispatches through 02143b30 at offset zero for kinds 5/6/7, or through 02143b50 at slot times the 020558dc stride otherwise. A three-case switch reproduces the original cmp/cmpne chain. | 100% |
+| `func_02056008` | Requires pixels +0x24; kinds 8, 2 and 5 dispatch to 02055f34, 02055ea8 and 02055fcc respectively, then dirty mask two is set. Unsupported kinds still set the mask. | 100% |
+| `func_02055ea8` | Rejects x/y outside the layout tables 0212e320/0212e318, selects the page base through 02055e44 from x/8 and y/8, then calls the 4bpp writer for format zero or the row-major writer for format one. | 100% |
+| `func_02055f34` | Rejects x/y outside record width/height, computes tile index `(y/8)*(width/8) + x/8 + 1`, scales it by the 02055d94 stride and dispatches by format. The plus one reserves the first tile. | 100% |
+| `func_02055da4` | Writes one 4bpp pixel in column-interleaved storage: x bit two selects the halfword, y selects four halfwords, and the low two x bits select the nibble. Evidence: TST/MOVNE for the halfword select plus per-nibble mask. | 100% |
+| `func_02055df8` | Writes one 4bpp pixel in row-major storage: `(y&7)<<2` selects the row of four halfwords and `(x&7)>>1` the halfword; x parity picks the nibble. The separate ty/tx temporaries reproduce the original y-then-shift scheduling. | 100% |
+| `func_02055e44` | Returns a borrowed tile pointer: page size from 02055d84 times 02055d4c's page, stride from 02055d94, then the wrapped 32x32 tile index. The result is a provider-owned `u16` pointer. | 100% |
+
+No function from this card is deferred. Tests are not required by the card;
+instruction matching is the acceptance check, and the full build, checksum,
+anticheat and repository tests pass with the TU still linked from the delink.
 
 ### Symbol integration prerequisite
 
