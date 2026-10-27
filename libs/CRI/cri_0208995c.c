@@ -133,7 +133,12 @@ Cri0208995cHandle *func_0208a0e0(Cri0208995cHandle *handle)
     return handle;
 }
 
-extern u32 data_02175c1c;
+typedef struct Cri0208995cGlobals {
+    u32 references;
+    u32 unk_004;
+    u32 unk_008;
+} Cri0208995cGlobals;
+extern Cri0208995cGlobals data_02175c1c;
 extern const u32 data_0214895c[2];
 extern void *func_020119c0(void *destination, s32 value, u32 bytes);
 extern void func_02086f98(void *player);
@@ -159,7 +164,7 @@ void func_0208a1b4(const u8 *source, Cri0208995cOutput *output)
 /** Decrement 02175c1c with word wraparound; its meaning is not established. */
 void func_02089a2c(void)
 {
-    --data_02175c1c;
+    --data_02175c1c.references;
 }
 
 /** Clear caller work: the original passes literal size 0x814 to memset. */
@@ -202,4 +207,112 @@ void func_0208a100(u32 *first, u32 *second)
     if (second != 0) {
         *second = data_0214895c[1];
     }
+}
+
+
+extern u32 data_02175c34;
+extern void func_020899ac(void);
+extern void func_02086e7c(void);
+extern void func_0208a520(CriBitStream *reader, CriBitStreamSource *source);
+extern void func_02087054(void *player, CriBitStream *reader);
+extern void func_0208706c(void *player);
+extern void func_02087268(void *player);
+extern void func_02086f60(void *player);
+
+/** Reset only the counters and sentinels stored by the original 02089bac. */
+void func_02089bac(Cri0208995cHandle *handle)
+{
+    handle->unk_00c = 0;
+    handle->unk_01c = 0;
+    handle->unk_020 = 0;
+    handle->unk_024 = 0;
+    handle->unk_028 = 0;
+    handle->unk_02c = 0;
+    handle->unk_030 = 0x7fffffff;
+    handle->unk_038 = -1;
+    handle->unk_03c = 0;
+    handle->unk_040 = 0;
+}
+
+/** 02089d58 resets counters, installs the source and binds the borrowed child. */
+void func_02089d58(Cri0208995cHandle *handle)
+{
+    func_02089bac(handle);
+    func_0208a520(handle->reader, handle->source);
+    func_02087054(handle->player, handle->reader);
+    handle->state = 1;
+}
+
+/** 0208997c initializes storage only while the global reference count is zero. */
+void func_0208997c(void)
+{
+    if (data_02175c1c.references == 0) {
+        func_020899ac();
+    }
+    ++data_02175c1c.references;
+}
+
+/** 02089b7c calls teardown at count one; arithmetic retains word wraparound. */
+void func_02089b7c(void)
+{
+    if (data_02175c34 == 1) {
+        func_02086e7c();
+    }
+    --data_02175c34;
+}
+
+/** The original source method +0x24 gates the state-one to state-two transition. */
+void func_02089da0(Cri0208995cHandle *handle)
+{
+    if (handle->source->vtable->atEnd(handle->source, 1) < 36) {
+        return;
+    }
+    func_0208706c(handle->player);
+    func_02087268(handle->player);
+    handle->state = 2;
+}
+
+/** Split the two-word byte record, following the original signed comparison. */
+void func_0208a020(const CriBitStreamChunk *source, s32 bytes,
+    CriBitStreamChunk *part, CriBitStreamChunk *rest)
+{
+    *part = *source;
+    rest->size = part->size;
+    if (part->size > bytes) {
+        part->size = bytes;
+    }
+    rest->size -= part->size;
+    rest->data = rest->size == 0 ? 0 : part->data + part->size;
+}
+
+/** 02089a44 clears the caller extent and copies the global setup words +4/+8. */
+Cri0208995cWork *func_02089a44(Cri0208995cWork *work, u32 bytes)
+{
+    func_020119c0(work, 0, bytes);
+    work->unk_004 = work->unk_008 = 64;
+    work->unk_010 = data_02175c1c.unk_004;
+    work->unk_00c = data_02175c1c.unk_008;
+    work->active = 1;
+    return work;
+}
+
+/** 02089cf8 detaches providers before releasing them, then clears all 88 bytes. */
+void func_02089cf8(Cri0208995cHandle *handle)
+{
+    CriBitStream *reader;
+    void *player;
+    if (handle == 0) {
+        return;
+    }
+    reader = handle->reader;
+    if (reader != 0) {
+        handle->reader = 0;
+        func_0208a504(reader);
+    }
+    player = handle->player;
+    if (player != 0) {
+        handle->player = 0;
+        func_02086f60(player);
+    }
+    func_020119c0(handle, 0, 88);
 }
