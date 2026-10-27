@@ -67,3 +67,31 @@ The objdiff match gate verifies all eight compiled functions against the target.
 No new runtime tests are required by the card. No functions omitted or hard
 functions remaining. The TU continues linking from its delink until a human
 marks it complete.
+
+# M2-T580 additions
+
+This partial TU implements eight ARM functions, all verified at 100% by objdiff.
+Original configured symbols remain unchanged. Storage is borrowed; no function
+allocates memory or transfers ownership.
+
+Source evidence: [NitroSystem foundation sources](https://github.com/ntrtwl/NitroSystem/tree/main/libraries/fnd/src)
+(`list.c`, `heapcommon.c`, `expheap.c`, `frameheap.c`). Public NitroSDK was
+checked first; these heap routines belong to NitroSystem instead.
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_0201fb40` | Original instructions iterate the linker-defined `ARM9_CTOR_START` table until a null callback; invokes startup constructors. |
+| `func_0201fc44` | `list.c` / `SetFirstObject`: clears both links at the caller's offset, sets list endpoints, increments the 16-bit count. Requires an empty list and unlinked object. |
+| `func_0201fe6c` | `heapcommon.c` / `FindListContainHeap`: returns the containing heap's child list or the shared root list. |
+| `func_0201ff28` | `heapcommon.c` / `NNS_FndFindContainHeap`: tail-calls the recursive provider with the root list and queried address. |
+| `func_0201ff40` | `expheap.c` / `GetRegionOfMBlock`: includes the seven-bit alignment prefix and ends after the 16-byte header plus payload size. |
+| `func_0201ff6c` | `expheap.c` / `RemoveMBlock`: reconnects neighbors, repairs endpoints, and returns the predecessor. Requires a linked block. |
+| `func_0201ffc4` | `expheap.c` / `InitMBlock`: writes signature, zero attributes and links, and payload length from a valid half-open region. |
+| `func_020205ec` | `frameheap.c` / `FreeTail` with final-ROM fill removed: restores saved and current tail allocators to heap end. |
+
+Private layout views describe only instruction-observed prefixes. The constructor
+routine uses the linker symbol rather than a fixed numeric table address so its
+relocation matches the original. The block-range end uses the original unsigned
+address addition order to preserve the compiler's operand ordering.
+
+Hard list: none.
