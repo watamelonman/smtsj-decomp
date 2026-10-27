@@ -154,3 +154,8 @@ The sample shift, three touch-state queries, the rectangle hit test and the
 integer-distance check depend only on base types and the existing touch-panel,
 integer-distance and GX providers. The table and calibration storage remain
 provider-owned; this unit allocates and releases nothing.
+
+`include/libs/unknown/lib_020b8ac8.h` exposes borrowed provider and command
+prefixes for the script wrappers. Only the provider word and command fields
+observed in the original loads/stores are described; providers retain storage
+ownership. The unit depends on existing state, registration and script providers.
