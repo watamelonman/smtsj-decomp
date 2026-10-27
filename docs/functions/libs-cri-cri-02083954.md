@@ -1,11 +1,12 @@
-# CRI unit 02083954 — M2-T519, M2-T520
+# CRI unit 02083954 — M2-T519, M2-T520, M2-T521
 
-This translation unit implements the sixteen functions assigned by M2-T519 and
-M2-T520. A public-source search for Nintendo DS CRI/ADX middleware found format
-tooling (including https://github.com/Youjose/CriCodecs) but no matching runtime
-source, so the implementation follows the original ARM instructions. The
-configured `func_` symbols are retained because the middleware API names are not
-established. The remainder of the unit stays linked from the delinked original.
+This translation unit implements the twenty-four functions assigned by M2-T519,
+M2-T520 and M2-T521. A public-source search for Nintendo DS CRI/ADX middleware
+found format tooling (including https://github.com/Youjose/CriCodecs) but no
+matching runtime source, so the implementation follows the original ARM
+instructions. The configured `func_` symbols are retained because the
+middleware API names are not established. The remainder of the unit stays
+linked from the delinked original.
 
 ## M2-T519 accessors and helpers
 
@@ -43,14 +44,35 @@ is not yet recovered, so those parameters stay `void *object`.
 | `func_020839d8` | Tail thunk to `02085014`, which walks the four 72-byte rows at 021750f4 and releases state-1 rows. Caller 0207f3bc passes nothing; target returns void. |
 | `func_020839e4` | Tail thunk to `0208504c`, which stores the low byte of r1 at object+3 when the object is non-null. Caller 02080284 passes the object from 02080270 and the value in r1; target returns void. |
 
+## M2-T521 ADX player state forwarders and block getter
+
+Seven of the eight are 12-byte interworking tail thunks (`ldr ip`, `bx ip`,
+then the target word) to the player state setters/queries at the start of
+`cri_02084384`. The parameter lists come from the registers each target reads
+and from the argument setup at the recorded call sites. The player object
+layout is still not recovered here, so the object stays `void *object`; the
+field offsets each target touches are recorded in the table.
+
+| Function | Target and evidence |
+| --- | --- |
+| `func_020839f0` | Tail thunk to `02085058(void *object, s32 value)`. The target compares the value with `0x7fd8`, `0x2ff1`, `0x4fe7` and neighbours, derives a status byte at object+7 and forwards the value to each child at object+0x20. Caller 02080278 loads the player object from record+12 into r0 and a word into r1; the result is unused. |
+| `func_020839fc` | Tail thunk to `02085144(void *object, s32 value)`. The target clamps the value's low halfword to [-999, 0], stores it at object+0x18 and forwards the clamp to each child. Caller 0207f27c passes record+12 in r0 and a signed halfword sum in r1; the result is unused. |
+| `func_02083a08` | Tail thunk to `020851a8(void *object, s32 index, s32 value)`. The target bounds-checks the index against the signed byte at object+2, clamps the value to [-15, 15] and stores it at object+0x1a+index*2. Caller 0207f1f0 passes record+12 in r0, an index in r1 and zero in r2; the result is unused. |
+| `func_02083a14` | Tail thunk to `02085238(void *object, s32 value)`, which stores the value as a halfword at object+0xe when the object is non-null. Caller 0208026c passes record+12 in r0 and the result of `0207d7b0` in r1; the result is unused. |
+| `func_02083a20` | Tail thunk to `02085244(void *object)`, which sets bit 2 of the byte at object+1 when the object is non-null. Caller 02080534 passes only record+12, so the flag update is the whole contract. |
+| `func_02083a2c` | Tail thunk to `02085258(void *object)`, which returns whether bit 3 of the byte at object+1 is set. Caller 0207f57c passes only record+12 and discards the result; the wrapper returns it unchanged so the target's query contract is preserved. |
+| `func_02083a38` | Tail thunk to `02085270(void *object, s32 value)`. The target rewrites bit 3 of the byte at object+1 under the `0207ae14`/`0207ae20` critical section and calls `020848d8` to switch player start/stop when the state byte at object+6 is 2. Caller 0207f528 loads record+12 in r0 and forwards its own r1. |
+| `func_02083a78` | `ldr r0, [pc]; bx lr` returning `data_021470e8`: the first word of that block is the function pointer `02083c9c` (relocation from 0x021470e8). Function 020831c8 registers this provider with `02082818`, which invokes it through a function pointer with the descriptor at `data_02147058` in r0; the body reads no argument, so the wrapper takes none. |
+
 ## Validation
 
-All eight definitions match their delinked targets at 100% in objdiff, and the
-checksum gate verifies the image built with this partial TU still delinked, as
-required by the card. The anticheat and unittest gates pass. No new behavioral
-tests are required by the card: instruction matching is the acceptance check for
-these forwarding and field-read operations.
+All M2-T519, M2-T520 and M2-T521 definitions match their delinked targets at
+100% in objdiff, and the checksum gate verifies the image built with this
+partial TU still delinked, as required by the card. The anticheat and unittest
+gates pass. No new behavioral tests are required by the card: instruction
+matching is the acceptance check for these forwarding and field-read
+operations.
 
 ## Hard functions
 
-None; all functions assigned by M2-T519 and M2-T520 are implemented.
+None; all functions assigned by M2-T519, M2-T520 and M2-T521 are implemented.
