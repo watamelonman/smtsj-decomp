@@ -85,11 +85,23 @@ extern SndPlayerInfoValueView data_0215c53c[];
 /** gSndPlayerInfo[].allocChBitFlag view (stride 36). */
 extern SndPlayerInfoValueView data_0215c540[];
 
+/** NNS_SndMain: drain driver replies and run one frame of player, capture and
+ * stream updates. */
+void func_02029e6c(void);
+/** BeginSleep: pre-sleep callback; quiesces capture and flushes the driver. */
+void func_02029e9c(void *arg);
 /** EndSleep: power-manager post-sleep callback; resumes capture. arg is the
  * power manager's opaque argument and is not used. */
 void func_02029ed4(void *arg);
+/** NNS_SndLockChannel: reserve a channel mask; FALSE if part is already
+ * locked. */
+int func_02029ee0(u32 chBitFlag);
+/** NNS_SndUnlockChannel: release a channel mask. */
+void func_02029f28(u32 chBitFlag);
 /** NNS_SndUnlockCapture: release the capture mask. */
 void func_02029f58(u32 capBitFlag);
+/** NNS_SndAllocAlarm: claim the first free alarm (0..7), or -1 if all busy. */
+int func_02029f74(void);
 /** NNS_SndFreeAlarm: release one alarm in the resource manager's alarm mask. */
 void func_02029fbc(int alarmNo);
 /** NNSi_SndInitResourceMgr: clear all three resource-manager masks. */
@@ -117,8 +129,14 @@ void func_0202a1d0(SndHandle *handle, int seqArcNo, int index);
 /** NNSi_SndPlayerFreeSeqPlayer: return the borrowed sequence player to
  * the free pool (ShutdownPlayer). */
 void func_0202a4ac(SndSeqPlayer *player);
+/** NNSi_SndPlayerStopSeq: stop a player, either at once or with a fade. */
+void func_0202a508(SndSeqPlayer *player, int fadeFrame);
 /** NNSi_SndPlayerPause: pause the player when flag is nonzero, resume
  * otherwise. */
 void func_0202a554(SndSeqPlayer *player, int flag);
+/** InitPlayer: reset a sequence player's per-sequence state and fader. */
+void func_0202a5d0(SndSeqPlayer *player);
+/** ForceStopSeq: stop a player in the driver and return it to the free pool. */
+void func_0202a6bc(SndSeqPlayer *player);
 
 #endif
