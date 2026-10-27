@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- M2-T518: match four CRI work-area reinitialisation, slot-claim, decode-output and ADX header-parsing functions in `cri_02079ea0.c`; document `func_02079f64` in the hard list because its table addresses have no symbols.
 - M2-T517: match eight CRI reset, position-report, header-validation and provider field-transfer helpers in `cri_02079ea0.c`.
 - M2-T541: match eight CRI callback dispatch, registry, name-buffer, record-clear and reporting helpers in `cri_02082788.c`.
 
