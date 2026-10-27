@@ -54,6 +54,40 @@ configuration changes are needed.
   both reached 0%; neither reproduced the repeated three-register loads and
   four-register stores with r12 holding the homogeneous column value.
 
+## Attempt 2: unresolved reviewer requirement
+
+**This task remains incomplete: only two of the eight functions match.** The
+reviewer requires all eight matches or explicit task-owner acceptance of partial
+completion. No such acceptance has been obtained. The passing match gate checks
+retained C definitions only; it cannot establish completion of this card.
+
+The public references above were checked again against the delinked object.
+They implement the requested helpers as assembly, including the exact multiple
+register transfers, rather than providing matching portable C.
+
+Additional C-only experiments with the configured mwccarm 2.0/sp1p5 compiler:
+
+- `func_02000d60`, `func_02000ddc`, `func_02000f8c`: packed `u64` writes,
+  incrementing the destination after each pair, still produced individual word
+  stores. Pair aggregates with scalarization/decomposition disabled and aggregate
+  recomposition enabled added stack storage rather than matching writeback stores.
+- `func_02000edc`: tested 1,260 dependency-valid orderings of the cosine stores,
+  zero stores, negative-sine calculation, unit calculation and final three
+  stores; repeated with propagation disabled. Also tested combinations of
+  scheduling, propagation, lifetime, common-subexpression, dead-assignment and
+  aggregate optimization settings. None matched. The target keeps zero in r3,
+  negates sine into r2 and materializes the unit before its final three stores;
+  the tested C forms changed register allocation and instruction order.
+- `func_02000ef8`: incrementing scalar destination writes still produced fixed
+  offset stores instead of the original three Thumb writeback instructions.
+- `func_02000fb4`: a reused four-word row aggregate populated from successive
+  three-word source rows generated stack temporaries, individual source loads
+  and stack-to-destination copies, rather than direct three-register loads and
+  four-register stores with the last column in r12.
+
+Nonmatching candidates were removed. All six entries remain on the hard list
+above; this records investigation, not resolution of the review rejection.
+
 ## Local validation
 
 `python3 tools/match_gate.py` passes, including both retained definitions at

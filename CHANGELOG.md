@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- M2-T233: match NitroSDK 2x2 and X-axis 3x3 rotation helpers; document six assembly matrix helpers on the hard list.
+- M2-T233: match NitroSDK 2x2 and X-axis 3x3 rotation helpers; record further C matching attempts for six unresolved assembly matrix helpers.
 
 - M2-T230: match the three command payload wrappers at 0204f68c, 0204f6d8 and 0204f788.
 
