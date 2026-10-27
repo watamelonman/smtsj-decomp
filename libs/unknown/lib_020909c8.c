@@ -47,7 +47,7 @@ static inline s32 DecodeNibble(ADPCMState *state, s32 nibble)
 }
 
 /* Decode low nibble first, packing two signed PCM16 samples per output word.
- * Tables at 0213bd08/0213bcf8 and masks at 02090a44 establish IMA ADPCM;
+ * Tables at 0213bd08/0213bcf8 and the masks in 020909dc establish IMA ADPCM;
  * caller supplies count input bytes and count writable, word-aligned words. */
 void func_020909dc(ADPCMState *state, const u8 *input, s32 count, u32 *output)
 {
@@ -142,12 +142,17 @@ extern void Unk06a224_Unk_06adc0(s32 value);
 extern void Unk0bd5f0_SetCtxUnk1b8(void);
 
 /* Reset and populate the borrowed selection/display state. Evidence: the
- * 30 identifier comparisons at 02090c14 and twelve display calls at 02090c74.
- * Provider calls determine resource lifetimes; this routine retains no storage. */
+ * 30 identifier comparisons at 02090c14 and the twelve display calls at
+ * 02090c74. Provider calls determine resource lifetimes; this routine retains
+ * no storage. The inner scan uses its own index because the original keeps it
+ * distinct from the outer identifier cursor. The window loop keeps the
+ * absolute slot index (j) and its window-relative form (k) in separate locals,
+ * matching the original register allocation. See DEC-039. */
 void func_02090b34(Work090b34 *work)
 {
     Global090b34 *global;
-    s32 j, i;
+    s32 other, resource, value;
+    s32 i, j;
     u8 count;
     s32 start;
     work->unk_3e2 = 0;
@@ -169,10 +174,11 @@ void func_02090b34(Work090b34 *work)
     func_020445f4(18, 1);
     count = 0;
     func_02008848(work->selected, 0, 30);
-    for (i = 0; i < 30; i++) {
-        for (j = 0; j < work->count_bc; j++) {
-            if (work->ids[i] == work->entries[j].id) {
-                work->selected[count] = j;
+    for (j = 0; j < 30; j++) {
+        s32 si;
+        for (si = 0; si < work->count_bc; si++) {
+            if (work->ids[j] == work->entries[si].id) {
+                work->selected[count] = si;
                 count++;
             }
         }
@@ -183,18 +189,20 @@ void func_02090b34(Work090b34 *work)
         func_0205c6f8(work->slots[i]->inner);
         Unk065e88_SetFlag3a(work->slots[i], 0);
     }
-    for (i = start, j = start; i < start + 12; j = ++i) {
-        if (j < work->list[1] && Unk02f078_GetEntry5e12Bit0(work->selected[j])) {
-            j -= start;
-            Unk065e88_SetFlag3a(work->slots[j], 1);
-            func_0205cac0(work->slots[j]->inner);
+    {
+        s32 k;
+        for (i = start, k = start, j = start; i < start + 12; j = k = ++i) {
+            if (j < work->list[1] && Unk02f078_GetEntry5e12Bit0(work->selected[j])) {
+                k -= start;
+                Unk065e88_SetFlag3a(work->slots[k], 1);
+                func_0205cac0(work->slots[k]->inner);
+            }
         }
     }
     if (Unk06a224_Unk_06a224()) {
         if (work->unk_158 <= 0 || !Unk0e651c_Unk_0e666c(0x702)) {
             Unk06a224_Unk_06a244(0);
         } else {
-            s32 resource, other, value;
             func_02063920();
             resource = func_020445f4(12, 17);
             other = func_020445f4(24, 0);

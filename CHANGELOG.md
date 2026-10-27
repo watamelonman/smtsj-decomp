@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- M2-T332: match the IMA ADPCM state setter and nibble decoder plus the shop/menu selection refresh in `libs/unknown/lib_020909c8.c`, completing the translation unit, and document the register-allocation shaping in DEC-039.
 - M2-T315: match four NitroSystem texture SRT scalar evaluation and material mapping/application functions in `sdk_020276f8.c`.
 - M2-T321: match the CRI 100-byte slot initializer and second-range allocator, completing the C implementations in `libs/CRI/cri_0207d7e0.c`.
 
