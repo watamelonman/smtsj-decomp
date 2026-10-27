@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- M2-T517: match eight CRI reset, position-report, header-validation and provider field-transfer helpers in `cri_02079ea0.c`.
+- M2-T541: match eight CRI callback dispatch, registry, name-buffer, record-clear and reporting helpers in `cri_02082788.c`.
+
 - M2-T522: match the NITROCI request error-callback pair, request-state advance and four null-safe record getters in `cri_02083954.c`.
 - M2-T521: match eight CRI ADX player state forwarding thunks and the `data_021470e8` block getter in `cri_02083954.c`.
 - M2-T513: match the MSL integer-to-string and hexadecimal-double formatters in `sdk_02012080.c`; document the deferred 64-bit formatter's runtime-symbol mismatch.
