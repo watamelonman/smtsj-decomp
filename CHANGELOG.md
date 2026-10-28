@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T610: match the CRI 02087268 frame-start, frame-descriptor and playback-header helpers; document three remaining hard decode functions.
 - M2-T598: match five CRI registration, request creation, release and numeric parameter helpers.
 - M2-T588: match six display-configuration, buffer-publication and sprite-attribute helpers; document two remaining hard functions.
 - M2-T582: match eight SDK interrupt/input initialization and NitroSystem list, expanded-heap free and frame-heap helpers.
