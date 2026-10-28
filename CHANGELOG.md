@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T635: match eight display-state mode, record-field, rectangle and clamp helpers in `libs/NitroSDK/sdk_020572f8.c`.
 - M2-T723: match eight FS-state getter/setter, path-helper and release-forwarding wrappers in `libs/NitroSDK/sdk_020519e8.c`.
 - M2-T610: match the CRI 02087268 frame-start, frame-descriptor and playback-header helpers; document three remaining hard decode functions.
 - M2-T731: match eight CRI player-record state, provider, source-path and locked-dispatch helpers in `cri_0207f504.c`.
