@@ -201,6 +201,13 @@ are borrowed; temporary work and nodes are freed before returning.
 No hard functions remain for this card. No new behavioral tests were required;
 objdiff verifies all emitted instructions and relocations against the original.
 
+Revalidation after the run-cap rejection confirmed all eight functions at 100%
+in `build/report.json`; the match gate, anticheat and checksum gates pass.
+The unittest gate runs nine tests with one infrastructure error:
+`tests.test_tools.DecompMe.test_payload_fields` calls `decompme.payload`, which
+does not exist. The protected `tools/**` implementation and existing tests were
+left unchanged.
+
 ## Not done in M1-T1082
 - `func_020ab54c`
 - `func_020ae888`
