@@ -7,6 +7,12 @@
  * libs/CRI/cri_0208d8e8.c and updates the CRI mixer state read by
  * libs/NitroSDK/sdk_0208dc78.c. */
 
+/** Borrowed allocator pair; allocations are released by the registered callback. */
+typedef struct Cri02079238Allocator {
+    void *(*allocate)(u32 bytes);
+    void (*release)(void *buffer);
+} Cri02079238Allocator;
+
 /* State byte at data_02172320. func_02079388 sets it to 1 after registering
  * the work area, func_02079530 decrements it and func_020795b8 only performs
  * its update while it is nonzero (020795b8: `ldrb`/`cmp #0`/`popeq`). */
@@ -19,10 +25,11 @@ extern u8 data_02172320;
  * and callbacks used here; the remaining context storage stays opaque. */
 typedef struct Cri02079238Context {
     s8 unk_000;
-    u8 pad_001[0x1a3];
+    u8 count;
+    s8 mode;
+    u8 pad_003[0x1a1];
     void *unk_1a4;
-    u32 unk_1a8;
-    void (*unk_1ac)(void *argument);
+    Cri02079238Allocator allocator;
     void *unk_1b0;
     void *unk_1b4;
     void *unk_1b8;
@@ -75,6 +82,74 @@ s32 func_02079350(void)
 s32 func_02079358(void)
 {
     return 16;
+}
+
+/** Stack-owned CRI setup packet; sizes are bytes and pointers stay provider-owned. */
+typedef struct Cri02079238Setup {
+    s32 parameters[3];
+    void *buffers[3];
+    u32 sizes[3];
+} Cri02079238Setup;
+extern void func_02008848(void *destination, s32 value, u32 bytes);
+extern void func_020831c8(void);
+extern void func_0208349c(s32 mode, Cri02079238Setup *setup);
+extern void func_0207c4fc(void);
+extern void func_0208aa8c(void);
+extern void func_0208ae30(void);
+extern void func_02083490(void (*callback)(void *, void *), void *context);
+extern void func_0208449c(u8 *buffer, u32 length);
+extern const char data_02145c5c[];
+extern const char *data_02145b28[];
+void func_02079db8(void *unused, void *value);
+void func_02079dd8(const char *first, const char *second);
+
+/** Registers the CRI allocator/callback and initializes provider work once.
+ * Evidence: 02079388 clears 512 context bytes and in mode one allocates three
+ * 4096-byte buffers; repeated registration only increments the byte count.
+ * Caller keeps the allocator pair and input buffer valid during setup. */
+void func_02079388(void *work, u32 length, u8 *buffer, s32 callback, s32 flag)
+{
+    Cri02079238Setup setup;
+    Cri02079238Allocator *allocator = work;
+    if (data_02172320 != 0) {
+        data_02172320++;
+        return;
+    }
+    func_02008848(&data_02172324, 0, 512);
+    if (callback == 0) data_02172324.unk_1fc = (void (*)(void *))func_02079dd4;
+    else data_02172324.unk_1fc = (void (*)(void *))callback;
+    if (allocator == 0) {
+        func_02079dd8(data_02145c5c, data_02145b28[3]);
+        return;
+    }
+    func_020831c8();
+    data_02172324.allocator = *allocator;
+    if (flag == 0) {
+        func_0208349c(1, 0);
+        data_02172324.unk_000 = 0;
+    } else {
+        setup.parameters[0] = 12;
+        setup.parameters[1] = 14;
+        setup.parameters[2] = 24;
+        data_02172324.unk_1b0 = allocator->allocate(4096);
+        data_02172324.unk_1b4 = allocator->allocate(4096);
+        data_02172324.unk_1b8 = allocator->allocate(4096);
+        setup.buffers[0] = data_02172324.unk_1b0;
+        setup.buffers[1] = data_02172324.unk_1b4;
+        setup.buffers[2] = data_02172324.unk_1b8;
+        setup.sizes[0] = 4096;
+        setup.sizes[1] = 4096;
+        setup.sizes[2] = 4096;
+        func_0208349c(2, &setup);
+        data_02172324.unk_000 = 1;
+    }
+    func_0207c4fc();
+    func_0208aa8c();
+    func_0208ae30();
+    func_02083490(func_02079db8, 0);
+    func_0208449c(buffer, length);
+    data_02172324.mode = 2;
+    data_02172320 = 1;
 }
 
 /** Registers a work area in the non-interleaved (flag 0) mode: forwards the
@@ -155,7 +230,6 @@ typedef struct Cri02079238Dispatch {
 
 extern Cri02079238Channel *ImageObj_Unk_0778e8(s32 index);
 extern void func_02077f8c(Cri02079238Channel *channel, u32 value);
-extern void func_02079670(Cri02079238Request *request);
 extern void func_0208325c(void);
 extern void func_02083898(s32 value);
 extern void *func_0208d94c(void);
@@ -205,6 +279,137 @@ void func_0207960c(void)
         func_0208325c();
 }
 
+/** Provider-owned slot: the first word is the handle forwarded to CRI. */
+typedef struct Cri02079238Slot {
+    void *handle;
+    void *buffer;
+    u32 unk_008;
+    void *self;
+    Cri02079238Allocator allocator;
+    s32 active;
+    Cri02079238Resource resource;
+} Cri02079238Slot;
+/** Borrowed object prefix; +4 selects a provider-owned slot. */
+typedef struct Cri02079238Link { u32 unk_000; Cri02079238Slot *slot; } Cri02079238Link;
+/** Context slots are spaced 104 bytes apart, as the lookup loop establishes. */
+typedef struct Cri02079238Entry { u32 unk_000; Cri02079238Slot *slot; u8 pad_008[96]; } Cri02079238Entry;
+extern Cri02079238Entry data_02172328[];
+extern void func_0208aab0(void);
+extern void func_0207c644(void);
+extern void func_02083720(void);
+extern void func_0208abd0(void *handle);
+extern void func_0208abf8(void *handle, s32 value);
+extern void func_0208aba0(void *handle, void *value);
+extern s32 func_0208ac28(void *handle);
+
+extern const char data_02145cac[];
+extern void func_0208ada0(void *handle);
+extern void func_0208ab28(void *handle);
+extern void func_0208ac58(void *handle, s32 value);
+extern void func_0208ac88(void *handle, s32 value);
+extern void func_0208acb8(void *handle, s32 value);
+extern double func_0201ba60(double value);
+
+/** Caller-owned provider request, cleared before fields are populated. The
+ * byte at +20 and words at +24/+28/+32 follow 02079670's observed stores. */
+typedef struct Cri02079238ProviderRequest {
+    s32 kind;
+    u32 channels;
+    s32 limit;
+    s32 reserved;
+    s32 enabled;
+    u8 flag;
+    u8 pad_015[3];
+    s32 parameter;
+    s32 zero;
+    s32 active;
+    s32 tail;
+} Cri02079238ProviderRequest;
+extern const char data_02145c70[];
+extern const char data_02145c90[];
+extern u32 func_0208ab60(Cri02079238ProviderRequest *request);
+extern void *func_0208aac8(Cri02079238ProviderRequest *request, void *buffer, u32 bytes);
+extern void func_0208ace8(void *handle, s32 value);
+extern void func_0208ad18(void *handle, s32 value);
+extern void func_0208ad48(void *handle, s32 value);
+extern void func_0208ad78(void *handle);
+extern s32 func_0208ae00(void *handle);
+extern void *func_0208adc8(void *handle, s32 index);
+extern void func_020852e4(void *channel, s32 value);
+extern void func_0200ba88(Cri02079238Resource *resource);
+Cri02079238Slot *func_02079d38(Cri02079238Link *object);
+
+/** Creates a provider handle in a free context slot using caller storage or
+ * the supplied allocator. Evidence: 02079670 validates the allocator pair,
+ * prepares a 40-byte request, initializes each channel and returns slot +8.
+ * The registered release callback governs the allocated buffer's lifetime. */
+Cri02079238Link *func_02079670(Cri02079238Request *request)
+{
+    Cri02079238ProviderRequest provider;
+    Cri02079238Slot *slot;
+    u32 bytes;
+    s32 index;
+    if (data_02172320 == 0) {
+        func_02079dd8(data_02145b28[8], data_02145b28[1]);
+        return 0;
+    }
+    if (request->unk_000 == 0 && request->unk_004 == 0) {
+        func_02079dd8(data_02145b28[8], data_02145b28[3]);
+        return 0;
+    }
+    if (request->unk_000 != 0) {
+        Cri02079238Allocator *allocator = (Cri02079238Allocator *)request->unk_000;
+        if (allocator->allocate == 0 || allocator->release == 0) {
+            func_02079dd8(data_02145b28[8], data_02145b28[3]);
+            return 0;
+        }
+    }
+    if (request->unk_008 == 0 || (u32)request->unk_008 > 2) {
+        func_02079dd8(data_02145b28[8], data_02145c70);
+        return 0;
+    }
+    slot = func_02079d38(0);
+    if (slot == 0) return 0;
+    bytes = (data_02172324.mode + 1) * 8182;
+    func_02008848(&provider, 0, 40);
+    provider.kind = 1;
+    provider.channels = request->unk_008;
+    provider.limit = bytes;
+    provider.reserved = 0;
+    provider.enabled = 1;
+    provider.flag = 1;
+    provider.parameter = request->unk_00c;
+    provider.active = request->unk_010;
+    provider.zero = 0;
+    bytes = func_0208ab60(&provider);
+    if (request->unk_000 == 0) slot->buffer = (void *)request->unk_004;
+    else slot->buffer = ((Cri02079238Allocator *)request->unk_000)->allocate(bytes);
+    slot->handle = func_0208aac8(&provider, slot->buffer, bytes);
+    if (slot->handle == 0) {
+        func_02079dd8(data_02145b28[8], data_02145c90);
+        return 0;
+    }
+    func_0208ac88(slot->handle, 16);
+    func_0208acb8(slot->handle, 0);
+    func_0208ace8(slot->handle, 0);
+    func_0208ad18(slot->handle, 0);
+    func_0208ad48(slot->handle, 0);
+    if (request->unk_010 != 0) func_0208ad78(slot->handle);
+    slot->active = request->unk_010;
+    if (request->unk_000 != 0) {
+        slot->allocator = *(Cri02079238Allocator *)request->unk_000;
+    } else {
+        slot->allocator.allocate = 0;
+        slot->allocator.release = 0;
+    }
+    slot->self = slot;
+    for (index = 0; index < func_0208ae00(slot->handle); index++)
+        func_020852e4(func_0208adc8(slot->handle, index), 1);
+    func_0200ba88(&slot->resource);
+    data_02172324.count++;
+    return (Cri02079238Link *)&slot->unk_008;
+}
+
 /** Submits a stack-owned request with fixed second/fifth words 0/1;
  * the remaining three words are caller supplied and no pointer is retained. */
 void func_0207963c(s32 first, s32 third, s32 fourth)
@@ -237,7 +442,7 @@ void func_02079e10(void)
     func_0208d938();
     if (buffer == 0)
         return;
-    data_02172324.unk_1ac(buffer);
+    data_02172324.allocator.release(buffer);
 }
 
 /** Releases the registered context work pointer through dispatch slot +4
@@ -255,22 +460,6 @@ void func_02079e54(void)
     dispatch->unk_004(work);
     data_02172324.unk_1a4 = 0;
 }
-
-/** Provider-owned slot: the first word is the handle forwarded to CRI. */
-typedef struct Cri02079238Slot { void *handle; } Cri02079238Slot;
-/** Borrowed object prefix; +4 selects a provider-owned slot. */
-typedef struct Cri02079238Link { u32 unk_000; Cri02079238Slot *slot; } Cri02079238Link;
-/** Context slots are spaced 104 bytes apart, as the lookup loop establishes. */
-typedef struct Cri02079238Entry { u32 unk_000; Cri02079238Slot *slot; u8 pad_008[96]; } Cri02079238Entry;
-extern Cri02079238Entry data_02172328[];
-extern const char *data_02145b28[];
-extern void func_0208aab0(void);
-extern void func_0207c644(void);
-extern void func_02083720(void);
-extern void func_0208abd0(void *handle);
-extern void func_0208abf8(void *handle, s32 value);
-extern void func_0208aba0(void *handle, void *value);
-extern s32 func_0208ac28(void *handle);
 
 /** Maps modes to 1,3,7,5, clears channel +0x48 and enables +0x40;
  * evidence is the jump table and stores at 02079268. Other modes pass through. */
@@ -311,9 +500,9 @@ void func_02079530(void)
         func_0207c644();
         func_02083720();
         if (data_02172324.unk_000 != 0) {
-            data_02172324.unk_1ac(data_02172324.unk_1b8);
-            data_02172324.unk_1ac(data_02172324.unk_1b4);
-            data_02172324.unk_1ac(data_02172324.unk_1b0);
+            data_02172324.allocator.release(data_02172324.unk_1b8);
+            data_02172324.allocator.release(data_02172324.unk_1b4);
+            data_02172324.allocator.release(data_02172324.unk_1b0);
         }
     }
     data_02172320--;
@@ -416,4 +605,72 @@ void func_02079b4c(Cri02079238Link *object, s32 value)
     }
     slot = func_02079d38(object);
     func_0208abf8(slot->handle, value);
+}
+
+/** Releases the slot's handle and optional buffer, then its embedded resource.
+ * Evidence: 0207990c calls release providers and decrements context byte +1.
+ * The object and slot remain borrowed; the buffer uses its registered callback. */
+void func_0207990c(Cri02079238Link *object)
+{
+    Cri02079238Slot *slot;
+    if (data_02172320 == 0) {
+        func_02079dd8(data_02145b28[9], data_02145b28[1]);
+        return;
+    }
+    if (object == 0) {
+        func_02079dd8(data_02145b28[9], data_02145b28[5]);
+        return;
+    }
+    slot = func_02079d38(object);
+    if (slot == 0) {
+        func_02079dd8(data_02145b28[9], data_02145cac);
+        return;
+    }
+    if (slot->active != 0) func_0208ada0(slot->handle);
+    func_0208ab28(slot->handle);
+    slot->handle = 0;
+    if (slot->allocator.release != 0) slot->allocator.release(slot->buffer);
+    func_02079d90((Cri02079238Object *)slot);
+    data_02172324.count--;
+}
+
+/** Converts a caller amplitude to the provider's signed level, clamped at
+ * -960/0. Evidence: 02079bb0 uses 0.01/1 thresholds and two float scale factors around a double provider call;
+ * the existing double provider is retained without assigning it a new name. */
+void func_02079bb0(Cri02079238Link *object, float amplitude)
+{
+    Cri02079238Slot *slot;
+    s32 level;
+    if (data_02172320 == 0) {
+        func_02079dd8(data_02145b28[7], data_02145b28[1]);
+        return;
+    }
+    if (object == 0) {
+        func_02079dd8(data_02145b28[7], data_02145b28[5]);
+        return;
+    }
+    slot = func_02079d38(object);
+    if (amplitude < 0.01f) level = -960;
+    else if (amplitude >= 1.0f) level = 0;
+    else level = (s32)(10.0f * (20.0f * (float)func_0201ba60((double)amplitude)));
+    func_0208ac58(slot->handle, level);
+}
+
+/** Converts two unsigned caller values using the observed 16.6/16.7
+ * float constants, then submits them in reverse argument order (02079c7c).
+ * The slot is borrowed and registration/object guards report existing errors. */
+void func_02079c7c(Cri02079238Link *object, u32 first, u32 second)
+{
+    Cri02079238Slot *slot;
+    if (data_02172320 == 0) {
+        func_02079dd8(data_02145b28[0], data_02145b28[1]);
+        return;
+    }
+    if (object == 0) {
+        func_02079dd8(data_02145b28[0], data_02145b28[5]);
+        return;
+    }
+    slot = func_02079d38(object);
+    func_0208ac88(slot->handle, (s32)((16.6f + (float)second) / 16.7f));
+    func_0208acb8(slot->handle, (s32)((16.6f + (float)first) / 16.7f));
 }
