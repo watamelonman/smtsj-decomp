@@ -149,3 +149,24 @@ symbol configuration must add `data_0212ed0c` together with that relocation
 before the TU is marked complete; an absolute-address read shifts the register
 allocation and only reaches 99.52%. All eight functions are at 100% in objdiff.
 The full-image checksum and anti-cheat gates pass. Hard list: none.
+
+
+## M2-T594: state-two frame decode and 0x8000-tagged block parser
+
+No public/known CRI implementation matching these two bodies was identified;
+the reconstruction follows the delinked ARM instructions and the existing
+neighbouring CRI providers, keeping the neutral symbol names.
+
+| Function | Contract and instruction evidence |
+| --- | --- |
+| `func_02089de0` | One state-two decode step. Divide `0208a0a8(handle)` (the signed unit count, `asr`/`add`/`asr` sequence) by eight, call the +0x14 source's `atEnd(0)` and stop while `atEnd(0) / unit < 0208a0b8(handle)`. A non-zero `0208733c` first drains `02087268`: result one either clears +0x28 or writes state three when +0x34 is clear, and result minus one returns. Otherwise `request(0, frames * unit)` fills an 8-byte chunk pair; a `chunk.size / unit != frames` mismatch returns through `unread(0)`. The matching path decodes through `02087350(player, data, 0, frames)`, clamps the byte count to zero while +0x20 is below 480, limits it by `0208740c(player)` and +0x28, splits `chunk` at `size * unit` into `rest`, optionally delivers the block through the +0x50 hook, then calls `release(1)`/`unread(0)`. Finally +0x20/+0x2c/+0x3c add the decoded byte count, +0x24 becomes `(0208a890(reader) + 7) / 8`, +0x28 adds the delivered size, and the optional +0x48 hook runs when +0x3c reaches the non-negative +0x38 limit before state three is set at the +0x28 limit. |
+| `func_0208a2fc` | Parse an 0x8000-tagged block. Optional `length` is cleared, a source shorter than four bytes returns -1, a tag other than 0x8000 returns -4, and the big-endian byte count at +2 is stored through `length`. A null `block` returns zero after reporting the length. The declared block must fit (`size < remaining + 4` returns -2) and be at least 22 bytes (`remaining - 6 < 16` returns -2). `0208a128` decodes the 16-byte header; the data pointer then advances 20 bytes and the extent loses 22. A header type byte of four adds a 12-byte extension. Fewer than four bytes left returns zero; otherwise `0208a1b4` fills the record count at block +0x0e, `0208a1c8` decodes that many 20-byte records at +0x10 from one unchanged source pointer, and `0208a27c` decodes `block->bytes[3]` 12-byte pair records at +0x24 while skipping each pair record that does not fit. All short-data exits return zero. |
+
+The two decoders share the block view added to `include/libs/CRI/cri_0208995c.h`:
++0x00..+0x0d header bytes/words/halfword, +0x0e record count, +0x10 the first
+20-byte record, +0x24 the first 12-byte pair record and +0x3c/+0x3d the two
+signed header tail bytes. The +0x14 caller word is the source object used by
+`02089de0`, while +0x10 remains the reader source installed by `0208a520`; see
+DEC-536 for the long-typed record stride that keeps the original `smulbb`
+sequence. Both functions are at 100% in objdiff, all other functions in the TU
+stay at 100%, and the checksum and anti-cheat gates pass. Hard list: none.
