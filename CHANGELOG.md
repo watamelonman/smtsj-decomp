@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T644: match eight 2D resource-bank index/relocation and animation-cursor helpers in `libs/unknown/lib_020207dc.c`.
+- M2-T644: match eight 2D resource-bank index/relocation and animation callback-functor helpers in `libs/unknown/lib_020207dc.c`, with public pokediamond identities and the observed bank layout documented.
 - M2-T624: match eight CRI work-area accessor and setter helpers in `cri_0207ca2c.c`.
 - M2-T594: match the CRI 0208995c state-two frame decode and 0x8000-tagged block parser in `cri_0208995c.c`.
 - M2-T723: match eight FS-state getter/setter, path-helper and release-forwarding wrappers in `libs/NitroSDK/sdk_020519e8.c`.

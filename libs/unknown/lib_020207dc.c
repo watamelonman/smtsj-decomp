@@ -20,8 +20,9 @@ void *func_0202092c(Unk0202092cBank *bank, u32 index)
 }
 
 /** Relocate the offset table of the bank embedded at block+8.
- * Evidence: the same +8 adjustment opens the CEBK block loader func_02020974
- * and func_02020b54 relocates the table at bank+4.
+ * Public identity: same +8 forwarding form as UnPackExtendedData_ in
+ * pret/pokediamond arm9/asm/NNS_G2D_g2d_nob_load.s; func_02020b54 relocates the
+ * table at bank+4.
  */
 void func_02020964(Unk02020964Block *block)
 {
@@ -29,34 +30,35 @@ void func_02020964(Unk02020964Block *block)
 }
 
 /** Convert the self-relative "CHAR" pointer at +0x14 to an absolute one.
- * Evidence: func_02020a74 ("CHAR" loader) passes block+8 here, and the
- * original stores back `word + bank`.
+ * Public identity: NNS_G2dUnpackNCG in NNS_G2D_g2d_ncg_load.s; the original
+ * stores back `word + bank`.
  */
-void func_02020ab0(Unk02020ab0Bank *bank)
+void func_02020ab0(Unk02020ab0NCG *bank)
 {
     bank->pointer14 += (u32)bank;
 }
 
 /** Convert the self-relative "PLTT" pointer at +0xc to an absolute one.
- * Evidence: func_02020ac0 ("PLTT" loader) passes block+8 here, and the
- * original stores back `word + bank`.
+ * Public identity: NNS_G2dUnpackNCL in NNS_G2D_g2d_ncl_load.s; the original
+ * stores back `word + bank`.
  */
-void func_02020afc(Unk02020afcBank *bank)
+void func_02020afc(Unk02020afcNCL *bank)
 {
     bank->pointer0c += (u32)bank;
 }
 
-/** Select `resource`, then let func_02020f1c restart from its first frame.
+/** Bind `resource` to the controller and return the restart status.
  * Evidence: the original stores the second argument at +0x1c and tail-calls
- * func_02020f1c, which reads +0x1c as the active resource.
+ * func_02020f1c, which reads +0x1c, restarts the cursor and tail-calls the
+ * status-returning func_02020cf4; the int result is propagated to the caller.
  */
-void func_02020f7c(Unk02020f7cAnimation *animation, const void *resource)
+int func_02020f7c(Unk02020f7cAnimation *animation, const void *resource)
 {
     animation->resource = resource;
-    func_02020f1c(animation);
+    return func_02020f1c(animation);
 }
 
-/** Select `value` in the frame bank, then reset its frame pointers.
+/** Select `value` in the frame state, then reset its frame pointers.
  * Evidence: the original stores the second argument at +0, and the tail-called
  * func_020210c0 clears the 0x18 bytes at +4 and sets +4/+8 to 0x1000.
  */
@@ -66,15 +68,16 @@ void func_020210b0(Unk020210b0Bank *bank, void *value)
     func_020210c0(bank);
 }
 
-/** Clear the animation cursor block: three words and the u16 state.
+/** Clear the callback functor: three words and the u16 at +0xc.
+ * Public identity: NNS_G2dInitAnimCallBackFunctor in NNS_G2D_g2d_animation.s.
  * Evidence: 0x02020f04 stores zero at +0/+4/+8 and a halfword at +0xc.
  */
-void func_02020f04(Unk02020f04Cursor *cursor)
+void func_02020f04(Unk02020f04Functor *functor)
 {
-    cursor->current = 0;
-    cursor->previous = 0;
-    cursor->flags = 0;
-    cursor->state = 0;
+    functor->reserved0 = 0;
+    functor->reserved4 = 0;
+    functor->reserved8 = 0;
+    functor->reservedC = 0;
 }
 
 /** Read the active animation state through this handle.
