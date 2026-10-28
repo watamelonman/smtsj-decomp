@@ -9,7 +9,6 @@ Each line: function, card, reason. Candidates for decomp.me (tools/decompme.py).
 - `Unk094fe0_SetUnkField9a0` (M1-T380): left out of the card
 - `Unk094fe0_Call_020950b4` (M1-T380): left out of the card
 - `Unk0986ac_Unk_098980` (M1-T631): left out of the card
-- `Unk0cf5e8_Unk_0d1454` (M1-T957): left out of the card
 - `func_0203e2f8` (M1-T019): card skipped
 - `Unk0d297c_Unk_0d3138` (M1-T567): left out of the card
 - card M1-T984: skipped (TU already has a hand-written file; needs merging by hand)
@@ -33,12 +32,6 @@ Each line: function, card, reason. Candidates for decomp.me (tools/decompme.py).
 - card M1-T536: skipped (TU already has a hand-written file; needs merging by hand)
 - card M1-T1018: skipped (TU already has a hand-written file; needs merging by hand)
 - `func_020caea8` (M1-T107): card skipped
-- `Unk0bc1a8_GetHeaderWord` (M1-T545): left out of the card
-- `Unk0bc1a8_GetHeaderWord4` (M1-T545): left out of the card
-- `Unk0bc1a8_SetPrevWord` (M1-T545): left out of the card
-- `Unk0bc1a8_Unk_0bc6d4` (M1-T545): left out of the card
-- `Unk0bc1a8_Unk_0bc6e8` (M1-T545): left out of the card
-- `Unk0bc1a8_Unk_0bc4e0` (M1-T545): left out of the card
 - `Unk0a7d54_HasField8` (M1-T790): left out of the card
 - card M1-T801: skipped (TU already has a hand-written file; needs merging by hand)
 - `Unk044904_AddRecUnk08` (M1-T878): left out of the card
@@ -214,9 +207,9 @@ Local verify/cmp now use `-z`. The project gates (objdump-free objdiff) were nev
 
 - `func_020935b8` (M1-T1008): left out; closest C was 496 vs 488 bytes, mwcc keeps the
   second argument in `r4` instead of the original `r7` and shifts the whole body.
-- `func_020937a0` (M1-T1008): left out; closest C was 612 vs 592 bytes, original spills the
+- `Unk090e60_Unk_0937a0` (M1-T1008): left out; closest C was 612 vs 592 bytes, original spills the
   list argument to the stack, mwcc kept it in `r9` and changed the loop colouring.
-- `func_02092624` (M1-T1008): left out; Ghidra loses multi-argument stack payloads
+- `Unk090e60_Unk_092624` (M1-T1008): left out; Ghidra loses multi-argument stack payloads
   (compiled 2344 vs 3748 bytes), needs call-site reconstruction.
 - `func_02090e60` (M1-T1008): left out; 6 KB jump-table state machine, Ghidra skeleton only,
   needs per-case disassembly for the stack payloads.
