@@ -1,0 +1,37 @@
+# CRI unit 0207f504
+
+M2-T731 implements the eight selected ARM functions in
+`libs/CRI/cri_0207f504.c`. A public-source search for the CRI ADX/NITROCI
+Nintendo DS middleware found no matching implementation: the
+[CRI ADX2 manuals](https://game.criware.jp/en/learn/manual/) document the
+public API but not these internal record helpers, and no reconstruction of
+this unit exists in the public decompilation projects checked. The code
+follows the delinked instructions and keeps neutral `func_` symbols because
+no API name is established.
+
+The functions operate on a caller-owned CRI player record. This unit touches
+only three fields: the provider pointer at +0x04, the player object at +0x0c
+and the state byte at +0x98. The higher offsets used by the callees
+(`func_0207f774` reads the buffer pointer at +0xac, then +0xb0, and writes
++0xb8/+0xbc) stay outside the local view. No allocation, ownership transfer
+or lifetime extension happens here: every callee receives a borrowed pointer
+and retains its own contract. The two wrappers `func_0207f504` and
+`func_020806a0` use the `func_0207ae2c`/`func_0207ae30` enter/leave pair, which
+are themselves verified no-ops (`bx lr`) in the retail image, so they only
+preserve the original call sequence.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0207f504` | 36 | Saves both arguments, calls `func_0207ae2c`, forwards the record and state to `func_0207f528`, then calls `func_0207ae30`. Evidence: 0207f504..0207f524. |
+| `func_0207f528` | 16 | Loads the player object from record +0x0c (`ldr r0, [r0, #12]`) and tail-calls `func_02083a38` with the unchanged state word in r1. `cri_02083954.c` documents that callee as rewriting bit 3 of the player's +1 byte. |
+| `func_0207f5e0` | 4 | Verified no-op, a lone `bx lr`. The only call site (0207f5a8) populates r0 with the record and r1/r2 with output pointers, but the body reads no register; the declaration keeps those three positions only to describe the call contract. |
+| `func_0207f5e4` | 4 | Verified no-op, a lone `bx lr`, the twin of `func_0207f5e0` reached from the 0207f5d4 call site with the same three-register setup. |
+| `func_0207f60c` | 28 | Stores the low byte of the state argument at +0x98 (`strb r1, [r0, #152]`), then loads the provider from +0x04 and, only when it is non-null, passes it and the same state word to `func_0207d748` (which forwards to `func_0207a8d0`). |
+| `func_0207f80c` | 24 | Tail-calls `func_0207f774` with the incoming record in r0, the incoming source-string pointer in r1, r2 = 0 and r3 = 0xfffff (`ldr` from the literal at 0207f820). |
+| `func_020805d4` | 4 | Verified no-op, a lone `bx lr`. The state dispatcher at 02080720 leaves the record in r0 and the state byte in r1, but the body reads neither, so no parameter contract can be established. |
+| `func_020806a0` | 28 | Saves the record, calls `func_0207ae2c`, forwards the record to the 020806bc state dispatcher, then calls `func_0207ae30`. Evidence: 020806a0..020806b8. |
+
+All eight targets match at 100% objdiff. No tests are required by the card;
+instruction matching verifies the generated code. There are no hard-list
+functions among these targets. The unit remains delinked until a human marks
+it complete.
