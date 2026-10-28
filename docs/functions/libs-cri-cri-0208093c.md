@@ -1,16 +1,20 @@
-# CRI unit 0208093c — M2-T605
+# CRI unit 0208093c — M2-T605 / M2-T606 / M2-T607
 
-All eight requested functions match the delinked ARM originals at 100% with
-the configured mwccarm 2.0/sp1p5 compiler. The existing `func_` symbols are
-retained: the unit exposes no strings and the callers only use the functions as
-opaque record accessors and sequence wrappers, so no supported middleware API
-names were established.
+All twenty-four implemented functions match the delinked ARM originals at 100%
+with the configured mwccarm 2.0/sp1p5 compiler. The existing `func_` symbols are
+retained: the unit exposes no strings of its own and the callers only use the
+functions as opaque record accessors, validators and sequence wrappers, so no
+supported middleware API names were established.
 
-The object operated on by `func_02080988`, `func_0208099c` and
-`func_02080ca4` is 0x48 bytes: `func_02080cc0` clears 0x48 bytes at 02080cf8.
-Only the state word at +0x0c and the result word at +0x10 are named in this
-unit; the remaining bytes stay opaque. Records are caller-owned and merely
-borrowed by these helpers.
+The object operated on by the helpers is 0x48 bytes: `func_02080cc0` clears
+0x48 bytes at 02080cf8. The state word at +0x0c, the result word at +0x10, the
+eight flag bytes at +0x28, the callback at +0x38 and its context at +0x3c are
+named in this unit; M2-T607 additionally names the +4 handle and the +8 value
+word because the diagnostics distinguish "NULL pointer" from "Specified handle
+is invalid". The remaining bytes stay opaque. Records are caller-owned and
+merely borrowed by these helpers.
+
+## M2-T605 functions
 
 | Function | Contract and instruction evidence |
 | --- | --- |
@@ -22,6 +26,32 @@ borrowed by these helpers.
 | `func_02080b6c` | Runs the observed four-call sequence `func_02081fec`, `func_02080b84`, `func_02081ff8`, `func_02081fc4` (`push {r3,lr}` plus four `bl` at 02080b6c..02080b80). No result is consumed. |
 | `func_02080ca4` | Preserves its record argument in r4, calls `func_02081fec`, passes the record to `func_02080cc0`, then calls `func_02081ff8`. Evidence: `mov r4,r0` at 02080ca8, the r4 reload before the middle call at 02080cb4, and `pop {r4,pc}`. `func_02080cc0` validates the 0x48-byte record and clears it. |
 | `func_02081124` | Forwards its three arguments unchanged to `func_02081130` by tail call (`ldr ip`, `bx ip` at 02081124..0208112c). `func_02081130` checks the first pointer and its +4 word, then treats the third argument as a two-word offset/length pair (`ldm r4,{r1,r2}`), which fixes the forwarded contract as (object, mode, lengths). Relocs show 02081124 stored as a callback at 0x02146398. |
+
+## M2-T606 functions
+
+| Function | Contract and instruction evidence |
+| --- | --- |
+| `func_0208093c` | Moves an idle record to the started state: a nonzero +0x0c word returns immediately, otherwise +0x10 is cleared and +0x0c becomes 1. Evidence: `ldr/cmp/msrne` at 0208093c..02080940, then `mov r1,#0` / `str r1,[r0,#16]` / `mov r1,#1` / `str r1,[r0,#12]` at 02080944..02080958. |
+| `func_0208095c` | Resets the state word to 0 and clears the eight bytes at +0x28..+0x2f with eight separate `strb` at 02080960..02080978. The following `func_020809b8` passes the same +0x28 address to `func_0207b784`/`func_0207c0dc`, so the eight bytes are a caller-visible output area. |
+| `func_02080bd0` | Preserves `(object, arg1, arg2)` across a `func_02081fec` call, forwards them to `func_02080c04`, calls `func_02081ff8`, and returns the claimed record (or null). Evidence: r6/r5/r4 argument spills at 02080bd8..02080be0, the reloaded r0/r1/r2 at 02080bf0..02080bf8, and the r4 result reload before `pop` at 02080bec. `func_02080c04` scans the 24-slot table at `data_021735e8` and initialises the 0x48-byte slot. |
+| `func_02080d20` | Brackets a `func_02080d44(record)` call with `func_02081fec`/`func_02081ff8` and returns its result. Evidence: `mov r4,r0` at 02080d28 and the r4 reload after the second call. `func_02080d44` returns 0 for a null record or a clear +4 flag, otherwise the +8 word (`ldrne r0,[r0,#8]` at 02080d40). |
+| `func_02080d98` | Preserves `(record, callback, context)` across `func_02081fec`, forwards them to `func_02080dc4`, then calls `func_02081ff8`. Evidence: r6/r5/r4 spills at 02080d9c..02080da4 and reloads at 02080db0..02080db8. `func_02080dc4` stores the two words at +0x38/+0x3c once the +4 flag is set (`strne r1,[r0,#56]`, `strne r2,[r0,#60]`). |
+| `func_02080e14` | Brackets a `func_02080e30(record)` call with `func_02081fec`/`func_02081ff8`; no result is consumed. Evidence: the r4 spill/reload and three `bl` at 02080e14..02080e28. `func_02080e30` resets the record's +0x0c/+0x10/+0x14/+0x18/+0x28..+0x34 words. |
+| `func_02080ea4` | Preserves `(record, mode)` across `func_02081fec`, calls `func_02080ed0`, calls `func_02081ff8`, and returns the selected counter. Evidence: r5/r4 spills at 02080eac..02080eb0 and the r4 result reload at 02080ebc. `func_02080ed0` returns +0x0c for mode 1, +0x10 for mode 0, and otherwise tail-calls the +0x38 callback with the +0x3c context and status -3 (`mvn r1,#2`, `bx r2`). |
+| `func_020812b0` | Preserves `(record, mode, range)` across `func_02081fec`, forwards them to `func_020812dc`, then calls `func_02081ff8`; no result is consumed. Evidence: r6/r5/r4 spills at 020812b8..020812c0 and reloads at 020812c8..020812d0. `func_020812dc` consumes the range as `{offset,length}` (`ldr r2,[r6,#4]`, `ldr r4,[r6]`) and advances the record counters by that length. |
+
+## M2-T607 functions
+
+| Function | Contract and instruction evidence |
+| --- | --- |
+| `func_02080ac0` | Reports a diagnostic by copying the `code` argument into a 64-byte stack buffer with `func_0208d68c` (strcpy), appending `message` with `func_0208d6b0` (strcat), and passing the text to `func_02081718`. Evidence: `sub sp,sp,#64` and `mov r1,#64` before both calls at 02080ac0..02080ab8; every caller supplies a "E20040902NN" code (`data_021463b4`, ...) and a " : ..." message (`data_021463c0`, ...). |
+| `func_02080b14` | Acquires the 24-slot record pool: when the refcount `data_021735e4` is zero it clears the 0x6c0-byte pool at `data_021735e8` with `__builtin__clear`, then increments the refcount. Evidence: the compare/branch at 02080b18..02080b24 and the clear loop of 54 iterations (`mov ip,#0x36`) of two four-word `stmia` at 02080b40..02080b48; 54 * 8 words = 0x6c0 = 24 * 0x48. |
+| `func_02080b84` | Releases the record pool: decrements `data_021735e4`, and when the last reference goes away clears the same 0x6c0 bytes at `data_021735e8` with `__builtin__clear`. Evidence: `subs`/`str` followed by `popne` at 02080b84..02080b9c, then the identical 54-iteration four-word clear loop at 02080bb4..02080bbc. |
+| `func_02080cc0` | Validates a record and resets it: a null record reports E2004090201, a zero +4 handle reports E2004090202, otherwise `func_020119c0` clears the 0x48-byte record (memset) and the +4 handle is zeroed again. Evidence: null/`ldr r1,[r4,#4]` tests at 02080cc0..02080cf4, `mov r2,#0x48` at 02080cf8, and `str r0,[r4,#4]` at 02080d04. The two strings are `data_021463b4`/`data_021463c0` and `data_021463dc`/`data_021463e8`. |
+| `func_02080d44` | Returns the +8 value word when the record is non-null and its +4 handle is nonzero; a null record reports E2004090203 and a zero handle reports E2004090204, both returning zero. Evidence: `cmp r0,#0` at 02080d44, `ldrne r0,[r0,#8]` at 02080d50, and the two diagnostic string pairs `data_02146408`/`data_02146414` and `data_02146430`/`data_0214643c`. |
+| `func_02080dc4` | Installs a callback at +0x38 and its context at +0x3c on a valid record; a null record reports E2004090205 and a zero +4 handle reports E2004090206. Evidence: `strne r1,[r0,#56]` and `strne r2,[r0,#60]` at 02080dc4..02080dc8, and the string pairs `data_0214645c`/`data_02146468` and `data_02146484`/`data_02146490`. |
+| `func_02080f58` | Preserves `(record, mode, length, range)` across `func_02081fec`, forwards all four arguments to `func_02080f8c`, then calls `func_02081ff8`. Evidence: r7/r6/r5/r4 spills at 02080f5c..02080f68 and reloads at 02080f74..02080f80. `func_02080f8c` writes its `{offset,length}` result through the fourth argument. |
+| `func_02081484` | Preserves `(record, mode, length, out)` across `func_02081fec`, forwards all four arguments to `func_020814c0`, calls `func_02081ff8`, and returns the helper's result (1 when the requested length was satisfied, otherwise 0). Evidence: r7/r6/r5/r4 spills at 02081488..02081494, `mov r4,r0` after the middle call, and `mov r0,r4` before `pop` at 020814b0..020814b4. |
 
 ## Source search
 
@@ -35,9 +65,11 @@ neutral names.
 
 ## Validation and remaining scope
 
-The card requires no new tests. Objdiff checks all eight C functions against the
-original instructions and reports 100% for each. The unit remains linked from
-the delink until a human marks it complete in `config/arm9/delinks.txt`; the
-full build, anticheat gate, Python test suite and checksum gate pass.
+The card requires no new tests. Objdiff checks all twenty-four C functions
+against the original instructions and reports 100% for each. The unit remains
+linked from the delink until a human marks it complete in
+`config/arm9/delinks.txt`; the full build, anticheat gate, Python test suite and
+checksum gate pass.
 
-Hard list: none; all functions assigned by M2-T605 are implemented and matching.
+Hard list: none; all functions assigned by M2-T605, M2-T606 and M2-T607 are
+implemented and matching.

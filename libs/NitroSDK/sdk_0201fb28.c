@@ -146,9 +146,14 @@ typedef struct FrameHeap {
 } FrameHeap;
 
 extern FndList data_02155d4c;
+/** Root-list initialization flag from heapcommon.c; its exact address is the original global. */
+extern u32 data_02155d48;
 /* Existing recursive heap search borrows the list and address. */
 extern HeapHead *func_0201fe04(FndList *list, const void *address);
 extern void (*const ARM9_CTOR_START[])(void);
+/* Existing list providers used by InsertListObject; both borrow the list and object. */
+extern void func_0201fc70(SDKFndList *list, void *object);
+extern void func_0201fcc4(SDKFndList *list, void *object);
 
 /** Runs the null-terminated constructor table observed at 0x0213ce28. */
 void func_0201fb40(void)
@@ -241,14 +246,24 @@ typedef struct FrameAllocator {
     FrameState *state;
 } FrameAllocator;
 
+/** Expanded heap header; free/used lists and group fields follow the common 36-byte prefix. */
+typedef struct ExpHeap {
+    HeapHead common;
+    u32 attributes;
+    BlockList freeBlocks;
+    BlockList usedBlocks;
+    u16 groupId;
+    u16 feature;
+} ExpHeap;
+
 /* DTCM linker base; the SDK IRQ-check word is fixed at base +0x3ff8. */
 extern u8 data_027e0000[];
 extern SDKFbState data_0213d338;
 extern void func_020523b8(void);
 extern void func_0208dab8(void);
-extern HeapHead *func_0201fff0(void *start, void *end, u16 options);
-extern void *func_020201e4(HeapHead *heap, u32 size, s32 alignment);
-extern void *func_02020298(HeapHead *heap, u32 size, s32 alignment);
+extern void *func_0201fff0(void *start, void *end, u16 options);
+extern void *func_020201e4(ExpHeap *heap, u32 size, s32 alignment);
+extern void *func_02020298(ExpHeap *heap, u32 size, s32 alignment);
 extern FrameHeap *func_020204dc(void *start, void *end, u16 options);
 extern void *func_02020524(FrameAllocator *allocator, u32 size, s32 alignment);
 extern void *func_02020580(FrameAllocator *allocator, u32 size, s32 alignment);
@@ -295,8 +310,8 @@ void *func_02020470(HeapHead *heap, u32 size, s32 alignment)
 {
     if (size == 0) size = 1;
     size = (size + 3) & ~3U;
-    if (alignment >= 0) return func_020201e4(heap, size, alignment);
-    else return func_02020298(heap, size, -alignment);
+    if (alignment >= 0) return func_020201e4((ExpHeap *)heap, size, alignment);
+    else return func_02020298((ExpHeap *)heap, size, -alignment);
 }
 
 /** NNS_FndCreateFrmHeapEx in fnd/frameheap.c; aligns caller storage inward, requiring 48 bytes. */
@@ -335,8 +350,6 @@ u32 func_020206bc(FrameHeap *heap, s32 alignment)
     return (u32)heap->tail - (u32)block;
 }
 
-/** Expanded heap lists begin after the common 36-byte header. */
-typedef struct ExpHeap { HeapHead common; u32 attributes; BlockList freeBlocks, usedBlocks; } ExpHeap;
 /** Register a borrowed interrupt callback for the mask. */
 extern void func_020057d8(u32 mask, void (*handler)(void));
 /** Enable the requested IRQ bits. */
@@ -450,4 +463,193 @@ s32 func_020206f4(FrameHeap *heap, u32 tag)
     state->prev = heap->state;
     heap->state = state;
     return 1;
+}
+
+/*
+ * M2-T583 heap/list providers adapted from ntrtwl/NitroSystem
+ * libraries/fnd/src/{list,heapcommon,expheap,frameheap}.c.
+ * Release builds omit the debug assertions, fill patterns and dumps.
+ */
+
+/** InsertMBlock's allocated-block splitter in expheap.c; borrowed heap and block storage. */
+extern void *func_02020064(void *expHeapHead, Block *freeBlock, void *memory,
+                           u32 size, s32 direction);
+
+/** NNS_FndInsertListObject in fnd/list.c: link before the target, or at both ends. */
+void func_0201fd14(SDKFndList *list, void *target, void *object)
+{
+    if (target == 0) {
+        func_0201fc70(list, object);
+    } else if (target == list->head) {
+        func_0201fcc4(list, object);
+    } else {
+        SDKFndLink *link = (SDKFndLink *)((u8 *)object + list->offset);
+        void *prev = ((SDKFndLink *)((u8 *)target + list->offset))->prev;
+        SDKFndLink *prevLink = (SDKFndLink *)((u8 *)prev + list->offset);
+
+        link->prev = prev;
+        link->next = target;
+        prevLink->next = object;
+        ((SDKFndLink *)((u8 *)target + list->offset))->prev = object;
+        list->count++;
+    }
+}
+
+/** NNS_FndRemoveListObject in fnd/list.c: unlink and clear the object's embedded links. */
+void func_0201fd78(SDKFndList *list, void *object)
+{
+    SDKFndLink *link = (SDKFndLink *)((u8 *)object + list->offset);
+
+    if (link->prev == 0) {
+        list->head = link->next;
+    } else {
+        ((SDKFndLink *)((u8 *)link->prev + list->offset))->next = link->next;
+    }
+    if (link->next == 0) {
+        list->tail = link->prev;
+    } else {
+        ((SDKFndLink *)((u8 *)link->next + list->offset))->prev = link->prev;
+    }
+    link->prev = 0;
+    link->next = 0;
+    list->count--;
+}
+
+/** FindContainHeap in fnd/heapcommon.c: deepest registered heap holding the address. */
+HeapHead *func_0201fe04(FndList *list, const void *address)
+{
+    HeapHead *heap = 0;
+
+    while ((heap = func_0201fdd8(list, heap)) != 0) {
+        if ((u32)heap->start <= (u32)address && (u32)address < (u32)heap->end) {
+            HeapHead *child = func_0201fe04(&heap->children, address);
+
+            if (child) {
+                return child;
+            }
+            return heap;
+        }
+    }
+    return 0;
+}
+
+/** NNSi_FndInitHeapHead in fnd/heapcommon.c: initialize a heap prefix and register it. */
+void func_0201fe94(SDKFndHeap *heap, u32 signature, void *start, void *end, u16 options)
+{
+    heap->signature = signature;
+    heap->start = start;
+    heap->end = end;
+    heap->attributes = 0;
+    heap->attributes = (heap->attributes & ~0xffU) | (options & 0xffU);
+
+    func_0201fc2c(&heap->children, 4);
+    if (!data_02155d48) {
+        func_0201fc2c(&data_02155d4c, 4);
+        data_02155d48 = 1;
+    }
+    func_0201fc70(func_0201fe6c(heap), heap);
+}
+
+/** InitExpHeap in fnd/expheap.c: build the free-list over the storage after the header. */
+void *func_0201fff0(void *start, void *end, u16 options)
+{
+    ExpHeap *heap = (ExpHeap *)start;
+    Block *block;
+    Region region;
+
+    func_0201fe94((SDKFndHeap *)heap, 0x45585048, heap + 1, end, options);
+
+    heap->groupId = 0;
+    heap->feature = 0;
+    heap->feature = (heap->feature & ~(u16)1) | (u16)(0 & 1);
+
+    region.start = heap->common.start;
+    region.end = heap->common.end;
+    block = func_0201ffc4(&region, 0x4652);
+    heap->freeBlocks.head = block;
+    heap->freeBlocks.tail = block;
+    heap->usedBlocks.head = 0;
+    heap->usedBlocks.tail = 0;
+    return heap;
+}
+
+/** AllocFromHead in fnd/expheap.c: best-fit aligned block from the free-list head. */
+void *func_020201e4(ExpHeap *heap, u32 size, s32 alignment)
+{
+    u16 feature = heap->feature;
+    s32 allocFirst = (u16)(feature & 1) == 0;
+    Block *block;
+    Block *found = 0;
+    u32 foundSize = 0xffffffffU;
+    void *foundMemory = 0;
+
+    for (block = heap->freeBlocks.head; block; block = block->next) {
+        void *memory = block + 1;
+        void *aligned = (void *)(((u32)(alignment - 1) + (u32)memory) & ~(alignment - 1));
+        u32 offset = (u32)aligned - (u32)memory;
+
+        if (block->size >= size + offset && foundSize > block->size) {
+            found = block;
+            foundSize = block->size;
+            foundMemory = aligned;
+            if (allocFirst || foundSize == size) {
+                break;
+            }
+        }
+    }
+    if (!found) {
+        return 0;
+    }
+    return func_02020064(&heap->freeBlocks, found, foundMemory, size, 0);
+}
+
+/** AllocFromTail in fnd/expheap.c: best-fit aligned block from the free-list tail. */
+void *func_02020298(ExpHeap *heap, u32 size, s32 alignment)
+{
+    u16 feature = heap->feature;
+    s32 allocFirst = (u16)(feature & 1) == 0;
+    Block *block;
+    Block *found = 0;
+    u32 foundSize = 0xffffffffU;
+    void *foundMemory = 0;
+
+    for (block = heap->freeBlocks.tail; block; block = block->prev) {
+        void *memory = block + 1;
+        void *memoryEnd = (void *)((u32)block->size + (u32)memory);
+        void *aligned = (void *)(((u32)memoryEnd - size) & ~(alignment - 1));
+
+        if ((s32)aligned - (s32)memory >= 0 && foundSize > block->size) {
+            found = block;
+            foundSize = block->size;
+            foundMemory = aligned;
+            if (allocFirst || foundSize == size) {
+                break;
+            }
+        }
+    }
+    if (!found) {
+        return 0;
+    }
+    return func_02020064(&heap->freeBlocks, found, foundMemory, size, 1);
+}
+
+/** AllocFromHead in fnd/frameheap.c: bump the head allocator after filling the range. */
+void *func_02020524(FrameAllocator *frame, u32 size, s32 alignment)
+{
+    void *block = (void *)(((u32)(alignment - 1) + (u32)frame->head) & ~(alignment - 1));
+    void *end = (void *)(size + (u32)block);
+
+    if ((u32)end > (u32)frame->tail) {
+        return 0;
+    }
+    {
+        u32 length = (u32)end - (u32)frame->head;
+        u32 options = (u8)((FrameHeap *)((u8 *)frame - 36))->attributes;
+
+        if (options & 1) {
+            func_020086a0(0, frame->head, length);
+        }
+    }
+    frame->head = end;
+    return block;
 }
