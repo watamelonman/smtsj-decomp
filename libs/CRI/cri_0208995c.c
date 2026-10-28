@@ -337,7 +337,9 @@ void func_020899ac(void)
     data_02175c1c.initialized = 1;
 }
 
-/* Original unrelocated literal: this word is read twice during setup. */
+/* Provider word sampled twice by the original setup path; the delink leaves its
+ * literal address unrelocated, so it is declared as an external word. */
+extern volatile u32 data_0212ed0c;
 extern void func_0208d8e8(void **base, u32 *bytes);
 extern void func_0208d910(void **base, u32 *bytes);
 extern void func_02087ef8(void **base, u32 *bytes);
@@ -345,15 +347,15 @@ extern void func_02086e4c(void);
 extern void *func_02086ea0(void *work, u32 bytes);
 
 /** 02089ad4 registers four work-area pairs before starting the provider once.
- * Volatile reads preserve the original repeated access to 02175c38. */
+ * The two volatile reads of data_0212ed0c mirror the original's repeated sample
+ * of that provider word; their results are not consumed. */
 void func_02089ad4(void)
 {
     void *base;
     u32 bytes;
-    u32 references = data_02175c34;
-    u32 observed = *(volatile u32 *)0x0212ed0c;
-    observed = *(volatile u32 *)0x0212ed0c;
-    if (references == 0) {
+    u32 first = data_0212ed0c;
+    u32 second = data_0212ed0c;
+    if (data_02175c34 == 0) {
         func_0208d8e8(&base, &bytes);
         func_02089aa4(base, bytes);
         func_0208d910(&base, &bytes);
@@ -364,7 +366,8 @@ void func_02089ad4(void)
         func_02089ac8(base, bytes);
         func_02086e4c();
     }
-    (void)observed;
+    (void)first;
+    (void)second;
     ++data_02175c34;
 }
 
@@ -462,20 +465,21 @@ void func_0208a520(CriBitStream *reader, CriBitStreamSource *source)
 Cri0208995cHandle *func_02089be4(CriBitStreamSource *source, s32 count,
     const u32 *parameters, void *work, u32 bytes)
 {
+    u32 end;
     Cri0208995cHandle *handle = (Cri0208995cHandle *)(((u32)work + 7) & ~7);
     void *readerWork;
     u8 *next;
     void *childWork;
     s32 i;
-    bytes += (u32)work;
+    end = (u32)work + bytes;
     func_020119c0(handle, 0, 88);
     readerWork = (void *)(((u32)handle + 95) & ~7);
     next = (u8 *)readerWork + 52;
-    if ((u32)next > bytes) return 0;
+    if ((u32)next > end) return 0;
     handle->reader = func_0208a464(source, readerWork, 52);
     if (handle->reader == 0) return 0;
     childWork = (void *)(((u32)next + 7) & ~7);
-    if ((u32)childWork + 4688 > bytes) {
+    if ((u32)childWork + 4688 > end) {
         func_0208a504(handle->reader);
         return 0;
     }

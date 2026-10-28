@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- M2-T593: match eight CRI 0208995c global setup, work-area registration, bit-reader construction and big-endian header/record decoders.
 - Match eight more CRI 0208995c reset, setup, release and byte-range helpers (M2-T592).
 - M2-T587: match eight display, format-size, double-buffer, attribute-filter and upload helpers in `sdk_02056090.c`.
 - M2-T596: match eight CRI channel setup, guarded dispatch, request and callback helpers.
