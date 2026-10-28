@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T645: match eight animation controller bind/tick/refresh wrappers, frame-state setters, bank end-pointer and callback-record helpers in `libs/unknown/lib_020207dc.c`, with pokediamond G2D identities where the schedules agree.
 - M2-T644: match eight 2D resource-bank index/relocation and animation callback-functor helpers in `libs/unknown/lib_020207dc.c`, with public pokediamond identities and the observed bank layout documented.
 - M2-T625: match eight CRI 0207ca2c tail thunks, provider-value setter and player position/state update helpers.
 - M2-T635: match eight display-state mode, record-field, rectangle and clamp helpers in `libs/NitroSDK/sdk_020572f8.c`.
