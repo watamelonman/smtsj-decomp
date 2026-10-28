@@ -25,7 +25,7 @@ typedef struct Cri02087268Frame {
  * +0x08, +0x10, +0x14 and +0x18 from the frame descriptor; the +0x34
  * halfwords pack two-bit slot widths for the two channels. */
 typedef struct Cri02087268Header {
-    u32 unk_000;    /* +0x00: nonzero keeps the derived fields unchanged */
+    u32 unk_000;    /* +0x00: nonzero keeps only the +0x04/+0x08 fields */
     s32 unk_004;    /* +0x04: channel count */
     s32 unk_008;    /* +0x08: sample rate selected from data_0214761c */
     s32 unk_00c;    /* +0x0c: player +0x1f4, returned by 0208740c */
@@ -59,7 +59,7 @@ typedef struct Cri02087268Player {
     u8 unk_a24[8];
 } Cri02087268Player;
 
-extern s32 func_02086c38(s32 unused, s32 *value);
+extern s32 func_02086c38(s32 unused, u32 *value);
 extern s32 func_0208a824(void *reader, s32 bits);
 extern s32 func_0208a8d4(void *reader);
 extern s32 func_0208a7f4(void *reader, s32 bits);
@@ -86,8 +86,10 @@ extern void func_02087714(void *reader, Cri02087268Header *header,
                           u32 flags[][32], u32 widths[][32],
                           u32 factors[][3][32]);
 /** Forwards the coefficient-table getter 02086c38; 02087564 supplies the
- * frame descriptor and channel count, which the wrapper does not use. */
-extern s32 func_02087550(Cri02087268Frame *frame, s32 channels, s32 *value);
+ * frame descriptor and channel count, which the wrapper does not use. The
+ * getter's second parameter is the `u32 *` destination documented in
+ * cri_02086b70.c, so this wrapper preserves that type. */
+extern s32 func_02087550(Cri02087268Frame *frame, s32 channels, u32 *value);
 /** Expands the coefficient rows into the caller's sample table. `reader` is the
  * bit reader, `header` the playback header, `flags` the per-channel bit flags,
  * `factors` the per-channel/per-frame slot numbers, `frame` selects the
@@ -235,7 +237,7 @@ s32 func_0208745c(void *reader, Cri02087268Frame *frame)
  * with a zero first argument, so the setter publishes the coefficient table
  * into header +0x18. The frame and channel arguments are part of the original
  * call shape but not forwarded. */
-s32 func_02087550(Cri02087268Frame *frame, s32 channels, s32 *value)
+s32 func_02087550(Cri02087268Frame *frame, s32 channels, u32 *value)
 {
     (void)frame;
     (void)channels;
@@ -246,7 +248,9 @@ s32 func_02087550(Cri02087268Frame *frame, s32 channels, s32 *value)
  * 1 for format 3 and 2 otherwise; a stereo header asks 02086c38 for the
  * coefficient table and uses its 30-row result, all other formats use 32.
  * The row count comes from data_021477a4 for format 1 and the sample rate from
- * data_0214761c, both only while header +0x00 is clear. */
+ * data_0214761c, but only the channel count at +0x04 and the sample rate at
+ * +0x08 are conditional on header +0x00; +0x10 and +0x14 are always
+ * recomputed. */
 void func_02087564(Cri02087268Frame *frame, Cri02087268Header *header)
 {
     s32 value;
@@ -260,7 +264,8 @@ void func_02087564(Cri02087268Frame *frame, Cri02087268Header *header)
         }
     }
     if (frame->unk_004 == 2) {
-        rows = func_02087550(frame, header->unk_004, (s32 *)&header->unk_018);
+        rows = func_02087550(frame, header->unk_004,
+                             (u32 *)&header->unk_018);
     } else {
         rows = 32;
     }
