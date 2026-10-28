@@ -13,7 +13,8 @@ typedef struct Cri0208093cRange {
 } Cri0208093cRange;
 
 /* The +0x38 word is called with the +0x3c context and status -3 (02080ed0);
- * the callers below only install it, so the argument names stay generic. */
+ * the installers below only store it, while the ring-buffer helpers invoke it
+ * as callback(+0x3c, -3), so the argument names stay generic. */
 typedef void (*Cri0208093cCallback)(void *context, int status);
 
 /* The +0x40 word receives the range pointer in mode 1 of func_02081130
@@ -23,7 +24,11 @@ typedef void (*Cri0208093cRangeCallback)(void *context, Cri0208093cRange *range)
 /* 72-byte object; func_02080cc0 clears sizeof(record) bytes at 02080cf8.
  * The +0x28..+0x2f bytes are flag/output storage (0208095c writes them one by
  * one) but 02080f8c and 020812dc add/subtract whole words at +0x28 and +0x2c,
- * so those are reached through FIELD(). */
+ * so those are reached through FIELD(). Fields +0x18/+0x1c/+0x20 and +0x38 are
+ * aliased: 020809b8 uses +0x18/+0x1c/+0x20 as input pointer/count/output
+ * pointer and +0x38 as its last coefficient halfword, while the ring-buffer
+ * helpers use +0x18/+0x1c/+0x20 as position/base/capacity and +0x38 as the
+ * callback pointer. */
 typedef struct Cri0208093cRecord {
     u32 unknown_00; /* +0x00: func_02080c04 installs data_02146378 */
     u32 handle;     /* +0x04: zero is reported as an invalid handle (02080cc0, 02080d44) */
@@ -31,9 +36,9 @@ typedef struct Cri0208093cRecord {
     s32 state;  /* +0x0c: 0 idle, 1 started (0208093c), 2 active (020809b8), 3 finished (02080988) */
     s32 result; /* +0x10: returned by 0208099c; 020809b8 stores a helper result here */
     s32 field_14; /* +0x14: mode 0 buffer position (02080f8c, 020812dc) */
-    s32 field_18; /* +0x18: mode 1 buffer position (02080f8c, 020812dc) */
-    s32 field_1c; /* +0x1c: buffer base address used by func_02081130 */
-    s32 field_20; /* +0x20: buffer capacity; zero is reported by 02080f8c/020812dc */
+    s32 field_18; /* +0x18: mode 1 buffer position (02080f8c, 020812dc); aliases the decoder input pointer in 020809b8 */
+    s32 field_1c; /* +0x1c: buffer base address (02081130); aliases the decoder input count in 020809b8 */
+    s32 field_20; /* +0x20: buffer capacity, zero reported (02080f8c/020812dc); aliases the decoder output pointer in 020809b8 */
     s32 field_24; /* +0x24: mode-independent headroom (02080f8c, 020812dc) */
     u8 unk_28[8];  /* +0x28: eight bytes cleared by 0208095c */
     s32 field_30;  /* +0x30: mode 1 counter (02080e30 clears it, 020812dc subtracts) */
@@ -104,8 +109,9 @@ extern void func_02080f8c(Cri0208093cRecord *record, int mode, int length, Cri02
 extern int func_020814c0(Cri0208093cRecord *record, int mode, int length, int *out);
 
 /* ADX-style decoder entry points: the call sites pass the input pointer/count,
- * output pointer, the 0x28 coefficient state and its four tail halfwords
- * (020809b8..02080a7c). Only the argument positions are established here. */
+ * output pointer, the 0x28 coefficient state and its five tail halfwords
+ * (0x30, 0x32, 0x34, 0x36, 0x38 at 020809b8..02080a7c). Only the argument
+ * positions are established here. */
 extern s32 func_0207b784(s16 *input, s32 count, s16 *output, s16 *state,
                          s16 a, s16 b, s16 *c, s16 d, s16 e);
 extern s32 func_0207c0dc(s16 *input, s32 count, s16 *output, s16 *state,
@@ -417,8 +423,9 @@ int func_02080ea4(Cri0208093cRecord *record, int mode)
 
 /** Read a record counter by mode: mode 1 returns the +0x0c state, mode 0 the
  * +0x10 result, and every other mode calls the +0x38 callback with the +0x3c
- * context and status -3 then returns 0. A null record reports E2004090209 and
- * a zero +4 handle reports E200409020A (02080ed0..02080f44). */
+ * context and status -3 then returns 0. A null record reports E2004090209
+ * (" : NULL pointer is passed.") and a zero +4 handle reports E2004090210
+ * (" : Specified handle is invalid.") (02080ed0..02080f44). */
 int func_02080ed0(Cri0208093cRecord *record, int mode)
 {
     if (record == 0) {
@@ -457,8 +464,9 @@ void func_02080f58(Cri0208093cRecord *record, int mode, int length, Cri0208093cR
  * position; the position then advances modulo +0x20 and the matching counter
  * (+0x10/+0x28 for mode 0, +0x0c/+0x30 for mode 1) is adjusted by the count.
  * Any other mode clears the range and reports status -3 through +0x38/+0x3c.
- * A null record reports E200409020B, a zero +4 handle E200409020C and a zero
- * +0x20 capacity E200409020D (02080f8c..02081108). */
+ * A null record reports E2004090211 (" : NULL pointer is passed."), a zero +4
+ * handle E2004090212 (" : Specified handle is invalid.") and a zero +0x20
+ * capacity E2004090219 (" : Illegal buffer size.") (02080f8c..02081108). */
 void func_02080f8c(Cri0208093cRecord *record, int mode, int length, Cri0208093cRange *range)
 {
     s32 count;
@@ -529,8 +537,9 @@ void func_02081124(Cri0208093cRecord *record, int mode, Cri0208093cRange *range)
  * +0x0c state and +0x34 counter advance by the range length. Mode 0 only
  * advances the +0x10 result and +0x2c counter. Any other mode clears the range
  * and reports status -3 through +0x38/+0x3c. A null record reports
- * E200409020E, a zero +4 handle E200409020F; non-positive lengths and null
- * source addresses are ignored (02081130..0208129c). */
+ * E2004090213 (" : NULL pointer is passed.") and a zero +4 handle reports
+ * E2004090214 (" : Specified handle is invalid."); non-positive lengths and
+ * null source addresses are ignored (02081130..0208129c). */
 void func_02081130(Cri0208093cRecord *record, int mode, Cri0208093cRange *range)
 {
     s32 diff;
@@ -610,8 +619,9 @@ void func_020812b0(Cri0208093cRecord *record, int mode, Cri0208093cRange *range)
  * reports status -3. Mode 1 does the same with +0x18 and +0x0c. Both modes
  * finally subtract the range length from +0x28 (mode 0) or +0x30 (mode 1).
  * Any other mode clears the range and reports status -3. A null record reports
- * E2004090210, a zero +4 handle E2004090211 and a zero +0x20 capacity
- * E2004090212 (020812dc..0208144c). */
+ * E2004090215 (" : NULL pointer is passed."), a zero +4 handle E2004090216
+ * (" : Specified handle is invalid.") and a zero +0x20 capacity E2004090220
+ * (" : Illegal buffer size.") (020812dc..0208144c). */
 void func_020812dc(Cri0208093cRecord *record, int mode, Cri0208093cRange *range)
 {
     s32 first;
@@ -685,8 +695,8 @@ int func_02081484(Cri0208093cRecord *record, int mode, int length, int *out)
  * +0x20 capacity plus +0x24 headroom minus the +0x14/+0x18 position and by the
  * requested length. Any other mode reports status -3 through +0x38/+0x3c and
  * returns 0. The result is 1 only when the available count equals the request.
- * A null record reports E2004090213 and a zero +4 handle E2004090214
- * (020814c0..0208159c). */
+ * A null record reports E2004090217 (" : NULL pointer is passed.") and a zero
+ * +4 handle E2004090218 (" : Specified handle is invalid.") (020814c0..0208159c). */
 int func_020814c0(Cri0208093cRecord *record, int mode, int length, int *out)
 {
     s32 count;
