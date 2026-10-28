@@ -1,6 +1,6 @@
-# CRI unit 0208093c — M2-T605 / M2-T606 / M2-T607
+# CRI unit 0208093c — M2-T605 / M2-T606 / M2-T607 / M2-T608
 
-All twenty-four implemented functions match the delinked ARM originals at 100%
+All thirty-two implemented functions match the delinked ARM originals at 100%
 with the configured mwccarm 2.0/sp1p5 compiler. The existing `func_` symbols are
 retained: the unit exposes no strings of its own and the callers only use the
 functions as opaque record accessors, validators and sequence wrappers, so no
@@ -53,6 +53,31 @@ merely borrowed by these helpers.
 | `func_02080f58` | Preserves `(record, mode, length, range)` across `func_02081fec`, forwards all four arguments to `func_02080f8c`, then calls `func_02081ff8`. Evidence: r7/r6/r5/r4 spills at 02080f5c..02080f68 and reloads at 02080f74..02080f80. `func_02080f8c` writes its `{offset,length}` result through the fourth argument. |
 | `func_02081484` | Preserves `(record, mode, length, out)` across `func_02081fec`, forwards all four arguments to `func_020814c0`, calls `func_02081ff8`, and returns the helper's result (1 when the requested length was satisfied, otherwise 0). Evidence: r7/r6/r5/r4 spills at 02081488..02081494, `mov r4,r0` after the middle call, and `mov r0,r4` before `pop` at 020814b0..020814b4. |
 
+## M2-T608 functions
+
+| Function | Contract and instruction evidence |
+| --- | --- |
+| `func_020809b8` | Decodes one block when the record is in state 2: state 1 is promoted to 2, other states return. The +0x14 selector picks `func_0207b784` (9 arguments) when it is 1, otherwise `func_0207c0dc` (11 arguments); both receive the +0x18/+0x1c/+0x20 triple, the +0x28 coefficient state and the +0x30/+0x32/+0x34/+0x36/+0x38 halfwords, and their result is stored at +0x10. An odd `func_0207c0dc` result calls `func_020809a4`, and the record ends in state 3. Evidence: state tests at 020809c4..020809e0, selector branch at 020809e4..020809ec, the two stack-argument blocks at 020809f0..02080a28 and 02080a34..02080a7c, the `% 2 == 1` test at 02080a80..02080a98 and the final state store at 02080a9c..02080aa0. |
+| `func_02080c04` | Scans the 24 slots at `data_021735e8` for a zero +4 handle and returns null when all are busy. A free slot gets handle 1, the `data_02146378` tag at +0, the three constructor arguments at +0x1c/+0x20/+0x24, the anonymous literal `0x0212ec54` at +0x08, `func_02080aac` and the record itself at +0x38/+0x3c, zero at +0x40/+0x44, then `func_02080e30` reset and the record is returned. Evidence: the loop at 02080c10..02080c34, the literal pool at 02080c94..02080ca0 (`0x212ec54` has no symbol, so it stays a raw value), and the initialisation block at 02080c44..02080c8c. |
+| `func_02080e30` | Resets a valid record: state +0x0c becomes 0, the +0x10 result is copied from +0x20, +0x14/+0x18 are cleared and the four words at +0x28/+0x2c/+0x30/+0x34 become zero. A null record reports E2004090207 and a zero +4 handle E2004090208. Evidence: the two diagnostics at 02080e34..02080e64 and the stores at 02080e68..02080e90. |
+| `func_02080ed0` | Returns +0x0c for mode 1, +0x10 for mode 0, and for any other mode invokes the +0x38 callback with the +0x3c context and status -3 then returns 0. A null record reports E2004090209 with " : NULL pointer is passed." (`data_02146504`/`data_02146510`) and a zero +4 handle reports E2004090210 with " : Specified handle is invalid." (`data_0214652c`/`data_02146538`). Evidence: the mode compares at 02080f10..02080f24 and the `ldr r2,[r0,#56]`/`blx r2` block at 02080f28..02080f44. |
+| `func_02080f8c` | Produces the next readable `{offset,length}` range for the ring buffer. Mode 0 uses +0x14/+0x10, mode 1 +0x18/+0x0c, clamping to `(+0x20 - position) + +0x24` and then to the caller length; the range starts at `+0x1c + position`, the position advances modulo +0x20, and the matching counter pair (+0x10/+0x28 or +0x0c/+0x30) is adjusted. Other modes clear the range and report status -3. A null record reports E2004090211 with " : NULL pointer is passed." (`data_02146558`/`data_02146564`), a zero handle reports E2004090212 with " : Specified handle is invalid." (`data_02146580`/`data_0214658c`), and a zero +0x20 capacity reports E2004090219 with " : Illegal buffer size." (`data_021465ac`/`data_021465b8`). Evidence: 02080fe4..0208105c (mode 0), 02081064..020810dc (mode 1) and 020810e4..02081108 (other). |
+| `func_02081130` | Submits a source range to the ring buffer. Mode 1 first calls the +0x40 range callback, then `func_020119a0` (memcpy) copies the pre-wrap part and the wrapped tail back to the buffer start and advances +0x0c/+0x34. Mode 0 advances only +0x10/+0x2c. Other modes clear the range and report status -3. A null record reports E2004090213 with " : NULL pointer is passed." (`data_021465d0`/`data_021465dc`) and a zero handle reports E2004090214 with " : Specified handle is invalid." (`data_021465f8`/`data_02146604`); non-positive lengths and null source addresses are ignored. Evidence: validation at 0208113c..02081180, the two memcpy blocks at 0208118c..0208120c and the counter updates at 02081210..02081298. |
+| `func_020812dc` | Validates a decoded range against the ring buffer. Mode 0 compares `(+0x14 + +0x20 - length) % +0x20` with `(+range.offset - +0x1c) % +0x20`; on a match it stores the first remainder at +0x14 and advances +0x10, otherwise the +0x38 callback reports status -3. Mode 1 does the same with +0x18/+0x0c. Both then subtract the length from +0x28 or +0x30. Other modes clear the range and report status -3. A null record reports E2004090215 with " : NULL pointer is passed." (`data_02146624`/`data_02146630`), a zero handle reports E2004090216 with " : Specified handle is invalid." (`data_0214664c`/`data_02146658`), and a zero +0x20 capacity reports E2004090220 with " : Illegal buffer size." (`data_02146678`/`data_02146684`). Evidence: the two `%` paths at 02081334..02081430 and the shared tail at 02081444..02081468. |
+| `func_020814c0` | Returns the byte count currently available and stores it through the fourth argument. Mode 0 derives it from +0x10, mode 1 from +0x0c, clamped by `(+0x20 - +0x14/+0x18) + +0x24` and by the requested length. Other modes report status -3 and use 0. The return value is 1 only when the count equals the requested length. A null record reports E2004090217 with " : NULL pointer is passed." (`data_0214669c`/`data_021466a8`) and a zero handle reports E2004090218 with " : Specified handle is invalid." (`data_021466c4`/`data_021466d0`). Evidence: 02081508..0208156c, the shared store/compare at 0208158c..0208159c and the string pairs `data_0214669c`/`data_021466c4`. |
+
+Several record fields are deliberately aliased because the record is reused for
+different phases. The +0x38 word is the callback pointer for `func_02080ed0`,
+`func_02080f8c`, `func_02081130`, `func_020812dc` and `func_020814c0` (paired
+with the +0x3c context), while the decoder path in `func_020809b8` reads the
+signed halfword at +0x38 as its last coefficient. Likewise +0x18/+0x1c/+0x20
+are the decoder's (input pointer, count, output pointer) in `func_020809b8` and
+the (position, buffer base, capacity) triple in the ring-buffer helpers
+`func_02080f8c`, `func_02081130`, `func_020812dc` and `func_020814c0`. The C
+file keeps the callback pair as a named field and reaches the overlapping
+halfword through `FIELD(s16, record, 0x38)`; this preserves the delinked
+overlaps without inventing a name for a single meaning.
+
 ## Source search
 
 The neighbouring CRI units record prior searches of public CRI ADX/ADX2 SDK
@@ -65,11 +90,11 @@ neutral names.
 
 ## Validation and remaining scope
 
-The card requires no new tests. Objdiff checks all twenty-four C functions
+The card requires no new tests. Objdiff checks all thirty-two C functions
 against the original instructions and reports 100% for each. The unit remains
 linked from the delink until a human marks it complete in
 `config/arm9/delinks.txt`; the full build, anticheat gate, Python test suite and
 checksum gate pass.
 
-Hard list: none; all functions assigned by M2-T605, M2-T606 and M2-T607 are
-implemented and matching.
+Hard list: none; all functions assigned by M2-T605, M2-T606, M2-T607 and
+M2-T608 are implemented and matching.
