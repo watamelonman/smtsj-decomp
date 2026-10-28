@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Investigated M1-T110 `func_021229b0` with 720 additional compiled candidates; documented the remaining request-call register mismatch and retained the original delink.
 - Verified all eight M1-T1088 table, entry, coordinate, and flag-count functions in `src/game/unit_0203e43c.c` at 100% objdiff; documented their contracts and typed the draw-entry setup parameters.
 - Verified all eight M1-T1087 functions in `src/game/unit_0203e43c.c` at 100% objdiff; documented mode/counter/table operations and acquisition validation helpers, and typed the paired-byte copy.
 - Verified all eight M1-T1078 table, record, and item helpers at 100% objdiff; documented their contracts and corrected stale task status.
