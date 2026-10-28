@@ -877,3 +877,31 @@ now documents that +0x14 is both the first caller word and the decode source;
 **What would make us revisit.** A reformulation that matches with an int-typed
 stride, or symbol-level evidence that +0x14 is a different object from the
 source interface.
+
+## DEC-537 — Preserve the 020572f8 signed selection, register split and table addend
+
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** Three small helpers in `libs/NitroSDK/sdk_020572f8.c` depend on
+front-end choices rather than different semantics. `func_020575f0` and
+`func_02057628` compare the signed selection byte at +0x11 of 0x0215f05c with
+the record index and clear it; storing through an unsigned byte makes mwccarm
+2.0/sp1p5 emit `moveq r0, #0xff`, while the original uses
+`subeq r0, r3, #0xb9` and keeps the record pointer in `lr`. `func_0205789c`
+reads state word 0 followed by bytes +0x55 and +0x54; assigning the two bytes in
+that order gives the original r1/r2/r3 split, whereas the natural source order
+swaps r2 and r3. `func_02057e30` writes a byte table whose base is the state
+block's +0x14 address: mwcc hoists a symbolic table literal above the preceding
+`strb`, and an absolute constant keeps the original order but loses the target's
+relocation.
+**Decision.** Clear the selection through an `s8` view with -1. Scope
+`opt_propagation off` to `func_0205789c` and `func_02057e30`, assign the high
+byte before the low byte in the former, and derive the latter's table pointer
+from `data_02168b24 + 0x14` after the first store. The delinker symbolizes that
+literal addend as the configured `data_02168b38`, so the instruction order,
+relocation and linked bytes all match.
+**Cost accepted.** The two pragmas are local and restored immediately. The
++0x14 spelling records the observed overlap instead of inventing a second
+allocation; the byte table's length and meaning remain unknown.
+**What would make us revisit.** A source form that matches without the pragmas,
+or symbol-level evidence that the byte table is a distinct object rather than
+the state block's +0x14 array.
