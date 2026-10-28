@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T584: match the expanded-heap free-block splitter and region recycler in `libs/NitroSDK/sdk_0201fb28.c`.
 - M2-T583: match eight NitroSystem list insertion/removal, heap registration, expanded-heap init/head/tail allocation and frame-heap head allocation helpers.
 - M2-T606: match eight CRI record start/reset, slot-claim, field-read, callback-install and range-advance wrappers in `cri_0208093c.c`.
 - M2-T598: match five CRI registration, request creation, release and numeric parameter helpers.
