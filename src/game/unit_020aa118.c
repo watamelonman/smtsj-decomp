@@ -24,9 +24,10 @@ typedef struct Unk0aa118Work {
     u8 pad_0000[0x4];
     s32 unk_0004;                   /* node count */
     u32 unk_0008;
-    u8 pad_000c[4];
+    u16 unk_000c;
+    u16 unk_000e;                   /* context halfword copied before processing */
     u8 *unk_0010;
-    u8 pad_0014[4];
+    u8 *unk_0014;                   /* reverse table, borrowed */
     Unk0aa118Node *unk_0018;        /* list head */
     Unk0aa118Node *unk_001c;        /* list tail */
 } Unk0aa118Work;
@@ -695,4 +696,205 @@ void func_020ab2c8(u32 *p)
     case 8: break;
     case 9: break;
     }
+}
+
+void func_020ae550(Unk0aa118Node *node, u8 *context, u32 id, u32 *entry);
+u32 func_02050074(int low, int high);
+int func_0204a7f4(u32 *record, int bit);
+void func_020ac97c(u32 *record);
+void func_02008904(u32 source, void *destination, u32 size);
+extern u8 data_0213c420[];
+int func_0204aa18(u32 *record);
+void func_0204f188(int a, u32 id, int operation, u8 *table, int enabled);
+void func_0204a780(u32 *record, int bit);
+extern u8 data_0214d320[], data_0214d330[], data_02176b1c[];
+int func_0204a9ec(u32 *record);
+int func_0204a67c(u32 *record, int bit);
+void func_0204a688(u32 *record, int bit);
+
+/* Builds temporary nodes from borrowed eight-byte entries, terminated by
+ * entry[1] == UINT_MAX; context halfword +0x20 selects both tables. */
+void func_020ae978(u8 *context, u32 *source, u32 *entry)
+{
+    Unk0aa118Work *w = (Unk0aa118Work *)Unk0aa118_Unk_0afb64(source[0]);
+    w->unk_0010 = Unk0aa118_Unk_0afa60((source[0] >> 16) & 255, FIELD(u16, context, 32), 0);
+    w->unk_0014 = Unk0aa118_Unk_0afa60((source[0] >> 16) & 255, FIELD(u16, context, 32), 1);
+    while (entry[1] != ~0U) {
+        func_020ae550(Unk0aa118_Unk_0afb90(w), context, source[0], entry);
+        entry += 2;
+    }
+    w->unk_000e = FIELD(u16, context, 32);
+    func_0209fd64(w);
+    func_020afbdc(w);
+}
+
+/* As above, with an explicit table id; inputs remain borrowed and the
+ * temporary owner and all appended nodes are released after processing. */
+void func_020aea20(u8 *context, u32 tableId, u32 *source, u32 *entry)
+{
+    Unk0aa118Work *w = (Unk0aa118Work *)Unk0aa118_Unk_0afb64(source[0]);
+    w->unk_0010 = Unk0aa118_Unk_0af8d8((source[0] >> 16) & 255, tableId, 0);
+    w->unk_0014 = Unk0aa118_Unk_0af8d8((source[0] >> 16) & 255, tableId, 1);
+    while (entry[1] != ~0U) {
+        func_020ae550(Unk0aa118_Unk_0afb90(w), context, source[0], entry);
+        entry += 2;
+    }
+    w->unk_000e = FIELD(u16, context, 32);
+    func_0209fd64(w);
+    func_020afbdc(w);
+}
+
+/* Visits ten borrowed global records, dispatching kind 10 only when its
+ * bit queries permit it and the unsigned random draw is at most 50. */
+void func_020aca7c(void)
+{
+    Unk0aa118Ptrs *g = (Unk0aa118Ptrs *)Unk044904_Get_data_0215ee98();
+    int i;
+    for (i = 0; i < 10; i++) {
+        u32 *record = g->e[i];
+        if (record != 0 && func_0204a244(record) == 10 &&
+            func_0204abd8(record, 0) == 0 && func_0204a7f4(record, 2) != 0 &&
+            func_0204a7f4(record, 0) == 0 && func_02050074(0, 99) <= 50) {
+            func_020ac97c(record);
+        }
+    }
+}
+
+/* Chooses a weighted bucket from data_0213c420 and copies 64 bytes from
+ * resolved id 54 or 59 to caller storage, returning that storage. */
+void *func_020aad08(void *destination, u32 unused, u32 *kind)
+{
+    u32 value = func_02050074(0, 99);
+    u32 bucket = 3;
+    u32 i;
+    u8 *weight = data_0213c420;
+    for (i = 0; i < 4; i++, weight++) {
+        if (value < *weight) { bucket = i; break; }
+        value -= *weight;
+    }
+    switch (bucket) {
+    case 0: case 2:
+        func_02008904(func_020cb1a0(54), destination, 64);
+        if (bucket == 2) *kind = 3; else *kind = 1;
+        break;
+    case 1: case 3:
+        func_02008904(func_020cb1a0(59), destination, 64);
+        if (bucket == 3) *kind = 3; else *kind = 1;
+        break;
+    }
+    return destination;
+}
+
+/* Submits request 11 for a replacement id or 13 for the existing id,
+ * then marks the borrowed slot record with operation 13 when present. */
+void func_020aeacc(u32 slot, u32 id, int alternate)
+{
+    u32 *record = ((Unk0aa118Ptrs *)Unk044904_Get_data_0215ee98())->e[slot];
+    if (record == 0 || record[0] != id) {
+        func_0204f158(0, 60, 11, func_0204aa18((u32 *)func_02044ec4(id)));
+        func_0204f0d4();
+        func_0204f188(0, id, 5, alternate ? data_0214d320 : data_0214d330, 1);
+    } else {
+        func_0204f158(0, 60, 13, func_0204aa18(record));
+    }
+    if (record != 0) func_0204a780(record, 13);
+}
+
+/* Selects table 12 or 28 from record halfword +0x1d8, then returns one
+ * of two borrowed 412-byte regions. The fifth argument reverses selection. */
+u8 *func_020af90c(u32 id, int category, int second, u32 operation, int reverse)
+{
+    u32 table = 12;
+    u32 index;
+    u8 *base;
+    int region;
+    if (FIELD(u16, func_02044ec4(id), 0x1d8) == 0) table = 28;
+    index = 0;
+    if (second == 1) index = 8;
+    switch (operation) {
+    case 0: case 1: break;
+    case 2: index += 1; break;
+    case 3: index += 2; break;
+    case 4: index += 3; break;
+    case 5: index += 4; break;
+    case 6: index += 5; break;
+    case 7: index += 6; break;
+    case 8: index += 7; break;
+    case 9: case 10: break;
+    case 11: index += 4; break;
+    }
+    base = (u8 *)func_0204fde0(Unk0aa118_Unk_0af7f8(table, index));
+    region = 0;
+    if (category == 1) region = 1;
+    if (reverse != 0) region = 1 - region;
+    return base + region * 412;
+}
+
+/* Consumes record flags 16/17 for operations 8..15, returning 3 or 1;
+ * operations 14/15 may also consume flag 15 when allow15 is nonzero. */
+int func_020ab374(u32 *record, u32 operation, int allow15)
+{
+    switch (operation) {
+    case 8: case 9:
+        if (func_0204a67c(record, 16)) {
+            func_0204a688(record, 16);
+            return 3;
+        }
+        break;
+    case 10: case 11: case 12: case 13:
+        if (func_0204a67c(record, 17)) {
+            func_0204a688(record, 17);
+            return 3;
+        }
+        break;
+    case 14: case 15:
+        if (func_0204a67c(record, 17)) {
+            func_0204a688(record, 17);
+            return 1;
+        }
+        if (allow15 && func_0204a67c(record, 15)) {
+            func_0204a688(record, 15);
+            return 1;
+        }
+        break;
+    }
+    return 0;
+}
+
+/* Layouts inferred from the +0x36c base, 0x2e0 stride and eight-byte
+ * output writes in func_020aa42c; all storage is externally owned. */
+typedef struct Unk0aa118Slot { u8 bytes[0x2e0]; } Unk0aa118Slot;
+typedef struct Unk0aa118Slots {
+    u8 prefix[0x36c];
+    Unk0aa118Slot slots[12];
+} Unk0aa118Slots;
+typedef struct Unk0aa118Output { u32 id; u32 value; } Unk0aa118Output;
+
+/* Collects category-1 ids from the global leading record and twelve
+ * 0x2e0-byte slots, filtering against borrowed context; writes a sentinel. */
+void func_020aa42c(u8 *context, u32 excludedId)
+{
+    u8 *g;
+    Unk0aa118Slot *slot;
+    Unk0aa118Output *output;
+    int count = 0;
+    int i;
+    g = (u8 *)Unk044904_Get_data_0215ee98();
+    slot = ((Unk0aa118Slots *)g)->slots;
+    output = (Unk0aa118Output *)data_02176b18;
+    for (i = -1; i < 12; i++) {
+        u32 *record = (u32 *)(g + 0x8c);
+        if (i >= 0) record = (u32 *)&slot[i];
+        if (((record[0] >> 16) & 255) != 1) continue;
+        if (context != 0) {
+            if ((FIELD(u32, context, 0x34) << 29) >> 31) {
+                if (context[0x23] == 3 && record[0] == excludedId) continue;
+            }
+            if (func_0204a9ec(record) != 0 && context[0x23] != 3) continue;
+        }
+        output[count].id = record[0];
+        output[count].value = 0;
+        count++;
+    }
+    ((Unk0aa118Output *)data_02176b1c)[count].id = ~0U;
 }

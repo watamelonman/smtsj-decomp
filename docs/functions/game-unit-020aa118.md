@@ -152,15 +152,61 @@ these operations but do not establish their wider gameplay purpose.
   No trial body or compiler override is retained. A human can use
   `tools/decompme.py` to investigate the address generation and loop optimization.
 
-## Not done in M1-T1081
-- `func_020ae978`
-- `func_020aca7c`
-- `func_020aea20`
-- `func_020aad08`
-- `func_020aeacc`
-- `func_020aa42c`
-- `func_020af90c`
-- `func_020ab374`
+## M1-T1081 (all eight verified at 100% objdiff)
+
+The configured neutral symbols are retained: assembly establishes the operations
+below, but does not establish wider gameplay names. Inputs and selected tables
+are borrowed; temporary work and nodes are freed before returning.
+
+- `func_020ae978` (168 B): allocates work using the source id, selects forward
+  and reverse tables through `Unk0aa118_Unk_0afa60` using context halfword
+  +0x20, appends nodes through `func_020ae550` for eight-byte entries until
+  entry word +4 is UINT_MAX, copies the halfword to work +0x0e, processes and
+  frees the work. Evidence: calls and offsets at 0x020ae978.
+- `func_020aca7c` (172 B): visits ten global pointers at +0x64; dispatches
+  kind-10 records to `func_020ac97c` only when query 0 is clear, bit query 2
+  is set, bit query 0 is clear, and the unsigned draw from (0, 99) is <= 50.
+  Evidence: the callee and comparison sequence at 0x020aca7c.
+- `func_020aea20` (172 B): follows the same temporary-node processing as
+  `func_020ae978`, but selects both tables directly with the explicit table id
+  through `Unk0aa118_Unk_0af8d8`. Evidence: calls at 0x020aea20.
+- `func_020aad08` (196 B): subtracts four byte weights from `data_0213c420`
+  until an unsigned random draw falls into a bucket, defaulting to bucket 3.
+  Buckets 0/2 resolve id 54, buckets 1/3 resolve id 59, then copy 64 bytes into
+  caller storage. Writes kind 3 for buckets 2/3, otherwise 1, and returns the
+  destination. The second parameter is unused. Evidence: table relocation,
+  switch and copy calls at 0x020aad08.
+- `func_020aeacc` (196 B): looks up the unchecked global slot index. A missing
+  record or differing id submits request 11, flushes, and submits operation 5
+  using `data_0214d320` or `data_0214d330`; a matching id submits request 13.
+  Any existing slot record receives operation 13. Evidence: calls and table
+  relocations at 0x020aeacc. Caller supplies a valid slot index.
+- `func_020aa42c` (200 B): collects category-1 ids from global record +0x8c
+  and twelve records starting +0x36c at stride 0x2e0. Optional context filters
+  use flag bit 2 at +0x34, byte +0x23, the excluded id and `func_0204a9ec`.
+  Writes eight-byte (id, 0) entries to `data_02176b18` and UINT_MAX to the
+  next entry's second word via `data_02176b1c`. Evidence: offsets and stores
+  at 0x020aa42c. The indexed slot expression preserves original address setup.
+- `func_020af90c` (220 B): selects table 28 when resolved record halfword
+  +0x1d8 is zero, otherwise 12. Starts at index 8 only for second == 1;
+  operations 2..8 add 1..7, operation 11 adds 4, others add zero. Returns
+  the table's second 412-byte region for category 1, inverted by nonzero
+  reverse. Evidence: switch, halfword load and final multiply at 0x020af90c.
+- `func_020ab374` (224 B): operations 8/9 consume flag 16 and return 3;
+  10..13 consume flag 17 and return 3; 14/15 consume flag 17 and return 1,
+  or consume flag 15 when the third argument permits it and return 1.
+  No applicable set flag returns zero. Evidence: switch and paired query/clear
+  calls at 0x020ab374.
+
+No hard functions remain for this card. No new behavioral tests were required;
+objdiff verifies all emitted instructions and relocations against the original.
+
+Revalidation after the run-cap rejection confirmed all eight functions at 100%
+in `build/report.json`; the match gate, anticheat and checksum gates pass.
+The unittest gate runs nine tests with one infrastructure error:
+`tests.test_tools.DecompMe.test_payload_fields` calls `decompme.payload`, which
+does not exist. The protected `tools/**` implementation and existing tests were
+left unchanged.
 
 ## Not done in M1-T1082
 - `func_020ab54c`
