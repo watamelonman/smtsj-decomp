@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T607: match eight CRI diagnostic reporting, record validation/getter, callback install, pool acquire/release and range-wrapper helpers in `cri_0208093c.c`.
 - M2-T606: match eight CRI record start/reset, slot-claim, field-read, callback-install and range-advance wrappers in `cri_0208093c.c`.
 - M2-T598: match five CRI registration, request creation, release and numeric parameter helpers.
 - M2-T588: match six display-configuration, buffer-publication and sprite-attribute helpers; document two remaining hard functions.
