@@ -133,16 +133,19 @@ table establishes a public identity.
 
 | Function | Contract and instruction evidence |
 | --- | --- |
-| `func_020899ac` | Return when `data_02175c1c` +0x0c is nonzero (`cmp`/`msrne`). Otherwise align the pointer from `data_02175c2c` down to 32 bytes, store it at +0x04, and copy 1025 bytes backwards (indices 1024..0, `ldrsb`/`strb` loop with `bpl`); repeat for `data_02175c30` into +0x08 with 4097 bytes (4096..0); finally set +0x0c to one. |
+| `func_020899ac` | Return when `data_02175c1c` +0x0c is nonzero (`cmp`/`msrne`). Otherwise align the pointer from `data_02175c2c` up to a 32-byte boundary, store it at +0x04, and copy 1025 bytes backwards (indices 1024..0, `ldrsb`/`strb` loop with `bpl`); repeat for `data_02175c30` into +0x08 with 4097 bytes (4096..0); finally set +0x0c to one. |
 | `func_0208a27c` | Combine source bytes 0/1 big-endian into a signed halfword count, then read the second halfword only when that count is positive (`ldrsh`/`ble`). Copy signed bytes 4, 6, 8 and 10, and copy the following byte only when the preceding signed byte is positive (`ldrsbgt`/`strbgt` pairs). |
 | `func_0208a128` | Copy source bytes 0..3 as signed bytes, assemble big-endian words from bytes 4..7 and 8..11, a big-endian halfword from bytes 12/13, and signed bytes 14/15 to output +0x3c/+0x3d. |
 | `func_0208a520` | Accept null. Otherwise clear 44 reader bytes, store the source at +0x04, clear +0x10, call source vtable +0x24 with kinds 1 and 0, store the signed sum at +0x14 and one quarter of it at +0x18, clear request/buffer/remaining/cursor fields, and set word +0 to one. |
 | `func_0208a464` | Reject storage smaller than 52 bytes (`cmp r2,#52`/`movcc`). Align the work pointer to eight bytes, initialize the same reader fields as 0208a520, and return the reader instead of a status. |
 | `func_0208a1c8` | Decode two big-endian halfwords and four big-endian words from source bytes 0..19 into caller-owned output. |
-| `func_02089be4` | Align the work pointer to eight bytes, clear 88 handle bytes, and require 52 bytes for the reader at handle+0x5f aligned down. Construct the reader through 0208a464, require 4688 bytes for the child, and construct it through 02086ea0. On short storage reset an already-built reader and return null. On success store the count at +0x0a, the source at +0x10, copy the parameter words from +0x14, clear state +0x09, call 02089bac, clear +0x48..+0x54 and set byte +0x08 to one. |
+| `func_02089be4` | Align the work pointer to eight bytes, clear 88 handle bytes, and require 52 bytes for the reader at handle+95 rounded up to eight bytes. Construct the reader through 0208a464, require 4688 bytes for the child, and construct it through 02086ea0. On short storage reset an already-built reader and return null. On success store the count at +0x0a, the source at +0x10, copy the parameter words from +0x14, clear state +0x09, call 02089bac, clear +0x48..+0x54 and set byte +0x08 to one. |
 | `func_02089ad4` | On the first reference, obtain three base/size pairs from 0208d8e8, 0208d910 and 02087ef8 and a fourth pair from the two `data_0214895c` words, forward each pair to the corresponding setup wrapper, start the provider through 02086e4c, then increment `data_02175c34`. The two volatile samples of `data_0212ed0c` preserve the original's repeated read of that word; their values are unused. |
 
-The `data_0212ed0c` access is declared as an external volatile word so the
-compiler emits the same two literal loads and register assignment as the original.
-Objdiff resolves that symbol to the original literal address, so all eight functions
-are at 100%. The full-image checksum and anti-cheat gates pass. Hard list: none.
+The two reads of `data_0212ed0c` use an external volatile word because the
+relocation table shows that address holds a pointer to `data_0214892c`, but the
+delink provides no symbol for the pointer object itself. Per DEC-535 the human
+symbol configuration must add `data_0212ed0c` together with that relocation
+before the TU is marked complete; an absolute-address read shifts the register
+allocation and only reaches 99.52%. All eight functions are at 100% in objdiff.
+The full-image checksum and anti-cheat gates pass. Hard list: none.

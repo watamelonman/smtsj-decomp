@@ -337,8 +337,9 @@ void func_020899ac(void)
     data_02175c1c.initialized = 1;
 }
 
-/* Provider word sampled twice by the original setup path; the delink leaves its
- * literal address unrelocated, so it is declared as an external word. */
+/* Provider word sampled twice by the original setup path. The delink has no
+ * symbol for this pointer object, so it must be named in config/arm9/symbols.txt
+ * before the TU is marked complete; see DEC-535. */
 extern volatile u32 data_0212ed0c;
 extern void func_0208d8e8(void **base, u32 *bytes);
 extern void func_0208d910(void **base, u32 *bytes);
@@ -348,7 +349,7 @@ extern void *func_02086ea0(void *work, u32 bytes);
 
 /** 02089ad4 registers four work-area pairs before starting the provider once.
  * The two volatile reads of data_0212ed0c mirror the original's repeated sample
- * of that provider word; their results are not consumed. */
+ * of that provider word; their results are not consumed. See DEC-535. */
 void func_02089ad4(void)
 {
     void *base;
@@ -397,8 +398,10 @@ void func_0208a1c8(const u8 *source, Cri0208995cRecord *output)
     output->words[3] = (source[16] << 24) | (source[17] << 16) | (source[18] << 8) | source[19];
 }
 
-/** Preserve absent fields: each second signed byte is copied only when its
- * first byte is positive; a nonpositive signed count leaves all pairs alone. */
+/** Decode the signed count, the gated halfword and four signed byte pairs: the
+ * first byte of each pair is always copied and only the second is gated by the
+ * first being positive, while a nonpositive count leaves just output->half
+ * untouched. */
 void func_0208a27c(const u8 *source, Cri0208995cPairs *output)
 {
     const s8 *signedSource = (const s8 *)source;
@@ -407,13 +410,13 @@ void func_0208a27c(const u8 *source, Cri0208995cPairs *output)
         output->half = (source[2] << 8) | source[3];
     }
     output->pairs[0] = signedSource[4];
-        if (output->pairs[0] > 0) output->pairs[1] = signedSource[5];
-        output->pairs[2] = signedSource[6];
-        if (output->pairs[2] > 0) output->pairs[3] = signedSource[7];
-        output->pairs[4] = signedSource[8];
-        if (output->pairs[4] > 0) output->pairs[5] = signedSource[9];
-        output->pairs[6] = signedSource[10];
-        if (output->pairs[6] > 0) output->pairs[7] = signedSource[11];
+    if (output->pairs[0] > 0) output->pairs[1] = signedSource[5];
+    output->pairs[2] = signedSource[6];
+    if (output->pairs[2] > 0) output->pairs[3] = signedSource[7];
+    output->pairs[4] = signedSource[8];
+    if (output->pairs[4] > 0) output->pairs[5] = signedSource[9];
+    output->pairs[6] = signedSource[10];
+    if (output->pairs[6] > 0) output->pairs[7] = signedSource[11];
 }
 
 /** Align caller storage to eight bytes and initialize a borrowed-source reader;
@@ -488,7 +491,7 @@ Cri0208995cHandle *func_02089be4(CriBitStreamSource *source, s32 count,
         func_0208a504(handle->reader);
         return 0;
     }
-    handle->pad_00a[0] = count;
+    handle->parameterCount = count;
     handle->source = source;
     for (i = 0; i < count; ++i) handle->parameters[i] = parameters[i];
     handle->state = 0;

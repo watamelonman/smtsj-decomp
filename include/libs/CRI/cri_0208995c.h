@@ -14,7 +14,8 @@ typedef struct Cri0208995cHandle {
     CriBitStream *reader;                 /* +0x04: passed to func_0208a890 */
     u8 unk_008;                           /* +0x08: not touched here */
     s8 state;                             /* +0x09: written 1/2/3 and tested */
-    u8 pad_00a[2];
+    u8 parameterCount;                    /* +0x0a: parameter words copied to +0x14 */
+    u8 pad_00b;                           /* +0x0b: not touched here */
     u32 unk_00c;                          /* +0x0c: request flag */
     CriBitStreamSource *source;           /* +0x10: installed by func_0208a520 */
     u32 parameters[2];

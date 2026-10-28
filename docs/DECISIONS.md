@@ -840,3 +840,17 @@ last ADD instruction's operands under mwccarm 2.0/sp1p5. Keeping the original
 small helper reproduces the ROM's arithmetic order without changing behavior.
 The signed-halfword amplitude table at 0212a510 is borrowed original data;
 its missing linker symbol must be added by a human before completing the TU.
+## DEC-535 — Name the CRI 0208995c setup pointer object
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_02089ad4` samples the word at 0x0212ed0c twice before its
+initialization guard. The relocation table records `from:0x0212ed0c kind:load
+to:0x0214892c`, so the object at 0x0212ed0c is a pointer to `data_0214892c`,
+but `config/arm9/symbols.txt` has no entry for that pointer object.
+**Decision.** Declare it as `extern volatile u32 data_0212ed0c` so the compiler
+emits the original's two literal-address loads. Expressing the same read through
+the absolute address instead moves the pointer base to r2 and yields 99.52%.
+**Cost accepted.** The C object references `data_0212ed0c` until the human-owned
+symbol configuration adds `data_0212ed0c kind:data(any) addr:0x0212ed0c` and
+the pointer relocation to `data_0214892c`.
+**What would make us revisit.** The symbol entry above landing in the human
+configuration, after which the declaration resolves without further changes.
