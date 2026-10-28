@@ -202,6 +202,13 @@ The CRI setup/result paths additionally expose signed row boundaries +0x40/+0x44
 and divisors/scales +0x50/+0x54/+0x58. They bound requests using the existing
 child submission providers and shift caller-owned rows through the existing
 halfword helpers; no new module dependency or ownership transfer is introduced.
+`libs/CRI/cri_0207ca2c.c` keeps a private borrowed work-area prefix for the
+words at +0x2c..+0x44 and the callback/context pair at +0x48/+0x4c, plus a
+two-word player-handle view whose +4 slot points at that work area. Its seven
+accessors take the work area directly; the tail-call wrapper forwards the
+handle's work pointer to the existing signed-halfword reader in
+`cri_02079ea0.c`. All storage stays with the caller, and the unit introduces no
+new dependency.
 
 `libs/NitroSDK/sdk_020054d0.c` also keeps private borrowed GX texture-load and
 12-byte IRQ callback record views. The shared GX state at `data_021521dc`

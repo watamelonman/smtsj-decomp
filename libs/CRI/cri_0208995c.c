@@ -102,10 +102,11 @@ void func_02089ac8(void *base, u32 size)
 }
 
 /** Preserve the two caller parameters in +0x50/+0x54; 02087f20 supplies them. */
-void func_0208a09c(Cri0208995cHandle *handle, s32 first, s32 second)
+void func_0208a09c(Cri0208995cHandle *handle, Cri0208995cBlockCallback callback,
+    void *context)
 {
-    handle->unk_050 = first;
-    handle->unk_054 = second;
+    handle->unk_050 = callback;
+    handle->unk_054 = context;
 }
 
 /** Forward the borrowed child at +0 to the signed flag query 020873f4. */
@@ -145,6 +146,12 @@ extern void *func_020119c0(void *destination, s32 value, u32 bytes);
 extern void func_02086f98(void *player);
 extern void func_02089de0(Cri0208995cHandle *handle);
 extern void func_02089da0(Cri0208995cHandle *handle);
+extern s32 func_02087268(void *player);
+extern s32 func_0208733c(void *player);
+/* The delinked 02087350 body reads only the player and data words; 02089de0
+ * still passes the kind and frame count in r2/r3, so declare all four. */
+extern s32 func_02087350(void *player, const u8 *data, s32 kind, s32 frames);
+extern s32 func_0208740c(void *player);
 
 /** Normalize the flag at +0x34, as shown by the original conditional moves. */
 void func_0208a0ec(Cri0208995cHandle *handle, s32 flag)
@@ -156,10 +163,10 @@ void func_0208a0ec(Cri0208995cHandle *handle, s32 flag)
     }
 }
 
-/** Decode source bytes +2/+3 in big-endian order into output +0x0e. */
-void func_0208a1b4(const u8 *source, Cri0208995cOutput *output)
+/** Decode source bytes +2/+3 in big-endian order into the record count. */
+void func_0208a1b4(const u8 *source, Cri0208995cBlock *output)
 {
-    output->unk_00e = (source[2] << 8) | source[3];
+    output->count = (source[2] << 8) | source[3];
 }
 
 /** Decrement 02175c1c with word wraparound; its meaning is not established. */
@@ -217,7 +224,6 @@ extern void func_02086e7c(void);
 extern void func_0208a520(CriBitStream *reader, CriBitStreamSource *source);
 extern void func_02087054(void *player, CriBitStream *reader);
 extern void func_0208706c(void *player);
-extern void func_02087268(void *player);
 extern void func_02086f60(void *player);
 
 /** Reset only the counters and sentinels stored by the original 02089bac. */
@@ -271,6 +277,90 @@ void func_02089da0(Cri0208995cHandle *handle)
     func_0208706c(handle->player);
     func_02087268(handle->player);
     handle->state = 2;
+}
+
+/** Runs one decode step of a state-two player.
+ *
+ * The pending byte count is the source's `atEnd(0)` value divided by the
+ * per-frame unit (0208a0a8 / 8); fewer pending frames than 0208a0b8 reports
+ * leaves the handle untouched. A finished child (0208733c) first drains
+ * 02087268: result one either clears +0x28 or finishes at state three when
+ * +0x34 is clear, and result minus one stops the step. Otherwise the source
+ * grants one block through `request(0, frames * unit)`, the block is decoded
+ * through 02087350, clamped to 0208740c's limit, split by 0208a020 at
+ * `size * unit`, optionally delivered through the +0x50 hook, and returned
+ * through `release(1)`/`unread(0)`. The counters at +0x20/+0x28/+0x2c/+0x3c
+ * accumulate and the reader's consumed bits at +0x24 are refreshed last. */
+void func_02089de0(Cri0208995cHandle *handle)
+{
+    void *player = handle->player;
+    s32 unit;
+    s32 frames;
+    s32 decoded;
+    s32 size;
+    s32 limit;
+    CriBitStreamChunk chunk;
+    CriBitStreamChunk rest;
+
+    frames = func_0208a0b8(handle);
+    unit = func_0208a0a8(handle) / 8;
+
+    if (handle->parameters[0]->vtable->atEnd(handle->parameters[0], 0) / unit
+            < frames) {
+        return;
+    }
+    if (func_0208733c(player) != 0) {
+        s32 state = func_02087268(player);
+        if (state == 1) {
+            if (handle->unk_034 == 0) {
+                handle->state = 3;
+            } else {
+                handle->unk_028 = 0;
+            }
+            return;
+        }
+        if (state == -1) {
+            return;
+        }
+    }
+    handle->parameters[0]->vtable->request(handle->parameters[0], 0,
+        frames * unit, &chunk);
+    if (chunk.size / unit != frames) {
+        handle->parameters[0]->vtable->unread(handle->parameters[0], 0, &chunk);
+        return;
+    }
+    decoded = func_02087350(player, chunk.data, 0, frames);
+    if (handle->unk_020 < 480) {
+        size = 0;
+    } else {
+        size = decoded;
+    }
+    limit = func_0208740c(handle->player);
+    if (size + handle->unk_028 > limit) {
+        size = limit - handle->unk_028;
+    }
+    func_0208a020(&chunk, size * unit, &chunk, &rest);
+    if (handle->unk_050 != 0 && size > 0) {
+        handle->unk_050(handle->unk_054, 0, chunk.data, chunk.size);
+    }
+    handle->parameters[0]->vtable->release(handle->parameters[0], 1, &chunk);
+    handle->parameters[0]->vtable->unread(handle->parameters[0], 0, &rest);
+    handle->unk_020 += decoded;
+    handle->unk_024 = (func_0208a890(handle->reader) + 7) / 8;
+    handle->unk_028 += size;
+    handle->unk_02c += decoded;
+    handle->unk_03c += decoded;
+    if (handle->unk_038 >= 0 && handle->unk_03c >= handle->unk_038) {
+        if (handle->unk_048 != 0) {
+            handle->unk_048(handle->unk_04c);
+        }
+    }
+    if (handle->unk_034 != 0) {
+        return;
+    }
+    if (handle->unk_028 >= limit) {
+        handle->state = 3;
+    }
 }
 
 /** Split the two-word byte record, following the original signed comparison. */
@@ -373,7 +463,7 @@ void func_02089ad4(void)
 }
 
 /** Decode big-endian fields; +14/+15 are stored at output +60/+61. */
-void func_0208a128(const u8 *source, Cri0208995cHeader *output)
+void func_0208a128(const u8 *source, Cri0208995cBlock *output)
 {
     const s8 *signedSource = (const s8 *)source;
     output->bytes[0] = signedSource[0];
@@ -383,8 +473,8 @@ void func_0208a128(const u8 *source, Cri0208995cHeader *output)
     output->words[0] = (source[4] << 24) | (source[5] << 16) | (source[6] << 8) | source[7];
     output->words[1] = (source[8] << 24) | (source[9] << 16) | (source[10] << 8) | source[11];
     output->half = (source[12] << 8) | source[13];
-    output->tail[0] = signedSource[14];
-    output->tail[1] = signedSource[15];
+    output->type = signedSource[14];
+    output->subtype = signedSource[15];
 }
 
 /** Decode the two halfwords and four words observed in 0208a1c8. */
@@ -417,6 +507,58 @@ void func_0208a27c(const u8 *source, Cri0208995cPairs *output)
     if (output->pairs[4] > 0) output->pairs[5] = signedSource[9];
     output->pairs[6] = signedSource[10];
     if (output->pairs[6] > 0) output->pairs[7] = signedSource[11];
+}
+
+/** Parses one CRI block: the 0x8000 tag, the big-endian block byte count and,
+ * when `block` is non-null, the 16-byte header plus the 20-byte records and
+ * 12-byte pair records that follow it.
+ *
+ * `length` is optional and receives zero on entry and the block byte count
+ * once the tag and the first four bytes are known, so a caller can read the
+ * payload before supplying storage. Negative returns mean a short or
+ * mistagged source (-1: shorter than four bytes, -4: tag is not 0x8000,
+ * -2: the declared block does not fit or is smaller than the 22-byte header).
+ * A type byte of four adds a 12-byte extension before the record area, and a
+ * short remaining extent stops decoding with success, matching the original.
+ * See DEC-536. */
+s32 func_0208a2fc(const u8 *source, s32 size, u32 *length,
+    Cri0208995cBlock *block)
+{
+    s32 i;
+    s32 remaining;
+    u16 tag;
+
+    if (length != 0) *length = 0;
+    if (size < 4) return -1;
+    tag = (source[0] << 8) | source[1];
+    if (tag != 0x8000) return -4;
+    remaining = (source[2] << 8) | source[3];
+    if (length != 0) *length = remaining;
+    if (block == 0) return 0;
+    if (size < remaining + 4) return -2;
+    if (remaining - 6 < 16) return -2;
+    func_0208a128(source + 4, block);
+    source += 20;
+    remaining -= 22;
+    if (block->type == 4) {
+        source += 12;
+        remaining -= 12;
+    }
+    if (remaining < 4) return 0;
+    func_0208a1b4(source, block);
+    source += 4;
+    if (remaining < block->count * (long)sizeof(Cri0208995cRecord)) return 0;
+    for (i = 0; i < block->count; i++) {
+        func_0208a1c8(source, &block->record + i);
+    }
+    remaining -= block->count * (long)sizeof(Cri0208995cRecord);
+    for (i = 0; i < block->bytes[3]; i++) {
+        if (remaining < 12) return 0;
+        func_0208a27c(source, &block->pairs + i);
+        source += 12;
+        remaining -= 12;
+    }
+    return 0;
 }
 
 /** Align caller storage to eight bytes and initialize a borrowed-source reader;
@@ -493,7 +635,8 @@ Cri0208995cHandle *func_02089be4(CriBitStreamSource *source, s32 count,
     }
     handle->parameterCount = count;
     handle->source = source;
-    for (i = 0; i < count; ++i) handle->parameters[i] = parameters[i];
+    for (i = 0; i < count; ++i)
+        handle->parameters[i] = (CriBitStreamSource *)parameters[i];
     handle->state = 0;
     func_02089bac(handle);
     handle->unk_048 = 0;

@@ -854,3 +854,26 @@ symbol configuration adds `data_0212ed0c kind:data(any) addr:0x0212ed0c` and
 the pointer relocation to `data_0214892c`.
 **What would make us revisit.** The symbol entry above landing in the human
 configuration, after which the declaration resolves without further changes.
+## DEC-536 — Express the CRI 0208995c record stride as a long sizeof
+
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** `func_0208a2fc` multiplies the decoded record count by the 20-byte
+record stride twice: first for the `remaining < count * stride` guard and then
+for `remaining -= count * stride`. The delinked instructions use
+`smulbb r0, r2, r0` at both sites, with the second-loop guard byte loaded into
+r1 before the product. Writing the stride as the plain integer literal `20`
+makes mwccarm 2.0/sp1p5 choose `mul r1, r2, r0`, schedule the guard load after
+the product and reach only 93.16%; `20u` behaves the same. A long-typed stride
+keeps both multiplies narrow and produces the original order at 100%.
+**Decision.** Spell the stride as `(long)sizeof(Cri0208995cRecord)` in both
+places, and keep the +0x14 caller word typed as the decode source
+(`CriBitStreamSource *parameters[2]`) that its first consumer, 02089de0,
+calls through the source vtable. The only constructor caller (02087f20)
+supplies one such word, so the second array element remains opaque.
+**Cost accepted.** The explicit long cast looks unusual but states the record
+size rather than a bare 20, and it is the only form that matches. The header
+now documents that +0x14 is both the first caller word and the decode source;
++0x10 remains the reader source installed by 0208a520.
+**What would make us revisit.** A reformulation that matches with an int-typed
+stride, or symbol-level evidence that +0x14 is a different object from the
+source interface.
