@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T723: match eight FS-state getter/setter, path-helper and release-forwarding wrappers in `libs/NitroSDK/sdk_020519e8.c`.
 - M2-T584: match the expanded-heap free-block splitter and region recycler in `libs/NitroSDK/sdk_0201fb28.c`.
 - M2-T607: match eight CRI diagnostic reporting, record validation/getter, callback install, pool acquire/release and range-wrapper helpers in `cri_0208093c.c`.
 - M2-T583: match eight NitroSystem list insertion/removal, heap registration, expanded-heap init/head/tail allocation and frame-heap head allocation helpers.
