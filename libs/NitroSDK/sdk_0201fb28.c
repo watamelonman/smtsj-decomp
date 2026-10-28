@@ -128,6 +128,20 @@ typedef struct BlockList {
     Block *tail;
 } BlockList;
 
+/** Expanded-heap header reached through its free list; offsets match NNSiFndExpHeapHead. */
+typedef struct ExpHeapHdr {
+    BlockList freeBlocks;
+    BlockList usedBlocks;
+    u16 groupId;
+    u16 feature;
+} ExpHeapHdr;
+
+/** View of the common heap head's attribute word, which immediately precedes the header. */
+typedef struct ExpHeapHdrPrefix {
+    u32 attributes;
+    ExpHeapHdr hdr;
+} ExpHeapHdrPrefix;
+
 /** Saved frame allocators; previous states remain heap-owned. */
 typedef struct FrameState {
     u32 tag;
@@ -362,6 +376,9 @@ extern void func_020027f0(s32 enabled);
 extern void func_020538dc(s32 index, u16 mask, s32 delay, s32 interval);
 /** Recycle the borrowed region into the expanded heap's free list. */
 extern s32 func_02020348(BlockList *freeBlocks, const Region *region);
+/* Expanded-heap header addressed through its free list; the attribute word sits at -4. */
+extern void *func_02020064(ExpHeapHdr *head, Block *freeBlock, void *memory,
+                           u32 size, u16 direction);
 /** Initialize the common heap header with exclusive end and caller option bits. */
 extern void func_0201fe94(SDKFndHeap *heap, u32 signature, void *start, void *end, u16 options);
 /** Fill destination with size bytes of value. */
@@ -470,10 +487,6 @@ s32 func_020206f4(FrameHeap *heap, u32 tag)
  * libraries/fnd/src/{list,heapcommon,expheap,frameheap}.c.
  * Release builds omit the debug assertions, fill patterns and dumps.
  */
-
-/** InsertMBlock's allocated-block splitter in expheap.c; borrowed heap and block storage. */
-extern void *func_02020064(void *expHeapHead, Block *freeBlock, void *memory,
-                           u32 size, s32 direction);
 
 /** NNS_FndInsertListObject in fnd/list.c: link before the target, or at both ends. */
 void func_0201fd14(SDKFndList *list, void *target, void *object)
@@ -600,7 +613,7 @@ void *func_020201e4(ExpHeap *heap, u32 size, s32 alignment)
     if (!found) {
         return 0;
     }
-    return func_02020064(&heap->freeBlocks, found, foundMemory, size, 0);
+    return func_02020064((ExpHeapHdr *)&heap->freeBlocks, found, foundMemory, size, 0);
 }
 
 /** AllocFromTail in fnd/expheap.c: best-fit aligned block from the free-list tail. */
@@ -630,7 +643,7 @@ void *func_02020298(ExpHeap *heap, u32 size, s32 alignment)
     if (!found) {
         return 0;
     }
-    return func_02020064(&heap->freeBlocks, found, foundMemory, size, 1);
+    return func_02020064((ExpHeapHdr *)&heap->freeBlocks, found, foundMemory, size, 1);
 }
 
 /** AllocFromHead in fnd/frameheap.c: bump the head allocator after filling the range. */
@@ -652,4 +665,117 @@ void *func_02020524(FrameAllocator *frame, u32 size, s32 alignment)
     }
     frame->head = end;
     return block;
+}
+
+/*
+ * M2-T584: the free-block splitter and recycler from fnd/expheap.c.
+ * Both borrow the heap's block lists and never allocate storage of their own.
+ */
+
+/** NNSi_FndSetBitValue from heapcommoni.h; replaces one packed field of a block attribute. */
+#define SetBlockAttribute(data, shift, bits, value) \
+    do { \
+        u32 maskBits = (u32)((1 << (bits)) - 1); \
+        u32 newValue = (value) & maskBits; \
+        (void)(maskBits <<= (shift)); \
+        (data) &= ~maskBits; \
+        (data) |= newValue << (shift); \
+    } while (0);
+
+/** AllocUsedBlockFromFreeBlock in fnd/expheap.c; splits a free block around an allocation. */
+void *func_02020064(ExpHeapHdr *head, Block *freeBlock, void *memory, u32 size, u16 direction)
+{
+    Region freeRgnT;
+    Region freeRgnB;
+    Block *prev;
+
+    func_0201ff40(&freeRgnT, freeBlock);
+    freeRgnB.end = freeRgnT.end;
+    freeRgnB.start = (void *)(size + (u32)memory);
+    freeRgnT.end = (u8 *)memory - sizeof(Block);
+
+    prev = func_0201ff6c(&head->freeBlocks, freeBlock);
+
+    if ((u32)freeRgnT.end - (u32)freeRgnT.start < sizeof(Block) + 4) {
+        freeRgnT.end = freeRgnT.start;
+    } else {
+        prev = func_0201ff94(&head->freeBlocks, func_0201ffc4(&freeRgnT, 0x4652), prev);
+    }
+
+    if ((u32)freeRgnB.end - (u32)freeRgnB.start < sizeof(Block) + 4) {
+        freeRgnB.start = freeRgnB.end;
+    } else {
+        (void)func_0201ff94(&head->freeBlocks, func_0201ffc4(&freeRgnB, 0x4652), prev);
+    }
+
+    {
+        u32 fillSize = (u32)freeRgnB.start - (u32)freeRgnT.end;
+
+        if ((u8)((ExpHeapHdrPrefix *)((u8 *)head - 4))->attributes & 1) {
+            func_020086a0(0, freeRgnT.end, fillSize);
+        }
+    }
+
+    {
+        Region region;
+        Block *used;
+
+        region.start = (u8 *)memory - sizeof(Block);
+        region.end = freeRgnB.start;
+        used = func_0201ffc4(&region, 0x5544);
+
+        SetBlockAttribute(used->attribute, 15, 1, direction);
+        {
+            /* The alignment field keeps the SDK macro's load/clear/merge order with the
+             * preceding free-region end still live, preserving the original registers. */
+            void *freeEnd = freeRgnT.end;
+
+            used->attribute &= ~0x7f00;
+            used->attribute |= ((u16)((u8 *)used - (u8 *)freeEnd) & 0x7f) << 8;
+        }
+        SetBlockAttribute(used->attribute, 0, 8, head->groupId);
+
+        (void)func_0201ff94(&head->usedBlocks, used, head->usedBlocks.tail);
+    }
+
+    return memory;
+}
+
+/** RecycleRegion in fnd/expheap.c; coalesces a freed region into neighbouring free blocks. */
+s32 func_02020348(BlockList *list, const Region *region)
+{
+    Block *prevFree = 0;
+    Region freeRgn = *region;
+    Block *block;
+
+    for (block = list->head; block; block = block->next) {
+        if ((u8 *)block < (u8 *)region->start) {
+            prevFree = block;
+            continue;
+        }
+
+        if (block == (Block *)region->end) {
+            u32 blockSize = block->size;
+
+            freeRgn.end = (void *)(blockSize + (u32)(block + 1));
+            (void)func_0201ff6c(list, block);
+        }
+        break;
+    }
+
+    if (prevFree) {
+        u32 prevEnd = prevFree->size + (u32)(prevFree + 1);
+
+        if (prevEnd == (u32)region->start) {
+            freeRgn.start = prevFree;
+            prevFree = func_0201ff6c(list, prevFree);
+        }
+    }
+
+    if ((u32)freeRgn.end - (u32)freeRgn.start < sizeof(Block)) {
+        return 0;
+    }
+
+    (void)func_0201ff94(list, func_0201ffc4(&freeRgn, 0x4652), prevFree);
+    return 1;
 }
