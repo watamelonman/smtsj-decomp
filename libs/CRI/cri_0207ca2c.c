@@ -64,7 +64,7 @@ extern void func_0207cd80(void *provider);
 extern void func_0207d190(void *provider);
 
 /** Advances the player's three accumulated position words from the codec work
- * state (0207d33c). The step is the work's result word at +0x94, clamped to the
+ * state (0207d33c). The step is the work's result word at +0x90, clamped to the
  * remaining stream length (work+0x18 minus the player's +0x34 word); the same
  * clamped step is added to +0x2c and +0x34, while the +0x94 word advances
  * +0x30. Both the player and its borrowed work area remain caller-owned. */
@@ -84,12 +84,12 @@ void func_0207d33c(Cri0207ca2cProvider *self)
     self->unk_034 += step;
 }
 
-/** Runs the codec state machine for one player update (0207d3a0). A zero work
- * state first dispatches the reset helper func_0207cd80; func_0207ad3c then
- * always runs, and state 3 additionally runs func_0207d190. Finally, only for
- * the stream states 10/20/11/12/15, the position advance is committed via
- * func_0207d33c. The state halfword lives at work+0x98 and both objects remain
- * caller-owned. */
+/** Runs the codec state machine for one player update (0207d3a0). A zero state
+ * word at work+4 first dispatches the reset helper func_0207cd80;
+ * func_0207ad3c then always runs, and state 3 additionally runs
+ * func_0207d190. Finally, only for the stream states 10/20/11/12/15 held in the
+ * state halfword at work+0x98, the position advance is committed via
+ * func_0207d33c. Both objects remain caller-owned. */
 void func_0207d3a0(Cri0207ca2cProvider *self)
 {
     Cri0207ca2cWork *work = self->unk_004;

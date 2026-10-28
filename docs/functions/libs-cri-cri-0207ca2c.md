@@ -20,12 +20,15 @@ view adds only the +4 borrowed work pointer, the player position words at
 +0x2c/+0x30/+0x34 and the +0xa4 raw-value word. No string or caller evidence
 names the individual entry points, so the linker-visible names stay neutral.
 
-The seven accessors and the six tail thunks take the work area itself: every
-caller loads the borrowed work pointer from the +4 slot of a player handle
-first (for example `func_0207f9e8`: `ldr r7,[r8,#4]`, then
-`mov r0,r7; bl 0207d770`). The update helpers `func_0207d33c`/`func_0207d3a0`
-take the player/provider object instead, because they touch both its +4 work
-pointer and its own position words.
+The seven accessors (`func_0207d730`..`func_0207d778`) take the work area
+itself: every caller loads the borrowed work pointer from the +4 slot of a
+player handle first (for example `func_0207f9e8`: `ldr r7,[r8,#4]`, then
+`mov r0,r7; bl 0207d770`). The six tail thunks
+(`func_0207d780`..`func_0207d7d0`) and `func_0207d748` take the player/provider
+object instead and read the borrowed work pointer from its +4 slot
+(`ldr r0,[r0,#4]; bx ip`). The update helpers
+`func_0207d33c`/`func_0207d3a0` also take the player/provider object, because
+they touch both its +4 work pointer and its own position words.
 
 ## Evidence and interpretation
 
@@ -41,7 +44,7 @@ pointer and its own position words.
 | `func_0207d780` | `ldr r0,[r0,#4]; bx ip` to `func_0207a6ec`: returns the signed halfword at work+0x98. | 100% |
 | `func_0207d790` | `ldr r0,[r0,#4]; bx ip` to `func_0207a6f4`: returns the word at work+0x14. | 100% |
 | `func_0207d7a0` | `ldr r0,[r0,#4]; bx ip` to `func_0207a6fc`: returns the signed byte at work+0x0e (or -1 with an error report for a null work pointer). | 100% |
-| `func_0207d7b0` | `ldr r0,[r0,#4]; bx ip` to `func_0207a728`: that entry returns the constant 16 and reads no field, but the thunk still loads and passes the work pointer, so the extern declaration records the register contract. | 100% |
+| `func_0207d7b0` | `ldr r0,[r0,#4]; bx ip` to `func_0207a728`: that entry returns the constant 16 and reads no field, but the thunk still loads and passes the work pointer, so the extern declaration uses a `void *` parameter solely to preserve the register contract. | 100% |
 | `func_0207d7c0` | `ldr r0,[r0,#4]; bx ip` to `func_0207a730`: returns the word at work+0x10. | 100% |
 | `func_0207d7d0` | `ldr r0,[r0,#4]; bx ip` to `func_0207a738`: returns the word at work+0x18. | 100% |
 | `func_0207d748` | `str r1,[r0,#164]; ldr r0,[r0,#4]; bx ip`: mirrors the value into the player's +0xa4 word and forwards it with the work pointer to `func_0207a8d0`, which stores the 0/1 flag at work+0xac. Caller `func_0207f60c` passes the provider from its own +4 slot. | 100% |
