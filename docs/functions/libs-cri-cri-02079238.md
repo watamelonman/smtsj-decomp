@@ -98,3 +98,36 @@ boundary or ownership contract changes. The lookup's declaration order preserves
 the original register allocation. All eight additions pass objdiff at 100%; the
 build, nine tool tests, anticheat and byte-identical checksum gates pass. Hard
 list: none for M2-T597.
+
+## M2-T598 additions
+
+A public-source search found ADX format decoders such as
+[libadx](https://github.com/sega-dreamcast/libadx) and
+[vgmstream](https://github.com/vgmstream/vgmstream/blob/master/src/meta/adx.c),
+but no matching DS middleware implementation. These bodies use the delinked
+ARM instructions, relocations and the existing provider contracts instead.
+No behavioral tests are required by this card; exact objdiff matching is the
+acceptance check. All five functions retain their neutral linker names.
+
+| Function | Instruction evidence and contract | Match |
+| --- | --- | --- |
+| `func_02079c7c` | Registration/object guards use error table +0. Converts unsigned argument 2, then argument 1, with `(16.6f + value) / 16.7f`, truncates to signed integer and submits through 0208ac88/0208acb8. The slot is borrowed; the argument units are not established. | 100% |
+| `func_0207990c` | Guards use table +36 and the null-slot string at 02145cac. Calls 0208ada0 for an active slot, destroys the handle through 0208ab28, clears it, invokes the optional buffer-release callback, reinitializes the embedded resource and decrements context byte +1. | 100% |
+| `func_02079bb0` | Guards use table +28. Float values below 0.01 produce -960; values at least 1 produce zero. Intermediate values pass through the double provider 0201ba60, narrow to float, multiply by 20 then 10 and truncate before 0208ac58. The provider's mathematical identity is not inferred. | 100% |
+| `func_02079388` | Repeated registration increments the global byte only. First registration clears 512 context bytes, installs the supplied/default callback, validates and copies the allocator pair, then configures mode 1 or three allocated 4096-byte buffers in mode 2. Registers 02079db8, submits the caller buffer/length and sets context +2 to 2 and registration to 1. | 100% |
+| `func_02079670` | Validates registration, caller buffer or allocator pair, and unsigned request +8 in 1..2. Resolves a free slot, clears a 40-byte provider packet, derives its limit from `(signed context[2] + 1) * 8182`, allocates or borrows the buffer and creates a handle. Initializes provider parameters/channels, copies or clears both allocator callbacks, initializes the embedded resource, increments context +1 and returns slot +8. Failure reports the existing errors and returns null. | 100% |
+
+The allocator pairs are copied as structures to preserve the original load/store
+order. In registration, writing the zero-callback case first preserves the
+original branch rather than a predicated default store. In request creation,
+writing the nonnull allocator case first preserves the shared release-pointer
+store: a null allocator clears both fields. The slot's +8 word is the start of
+the returned link, whose +4 word is the slot self pointer at +12.
+
+All views remain private to the TU. Context and slot storage stay provider-owned;
+caller-supplied buffers remain borrowed, and allocator callbacks control allocated
+buffer lifetime. No module boundary changes or new dependencies are introduced.
+
+Validation: all 29 implemented functions in this TU match at 100%. Build,
+anticheat, tool tests and original-image checksum checks pass.
+Hard list for M2-T598: none.
