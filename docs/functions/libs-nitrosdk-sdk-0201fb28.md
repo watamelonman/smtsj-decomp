@@ -149,3 +149,29 @@ Validation uses standalone instruction/relocation comparison, objdiff for the
 combined TU, repository tests, anticheat, and the full build/checksum gate.
 The task exempts new tests. No module boundary or ownership changes.
 Hard list for M2-T582: none.
+
+## M2-T583 additions
+
+Public source was checked first: NitroSystem foundation
+[list.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/list.c),
+[heapcommon.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/heapcommon.c),
+[expheap.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/expheap.c)
+and [frameheap.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/frameheap.c).
+Release builds omit the debug assertions, fill patterns and dumps present in the
+public tree; the original release object contains none of those calls. Original
+linker names and the existing borrowed layout views are retained.
+
+| Function | Evidence, behavior and contract | Match |
+| --- | --- | --- |
+| `func_0201fd14` | Public `NNS_FndInsertListObject`: a null target appends through 0201fc70, the current head prepends through 0201fcc4, otherwise the object is spliced before the target using the list's byte offset and the count is incremented. All objects and links remain caller-owned; the target must already be linked. | 100% |
+| `func_0201fd78` | Public `NNS_FndRemoveListObject`: repair the head or the predecessor's next link, repair the tail or the successor's previous link, clear both embedded links, and decrement the count. The object must currently belong to the list. | 100% |
+| `func_0201fe04` | `heapcommon.c` / `FindContainHeap`: scan the list for a heap whose half-open `[heapStart, heapEnd)` range contains the address, recurse into that heap's child list, and return the deepest match or the current heap. Returns null when no heap contains the address. | 100% |
+| `func_0201fe94` | `NNSi_FndInitHeapHead`: store the signature, exclusive start/end and the low option byte, initialize the child list with the four-byte link offset, initialize the shared root list once through the `02155d48` flag and `02155d4c` list, then append the heap to its containing list. The heap is caller-owned and already registered on return. | 100% |
+| `func_0201fff0` | `expheap.c` / `InitExpHeap` (static): initialize an EXPH common header with storage beginning at heap +56, clear the group and feature fields, build one free block with the `FR` signature over the heap range, and set both free-list endpoints while clearing the used list. Returns the borrowed heap. | 100% |
+| `func_020201e4` | `expheap.c` / `AllocFromHead` (static): first-fit or best-fit across the free list from its head, aligning each payload up by the requested power-of-two alignment. On success, 02020064 splits the block in the front direction. Returns borrowed storage or null when no block fits. | 100% |
+| `func_02020298` | `expheap.c` / `AllocFromTail` (static): walk the free list from its tail and choose the first/best block whose payload can be aligned down without crossing its start. 02020064 splits the block in the rear direction and returns the allocation, or null when no block fits. | 100% |
+| `func_02020524` | `frameheap.c` / `AllocFromHead` (static): round the head allocator up by the requested power-of-two alignment, reject an end beyond the tail allocator, optionally zero the consumed range when the heap option's low bit is set, advance the head and return the borrowed block. | 100% |
+
+Validation: `match_gate` reports 100% for all eight functions, the full build
+checksum is byte-identical to the original image, anticheat passes and the
+repository unit tests pass. Hard list for M2-T583: none.
