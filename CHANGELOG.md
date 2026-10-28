@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M2-T608: match eight CRI decode, pool-slot construction, record reset, counter query and ring-buffer range helpers in `cri_0208093c.c`.
+- M2-T584: match the expanded-heap free-block splitter and region recycler in `libs/NitroSDK/sdk_0201fb28.c`.
 - M2-T607: match eight CRI diagnostic reporting, record validation/getter, callback install, pool acquire/release and range-wrapper helpers in `cri_0208093c.c`.
 - M2-T583: match eight NitroSystem list insertion/removal, heap registration, expanded-heap init/head/tail allocation and frame-heap head allocation helpers.
 - M2-T606: match eight CRI record start/reset, slot-claim, field-read, callback-install and range-advance wrappers in `cri_0208093c.c`.
@@ -10,7 +11,7 @@
 - M2-T582: match eight SDK interrupt/input initialization and NitroSystem list, expanded-heap free and frame-heap helpers.
 - M2-T581: match eight NitroSystem heap creation/allocation, block insertion, frame reset/capacity and SDK flag/counter helpers.
 - M2-T597: match eight CRI mode, size, teardown, slot lookup and guarded provider helpers.
-
+- M2-T593: match eight CRI 0208995c global setup, work-area registration, bit-reader construction and big-endian header/record decoders.
 - Match eight more CRI 0208995c reset, setup, release and byte-range helpers (M2-T592).
 - M2-T587: match eight display, format-size, double-buffer, attribute-filter and upload helpers in `sdk_02056090.c`.
 - M2-T596: match eight CRI channel setup, guarded dispatch, request and callback helpers.

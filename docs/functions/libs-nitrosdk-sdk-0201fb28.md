@@ -175,3 +175,20 @@ linker names and the existing borrowed layout views are retained.
 Validation: `match_gate` reports 100% for all eight functions, the full build
 checksum is byte-identical to the original image, anticheat passes and the
 repository unit tests pass. Hard list for M2-T583: none.
+
+## M2-T584 additions
+
+Public source was checked first: NitroSystem foundation
+[expheap.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/expheap.c).
+The release build omits the debug-only fills and dumps; only the option-gated
+allocation fill remains. The existing borrowed layout views are reused, with one
+private view of the expanded-heap header addressed through its free list.
+
+| Function | Evidence, behavior and contract | Match |
+| --- | --- | --- |
+| `func_02020064` | `expheap.c` / `AllocUsedBlockFromFreeBlock`: remove the chosen free block, trim its leading and trailing remainders into free blocks when each is at least 20 bytes, fill the consumed span only when the heap option's low bit is set, then build the used block with the `UD` signature and record allocation direction, alignment, and group id before appending it to the used list. Returns the borrowed caller allocation. | 100% |
+| `func_02020348` | `expheap.c` / `RecycleRegion`: scan the free list for the block at the region end and for its nearest predecessor, coalesce either neighbour when it is exactly adjacent, reject a resulting region shorter than the 16-byte block header, otherwise initialize an `FR` block and insert it after the predecessor. Returns zero on rejection, one on success; storage stays heap-owned. | 100% |
+
+Validation: `match_gate` reports 100% for both additions and the full TU, the
+full-image checksum is byte-identical, anticheat passes, and the repository unit
+tests pass. Hard list for M2-T584: none.
