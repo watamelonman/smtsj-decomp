@@ -95,3 +95,57 @@ relocation matches the original. The block-range end uses the original unsigned
 address addition order to preserve the compiler's operand ordering.
 
 Hard list: none.
+
+## M2-T581 additions
+
+All eight additions match at 100% in objdiff. Configured linker names remain
+unchanged; private types borrow the same heap and block storage as the earlier
+helpers. No module boundary or ownership contract changes.
+
+Public source was checked before implementation:
+[NitroSystem expheap.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/expheap.c)
+and [frameheap.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/frameheap.c).
+Debug assertions and fill operations absent from the original release binary
+are absent from these wrappers too.
+
+| Function | Evidence, behavior and contract | Match |
+| --- | --- | --- |
+| `func_0201fb6c` | Original instructions call `020523b8` and `0208dab8`, set bit zero of the volatile DTCM IRQ-check word at base +0x3ff8, and increment the SDK counter at `0213d338` +0x10. The wider callback purpose remains unassigned. The DTCM base uses its original linker relocation. | 100% |
+| `func_0201ff94` | Public `InsertMBlock`: insert an unlinked block after the optional predecessor, reconnect both neighbors and repair endpoints. Returns the inserted borrowed block. | 100% |
+| `func_02020438` | Public `NNS_FndCreateExpHeapEx`: round the supplied range inward to four-byte alignment, reject inverted ranges or fewer than 76 bytes, otherwise invoke the existing initializer with the supplied option bits. Caller retains the storage. | 100% |
+| `func_02020470` | Public `NNS_FndAllocFromExpHeapEx`: treat zero size as one byte and round to four bytes; positive alignment allocates from the head, negative from the tail. Alignment magnitude must be 4..32 and a multiple of four. The existing provider returns storage or null. | 100% |
+| `func_02020618` | Public `NNS_FndCreateFrmHeapEx`: round the supplied range inward to four-byte alignment and require at least 48 bytes before calling the existing initializer. Caller retains the storage. | 100% |
+| `func_0202065c` | Public `NNS_FndAllocFromFrmHeapEx`: normalize and round size, then select the head/tail allocator using the sign of alignment. The allocator subheader begins at heap +0x24. Alignment magnitude must be 4..32 and a multiple of four. | 100% |
+| `func_02020690` | Public `NNS_FndFreeToFrmHeap`: mode bit one resets head allocations and saved states; bit two resets tail allocations. Both bits perform both resets in that order. Allocations in the selected portion become invalid. | 100% |
+| `func_020206bc` | Public `NNS_FndGetAllocatableSizeForFrmHeapEx`: take absolute alignment, round the head upward, and return the remaining bytes through the current tail, or zero if alignment passes the tail. Alignment magnitude must be 4..32 and a multiple of four. | 100% |
+
+Validation: standalone instruction comparisons followed by the real objdiff
+match gate, full build/checksum, anticheat and repository unit tests. The task
+card exempts new tests; the byte comparison covers the original machine-code
+behavior. The TU remains linked from its delink pending human completion.
+
+Hard list for M2-T581: none.
+
+## M2-T582 additions
+
+Public source was checked first: NitroSystem foundation
+[list.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/list.c),
+[expheap.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/expheap.c)
+and [frameheap.c](https://github.com/ntrtwl/NitroSystem/blob/main/libraries/fnd/src/frameheap.c).
+The existing linker names and private borrowed layout conventions are retained.
+
+| Function | Evidence, behavior and contract | Match |
+| --- | --- | --- |
+| `func_0201fba8` | Registers callback 0201fb6c for IRQ bit zero, enables that IRQ, reads then writes hardware IME, enables CPU IRQs through 02007a44, and enables the display flag through 020027f0. The volatile IME read preserves the SDK enable operation's original read/write sequence. No callback context is transferred. | 100% |
+| `func_0201fbe8` | Original loop calls 020538dc twelve times with index zero, successive sixteen-bit masks, delay 30 and interval 6. The provider's wider purpose remains unassigned. | 100% |
+| `func_0201fc70` | Public `NNS_FndAppendListObject`: initialize an empty list through SetFirstObject, otherwise connect an unlinked object after the tail and increment the halfword count. The list borrows embedded links at its byte offset. | 100% |
+| `func_0201fcc4` | Public `NNS_FndPrependListObject`: initialize an empty list or connect an unlinked object before the head. Objects remain caller-owned. | 100% |
+| `func_020204a0` | Public `NNS_FndFreeToExpHeap`: recover the sixteen-byte block header, obtain its region, remove it from the used list at +44, and recycle into the free list at +36. Requires a live allocation from this heap. | 100% |
+| `func_020204dc` | Public `InitFrameHeap`: initialize the FRMH header with storage starting at +48, copy common start/end into frame boundaries, clear the snapshot chain. Caller supplies sufficient aligned storage and exclusive end. | 100% |
+| `func_02020580` | Public `AllocFromTail`: subtract size, round downward by positive power-of-two alignment, reject crossing the head, optionally zero consumed bytes using the low option byte, and advance the tail. Returns borrowed allocation or null. | 100% |
+| `func_020206f4` | Public `NNS_FndRecordStateForFrmHeap`: allocate a four-byte-aligned sixteen-byte snapshot from the head; save the prior head, current tail, tag and previous state, then link it. Returns zero on exhaustion, one on success. Snapshot storage belongs to the heap. | 100% |
+
+Validation uses standalone instruction/relocation comparison, objdiff for the
+combined TU, repository tests, anticheat, and the full build/checksum gate.
+The task exempts new tests. No module boundary or ownership changes.
+Hard list for M2-T582: none.
