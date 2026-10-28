@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T731: match eight CRI player-record state, provider, source-path and locked-dispatch helpers in `cri_0207f504.c`.
 - M2-T584: match the expanded-heap free-block splitter and region recycler in `libs/NitroSDK/sdk_0201fb28.c`.
 - M2-T607: match eight CRI diagnostic reporting, record validation/getter, callback install, pool acquire/release and range-wrapper helpers in `cri_0208093c.c`.
 - M2-T583: match eight NitroSystem list insertion/removal, heap registration, expanded-heap init/head/tail allocation and frame-heap head allocation helpers.
