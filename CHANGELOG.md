@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T608: match eight CRI decode, pool-slot construction, record reset, counter query and ring-buffer range helpers in `cri_0208093c.c`.
 - M2-T607: match eight CRI diagnostic reporting, record validation/getter, callback install, pool acquire/release and range-wrapper helpers in `cri_0208093c.c`.
 - M2-T583: match eight NitroSystem list insertion/removal, heap registration, expanded-heap init/head/tail allocation and frame-heap head allocation helpers.
 - M2-T606: match eight CRI record start/reset, slot-claim, field-read, callback-install and range-advance wrappers in `cri_0208093c.c`.
