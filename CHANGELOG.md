@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Split the M1-T1140 candidate bodies into a dedicated scratch artifact, preserved the `func_020c0d48` and `func_020c5dc0` drafts, documented the collector's intentional one-row-short allocation, and labelled the validation comparison bases; five targets remain deferred.
 - Preserved complete M1-T1140 scratch candidates for both state callbacks and the kind-3 message callback, with measured objdiff results and concrete remaining differences; five targets remain deferred.
 - Clarified the allocation and output-buffer contracts of the three retained M1-T1140 C functions; reverified their individual objdiff matches.
 - Expanded the M1-T1140 hard list with drawing-callback register differences and message-slot experiments; five unmatched functions continue to use the original delink.

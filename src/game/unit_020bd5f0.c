@@ -1411,6 +1411,9 @@ u32 func_020c760c(s32 first, s32 last, s32 skip, u32 *ids, u32 *flags)
     u32 size;
 
     func_020086a0(1, flags, 32);
+    /* The inclusive id loop can visit last - first + 1 rows, so this allocation
+       is one row short at the upper bound. That is the original behaviour; the
+       candidate must keep it to stay instruction-identical. */
     size = (last - first) * 4;
     rows = func_02052fe0(size);
     func_02008848(rows, 0, size);

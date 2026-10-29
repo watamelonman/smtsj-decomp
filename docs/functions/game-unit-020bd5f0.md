@@ -275,6 +275,10 @@ unmatched in the original delink.
 
 ## M1-T1140
 
+Three targets match at 100% with the configured MWCC compiler and objdiff. The
+other five remain original delink code: every complete candidate is below 100%
+and installing one would fail the match gate, so none is in the TU.
+
 - `func_020bd630` (100%): init callback of the kind-0 list screen (installed by
   `func_020bd9c4`). Publishes the object in `data_02176bb0`, loads its resources,
   clears the state, creates the text objects, counts the valid work-area mappings
@@ -292,104 +296,53 @@ unmatched in the original delink.
   `skip` rows and writes up to 8 ids, clearing `flags[k]` for rejected rows.
   Returns the count written. It sits at the end of the file: defined directly
   after its caller `func_020c7428`, objdiff dropped that caller to 99.94%.
-  The neutral name stays because the id categories are not identified.
+  The neutral name stays because the id categories are not identified. Its
+  `(last - first) * 4` allocation is one row short for the inclusive loop; that
+  is the original behaviour and is documented at the allocation.
 
 ### Hard list for M1-T1140
 
-- `func_020c0d48` (1740 bytes): the kind-0 message callback (descriptor +0x20).
-  A full C body built and matched the control flow, but MWCC promoted the
-  message value read by the inlined "parameter present" getter to a register.
-  The ROM keeps that value in a stack slot at sp+4 (zeroed at entry). Tried:
-  a `static inline` getter in early-return, found-flag, ternary and nested forms;
-  a non-static `inline` getter; a one-element array for the value; a non-inline
-  `static` getter (not inlined at all). None kept the stack slot. The draft was
-  removed. Message layout: kind word at +0, then a mask byte at +4 whose bit k
-  marks `value[k]` at +8+4k. The final attempt reconstructed the full
-  dispatcher again, including its sixteen-slot outgoing descriptors. Making
-  the local value volatile preserved the stack slot but generated an 1804-byte
-  body with extra reloads; a nonvolatile local passed to a volatile-output
-  getter was promoted again (1708 bytes). Neither draft is retained.
-  Continuation: grouping `tmp` and the message value in one local struct and
-  passing `&tmp` to `Unk0bd5f0_Unk_0c7f70` makes the value's address escape,
-  so MWCC keeps it at sp+4; a getter that preloads `value[bit]` and returns
-  `(mask & bit) ? (*out = v, 1) : 0` then reproduces every getter and all
-  descriptor/table code. Writing the zero initialisation through
-  `s32 addr = (s32)&box.value; *(u32 *)addr = 0;` also reproduces the entry
-  `add r3, sp, #4; str r2, [r3]`. The resulting 1740-byte body differs from
-  the ROM by one scheduler swap in the kind-6 arm: the ROM stores
-  `p->unk_000c = 37` before materialising `&tmp`, while MWCC hoists the
-  address one instruction earlier. Source orders, temporaries, inline
-  helpers, volatile forms and every `opt_*` pragma (on/off) were tried; the
-  swap persists, so the draft is not retained.
-- `func_020c5dc0` (2528 bytes): kind-3 drawing callback, installed at
-  descriptor +0x18 by `func_020c2578`. A complete C draft reached 99.80%
-  with the correct 2528-byte size. The remaining 21 instruction differences
-  are register choices in the visible-row loop: the ROM uses r7 for the index
-  and r4/r5/r6 for the row pointer and text coordinates; MWCC assigns r4 to
-  the index and r5/r6/r7 to those derived values. Trials covered signed and
-  unsigned counters and coordinates, explicit row pointers and coordinate
-  accumulators, loop forms, local scopes and declaration order. A typed
-  twelve-byte row array eliminated an extra induction variable; a signed
-  visible-count local matched the scrollbar register allocation. Assembly
-  review also corrected two boundaries in the inherited draft: the rendering
-  reset after the optional selector-22 icons is unconditional, and only the
-  brightness call is conditional on the message position being nonnegative.
-  The message text itself is still drawn. The nonmatching draft and its unused
-  type views were removed; the original delink supplies the callback.
-- `func_020bf240` (2972 bytes): a complete C update callback now reaches
-  **99.45491%** with the original size and 552-byte stack frame. Explicit
-  transition-bank indexing, signed mapping addressing, an unconditional saved-row
-  read and ordered pointer additions reproduce all but the state-8 global-load /
-  state-store / fade-store sequence. Local pointer/value variants, access-order
-  variants, global array types and volatile trials did not reproduce that sequence.
-- `func_020c5094` (3372 bytes): a complete C update callback now reaches
-  **98.30605%**, compiling to 3328 bytes with a 724-byte local frame instead of
-  768 bytes. All state arms, float transitions, descriptor submissions, temporary
-  halfword buffers, countdown and final subobject update are implemented. The ROM
-  retains eleven four-byte setter temporaries which the candidate eliminates;
-  those stores and the consequent stack offsets remain unresolved. A second
-  compile using pointer-valued setters and individual initialized locals produced
-  the same size and percentage.
-- `func_020c6888` (2588 bytes): a complete C message callback now reaches
-  **99.659966%**, with the original size and 140-byte local frame. Correcting
-  the kind-6 provider to receive its third pointer argument preserves its outgoing
-  descriptor. Separate value-1/value-2 arms and unsigned-byte classification
-  reproduce all but one adjacent instruction swap at +0x7b8/+0x7bc: selected-id
-  address calculation versus output-object load. Pointer expressions, local
-  temporaries, signedness, provider types, inline wrappers, volatile loads and
-  definition ordering did not remove the swap.
+The complete non-production candidates and the exact comparison commands are in
+[the scratch candidates artifact](game-unit-020bd5f0-candidates.md); the measured
+differences and failed experiments are in
+[the attempt-2 log](game-unit-020bd5f0-attempt2.md).
 
-The three complete candidates, shared context, exact comparison commands and
-concrete failed experiments are preserved in
-[the attempt-2 scratch notes](game-unit-020bd5f0-attempt2.md). They are excluded
-from production because none passes exact matching. This supersedes the earlier
-assembly-only observations; no additional target is claimed complete.
+- `func_020c0d48` (1,740 bytes): kind-0 message callback. The best draft has the
+  ROM's size and every instruction except one adjacent kind-6 pair: the ROM
+  stores `p->unk_000c = 37` before materialising `&tmp`, while MWCC emits the
+  address first. Getter, value-slot, address-expression, volatile, block and
+  `opt_*` trials did not change that order. The near body is preserved.
+- `func_020c5dc0` (2,528 bytes): kind-3 drawing callback. The complete draft has
+  the correct size and reached 99.80%; the remaining 21 differences are register
+  choices in the visible-row loop (ROM: index r7 and row/coordinates r4/r5/r6;
+  MWCC: index r4 and r5/r6/r7). Counter, pointer, coordinate, loop-form, scope
+  and declaration trials did not remove them. The first complete draft is
+  preserved; later trial output was not retained.
+- `func_020bf240` (2,972 bytes): kind-0 update callback. A complete draft has the
+  original size and 552-byte frame and reaches 99.45491%. The remaining
+  difference is the state-8 global-load / state-store / fade-store schedule.
+  Local pointer/value, access-order, global-array-type and volatile variants
+  did not reproduce it. The body is preserved.
+- `func_020c5094` (3,372 bytes): kind-3 update callback. A complete draft reaches
+  98.30605% at 3,328 bytes with a 724-byte local frame. The ROM keeps eleven
+  four-byte setter temporaries that the candidate eliminates, shifting the frame
+  and descriptor/buffer offsets. Typed pointer setters did not restore them.
+  The body is preserved.
+- `func_020c6888` (2,588 bytes): kind-3 message callback. A complete draft has
+  the original size and reaches 99.659966%. The only difference is one adjacent
+  swap at +0x7b8/+0x7bc: selected-id address calculation versus output-object
+  load. Pointer, temporary, signedness, provider-type, inline-wrapper, volatile
+  and definition-order trials did not remove it. The body is preserved.
 
 These five entries are the hard list for a human scratch via
-`tools/decompme.py`; no public upload was performed. Only three of the eight
-card targets are implemented. Passing the gate below verifies retained C
-functions, not completion of the five omitted targets.
+`tools/decompme.py`; no public upload was performed. The card's acceptance
+criteria require all eight targets at 100%, while its Notes allow leaving
+unmatched functions out and documenting them. For this card those instructions
+conflict; this delivery follows the Notes, so the human owner must either accept
+a partial 3/8 card or open the five scratches.
 
-Validation: `tools/match_gate.py` rebuilds successfully and passes (217 retained
-C functions checked at 100% with the current comparison base). The three
-retained card targets are individually confirmed at 100% in the generated
-report. Checksum reports all artifacts byte-identical, anticheat passes, and
-all nine unit tests pass. No new tests were required by this card.
-
-Continuation verification: the inherited three target bodies still report 100%
-individually; the five hard-list targets report 0% and remain original delink
-code. Source comments now state the descriptor allocation lifetimes and the
-collector's eight-word output capacities. No additional target was matched.
-The closest remaining target is `func_020c0d48`: the draft described above has
-the ROM's full 435-instruction length and every instruction, with only the
-kind-6 store/address pair in the opposite order. Complete attempt-2 bodies for the two state callbacks and kind-3 message
-callback are preserved in the linked scratch notes. The drawing callback's
-previous full-body experiment remains documented above.
-
-Attempt-2 validation: reconstructed each of the three candidates directly from
-its saved Markdown code blocks and reproduced the percentages above. `ninja`
-succeeds; anticheat succeeds; all nine unit tests pass; the match gate checks
-4473 retained C functions at 100% against the current comparison base; checksum
-reports all artifacts byte-identical. The three retained card targets remain
-100% individually. The five deferred targets still have no compiled C body;
-passing these gates does not satisfy the eight-target acceptance criterion.
+Validation: `FORGE_BASE=b5294d7d python3 tools/match_gate.py` rebuilds and passes
+(49 C functions in the changed file checked at 100% with that comparison base).
+The three retained card targets are individually confirmed at 100% in the
+generated report. `checksum` reports all artifacts byte-identical, anticheat
+passes, and all nine unit tests pass. No new tests were required by this card.
