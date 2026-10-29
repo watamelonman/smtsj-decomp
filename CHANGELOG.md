@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Match six M1-T1084 request/node handlers in game/unit_020aa118; document two remaining register-allocation mismatches.
+
 - Match five more game/unit_020aa118 request and node handlers; document three remaining hard functions (M1-T1083).
 - M1-T1129: verify eight CampStatus matches, including ordered packed-state overrides, status drawing and resource teardown; move shared types/prototypes to `include/CampStatus.h` so each file stays under the size limit.
 - Matched six M1-T1082 unit_020aa118 functions, typed the temporary-node helper, and documented two unresolved instruction differences.
