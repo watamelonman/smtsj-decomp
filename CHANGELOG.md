@@ -5,6 +5,10 @@
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
+- Correct M1-T1084 validation scope and document request masks, recovery duplication, and the zero-extended word store.
+
+- Match six M1-T1084 request/node handlers in game/unit_020aa118; document two remaining register-allocation mismatches.
+
 - Match five more game/unit_020aa118 request and node handlers; document three remaining hard functions (M1-T1083).
 - M1-T1129: verify eight CampStatus matches, including ordered packed-state overrides, status drawing and resource teardown; move shared types/prototypes to `include/CampStatus.h` so each file stays under the size limit.
 - Matched six M1-T1082 unit_020aa118 functions, typed the temporary-node helper, and documented two unresolved instruction differences.
