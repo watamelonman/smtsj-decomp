@@ -124,7 +124,7 @@ Unk04bb9cEnt *Unk02e000_Unk_02e89c(int i);
 u8 *Unk038fbc_Unk_039160(void *owner, int x, int y);
 u8 *func_0202e4dc(int value);
 u8 *Unk02e000_Call_02e4dc(int a, int b);
-int Unk02f2a8_Unk_035c14(int i, int j);
+u8 Unk02f2a8_Unk_035c14(int i, int j);
 int Unk02f2a8_GetRes36Unk1b(int i, int j);
 int Unk02f078_TestFlag380(int i);
 void Unk02f078_SetFlag380(int i);

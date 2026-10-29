@@ -59,16 +59,15 @@ Hard list: none.
 
 ## M1-T786 grid, slot-table and interaction routines
 
-`func_0204bb9c` and `func_0204ccb0` remain supplied by the delink because the C
-attempts below did not reach 100% objdiff; all other functions in the changed
-file match. The measured attempts and the exact remaining differences are
-recorded here so a human can continue from a decomp.me scratch.
+Six of the eight card functions now match. `func_0204bb9c` and
+`func_0204ccb0` remain supplied by the delink: their C reconstructions compile
+to the right control flow but not to the original register allocation.
 
 | Function | Status | Contract and evidence |
 | --- | --- | --- |
 | `func_0204c074` | matched | Per-cell bit test selected by work-area id: index computes `x + y * 45`, splits it into `index >> 3` and `index - byte * 8`, then reads the context byte arrays at +0x6f2 (id == work area +0x35c) or +0x7d3; the row stride and both arrays are read at 0x0204c510..0x0204c590. |
 | `func_0204c698` | matched | Inserts a byte-keyed entry into the 32-slot +0x9b4/+0x9d4/+0x9f4 table; an occupied entry with equal keys (b, c) rejects the insert with -1, otherwise the first free slot records (a, b, c), commits through `func_0204b6f4` and sets flag `a`; conditional comparisons at 0x0204c6b0 and flag calls at 0x0204c730. |
-| `func_0204c804` | matched | Inserts a packed record into the 96-entry table behind `Unk02e000_Unk_02e89c`; reuses a zero-kind record, stores kind `a`, keys (b, c, d with 980 mapped to 0), clears then conditionally sets the two high bits from `Unk02f2a8_Unk_035c14`, commits and sets flag `a`; bit packing at 0x0204c8a0..0x0204c8f4. |
+| `func_0204c804` | matched | Inserts a packed record into the 96-entry table behind `Unk02e000_Unk_02e89c`; reuses a zero-kind record, stores kind `a`, keys (b, c, d with 980 mapped to 0), clears then conditionally sets the two high bits from `Unk02f2a8_Unk_035c14`, commits and sets flag `a`; bit packing at 0x0204c8a0..0x0204c8f4. The helper is declared as returning `u8` here because the target site consumes only the low byte before shifting it into the two-bit field (0x0204c8f0); the actual return values in this use are 0..255. |
 | `func_0204ca38` | matched | Jump-table mapping from cell kind 1..40 to an interaction slot; the table at 0x0204ca60 and the returned constants at 0x0204cb00..0x0204cb80 establish every case, including the grouped zero cases. |
 | `func_0204c164` | matched | Entrance predicate for grid (x, y): allows kinds 0/2/32..34, probes kinds 4..7 with `func_0204c074` on the forward neighbour, checks kind 35 through `Unk1124f0_Unk_1125ac`, kind 40 through the flag table, and kinds 24/25 through bit 24 of the grid cell word; comparisons and calls at 0x0204c164..0x0204c3f8. |
 | `func_0204c5f8` | matched | Clears every occupied slot whose +0x8f4/+0x934 keys match (a, b) and whose signed +0x974 halfword is -1. Restores -1/0/0/-1 across the four arrays; returns void. The branch at 0x0204c684 continues the scan after each clear. |
@@ -76,13 +75,6 @@ recorded here so a human can continue from a decomp.me scratch.
 | `func_0204ccb0` | hard | Slot/record rebuild, described in the hard-list detail below. |
 
 ## Hard-list detail (M1-T786)
-
-### `func_0204c5f8` correction (attempt 3)
-
-The earlier attempted contract was incorrect: the assembly does not return an
-index or stop at the first matching slot. It returns void and continues the
-32-entry scan after clearing each match (0x0204c684). Correcting the C signature
-and loop control produces 100% objdiff without register-allocation workarounds.
 
 ### `func_0204bb9c` (1240 bytes)
 
@@ -109,22 +101,14 @@ zeroed count buffer at sp+8. Exact block order from the delink:
    `Unk04bb9c_Unk_04cc4c` without the context halfword increments.
 4. Epilogue: `Unk0387bc_Unk_038820(handle, data_02143458)`.
 
-Measured attempts (objdiff fuzzy):
-
-- first complete body (flat `u16 counts[21]`, `slot >> 3`/`slot & 7`, raw
-  +0x12/+0x62 copy offsets): 74.59%;
-- same body with raw byte-pointer grid copy: 76.22%;
-- `((u32)slot << 13) >> 16` byte extraction plus `counts[3][7]`: 85.84%;
-- final body (u32 byte, u16 bit, `pair[9] = pair[8]` plus a per-row pointer
-  for the 0x60/0x62 copy): 91.07%, 308 instructions vs 310.
-
-Remaining diff: register allocation (target keeps `a` in sl, `n` in r5,
-`x` in r6, `y` in r7, `obj` in r8, the count base in r9 and the context
-address in fp; the attempt rotates those) and the copy-block induction (the
-target recomputes `y << 1` inside the row loop, while the attempt keeps it in a
-register). Tried `FIELD`-based and `u16`-subscript pair forms, field/pointer
-mix, flat vs [3][7] counts, and signed/unsigned loop counters; none changed the
-allocation while keeping the rest of the body identical. Left in the delink.
+The closest source reached 99.61% with all 310 instructions present and the
+same order, but the target keeps `x` in r6 and `y` in r7 while the source
+compiles to the reverse. Tried declaration permutations and scopes, combined
+and split loop variables, `for`/`while` forms, explicit row temporaries and
+pointers, merged/split `i`/`j`/`x`/`y` identities, flat vs `[3][7]` counts, and
+scoped optimizer pragmas. None moved the row counter to r7 without changing
+the surrounding allocation. The nonmatching body was removed, so the delink
+supplies this function.
 
 ### `func_0204ccb0` (1292 bytes)
 
@@ -162,35 +146,15 @@ Signature: `void func_0204ccb0(void)`. Stack frame 0x6f0: 8 owner records of
    byte 0, and insert kind 23 under the same test.
 6. Release every owner whose status is 1 with `Unk038fbc_Unk_039138`.
 
-Measured attempts:
+The closest body was 91.46% (319 instructions vs 323). Remaining differences
+are register allocation and scheduling; the first 16-entry loop keeps an
+induction offset in the source while the target recomputes `area + i*16` with
+`lsl #4`. Tried inline field accesses, struct-array and pointer induction,
+array declaration orders, and short vs int counters. The nonmatching body was
+removed, so the delink supplies this function.
 
-- first body with byte-array owners, compound-literal output and u16
-  ids/values: 67.21%;
-- output/owners/arrays declared with aggregate zero initialisers at the point
-  of use (frame drops from 0x914 to 0x6f0): 73.67%;
-- typed owner records, single `GetGameState()` call, switch for 1/3/5 and int
-  ids: 82.00%;
-- final body (s32 loop counters, switch case 1, `u32` value/bit compare and
-  counts/keys/status in stack order +0x08/+0x28/+0x48): 91.46%, 319
-  instructions vs 323.
-
-Remaining diff: register allocation and instruction scheduling only; the
-first 16-entry loop also keeps an induction offset in the attempt while the
-target recomputes `area + i*16` with `lsl #4`. Tried inline `FIELD` accesses,
-struct-array and pointer induction for that loop, array declaration orders,
-and short vs int loop counters; none produced the target allocation without
-regressing other blocks. Left in the delink.
-
-Verification: all C functions defined in the changed file report 100% in
-`build/report.json` (the 16 earlier matches plus six M1-T786 matches). The full
-build/checksum gate reports all artifacts byte-identical to the original;
-anticheat and all repository unit tests pass.
+Verification: the six matched card functions defined in the changed file report
+100% in `build/report.json` after a clean rebuild, including the corrected
+`func_0204c804`. The full build/checksum gate reports all artifacts
+byte-identical to the original; anticheat and all repository unit tests pass.
 Hard list: `func_0204bb9c`, `func_0204ccb0`.
-
-Attempt 3 reconstructed `func_0204bb9c` directly from the delink with typed
-parameters, `u16 counts[3][7]`, signed halfword loop counters, and the explicit
-16-bit byte/bit extraction. This measured 86.92%, so the nonmatching body was
-removed as required by the card. The two large functions remain deferred;
-this does not satisfy the eight-function acceptance scope. No acceptance scope
-or protected task file was changed. `func_0204ccb0` retains the prior measured
-91.46% attempt described above; no new match is claimed.

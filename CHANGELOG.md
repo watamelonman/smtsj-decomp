@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M1-T786: matched slot clearing (`func_0204c5f8`) at 100% objdiff by correcting its void, all-matches contract; six of eight card functions now match. Documented the two remaining rebuild deferrals and borrowed header boundary.
+- M1-T786: matched six of eight grid/slot interaction functions at 100% objdiff, including `func_0204c804` after correcting the borrowed helper return width; documented `func_0204bb9c` and `func_0204ccb0` as register-allocation deferrals.
 - M1-T1131: match the CampStatus HP/MP display in typed C; verify six existing
   targets and document the initializer scheduling blocker on the hard list.
 - M1-T1130: all eight CampStatus functions now match, including typed C for
