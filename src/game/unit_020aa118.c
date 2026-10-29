@@ -1055,3 +1055,264 @@ void func_020aeb90(u32 *request)
     func_0204f158(0, 60, 13, func_0204aa18(record));
     func_0204a780(record, 13);
 }
+
+int func_020ad30c(Unk0aa118Node *node, u8 *context, u32 id, u32 *entry);
+
+/* Builds opposite-category temporary nodes from borrowed eight-byte entries.
+ * The second word UINT_MAX terminates the input; context +0x20 supplies the
+ * work halfword. Provider processing finishes before the work is released. */
+void func_020ad5f8(u8 *context, u32 *source, u32 *entry)
+{
+    Unk0aa118Work *w = (Unk0aa118Work *)Unk0aa118_Unk_0afb64(source[0]);
+    u32 category = (source[0] >> 16) & 255;
+    int count;
+    u32 *cursor;
+    if (category == 1) category = 2;
+    else if (category == 2) category = 1;
+    else category = 0;
+    w->unk_0010 = Unk0aa118_Thunk_020af8d8(category, (u32)context, 0);
+    category = (source[0] >> 16) & 255;
+    if (category == 1) category = 2;
+    else if (category == 2) category = 1;
+    else category = 0;
+    w->unk_0014 = Unk0aa118_Thunk_020af8d8(category, (u32)context, 1);
+    w->unk_0008 = (w->unk_0008 & ~16) | ((func_020cb2a8(context) & 1) << 4);
+    count = 0;
+    for (cursor = entry; cursor[1] != ~0U; cursor += 2) count++;
+    if (count >= 2) w->unk_0008 = (w->unk_0008 & ~1) | 1;
+    while (entry[1] != ~0U) {
+        Unk0aa118Node *node = Unk0aa118_Unk_0afb90(w);
+        if (func_020ad30c(node, context, source[0], entry)) node->unk_0084 |= 4096;
+        entry += 2;
+    }
+    w->unk_000c = FIELD(u16, context, 32);
+    Unk0aa118_Unk_0ab8f8((u32)w);
+    func_0209fd64(w);
+    func_020afbdc(w);
+}
+
+/* Builds kind-4 nodes for distinct records and marks identical ids with the
+ * original kind-1 flags. Entries are borrowed and terminated by word 1 == -1;
+ * all allocated work and nodes are released after provider processing. */
+int func_020ad750(u8 *context, u32 *source, u32 *entry)
+{
+    Unk0aa118Work *w = (Unk0aa118Work *)Unk0aa118_Unk_0afb64(source[0]);
+    u32 category = (source[0] >> 16) & 255;
+    if (category == 1) category = 2;
+    else if (category == 2) category = 1;
+    else category = 0;
+    w->unk_0010 = Unk0aa118_Thunk_020af8d8(category, (u32)context, 0);
+    category = (source[0] >> 16) & 255;
+    if (category == 1) category = 2;
+    else if (category == 2) category = 1;
+    else category = 0;
+    w->unk_0014 = Unk0aa118_Thunk_020af8d8(category, (u32)context, 1);
+    w->unk_0008 = (w->unk_0008 & ~16) | ((func_020cb2a8(context) & 1) << 4);
+    while (entry[1] != ~0U) {
+        Unk0aa118Node *node = Unk0aa118_Unk_0afb90(w);
+        u32 *record = (u32 *)func_02044ec4(source[0]);
+        u32 *target = (u32 *)func_02044ec4(entry[0]);
+        if (func_0204abd8(target, 0)) node->unk_0084 &= ~255;
+        else if (record[0] == target[0]) {
+            node->unk_0084 = (node->unk_0084 & ~255) | 1;
+            node->unk_0084 |= 256;
+            node->unk_0084 |= 0x1000000;
+        } else {
+            node->unk_0084 = (node->unk_0084 & ~255) | 4;
+            FIELD(u32, node, 128) = 18;
+            node->unk_0004 = target[0];
+            node->unk_0084 |= 4096;
+            Unk0afc28_Unk_0b0930((u8 *)node + 100, source[0], context[45], context[43]);
+            func_020ab62c(node, source[0], -1);
+        }
+        entry += 2;
+    }
+    w->unk_000c = FIELD(u16, context, 32);
+    Unk0aa118_Unk_0ab8f8((u32)w);
+    func_0209fd64(w);
+    func_020afbdc(w);
+    return 1;
+}
+
+/* Original delinked collector; see the M1-T1083 hard list. */
+void func_020aa5f4(u8 *context, u32 category, u32 draws, int repeats);
+
+u32 func_020aa298(u32 id, int flag);
+/* Dispatches borrowed requests to single-id, category or random-id collectors.
+ * Mode 6 chooses an inclusive count range, using context +0x24 nibbles when
+ * present. The original switch and collector calls establish this contract. */
+void func_020aa76c(u32 *request, u8 *context, u32 mode, int low, int high)
+{
+    u32 category;
+    switch (mode) {
+    case 0: case 2: case 7: {
+        int flag = 0;
+        int adjust = 0;
+        if (context) {
+            switch (context[35]) {
+            case 0: case 1: case 2: case 3: case 4:
+                adjust = 1;
+                if (Unk0cb0d0_Unk_0cb274(context)) flag = 1;
+                break;
+            }
+        } else if (request[2] == 1 || request[2] == 7 || request[2] == 10) adjust = 1;
+        if (adjust) {
+            u32 id = func_020aa298(request[1], flag);
+            if (id != request[1]) request[1] = id;
+        }
+        ((u32 *)data_02176b18)[0] = request[1];
+        ((u32 *)data_02176b18)[1] = 0;
+        ((u32 *)data_02176b18)[3] = ~0U;
+        break;
+    }
+    case 4:
+        ((u32 *)data_02176b18)[0] = request[0];
+        ((u32 *)data_02176b18)[1] = 0;
+        ((u32 *)data_02176b18)[3] = ~0U;
+        break;
+    case 1: case 3: case 5: case 6: case 8:
+        category = 0;
+        if (request[2] == 10) category = (request[1] >> 16) & 255;
+        else if (mode == 1 || mode == 6) {
+            category = (request[0] >> 16) & 255;
+            if (category == 1) category = 2;
+            else if (category == 2) category = 1;
+            else category = 0;
+        } else if (mode == 3) category = (request[0] >> 16) & 255;
+        if (mode == 6) {
+            if (context) {
+                low = (FIELD(u32, context, 36) << 11) >> 28;
+                high = (FIELD(u32, context, 36) << 7) >> 28;
+            }
+            if (high != low) {
+                if (high < low) {
+                    int tmp = low;
+                    low = high;
+                    high = tmp;
+                }
+                low += func_02050074(0, high - low);
+            }
+            func_020aa5f4(context, category, low, 1);
+        } else if (mode == 8) func_020aa42c(context, request[0]);
+        else func_020aa4f4(category, request[0], context, 0);
+        break;
+    }
+}
+
+u32 func_020b1144(u32 category);
+void func_020ab97c(Unk0aa118Work *w, Unk0aa118Node *node, u8 *context, u32 id, u32 *entry, int mode);
+int Unk0b0b5c_Unk_0b0c30(u32 *record, int value);
+void func_0204ab58(u32 *record, int value);
+void func_020acc9c(u32 *source, u32 *entry);
+
+void func_0204f0d4(void);
+void func_020aceac(u32 *request, u32 *entries);
+/* Dispatches pending +0x292 record counts after clearing global collection
+ * state. Mode-nine records consume one count; mode-eight records build a
+ * temporary count-sized entry list, submit it, and clear the count. */
+void func_020acc9c(u32 *source, u32 *entry)
+{
+    u32 request[6];
+    u32 *record;
+    func_020aca7c();
+    Unk0aa118_Unk_0acb28();
+    record = (u32 *)func_02044ec4(source[0]);
+    if (func_0204a7f4(record, 8)) return;
+    while (entry[1] != ~0U) {
+        u32 *target = (u32 *)func_02044ec4(entry[0]);
+        if (!func_0204abd8(target, 0)) {
+            if (func_0204abd8(record, 0)) return;
+            switch (func_0204aa98(target)) {
+            case 1: case 2: case 5: case 7: goto next_acc9c;
+            }
+            if (FIELD(u16, target, 0x292)) {
+                if (func_0204a7f4(target, 9)) {
+                    FIELD(u16, target, 0x292)--;
+                    func_0204f0d4();
+                    Unk0aa118_Unk_0acb74(target[0], FIELD(u16, target, 0x290), source[0]);
+                } else if (func_0204a7f4(target, 8)) {
+                    int i;
+                    func_0204f0d4();
+                    {
+                        int result = Unk0caea8_GetInRange(FIELD(u16, target, 0x290));
+                        if (result) func_0204f108(0, 32, result, 0);
+                    }
+                    {
+                        u32 entries[FIELD(u16, target, 0x292) + 1][2];
+                        request[0] = target[0];
+                        request[1] = source[0];
+                        request[2] = 1;
+                        for (i = 0; i < FIELD(u16, target, 0x292); i++) {
+                            entries[i][0] = source[0];
+                            if (FIELD(u16, target, 0x290) == 392) entries[i][1] = 2;
+                            else entries[i][1] = 0;
+                        }
+                        entries[FIELD(u16, target, 0x292)][1] = ~0U;
+                        func_020aceac(request, &entries[0][0]);
+                        FIELD(u16, target, 0x292) = 0;
+                    }
+                }
+            }
+        }
+next_acc9c:
+        entry += 2;
+    }
+}
+
+/* Borrowed entry copies keep the original eight-byte load/store contract. */
+typedef struct Unk0aa118Pair {
+    u32 id;
+    u32 kind;
+} Unk0aa118Pair;
+
+/* Builds mode-six nodes, replacing queried ids through the category provider
+ * only for entry kind 1. Context and entries are borrowed; temporary work is
+ * processed and released before the follow-up source/entry dispatch. */
+void func_020ad108(u8 *context, u32 *source, u32 *entry)
+{
+    Unk0aa118Work *w = (Unk0aa118Work *)Unk0aa118_Unk_0afb64(source[0]);
+    u32 category = (source[0] >> 16) & 255;
+    int count;
+    u32 *cursor;
+    if (category == 1) category = 2;
+    else if (category == 2) category = 1;
+    else category = 0;
+    w->unk_0010 = Unk0aa118_Thunk_020af8d8(category, (u32)context, 0);
+    category = (source[0] >> 16) & 255;
+    if (category == 1) category = 2;
+    else if (category == 2) category = 1;
+    else category = 0;
+    w->unk_0014 = Unk0aa118_Thunk_020af8d8(category, (u32)context, 1);
+    w->unk_0008 = (w->unk_0008 & ~16) | ((func_020cb2a8(context) & 1) << 4);
+    count = 0;
+    for (cursor = entry; cursor[1] != ~0U; cursor += 2) count++;
+    if (count >= 2) w->unk_0008 = (w->unk_0008 & ~1) | 1;
+    cursor = entry;
+    while (cursor[1] != ~0U) {
+        Unk0aa118Pair pair;
+        u32 *record;
+        pair = *(Unk0aa118Pair *)cursor;
+        record = (u32 *)func_02044ec4(pair.id);
+        if (func_0204abd8(record, 0)) {
+            u32 id = 0;
+            if (pair.kind == 1) id = func_020b1144((record[0] >> 16) & 255);
+            if (!((id >> 16) & 255)) { cursor += 2; continue; }
+            pair.id = id;
+        }
+        {
+            Unk0aa118Node *node = Unk0aa118_Unk_0afb90(w);
+            func_020ab97c(w, node, context, source[0], (u32 *)&pair, 6);
+        }
+        cursor += 2;
+    }
+    w->unk_000c = FIELD(u16, context, 32);
+    if ((w->unk_0008 << 30) >> 31) {
+        u32 *record = (u32 *)func_02044ec4(source[0]);
+        FIELD(s32, w, 128) = Unk0b0b5c_Unk_0b0c30(record, FIELD(s32, w, 128));
+        func_0204ab58(record, -FIELD(s32, w, 128));
+    }
+    Unk0aa118_Unk_0ab8f8((u32)w);
+    func_0209fd64(w);
+    func_020afbdc(w);
+    func_020acc9c(source, entry);
+}
