@@ -174,5 +174,11 @@ identities. Existing implementations were retained where already matching.
   Arrays contain six halfwords; the current list must exist when a reference
   list is supplied. Drawing borrows the object and arrays without retaining them.
 
+## Layout
+
+Shared types, extern data and prototypes live in `include/CampStatus.h`; the
+matched function bodies stay in `src/CampStatus.c`. The split keeps both files
+under the policy size limit and does not change the compiled translation unit.
+
 Validation uses instruction comparison and the match/checksum gates; this card
 requires no new behavioral tests. No M1-T1129 functions remain on the hard list.
