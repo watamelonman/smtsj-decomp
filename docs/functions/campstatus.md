@@ -211,3 +211,50 @@ and calls do not establish gameplay identities.
   target register allocation; initializing the translation at its use and setting
   both direction components in case 2 recover the remaining instructions.
   Attempt 2 verified 100%; removed from the hard list.
+
+## M1-T1131 verified matches
+
+Seven targets verify at 100% against the delinked ARM object. Six already had
+matching C bodies at the start of this card; `func_020da2cc` is newly reconstructed.
+Names remain neutral; the descriptions below follow calls and field accesses.
+
+- `CampStatus_Unk_0d730c` (884 B): draws the top-panel frames selected by
+  `unk_01a0`, then optional frames 26/27 and flag-0x706 frame 67.
+- `CampStatus_Unk_0d9d54` (908 B): draws a record's segmented 60-pixel gauge,
+  its two threshold ticks, and the optional 28-tick blinking overlay.
+- `CampStatus_Unk_0dd500` (908 B): combines four equipment-record slot values
+  and an optional replacement, starting at 100 and merging state codes.
+- `func_020da2cc` (932 B): draws current/max HP and MP at y=37, comparison
+  colours, and 52-pixel gauges. Callers pass the first two signed stat
+  halfwords. Reference/max pairs must exist; the previous pair may be null.
+  Mode 4 draws alternate text. The previous HP temporary must be signed
+  16-bit to reproduce the original instruction scheduling; previous MP is
+  signed 32-bit. The original nested fixed-point divisions and modulo 53
+  are retained, including the minimum visible gauge width of one pixel.
+- `CampStatus_Unk_0d6e10` (940 B): draws the main panel, eight icons, five
+  stat-row frames, and their labels using the shared slide offsets.
+- `CampStatus_Unk_0d5d44` (988 B): advances panel transitions, delayed bust-up
+  texture loading, paired animation synchronization, and tab visibility input.
+- `CampStatus_Unk_0dcc00` (1188 B): steps handler 3 of table `0x0213c1d8`: an
+  event state machine at +0x7481, including cancellation state 100, returning
+  one when finished.
+
+### Hard list
+
+- `func_020d51fc` (1096 B): original remains linked from the delink; no C body
+  is retained. Reconstructed a typed `CampStatusWork *` initializer that binds
+  the singleton, loads groups 13/10/14, clears state, acquires the screen
+  resources, configures object sequences 11–18/21 and creates six text objects.
+  A 12-word struct copy reproduces the label table at `data_0213c5d0`.
+  Best candidate reached **99.27007%**. The only instruction difference was
+  after `CampStatus_Unk_0dca50`: target places `str r1, [sl, #276]` immediately
+  after `mov r1, #0`; compiled C schedules that store after `add r0, sl, #280`
+  and `mov r2, #20`. Tried signed/unsigned and narrow loop counters, alternate
+  flag/pointer expressions, argument assignments, signed fill-value typing,
+  and moving the initializer ahead of its reset helper. None matched fully.
+  A human can open a decomp.me scratch with `tools/decompme.py` for scheduling
+  investigation. The remaining body must not be counted as matched.
+
+Validation: instruction comparison through objdiff and the match/checksum gates;
+no behavioral tests are required by this card. Empty lines were removed from the
+existing implementation to keep the expanded TU within the 3000-line policy cap.
