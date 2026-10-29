@@ -89,7 +89,7 @@ void func_02057b50(s32 x, s32 y, s32 width, s32 height, s32 mode);
 void func_020572d8(void);
 void func_020574d4(void);
 void func_02058f84(int id, void *packet, void *work);
-u32 _u32_div_f(u32 value, u32 divisor);
+void func_02057df8(void);
 
 /* Defined by the retained delink implementation; kept here so func_02037d50
  * has the exact five-argument contract recorded in this TU. */
@@ -105,9 +105,9 @@ void func_02037514(Unk0372acConfig *config)
         func_020577c0(i, config->unk_08[i].r, config->unk_08[i].g,
                      config->unk_08[i].b, config->unk_08[i].a);
     }
-    func_02057764(((config->unk_04.r << 27) & 0xff000000) +
-                 ((config->unk_04.g << 19) & 0xff0000) +
-                 ((config->unk_04.b << 11) & 0xff00) + 255,
+    func_02057764((((u32)config->unk_04.r << 27) & 0xff000000) +
+                 (((u32)config->unk_04.g << 19) & 0xff0000) +
+                 (((u32)config->unk_04.b << 11) & 0xff00) + 255,
                  config->unk_04.a, config->unk_00, 0);
     func_02057830(1);
 }
@@ -136,13 +136,15 @@ void func_020372ac(Unk0372acBodyView *work, Unk0372acPosition *position, int mod
     func_02057524(0);
     func_02057e18(31);
     if (mode == 1) {
+        /* Zero-initialization is a matching requirement: removing it changes
+         * the generated stack stores and drops func_020372ac to 89.99%. */
         u32 colors[4] = {0};
         int i;
 
         for (i = 0; i < 4; i++) {
-            colors[i] = ((work->unk_0068[i].r << 27) & 0xff000000) +
-                        ((work->unk_0068[i].g << 19) & 0xff0000) +
-                        ((work->unk_0068[i].b << 11) & 0xff00) + 255;
+            colors[i] = (((u32)work->unk_0068[i].r << 27) & 0xff000000) +
+                        (((u32)work->unk_0068[i].g << 19) & 0xff0000) +
+                        (((u32)work->unk_0068[i].b << 11) & 0xff00) + 255;
         }
         func_0205789c();
         func_02057dcc(colors[0], colors[1], colors[1], colors[0]);

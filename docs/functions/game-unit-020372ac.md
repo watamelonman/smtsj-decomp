@@ -39,14 +39,14 @@ The local objdiff report verifies each of the following four definitions at
 
 ## Hard list / retained delink implementation
 
-- `func_020375c4` (1932 bytes): retained from the delink object. Attempt 3
-  produced a complete typed candidate (rotation by the 0212629c angle table,
-  16-byte list traversal keyed by count at list +0, cell lookup through
+- `func_020375c4` (1932 bytes / 0x78c, 483 ARM instructions): retained from the
+  delink object. An attempted typed candidate (rotation by the 0212629c angle
+  table, 16-byte list traversal keyed by count at list +0, cell lookup through
   `body +0x3e0`, the three-variant 09a268 state machine, and the per-variant
-  draw submission). The candidate compiled to the same 537-instruction count
-  as the target but measured **53.66%** in objdiff, so it was not retained in
-  `src/game/unit_020372ac.c`; defining it there would fail the `match` gate for
-  every function below 100%. Concrete remaining blockers:
+  draw submission) was discarded: it compiled to 537 instructions, 54 more than
+  the target's 483, and measured 53.66% in objdiff. Those figures are from the
+  discarded candidate and cannot be regenerated because the candidate was not
+  kept. Concrete remaining blockers:
   1. Stack layout: the target frame is 0xd8 bytes with the two vectors at
      +0xc0/+0xcc, the loop matrix at +0x90, the offset vector at +0xb4, the
      final matrix at +0x60 and the final point at +0x84. The candidate compiler
@@ -60,8 +60,9 @@ The local objdiff report verifies each of the following four definitions at
      register order; the candidate's scoped locals and `s64` rounding
      expressions produced different multiply forms (`smull` vs
      `umull`+correction) and branch layout.
-  Human scratch follow-up: `tools/decompme.py`. Leaving this function on the
-  hard list requires an explicit human waiver; no `complete` flag is changed.
+  Per the card's Notes, the function is left out of `src/game/unit_020372ac.c`
+  and kept on this hard list so a human can open a `tools/decompme.py` scratch.
+  No `complete` flag is changed.
 
 This Nintendo DS project retains unmatched routines through the original delink
 object rather than PS2-style `INCLUDE_ASM` stubs.
