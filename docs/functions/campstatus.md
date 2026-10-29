@@ -13,14 +13,6 @@
 ## Hard list
 - `CampStatus_Unk_0d34e4`: decompiler-derived
 - `CampStatus_Unk_0d3510`: decompiler-derived
-- `func_020dd0a4`: hand-match attempted in M1-T1130. The body reproduces the
-  angle wrap (`x % 0x10000`, then `if (a < 0) a += 0x10000`), the rotation
-  vectors, the scale multiply, the movement switch and the 92-byte record
-  submission, but the register allocator keeps the work pointer in r7 instead
-  of r4 as soon as the wrap branch is present (verified with a helper, a local
-  angle, a ternary and several declaration orders). The instruction stream is
-  otherwise the same; needs a decomp.me scratch to recover the original local
-  shape.
 
 ## Not done in M1-T1123
 - `CampStatus_SetUnk240`
@@ -186,10 +178,9 @@ requires no new behavioral tests. No M1-T1129 functions remain on the hard list.
 
 ## M1-T1130 verified matches
 
-Seven of the eight functions in this card already match the original ARM
-instructions at 100%; they were re-verified against the delinked object. Names
-remain neutral because the observed fields and calls do not establish gameplay
-identities. `func_020dd0a4` is on the hard list above.
+All eight functions match the original ARM instructions at 100%, verified
+against the delinked object. Names remain neutral because the observed fields
+and calls do not establish gameplay identities.
 
 - `CampStatus_Unk_0da97c` (480 B): draws value b (mode 1) or a (other modes) in
   a stat slot using the comparison colour, and adds the 24-tick bobbing
@@ -211,3 +202,12 @@ identities. `func_020dd0a4` is on the hard list above.
 - `CampStatus_Unk_0db548` (732 B): refreshes the icon line on `unk_00c8` for
   the current screen mode; with `unk_024a < 0` it shows the placeholder icons
   or clears the line, otherwise it calls the per-mode detail helpers.
+
+- `func_020dd0a4` (612 B): handler 4 at `0x0213c1d8`; in states 3/4,
+  computes a Q12 position from the object's angle and radius, sets the shared
+  transform/projection state, applies the movement-direction matrix, and submits
+  the map-selected 92-byte record before restoring rendering state. The typed
+  transform prefix is borrowed. Explicit radius/sample/base locals recover the
+  target register allocation; initializing the translation at its use and setting
+  both direction components in case 2 recover the remaining instructions.
+  Attempt 2 verified 100%; removed from the hard list.

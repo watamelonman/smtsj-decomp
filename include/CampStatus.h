@@ -192,6 +192,16 @@ typedef struct CampStatusMapInfo {
     u8 pad_0000[0x7];
     u8 unk_0007;
 } CampStatusMapInfo;
+/* Borrowed transform prefix used by handler 4; coordinates and radius are Q12. */
+typedef struct CampStatusTransform {
+    u8 pad_00[0x70];
+    s32 translation[3];
+    s32 position[3];
+    s32 unk_88[3];
+    u16 angle;
+    u16 pad_96;
+    s32 radius;
+} CampStatusTransform;
 typedef struct CampStatusTableWork {
     u32 unk_0000;
     u8 unk_0004[0x23c];         /* +0x004: Unk09a268 work (Unk09a268_FindEntry); it extends past the
@@ -644,4 +654,33 @@ extern char data_021507f0[];
 u8 CampStatus_Unk_0db214(s32 t);
 u8 CampStatus_Unk_0db2dc(s32 t);
 
+extern const s16 data_0212629c[];
+extern s32 data_02156de4[];
+extern u32 data_02156d28[];
+/* Build shared basis state from two borrowed three-word vectors. */
+void func_02058724(s32 *position, s32 *axis);
+/* Supply the existing projection provider with its five fixed-point parameters. */
+void func_020586d0(s32 a, s32 b, s32 c, s32 d, s32 e);
+/* Borrow both vectors for the existing rendering-state provider. */
+void func_02057494(const s32 *position, const s32 *axis);
+/* Borrow a three-component translation and invalidate dependent cached state. */
+void func_02022468(const s32 *translation);
+/* Fill nine caller-owned matrix words from Q12 direction components. */
+void func_02000edc(s32 *matrix, s32 x, s32 z);
+/* Borrow a nine-word matrix and the shared output matrix storage. */
+void func_020087dc(const s32 *matrix, s32 *out);
+/* Invoke the existing shared-state update before record submission. */
+void func_0202242c(void);
+/* Submit one borrowed 92-byte record without transferring ownership. */
+void func_02022d40(void *record);
+/* Restore provider rendering state after record submission. */
+void func_020572d8(void);
+/* Invoke the existing shared rendering-state provider. */
+void func_020222d8(void);
+/* Invoke the existing rendering provider before texture-matrix setup. */
+void func_020251c8(void);
+/* Initialize sixteen caller-owned fixed-point matrix entries. */
+void func_02001784(s32 *matrix);
+/* Borrow sixteen fixed-point entries to load the texture matrix. */
+void func_02004600(const s32 *matrix);
 #endif

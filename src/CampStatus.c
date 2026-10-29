@@ -835,7 +835,9 @@ void CampStatus_Unk_0d71bc(CampStatusWork *work)
   func_0205dee8(2, work->unk_0018, 0x2f, 0, work->unk_00fc[8], 1.0f, 1.0f, 0, 1.0f, 3);
 }
 
-/* decompiler-derived */
+/* Draw frames 5 and 0x41 with the shared horizontal offset and frames
+ * 0x21..0x27 with the shared vertical offset and opacity; finish by setting
+ * opacity to 0x1f for subsequent draws. Frame IDs and offsets follow the draw calls. */
 void CampStatus_Unk_0d7680(CampStatusWork *work)
 {
   func_02057fd8();
@@ -2471,8 +2473,93 @@ void CampStatus_Unk_0dcad4(s32 on)
     Unk065e88_SetFlag3a(data_02176be4->unk_0024[21], 0);
 }
 
-/* Handler 4 of the table at 0x0213c1d8 (func_020dd0a4) remains target assembly; see
- * docs/functions/campstatus.md for the attempted source and why it is on the hard list. */
+/* Rounded Q12 multiplication preserves the provider's fixed-point units. */
+static inline s32 CampStatus_MulQ12(s32 a, s32 b)
+{
+    return (s32)(((s64)a * b + 0x800) >> 12);
+}
+/* Angles wrap in a signed full-turn domain before indexing the Q12 table. */
+static inline u16 CampStatus_WrapAngle(s32 angle)
+{
+    angle %= 0x10000;
+    if (angle < 0) {
+        angle += 0x10000;
+    }
+    return (u16)angle;
+}
+
+/* Table entries alternate sine and cosine samples at sixteen angle-unit intervals. */
+static inline s32 CampStatus_Cos(s32 angle)
+{
+    return data_0212629c[2 * (CampStatus_WrapAngle(angle) >> 4) + 1];
+}
+/* Use the paired sine sample for the other horizontal coordinate. */
+static inline s32 CampStatus_Sin(s32 angle)
+{
+    return data_0212629c[2 * (CampStatus_WrapAngle(angle) >> 4)];
+}
+
+/* Handler 4 of table 0x0213c1d8: in states 3 and 4, construct a rotated
+ * position from the object's Q12 radius and angle, apply the movement direction,
+ * and submit the map-selected 92-byte record. Storage remains provider-owned. */
+void func_020dd0a4(CampStatusTableWork *work)
+{
+    s32 position[3];
+    CampStatusTransform *obj;
+    u8 index;
+    s32 x, z;
+    s32 offset, radius, sample, base;
+    if (work->unk_7481 < 3) return;
+    if (work->unk_7481 > 4) return;
+    obj = (CampStatusTransform *)work->unk_0000;
+    index = work->unk_03e4->unk_0007 + 7;
+    radius = obj->radius;
+    sample = CampStatus_Cos(obj->angle);
+    base = obj->position[0];
+    offset = CampStatus_MulQ12(radius, sample);
+    position[0] = base + offset;
+    position[1] = obj->position[1];
+    radius = obj->radius;
+    sample = CampStatus_Sin(obj->angle);
+    base = obj->position[2];
+    offset = CampStatus_MulQ12(radius, sample);
+    position[2] = base + offset;
+    func_02058724(position, obj->unk_88);
+    func_020586d0(0x579, 0xf09, 0x1555, 0x1000, 0x190000);
+    func_02057494(position, obj->unk_88);
+    s32 translation[3] = {0};
+    translation[0] = FIELD(s32, (void *)work->unk_0000, 0x70);
+    translation[2] = FIELD(s32, (void *)work->unk_0000, 0x78);
+    func_02022468(translation);
+    x = 0;
+    z = 0x1000;
+    switch (Unk02e000_GetWorkArea()->unk_0358) {
+    case 0: z = 0x1000; break;
+    case 3: x = z; z = 0; break;
+    case 2: x = 0; z = -0x1000; break;
+    case 1: x = z; x = -x; z = 0; break;
+    }
+    {
+        s32 zero[9] = {0};
+        *(volatile u32 *)0x04000444 = 0;
+        func_02000edc(zero, x, z);
+        func_020087dc(zero, data_02156de4);
+    }
+    data_02156d28[0x3f] &= ~0xa4;
+    func_0202242c();
+    func_02022d40((u8 *)work + 0x41c + index * 92);
+    *(volatile u32 *)0x04000448 = 1;
+    func_020572d8();
+    func_02057df8();
+    func_020222d8();
+    func_020251c8();
+    {
+        s32 matrix4[16];
+        func_02001784(matrix4);
+        func_02004600(matrix4);
+    }
+}
+
 void CampStatus_Unk_0dd308(s32 *v, s32 add, int n, s32 *cnt, float *out)
 {
     int i;
