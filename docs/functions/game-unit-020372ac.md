@@ -2,49 +2,66 @@
 
 Names remain neutral because call targets and field offsets establish local
 behavior but do not establish the surrounding subsystem purpose. All pointers
-are borrowed; the routines do not transfer ownership.
+are borrowed; the routines do not transfer ownership. The state body passed as
+`func_02037d50`'s third argument is borrowed from an `Unk02f2a8State` and is
+never standalone storage: the contract is `void func_02037d50(void *cells,
+void *work, Unk02f2a8Body *body, void *position, int flag)` at
+`include/game/unit_0202f2a8.h:618`, and the caller at
+`src/game/unit_0202f2a8.c:1775` passes `&s->body`. This TU reinterprets that
+borrowed body through `Unk0372acBodyView` to reach the +0x78 configuration,
+the +0x3e0 section map, the +0x3f4 submission work, the +0x408 dimension
+resource and the +0x24a4 indexed records; it must not be allocated on its own.
 
 ## Verified implementations
 
-The local objdiff report verifies each of the following three definitions at
-100%. The two hard-list functions below remain undefined in this C file.
+The local objdiff report verifies each of the following four definitions at
+100%. `func_020375c4` remains undefined in this C file and is listed below.
 
 - `Unk0372ac_Unk_03759c` (40 bytes): visits indices 0 through 127,
-  calling `func_02058a90` with the work subobject at +0x24a4. Evidence:
-  the original loop bound and address calculation. Requires a valid work area.
+  calling `func_02058a90` with the borrowed subobject at +0x24a4. Evidence:
+  the original loop bound and address calculation.
 - `func_02037514` (136 bytes): submits eight four-byte configuration entries,
   packs three channel bytes into a word, submits the alpha and configuration
   word, and enables the following stage. Evidence: byte loads at +8 onward,
-  channel shifts, and calls to 020577c0/02057764/02057830. Requires a valid
-  40-byte configuration. No external channel naming is asserted.
-- `func_02037d50` (132 bytes): guards view, work, list, and the work resource
+  channel shifts, and calls to 020577c0/02057764/02057830. Requires the
+  40-byte configuration at body +0x78. No external channel naming is asserted.
+- `func_020372ac` (616 bytes): performs the mode-1 four-band color setup or the
+  mode-0 fallback, computes the 20.12 camera scale and resource-relative
+  offset, fills the draw packet and submits it. Evidence: the mode tests, the
+  four-entry loop at body +0x68 with the same channel shifts as 02037514, the
+  256-by-64/128 submissions, and the resource dimensions at +0x28/+0x2a
+  reached through body +0x408. The packet is handed to `func_02058f84` with the
+  work pointer at body +0x3f4.
+- `func_02037d50` (132 bytes): guards position, body, work and the body resource
   at +0x3e0, then performs the setup and submission call sequence. Evidence:
-  original conditional loads and ordered calls. The cells pointer is forwarded
-  without its own guard; its validity is the caller's responsibility.
+  original conditional loads and ordered calls. The `cells` pointer is
+  forwarded without its own guard; its validity is the caller's responsibility.
 
-## Hard list / retained delink implementations
+## Hard list / retained delink implementation
 
-- `func_020372ac` (616 bytes): not defined in C. The prior attempt retained
-  this dependency while reconstructing the smaller configuration and submission
-  wrappers; a matching typed reconstruction was not completed. Keep the original
-  delink implementation. Human scratch follow-up: `tools/decompme.py`.
-  Reinspection in attempt 2 identified the mode-1 four-entry color loop at
-  work +0x68, three 256-by-64 submissions, and a later resource-dependent
-  submission using dimensions at resource +0x28/+0x2a (resource pointer at
-  work +0x408). The remaining reconstruction needs the stack descriptor's
-  layout, the signed angle arithmetic, and the quotient/remainder call
-  contract. No new C candidate was retained without a verified match.
-- `func_020375c4` (1932 bytes): not defined in C. The prior attempt retained
-  the original dependency while recovering the wrapper's five-argument call
-  contract; its full implementation was not reconstructed. Keep the original
-  delink implementation. Human scratch follow-up: `tools/decompme.py`.
-  Reinspection in attempt 2 identified rounded fixed-point products (64-bit
-  multiply, add 0x800, shift 12), angle-table indexing, a 16-byte-stride
-  list traversal, and an inner three-entry loop. Calls to
-  `Unk02f2a8_GridIndex45` and `Unk0392f8_GetEntry` support grid/entry use,
-  but do not establish complete cell, entry, or matrix layouts. Those layouts
-  and the signed arithmetic must be recovered before a typed matching
-  implementation can replace the original.
+- `func_020375c4` (1932 bytes): retained from the delink object. Attempt 3
+  produced a complete typed candidate (rotation by the 0212629c angle table,
+  16-byte list traversal keyed by count at list +0, cell lookup through
+  `body +0x3e0`, the three-variant 09a268 state machine, and the per-variant
+  draw submission). The candidate compiled to the same 537-instruction count
+  as the target but measured **53.66%** in objdiff, so it was not retained in
+  `src/game/unit_020372ac.c`; defining it there would fail the `match` gate for
+  every function below 100%. Concrete remaining blockers:
+  1. Stack layout: the target frame is 0xd8 bytes with the two vectors at
+     +0xc0/+0xcc, the loop matrix at +0x90, the offset vector at +0xb4, the
+     final matrix at +0x60 and the final point at +0x84. The candidate compiler
+     chose 0xf8 bytes and shifted those slots, which changes hundreds of
+     memory operands.
+  2. Angle indexing: the target reloads `position +0x18` and recomputes
+     `(value % 0x10000) >> 4` for each use. Caching the table index in a local
+     shortened the sequence and changed register allocation.
+  3. State-machine scheduling: the target's 09a268 per-variant block keeps
+     `entry`, `cellrec`, the held value and the variant index in a specific
+     register order; the candidate's scoped locals and `s64` rounding
+     expressions produced different multiply forms (`smull` vs
+     `umull`+correction) and branch layout.
+  Human scratch follow-up: `tools/decompme.py`. Leaving this function on the
+  hard list requires an explicit human waiver; no `complete` flag is changed.
 
 This Nintendo DS project retains unmatched routines through the original delink
-object rather than PS2-style `INCLUDE_ASM` stubs. No completion flag is changed.
+object rather than PS2-style `INCLUDE_ASM` stubs.

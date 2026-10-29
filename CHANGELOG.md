@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Verify the three M1-T558 configuration and submission routines at 100% objdiff; document work-area contracts and disassembly findings for the two remaining hard functions in game/unit_020372ac.
+- Matched four M1-T558 `game/unit_020372ac` routines at 100% objdiff (including `func_020372ac` and `func_02037d50`), corrected the borrowed-body contract, and documented `func_020375c4` as a retained delink hard-list entry with its 53.66% attempted candidate.
 - Matched all three M1-T552 `game/unit_020a5680` targets, including the `func_020a59f4` entry search; the TU no longer links that function from the delink.
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
