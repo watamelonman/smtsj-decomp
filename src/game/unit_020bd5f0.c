@@ -243,7 +243,9 @@ void Unk065e88_SetFlag3a(Unk0bd5f0Anim *obj, int on);
 
 /* Init callback of the kind-0 list screen (installed by func_020bd9c4): publishes the object
    in data_02176bb0, loads its resources, clears the state, creates the text objects, counts
-   the valid work-area mappings and fills the two lists with the mapped record ids. */
+   the valid work-area mappings and fills the two lists with the mapped record ids.
+   Borrows a writable 352-byte descriptor allocation; the published pointer remains
+   live until the release callback clears it. */
 void func_020bd630(Unk0bd5f0List *p)
 {
     Unk0bd5f0WorkArea *w;
@@ -394,7 +396,9 @@ s32 func_02098860(s32 slot);
 /* Init callback of the kind-3 select screen (installed by func_020c2578): publishes the
    object in data_02176bb4, clears its state, creates the text and animation objects, sizes
    the cursor from func_020c7cdc (or the group-12 table count minus 99), and picks a value
-   for Unk0986ac_Unk_098990 from the first set flag among 0x712..0x70e. */
+   for Unk0986ac_Unk_098990 from the first set flag among 0x712..0x70e.
+   Borrows a writable 448-byte descriptor allocation, retained through the global
+   pointer until its release callback. */
 void func_020c2110(Unk0bd5f0SelectObj *p)
 {
     u32 rows[8];
@@ -1392,7 +1396,9 @@ int Unk09974c_Unk_09a090(u32 id);
    per-category field, sorts it (Unk0bd5f0_Unk_0c75a8 for the 411..900 range, else
    Unk0bd5f0_Unk_0c7588), then skips `skip` rows and copies up to 8 ids to `ids`,
    clearing `flags[k]` (preset to 1) for rows the availability checks reject.
-   Returns the number of ids written. */
+   Returns the number of ids written. Both output arrays borrow eight writable
+   words; skip is a nonnegative row count and the inclusive id range must be
+   one supported by the category lookups below. */
 u32 func_020c760c(s32 first, s32 last, s32 skip, u32 *ids, u32 *flags)
 {
     Unk0bd5f0SortRow *rows;

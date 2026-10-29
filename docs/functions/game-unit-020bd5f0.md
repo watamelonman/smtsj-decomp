@@ -309,6 +309,18 @@ unmatched in the original delink.
   the local value volatile preserved the stack slot but generated an 1804-byte
   body with extra reloads; a nonvolatile local passed to a volatile-output
   getter was promoted again (1708 bytes). Neither draft is retained.
+  Continuation: grouping `tmp` and the message value in one local struct and
+  passing `&tmp` to `Unk0bd5f0_Unk_0c7f70` makes the value's address escape,
+  so MWCC keeps it at sp+4; a getter that preloads `value[bit]` and returns
+  `(mask & bit) ? (*out = v, 1) : 0` then reproduces every getter and all
+  descriptor/table code. Writing the zero initialisation through
+  `s32 addr = (s32)&box.value; *(u32 *)addr = 0;` also reproduces the entry
+  `add r3, sp, #4; str r2, [r3]`. The resulting 1740-byte body differs from
+  the ROM by one scheduler swap in the kind-6 arm: the ROM stores
+  `p->unk_000c = 37` before materialising `&tmp`, while MWCC hoists the
+  address one instruction earlier. Source orders, temporaries, inline
+  helpers, volatile forms and every `opt_*` pragma (on/off) were tried; the
+  swap persists, so the draft is not retained.
 - `func_020c5dc0` (2528 bytes): kind-3 drawing callback, installed at
   descriptor +0x18 by `func_020c2578`. A complete C draft reached 99.80%
   with the correct 2528-byte size. The remaining 21 instruction differences
@@ -351,3 +363,13 @@ C functions checked at 100% with the current comparison base). The three
 retained card targets are individually confirmed at 100% in the generated
 report. Checksum reports all artifacts byte-identical, anticheat passes, and
 all nine unit tests pass. No new tests were required by this card.
+
+Continuation verification: the inherited three target bodies still report 100%
+individually; the five hard-list targets report 0% and remain original delink
+code. Source comments now state the descriptor allocation lifetimes and the
+collector's eight-word output capacities. No additional target was matched.
+The closest remaining target is `func_020c0d48`: the draft described above has
+the ROM's full 435-instruction length and every instruction, with only the
+kind-6 store/address pair in the opposite order. The other four need full
+bodies from the delink assembly; their hard-list entries record the
+control-flow and stack facts gathered so far.
