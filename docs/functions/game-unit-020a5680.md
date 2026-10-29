@@ -87,16 +87,6 @@ and helper sequences without domain meaning. No module boundary changed.
 | `func_020a5e8c` | At 020a5e8c, sums signed table widths indexed by entry+0, caps the total at 256, computes signed 16-bit position and spacing, and writes each entry+4 to its center. Separate first-pass count and loop index preserve repeated count reads. The second pass starts with the last observed count and reloads it after each width. Owner, count and table indices must be valid. |
 | `func_020a59f4` | At 020a59f4, eligibility uses ID bits 16..23 and 02044ec4. Zero category scans from the beginning; otherwise finds the last matching ID, defaulting to zero, and scans beside it in the specified direction. The first exact signed entry+0 match stops the scan; otherwise the last eligible value greater than the requested signed value wins. Returns a borrowed entry or NULL. Owner must exist. No matching C body is retained. |
 
-### Hard list for M1-T552
-
-- `func_020a59f4` (420 bytes): the reconstructed candidate matches every
-  non-relocated instruction except three words: initial count load and two
-  comparisons use r12 instead of r9. Attempt 2 tested separate and shared scan
-  pointers, scan indices and candidate pointers; declaration permutations;
-  initialization order; count types and scopes; and forward-loop count reuse.
-  None resolved that register allocation. Left out as required by the card's
-  unmatched-function note, for a human scratch using `tools/decompme.py`.
-
 Attempt 2 resolves the earlier `func_020a5e8c` deferral: signed-halfword
 arithmetic and both loops now match, including register allocation. Declaring
 the second-pass index before its pointer preserves the original allocation.
@@ -125,3 +115,32 @@ unmatched body is retained. The existing hard-list entry remains applicable.
 The match gate checks only C definitions that exist, so a passing result does
 not resolve this missing-function acceptance criterion. This card remains
 incomplete regardless of the retained functions' gate results.
+
+### Attempt 4 investigation (oc-dsflash)
+
+Re-derived the search from the delinked instruction stream and reached a
+candidate that reproduces all 105 instruction words except three: the initial
+count load and the two count comparisons use `r6`/`r12` instead of `r9`.
+objdiff reports 99.86% for that candidate. The candidate is not retained.
+
+What was confirmed: the initial scan result (`found`), its separate counter (`j`)
+and the backward-loop index (`k`) must be distinct locals; reusing `candidate`
+for `found` breaks the path-A allocation. A local scan pointer must be separate
+from the forward/backward entry pointer. All register permutations tested for
+those locals preserve the flow but leave the count local in `r6` or `r12`
+because the later loop pointer keeps `r9`. Also tested: count declared at function
+or block scope, before/after `found`/`j`/`k`; initialized vs assigned; `s32`,
+`long`, `unsigned`, and `register` types; nested count scopes ending before the
+loops; goto-based block boundaries; single `u32` temporaries and unions holding
+both count and a pointer; count read through an entry-derived owner view; direct
+indexing instead of an entry pointer; and swapping the source branch order.
+None moved the three count accesses to `r9` while keeping the rest of the
+function identical.
+
+### Hard list for M1-T552
+
+- `func_020a59f4` (420 bytes): remains unmatched. Best reconstructed candidate
+  differs in three words only (count kept in `r6`/`r12`, target `r9`), scoring
+  99.86% in objdiff. Open a decomp.me scratch with `tools/decompme.py` to resolve
+  the count register allocation. No C body is retained for this function; it
+  continues to link from the delink.
