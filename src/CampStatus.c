@@ -1417,7 +1417,8 @@ void CampStatus_Unk_0ddd2c(u32 obj, int x, float alpha)
   func_0205dee8(2, obj, 0x12, x, 0, 1.0f, 1.0f, 0, alpha, 4);
 }
 
-/* decompiler-derived */
+/* Draw frames 0x2b..0x2f using the shared vertical offset; the final
+ * frame uses full opacity and layer 3, as established by the draw calls. */
 void CampStatus_Unk_0d71bc(CampStatusWork *work)
 {
   func_02057fd8();
@@ -3267,6 +3268,74 @@ int CampStatus_Unk_0dcc00(CampStatusTableWork *work)
         break;
     }
     return done;
+}
+
+/* Start with the packed state and apply the six supplied IDs in order. The ID
+ * comparisons in the original establish the overrides; their gameplay names
+ * remain unknown. A null ID list preserves the caller's packed state. */
+s32 func_020dd364(CampStatusStateWord w, const u16 *ids, s32 kind)
+{
+    s32 state = w.state;
+    if (ids == 0) {
+        return state;
+    }
+
+    if (kind == 6) {
+        s32 i;
+        for (i = 0; i < 6; i++) {
+            if (ids[i] == 377) {
+                if (state == 0 || state == 2) {
+                    state = 5;
+                }
+            }
+            if (ids[i] == 378) {
+                if (state == 0 || state == 2 || state == 5) {
+                    state = 1;
+                }
+            }
+        }
+        return state;
+    }
+    if (kind == 7) {
+        s32 i;
+        for (i = 0; i < 6; i++) {
+            if (ids[i] == 375) {
+                if (state == 0 || state == 2) {
+                    state = 5;
+                }
+            }
+            if (ids[i] == 376) {
+                if (state == 0 || state == 2 || state == 5) {
+                    state = 1;
+                }
+            }
+        }
+        return state;
+    }
+    s32 i;
+    for (i = 0; i < 6; i++) {
+        if (ids[i] == kind * 4 + 351) {
+            if (state == 0 || state == 2) {
+                state = 5;
+            }
+        }
+        if (ids[i] == kind * 4 + 352) {
+            if (state == 0 || state == 2 || state == 5) {
+                state = 1;
+            }
+        }
+        if (ids[i] == kind * 4 + 353) {
+            if (state == 0 || state == 2 || state == 5 || state == 1) {
+                state = 3;
+            }
+        }
+        if (ids[i] == kind * 4 + 354) {
+            if (state != 4) {
+                state = 4;
+            }
+        }
+    }
+    return state;
 }
 
 /* Sum slot i of up to five records: the four ids[0..3] (each skipped when extra falls in that

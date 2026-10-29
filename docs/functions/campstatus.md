@@ -145,3 +145,34 @@
 - `CampStatus_Unk_0d9388`: hand-matched
 - `CampStatus_Unk_0dab5c`: hand-matched
 - `CampStatus_Unk_0d5644`: hand-matched
+
+## M1-T1129 verified matches
+
+All eight functions below match the original ARM instructions at 100%. Names
+remain neutral because the observed fields and calls do not establish gameplay
+identities. Existing implementations were retained where already matching.
+
+- `CampStatus_Unk_0dba84` (312 B): fills text slots from the borrowed entry
+  returned by `func_020a1428`; differing packed values select icon 5.
+- `CampStatus_Unk_0dbbbc` (328 B): fills the same slots using the borrowed
+  record set from `func_020a1740`, with its own default icon.
+- `CampStatus_Unk_0dc908` (328 B): releases both shared bust-up resource sets
+  and their objects, then the additional object; clears released handle fields.
+- `CampStatus_Unk_0d71bc` (336 B): draws frames 43 through 47 at the shared
+  vertical offset. The last frame uses full opacity and layer 3.
+- `CampStatus_Unk_0db910` (372 B): publishes record values to slots 1–3 or
+  4–6 according to byte +2, publishing both nibbles only when different.
+- `CampStatus_Unk_0dbdac` (376 B): composes two icons from the requested and
+  player records; other record kinds delegate to `CampStatus_Unk_0db824`.
+- `func_020dd364` (412 B): applies six ordered ID overrides to the packed
+  state. A null ID list preserves state. Kinds 6 and 7 use fixed ID pairs;
+  other kinds use four consecutive IDs derived from the kind. The caller
+  supplies six readable halfwords. Separate loop counters for each path
+  reproduce the original register allocation.
+- `CampStatus_Unk_0da710` (436 B): draws a six-slot grid and optional pulsing
+  selection cursor; reference IDs absent from the current list appear orange.
+  Arrays contain six halfwords; the current list must exist when a reference
+  list is supplied. Drawing borrows the object and arrays without retaining them.
+
+Validation uses instruction comparison and the match/checksum gates; this card
+requires no new behavioral tests. No M1-T1129 functions remain on the hard list.
