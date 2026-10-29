@@ -24,7 +24,13 @@ typedef struct Unk0aa118Node {
     s32 unk_0078;
     u32 unk_007c;
     u32 unk_0080;
-    /* The low byte is a kind; upper bits are independent request flags. */
+    /* The low byte is a kind; upper bits are independent request flags.
+     * Observed masks: 256 (bit 8) rejects an inactive request;
+     * 1024 (10) marks provider states 1/3/4; 16384 (14) marks the +0x38
+     * percentage adjustment; 131072 (17) marks stored slot/id metadata;
+     * 524288 (19) marks absent recovery metadata; 2097152 (21) marks
+     * recorded recovery metadata; 8388608 (23) marks provider state 2
+     * for operations 6/7. These describe branches, not gameplay names. */
     union {
         u32 raw;
         struct { u32 kind : 8; u32 rest : 24; } bits;
@@ -1525,6 +1531,8 @@ void func_020aece4(u8 *context, u32 *source, u32 *entries)
             node->flags.raw &= ~256;
         } else {
             node->unk_0078 = slot;
+            /* 0x020aee80..8c: word load, low-halfword zero-extension,
+             * then word store; +0x7c is deliberately still a u32. */
             node->unk_007c = (u16)cursor[0];
             node->flags.raw |= 131072;
             node->flags.raw &= ~256;
@@ -1582,6 +1590,8 @@ void func_02099b10(u32 id, int value);
  * A nonnegative index must address a valid caller-populated amount entry. */
 int func_020ab62c(Unk0aa118Node *node, u32 id, int index)
 {
+    /* Keep both recovery-metadata sequences at their original call sites
+     * to preserve the matched instruction layout and register allocation. */
     u32 *record;
     if ((node->flags.raw << 23) >> 31 || (node->flags.raw << 21) >> 31 || (node->flags.raw << 20) >> 31) return 0;
     if ((node->flags.raw << 22) >> 31) record = (u32 *)func_02044ec4(id);

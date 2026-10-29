@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Correct M1-T1084 validation scope and document request masks, recovery duplication, and the zero-extended word store.
+
 - Match six M1-T1084 request/node handlers in game/unit_020aa118; document two remaining register-allocation mismatches.
 
 - Match five more game/unit_020aa118 request and node handlers; document three remaining hard functions (M1-T1083).

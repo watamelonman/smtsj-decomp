@@ -436,6 +436,13 @@ through `tools/decompme.py`; no upload was made.
   of the five primary locals. Remaining differences include register allocation
   for the changed flag, target, loop index and category.
 
-Validation: match gate verifies all 155 retained functions in the changed TU
-at 100%. No behavioral tests were added (`tests_required = false`); objdiff
+Validation: the match gate verifies all 63 C-defined functions in the changed
+file at 100%; the six functions added here are 100%, while `func_020af2f8`
+and `func_020aefc4` remain delinked, with candidate matches of 99.56%/97.76%. No behavioral tests were added (`tests_required = false`); objdiff
 compares emitted instructions and relocations against the original.
+
+Review clarification: `func_020aece4` at 0x020aee80..0x020aee8c loads a
+word, zero-extends its low halfword with two shifts, then stores a full word
+at node +0x7c. The explicit `(u16)` conversion preserves that sequence.
+The two recovery-metadata blocks in `func_020ab62c` intentionally remain
+in place to preserve the verified instruction layout and register allocation.
