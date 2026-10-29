@@ -444,8 +444,6 @@ void CampStatus_Unk_0d5d44(CampStatusWork *work)
     Unk0a0ce4_Unk_0a0da4(10);
     Unk0e7ac4_Unk_0e8198();
 }
-/* Handler 0x18 of the CampStatus_Unk_0d3624 table: when unk_018c is set and func_020523a8()
- * is 1, draw six grey gradient bars (frame 0, 32 px apart), then run CampStatus_Unk_0d6120. */
 /* Handler 0x14 of the CampStatus_Unk_0d3624 table: draw the screen. Common frame and the two
  * optional tabs (unk_01a8), then the page for the screen mode in unk_0000, then the title text
  * on unk_00b8 (centred in 108 px unless unk_0268 pins it at unk_00fc[9]). */
@@ -614,6 +612,8 @@ void CampStatus_Unk_0d6120(CampStatusWork *work)
     }
     func_02057534();
 }
+/* Handler 0x18 of the CampStatus_Unk_0d3624 table: when unk_018c is set and func_020523a8()
+ * is 1, draw six grey gradient bars (frame 0, 32 px apart), then run CampStatus_Unk_0d6120. */
 void CampStatus_Unk_0d6948(CampStatusWork *work)
 {
     int i;
@@ -1128,9 +1128,6 @@ void CampStatus_Unk_0d8d60(CampStatusWork *work)
     Unk0ddeb0_Unk_0ddeb0(work->unk_00c8, 13, 168, 0, 23, 10);
     Unk0ddeb0_Unk_0ddeb0(work->unk_00c8, 13, 180, 1, 23, 10);
 }
-/* Record page (mode 3): stats and value bars of record unk_00da, its level line, the eight
- * slot states (or "???" icons while the gauge is below unk_005b), and either the three record
- * entries with the pulsing cursor (unk_01a0 set), the empty grid, or the id grid. */
 /* Max HP for a level and Vi stat (capped at 999). Shared by the unit pages; the formula is
  * read from CampStatus_Unk_0d8e3c / CampStatus_Unk_0d9388 (hpBase + 6 per level + hpRate% of Vi * 3). */
 static inline u16 CampStatus_CalcMaxHp(u8 level, u8 vi, CampStatusBase base)
@@ -1181,7 +1178,6 @@ void CampStatus_Unk_0d8e3c(CampStatusWork *work)
         stats.unk_07 = e->unk_1d;
         stats.unk_08 = e->unk_1e;
         CampStatus_Unk_0da0e0(work, &stats, &stats, 0, 0);
-        /* stored through a pointer: the call result goes to a temporary first, as in the ROM */
         /* stored through a pointer: the call result goes to a temporary first, as in the ROM */
     { CampStatusBase *p = &base; *p = func_020b8804(work->unk_00da); }
         stats.unk_00 = CampStatus_CalcMaxHp(e->unk_03, e->unk_1b, base);
@@ -1305,6 +1301,10 @@ void CampStatus_Unk_0d9388(CampStatusWork *work, CampStatusUnit *unit)
     func_02057df8();
     Unk0ddeb0_Unk_0ddeb0(work->unk_00c8, 13, 180, 1, 23, 10);
 }
+/* Record page (mode 3): stats, HP/MP bars and level line of record unk_00da from
+ * func_020a1740, the eight slot states (slot icons while the gauge is below unk_005b),
+ * and either three record entries with the pulsing cursor (unk_01a0), the empty grid,
+ * or the id grid. */
 void CampStatus_Unk_0d9830(CampStatusWork *work)
 {
     CampStatusRecordSet *rs;
