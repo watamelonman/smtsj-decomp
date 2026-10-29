@@ -2471,6 +2471,8 @@ void CampStatus_Unk_0dcad4(s32 on)
     Unk065e88_SetFlag3a(data_02176be4->unk_0024[21], 0);
 }
 
+/* Handler 4 of the table at 0x0213c1d8 (func_020dd0a4) remains target assembly; see
+ * docs/functions/campstatus.md for the attempted source and why it is on the hard list. */
 void CampStatus_Unk_0dd308(s32 *v, s32 add, int n, s32 *cnt, float *out)
 {
     int i;

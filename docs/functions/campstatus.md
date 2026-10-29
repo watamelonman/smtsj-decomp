@@ -13,6 +13,14 @@
 ## Hard list
 - `CampStatus_Unk_0d34e4`: decompiler-derived
 - `CampStatus_Unk_0d3510`: decompiler-derived
+- `func_020dd0a4`: hand-match attempted in M1-T1130. The body reproduces the
+  angle wrap (`x % 0x10000`, then `if (a < 0) a += 0x10000`), the rotation
+  vectors, the scale multiply, the movement switch and the 92-byte record
+  submission, but the register allocator keeps the work pointer in r7 instead
+  of r4 as soon as the wrap branch is present (verified with a helper, a local
+  angle, a ternary and several declaration orders). The instruction stream is
+  otherwise the same; needs a decomp.me scratch to recover the original local
+  shape.
 
 ## Not done in M1-T1123
 - `CampStatus_SetUnk240`
@@ -72,7 +80,6 @@
 - `CampStatus_Unk_0ddc20`
 - `CampStatus_Unk_0dd9d8`
 - `CampStatus_Unk_0d71bc`: decompiler-derived (struct cleanup)
-- `CampStatus_Unk_0d7680`: decompiler-derived (struct cleanup)
 - `CampStatus_IsUnkF4F8Set`: hand-matched
 - `CampStatus_GetUnk1a8`: hand-matched
 - `CampStatus_SetUnk1a8`: hand-matched
@@ -124,13 +131,7 @@
 - `CampStatus_Unk_0dc908`: hand-matched
 - `CampStatus_Unk_0dd9d8`: hand-matched
 - `CampStatus_Unk_0ddc20`: hand-matched
-- `CampStatus_Unk_0da97c`: hand-matched
 - `CampStatus_Unk_0dbdac`: hand-matched
-- `CampStatus_Unk_0da0e0`: hand-matched
-- `CampStatus_Unk_0dbf6c`: hand-matched
-- `CampStatus_Unk_0d6a24`: hand-matched
-- `CampStatus_Unk_0dc6c0`: hand-matched
-- `CampStatus_Unk_0db548`: hand-matched
 - `CampStatus_Unk_0d730c`: hand-matched
 - `CampStatus_Unk_0d9d54`: hand-matched
 - `CampStatus_Unk_0dd500`: hand-matched
@@ -182,3 +183,31 @@ under the policy size limit and does not change the compiled translation unit.
 
 Validation uses instruction comparison and the match/checksum gates; this card
 requires no new behavioral tests. No M1-T1129 functions remain on the hard list.
+
+## M1-T1130 verified matches
+
+Seven of the eight functions in this card already match the original ARM
+instructions at 100%; they were re-verified against the delinked object. Names
+remain neutral because the observed fields and calls do not establish gameplay
+identities. `func_020dd0a4` is on the hard list above.
+
+- `CampStatus_Unk_0da97c` (480 B): draws value b (mode 1) or a (other modes) in
+  a stat slot using the comparison colour, and adds the 24-tick bobbing
+  comparison arrow in mode 1.
+- `CampStatus_Unk_0da0e0` (492 B): draws the five stat rows from the current,
+  next and add values; when all ten shown values first match `unk_0118`, arms
+  `unk_0114` and signals `func_020bc9f4` / `func_020bcacc`.
+- `CampStatus_Unk_0dbf6c` (536 B): picks the selected list entry's id for the
+  current screen mode, shows it (group 10) on `unk_00c8`, or clears it.
+- `CampStatus_Unk_0d7680` (572 B): draws frames 5 and 0x41 with the shared
+  horizontal offset and frames 0x21–0x27 with the shared vertical offset, then
+  sets opacity for the final pass.
+- `CampStatus_Unk_0dc6c0` (584 B): builds object [2] and both bust-up resource,
+  animation, texture and object sets; objects use mode 0 when `unk_018c` is
+  set, else 1. With `unk_00f4` set, object [2] starts on sequence 2.
+- `CampStatus_Unk_0d6a24` (612 B): handler 0x1c teardown; releases the screen's
+  resources, objects, both bust-ups and text objects and unloads groups 14, 13
+  and 10.
+- `CampStatus_Unk_0db548` (732 B): refreshes the icon line on `unk_00c8` for
+  the current screen mode; with `unk_024a < 0` it shows the placeholder icons
+  or clears the line, otherwise it calls the per-mode detail helpers.
