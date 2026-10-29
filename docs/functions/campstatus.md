@@ -72,7 +72,6 @@
 - `CampStatus_Unk_0ddc20`
 - `CampStatus_Unk_0dd9d8`
 - `CampStatus_Unk_0d71bc`: decompiler-derived (struct cleanup)
-- `CampStatus_Unk_0d7680`: decompiler-derived (struct cleanup)
 - `CampStatus_IsUnkF4F8Set`: hand-matched
 - `CampStatus_GetUnk1a8`: hand-matched
 - `CampStatus_SetUnk1a8`: hand-matched
@@ -124,13 +123,7 @@
 - `CampStatus_Unk_0dc908`: hand-matched
 - `CampStatus_Unk_0dd9d8`: hand-matched
 - `CampStatus_Unk_0ddc20`: hand-matched
-- `CampStatus_Unk_0da97c`: hand-matched
 - `CampStatus_Unk_0dbdac`: hand-matched
-- `CampStatus_Unk_0da0e0`: hand-matched
-- `CampStatus_Unk_0dbf6c`: hand-matched
-- `CampStatus_Unk_0d6a24`: hand-matched
-- `CampStatus_Unk_0dc6c0`: hand-matched
-- `CampStatus_Unk_0db548`: hand-matched
 - `CampStatus_Unk_0d730c`: hand-matched
 - `CampStatus_Unk_0d9d54`: hand-matched
 - `CampStatus_Unk_0dd500`: hand-matched
@@ -182,3 +175,39 @@ under the policy size limit and does not change the compiled translation unit.
 
 Validation uses instruction comparison and the match/checksum gates; this card
 requires no new behavioral tests. No M1-T1129 functions remain on the hard list.
+
+## M1-T1130 verified matches
+
+All eight functions match the original ARM instructions at 100%, verified
+against the delinked object. Names remain neutral because the observed fields
+and calls do not establish gameplay identities.
+
+- `CampStatus_Unk_0da97c` (480 B): draws value b (mode 1) or a (other modes) in
+  a stat slot using the comparison colour, and adds the 24-tick bobbing
+  comparison arrow in mode 1.
+- `CampStatus_Unk_0da0e0` (492 B): draws the five stat rows from the current,
+  next and add values; when all ten shown values first match `unk_0118`, arms
+  `unk_0114` and signals `func_020bc9f4` / `func_020bcacc`.
+- `CampStatus_Unk_0dbf6c` (536 B): picks the selected list entry's id for the
+  current screen mode, shows it (group 10) on `unk_00c8`, or clears it.
+- `CampStatus_Unk_0d7680` (572 B): draws frames 5 and 0x41 with the shared
+  horizontal offset and frames 0x21–0x27 with the shared vertical offset, then
+  sets opacity for the final pass.
+- `CampStatus_Unk_0dc6c0` (584 B): builds object [2] and both bust-up resource,
+  animation, texture and object sets; objects use mode 0 when `unk_018c` is
+  set, else 1. With `unk_00f4` set, object [2] starts on sequence 2.
+- `CampStatus_Unk_0d6a24` (612 B): handler 0x1c teardown; releases the screen's
+  resources, objects, both bust-ups and text objects and unloads groups 14, 13
+  and 10.
+- `CampStatus_Unk_0db548` (732 B): refreshes the icon line on `unk_00c8` for
+  the current screen mode; with `unk_024a < 0` it shows the placeholder icons
+  or clears the line, otherwise it calls the per-mode detail helpers.
+
+- `func_020dd0a4` (612 B): handler 4 at `0x0213c1d8`; in states 3/4,
+  computes a Q12 position from the object's angle and radius, sets the shared
+  transform/projection state, applies the movement-direction matrix, and submits
+  the map-selected 92-byte record before restoring rendering state. The typed
+  transform prefix is borrowed. Explicit radius/sample/base locals recover the
+  target register allocation; initializing the translation at its use and setting
+  both direction components in case 2 recover the remaining instructions.
+  Attempt 2 verified 100%; removed from the hard list.

@@ -293,3 +293,8 @@ and +0x38..+0x40. Its caller-owned setup prefix is distinct from the player
 handle. The private global view describes the count and setup words at
 02175c1c/+4/+8; the separate 02175c34 count remains provider-owned. Setup,
 release and range splitting depend only on existing CRI and memory providers.
+
+`include/CampStatus.h` exposes the borrowed transform prefix used by handler 4
+of table 0213c1d8: translation/position vectors, the vector at +0x88, and the
+angle/radius pair. Rendering providers retain their shared state and resource
+ownership; handler matrices and vectors are caller-owned stack storage.
