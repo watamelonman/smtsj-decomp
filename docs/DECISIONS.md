@@ -201,6 +201,17 @@ constraint, not evidence of hardware ownership or synchronization. Ordinary
 accesses let mwcc cache the count and hoist the second size load; revisit if
 original declaration evidence permits reproducing the accesses otherwise.
 
+## DEC-009 — Anchor 020fd7d8's sine table through the preceding function symbol
+
+The sin/cos table read by `func_020fd7d8` lives at `0x0212629c`, immediately
+after `func_021261d8` (whose recorded size is `0xc4`), but `config/arm9` has no
+data symbol there. A constant-pointer spelling matches every instruction except
+that it emits `ldrsh` with the index as base; an extern array gives the correct
+base/offset order but adds a relocation. Express the table as
+`(s16 *)((u8 *)func_021261d8 + 0xc4)`: the literal is a relocation resolved to
+the target address and objdiff reports 100%. This is a matching anchor, not a
+claim that the table is owned by that function. Add a real data symbol and
+replace the anchor when the symbol map permits it.
 ## DEC-009 — Preserve integer address calculation in 02058824
 
 The teardown wrapper computes a 48-byte record offset, then reloads the global
