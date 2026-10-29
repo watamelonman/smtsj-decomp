@@ -903,3 +903,13 @@ order at 100%, without compiler overrides or assembly.
 **Cost accepted.** A switch is longer than a boolean expression.
 **What would make us revisit.** A shorter readable C expression that also
 matches both instruction order and register allocation.
+
+## DEC-538 — Preserve CampStatus previous-value local widths
+
+`func_020da2cc` borrows signed 16-bit HP/MP pairs. Its previous HP local is
+signed 16-bit, while previous MP is signed 32-bit. Both hold precisely the
+same range (including the null-pair sentinel -1). Using a signed 32-bit HP
+local changes the compiler's conditional load/store scheduling and yields
+99.09871%; the asymmetric local widths reproduce the original at 100%.
+Retain these widths and the nested fixed-point gauge divisions rather than
+rewriting them into an algebraically equivalent percentage calculation.

@@ -683,4 +683,14 @@ void func_020251c8(void);
 void func_02001784(s32 *matrix);
 /* Borrow sixteen fixed-point entries to load the texture matrix. */
 void func_02004600(const s32 *matrix);
+/* Borrowed formatting strings for the current/max HP/MP display. */
+extern char data_021507a8[];
+extern char data_021507ac[];
+extern char data_021507b0[];
+extern char data_021507b4[];
+extern char data_021507b8[];
+extern char data_021507bc[];
+extern char data_021507c0[];
+extern char data_021507c4[];
+extern char data_021507c8[];
 #endif
