@@ -32,7 +32,7 @@ void Unk04bb9c_SetCtxUnk0c(s16 a, s16 b, u16 c)
     data_0215eea4->unk_0008 = 1;
     data_0215eea4->unk_000c = a;
     data_0215eea4->unk_000e = b;
-    data_0215eea4->unk_0010 = c;
+    data_0215eea4->map.low.plane[0] = c;
 }
 
 /* Report clear when the singleton is absent or its +8 word is zero (direct load/comparison evidence). */
@@ -507,4 +507,117 @@ void func_0204c5f8(int a, int b)
             data_0215eea4->unk_0974[i] = -1;
         }
     }
+}
+
+/* Rebuild the interaction counts for every reachable cell, then replay the
+   per-cell flag bitmaps. `a` is the interaction/resource id (980 is the
+   "no object" sentinel). The body +0x354 map supplies the scan bounds; the
+   context arrays at +0x6f2 (or +0x7d3 for a different work area) are cleared
+   before the scan. Evidence: the memset calls and the double grid loop at
+   0x0204bb9c..0x0204c054. */
+void func_0204bb9c(int a)
+{
+    u16 counts[3][7];
+    s16 i;
+    s16 j;
+    s16 x;
+    s16 y;
+    int obj;
+    int group;
+    u8 *bits;
+    u8 *gs;
+    u8 kind;
+    u16 n = 0;
+    int handle;
+
+    handle = Unk0387bc_Unk_0387bc((u32)data_02143444);
+    func_0204fde0(func_0204fdac(handle, 0));
+    func_02008644(0, counts, 42);
+    if (a == FIELD(u16, Unk02e000_GetWorkArea(), 0x35c)) {
+        func_02008848(data_0215eea4->unk_06f2, 0, 0xe1);
+        func_02008644(0, &data_0215eea4->map.low.plane[1], 0x50);
+        for (i = 0; i < 3; i++) {
+            for (j = 0; j < 7; j++) {
+                func_02008644(0, &data_0215eea4->map.high.rows[i][j].rows[1], 0x50);
+            }
+        }
+        for (y = 0; y < FIELD(u8, FIELD(u8 *, GameState_GetBody(), 0x354), 0xb); y++) {
+            if (y > 0) {
+                data_0215eea4->map.low.plane[y + 1] = data_0215eea4->map.low.plane[y];
+                for (i = 0; i < 3; i++) {
+                    for (j = 0; j < 7; j++) {
+                        data_0215eea4->map.high.rows[i][j].rows[y + 1] =
+                            data_0215eea4->map.high.rows[i][j].rows[y];
+                    }
+                }
+            }
+            for (x = 0; x < FIELD(u8, FIELD(u8 *, GameState_GetBody(), 0x354), 0xa); x++) {
+                gs = (u8 *)GetGameState();
+                kind = FIELD(u8, FIELD(u8 *, gs, 0x360),
+                             (FIELD(u8, FIELD(u8 *, gs, 0x358), 10) * y + x) * 8);
+                if (Unk04bb9c_IsKind02Or32to34(kind)) {
+                    continue;
+                }
+                obj = Unk04bb9c_Unk_04cbe8(x, y);
+                if (obj != 0) {
+                    group = Unk02f2a8_Unk_035c14(a, obj);
+                    bits = Unk02e000_Call_02e4dc(Unk02f2a8_GetRes36Unk1b(a, obj), group);
+                    data_0215eea4->map.low.counter.rows[group][obj].rows[y]++;
+                    {
+                        u16 c = counts[group][obj - 1];
+                        u16 q = c / 8;
+                        if ((bits[q] >> (u16)(c - q * 8)) & 1) {
+                            func_0204b414(a, x, y);
+                        }
+                    }
+                    counts[group][obj - 1]++;
+                } else {
+                    bits = func_0202e4dc(a == 980 ? 0 : a);
+                    data_0215eea4->map.low.counter.rows[0][0].rows[y]++;
+                    {
+                        u16 q = n / 8;
+                        if ((bits[q] >> (u16)(n - q * 8)) & 1) {
+                            func_0204b414(a, x, y);
+                        }
+                    }
+                    n++;
+                }
+            }
+        }
+    } else {
+        func_02008848(data_0215eea4->unk_07d3, 0, 0xe1);
+        for (y = 0; y < FIELD(u8, FIELD(u8 *, GameState_GetBody(), 0x354), 0xb); y++) {
+            for (x = 0; x < FIELD(u8, FIELD(u8 *, GameState_GetBody(), 0x354), 0xa); x++) {
+                gs = (u8 *)GetGameState();
+                kind = FIELD(u8, FIELD(u8 *, gs, 0x360),
+                             (FIELD(u8, FIELD(u8 *, gs, 0x358), 10) * y + x) * 8);
+                if (Unk04bb9c_IsKind02Or32to34(kind)) {
+                    continue;
+                }
+                obj = Unk04bb9c_Unk_04cc4c(x, y);
+                if (obj != 0) {
+                    group = Unk02f2a8_Unk_035c14(a, obj);
+                    bits = Unk02e000_Call_02e4dc(Unk02f2a8_GetRes36Unk1b(a, obj), group);
+                    {
+                        u16 c = counts[group][obj - 1];
+                        u16 q = c / 8;
+                        if ((bits[q] >> (u16)(c - q * 8)) & 1) {
+                            func_0204b414(a, x, y);
+                        }
+                    }
+                    counts[group][obj - 1]++;
+                } else {
+                    bits = func_0202e4dc(a == 980 ? 0 : a);
+                    {
+                        u16 q = n / 8;
+                        if ((bits[q] >> (u16)(n - q * 8)) & 1) {
+                            func_0204b414(a, x, y);
+                        }
+                    }
+                    n++;
+                }
+            }
+        }
+    }
+    Unk0387bc_Unk_038820(handle, data_02143458);
 }
