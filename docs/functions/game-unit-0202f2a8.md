@@ -1,5 +1,9 @@
 # unit_0202f2a8
 
+The TU's local struct views, the `FIELD`/`UNK02F2A8_RES36` helper macros and callee
+prototypes live in `include/game/unit_0202f2a8.h`. They were moved there so the source stays
+under the 3000-line file limit. Moving declarations does not change codegen.
+
 ## M1-T1104: 8 small functions
 
 - `Unk02f2a8_Nop_0303c8` (4 bytes): empty callback; compiles to a bare return.
@@ -791,3 +795,103 @@ tests passed; the match gate verified all 122 retained C definitions at 100%;
 checksum reported all artifacts byte-identical to the original. The match gate
 covers the retained definitions, not the three omitted hard functions above.
 `git diff --check` also passed.
+
+## M1-T1119: 8 functions
+
+All eight are 100% in objdiff (match gate, checksum and anticheat pass). Names stay neutral:
+the evidence shows what each function does to the state, not what it is for in the game.
+- `func_02031448` (480 bytes): moves the player off cell kinds 10/11/12. It reads direction bits
+  4..6 of element word 0 (kinds 10/11) or word 1 (kind 12), and keeps the current heading when
+  those bits are outside 1..4. Then it calls `Unk02f2a8_SetGridPos`.
+- `func_02033ae8` (428 bytes): mode-10 handler (called from `func_02033e08` case 10). A six-step
+  sequence on +0x7481: wait five frames, then two, reload the body, restore the display helpers,
+  then set +0x73cc to 2.
+- `func_02033f1c` (524 bytes): the first callback passed to `func_020611dc` by `func_0203428c`
+  (its partner is `func_02034128`). It runs pending work for +0x73e0 (032a08), +0x743c (031758),
+  root +0x4c (031628 mode 1) and +0x74a4 (031df8). It runs the mode entry (033cd0, skipped when
+  +0x73cc is -1) and the per-frame mode handler (033e08), and updates +0x7550 and +0x7598. While
+  +0x7430 is nonzero it moves to the 052dd8 grid position; when that is null it retries through
+  052d7c(+0x7430, +0x7434) if +0x7438 is 1, otherwise it clears both words. A root +0x5c request
+  rebuilds map work: one cell from +0x7482/+0x7483 along the work-area heading when +0x748c is 1
+  (y+1/x-1/y-1/x+1 for headings 0..3, unless +0x7400 is set), otherwise through `func_02034e90`.
+  The jump-table cases are written in handler-address order (0, 2, 3, 1).
+- `func_02034b7c` (480 bytes): arms a map/grid transition. It stores its eight arguments at
+  +0x744c..+0x7468, snapshots the work-area id/x/y/heading into +0x7454..+0x7458, and sets
+  +0x746c when the destination id differs. It calls 05e590(9) when +0x73d4 differs from the
+  destination's 03572c selector, then sets up the display transition (0a4e9c with 2 or 3 by mode
+  when the brightness flag is set and the sub brightness is not at max). The stores go through
+  `((Unk02f2a8State *)gGameState)->`; a local or static-inline pointer changes the code.
+- `func_02035008` (428 bytes): runs the descriptor callback of the lead actor (+0x6c id) and up
+  to three members (+0x34 id). In mode 1 it also adds four per-actor values into the flagged pairs
+  at +0x74a8/+0x74c8, changed when +0x74f0 differs from 03fa28. It always sets +0x74a4.
+- `func_02035578` (436 bytes): joins the two resource strings for a key (16 and 6 halfwords) with
+  resource (1,47) as a separator. It copies at most 19 halfwords to `dst` and terminates it.
+  Matching needed `firstLength * sizeof(u16)` as the first copy size (`* 2` schedules differently).
+- `func_02035890` (480 bytes): searches the loaded map for cell kind 14 and writes the cell next to
+  it (picked by the element's low two bits) plus a heading into the 8-byte position record. It
+  returns 1 only when it finds a cell. The grid bounds are bytes +8..+11 of the block that map
+  word +0 points to, so `Unk02f2a8MapBlock.unk_0000` is now a `u8 *`. The X bounds must be loaded
+  before the Y bounds.
+- `func_02036a74` (468 bytes): samples `func_02036068` at the four corners of a 4-unit square
+  around `center` (20.12 fixed point, int-to-fx rounding written out). It stores the max/min at
+  result +8/+0xa when forced, or when they lie inside (-0x1555, 0x1555). Declaring `row` after
+  the other locals is needed for the stack-slot order.
+
+New typed state fields: root +0x5c; state +0x73d4, +0x7430..+0x7438, +0x7440..+0x746c,
++0x7482/+0x7483, +0x748c, +0x74f0. The copy helper `func_0200866c` now has a real prototype.
+Hard list for this card: none.
+
+## M1-T1120: five matched functions; three hard functions
+
+Five definitions match at **100%** with the configured mwccarm 2.0/sp1p5.
+The three hard functions below remain supplied by the delinked original;
+the match gate checks retained C definitions and does not establish completion
+of all eight functions on this card. Names remain neutral because the original
+instructions establish field-level behavior, not the gameplay purpose.
+
+| Function | Bytes | Contract and evidence from the original instructions |
+| --- | ---: | --- |
+| `func_020338b0` | 536 | Seven-phase handler on signed byte +0x7481 with signed frame counter +0x7484. Clears +0x73d8, sets display mode zero on frame 3, waits through frame 4, sends value 0xffff to slot 8, initializes +0x73f4, waits for slot 8 to empty, then reloads the body and restores display helpers. The last phase requests mode 2. The state and its root are borrowed. |
+| `func_02031df8` | 552 | Applies pending signed changes to four actors. Actor zero uses current values +0x1c/+0x1e, maxima +0x12/+0x14 and id +0x6c; the other actors use +0x1e/+0x20, +0xa/+0xc and id +0x34. Null actors and id 1 are skipped. The first value is bounded to [1,max]; the second to [0,max] and deferred while +0x74e8 is at most 10. Posts mode events 48..51 when +0x74ec is armed. **Hard: omitted.** |
+| `func_0202fea0` | 588 | Prioritizes input masks 1, 0x800, 0x400, 0x100 and 0x200, latching action words. Mask 0xf0 enters directional selection; mask 2 changes whether a direction requests movement or rotation. Calls 0202fd64/0202fe08 to choose action +0x14 and posts 118e50 events 8/9/10. Returns whether input was handled. Borrows the action. |
+| `func_02032020` | 636 | Two-phase reload handler on +0x7481. Phase zero waits for 02030bb0, restores map work and marks the current id. Phase one either copies +0x5508 and selects mode 4, or rebuilds map work, checks the cell ahead for kind 14, drains pending mode-1 requests and selects the next mode. Resets the phase after phase one. Borrows state/root. |
+| `func_02030924` | 652 | Loads the body map at +0x354 using the key at +0x214. Marks kind-24/25 cells using element-type-7 ids and the persistent two-bit predicate. For each enabled signed id at body +0x230..+0x236, loads a temporary 140-byte map, overlays matching cells and releases that map. Finishes through 0210b7e4(id). **Hard: omitted.** |
+| `func_0202f8f0` | 800 | Advances task +0x1c, converts cached grid coordinates to 20.12 fixed point and scales by four units with signed 64-bit rounding. Applies the relative-direction offset from 02035cb4 for the first three frames. Sets flags on frames 3/4; at frame 15 restores action 1, direction 2, clears +0x9c and snaps to cached grid position. Borrows the 0xa0-byte task. |
+| `func_02036c48` | 880 | Collects cell records into a 0x794-byte work block. Offsets the viewpoint by 3.5 units using the resident sin/cos table at 0x0212629c, clamps radius+1 to 7 and bounds to the 45x40 grid. Filters boundary cells through descriptor byte +0x18, rejects absolute relative angles >=0x1b05 and distances <0x2800, then records corner angles, distance and signed grid coordinates. **Hard: omitted.** |
+| `func_0202f530` | 892 | Advances a task across a cell using 02035cb4(0x4000,0,24,frame), the rotated direction and the same fixed-point coordinate conversion as 0202f8f0. Sets flags on frames 3/6/8 and restores idle fields at frame 24. The completion checks singleton fields +0x7564/+0x7578; the tail may arm +0x5c through 0204b4c4/0204cb90. Borrows the 0xa0-byte task. |
+
+The task view now exposes the animation flags at +0x34..+0x4c, position
+words +0x70/+0x74/+0x78 and +0x9c. The action view exposes the input latch
+at +0x58. The dispatcher passes its existing action pointer through typed
+animation-handler parameters and still matches at 100%. No module boundary
+changed. New behavioral tests are not required by this card; original-object
+instruction comparison is the acceptance oracle.
+
+### Hard list for M1-T1120
+
+- `func_02031df8`: best candidate **99.35%**, initial candidate **99.06%**.
+  The initial candidate has the same instruction sequence apart from allocation
+  of the loop index, second-value pointer and second maximum: original uses
+  r6/r7/r8, candidate r8/r6/r7. Tried declaration order inside/outside the loop,
+  separate amount scopes, register-qualified index, and signed-halfword maxima.
+  These did not produce an exact match. A human scratch should start from the
+  actor/value contracts above and focus on register allocation.
+- `func_02030924`: best candidate **93.52%**. Reconstructed both grid scans,
+  cell overlays, temporary-map initialization/release and the final notification.
+  Tried byte wrap expressed as addition rather than subtraction, pointer/index
+  forms for the signed entry table, local slot initialization order, X/Y local
+  declaration order and the loader's stack-argument typing. Remaining differences
+  include scan-register allocation, loop-constant hoisting and stack scheduling.
+  Loader experiments preserved its own 100% match but did not match this caller;
+  those helper changes were removed with the candidate.
+- `func_02036c48`: best candidate **80.97%** (initial **80.17%**).
+  Reconstructed the viewpoint, grid bounds, boundary predicate, angle/distance
+  filters and output records. Tried signed angle modulo with explicit negative
+  normalization and both fixed-multiply operand orders. The configured compiler
+  emits extra high-word multiply-adds for the 3.5 coefficient, different sin/cos
+  load operand order and different scheduling/register allocation. This resembles
+  the compiler-sensitive fixed-point issues documented under M1-T1118, but no
+  alternate compiler match was established for this function.
+
+No nonmatching C definitions, assembly stubs or code-byte arrays are retained.
+These three functions need human decomp.me scratches through `tools/decompme.py`.
