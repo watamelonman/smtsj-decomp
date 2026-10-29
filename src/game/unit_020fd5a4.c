@@ -29,6 +29,16 @@ extern void func_0205ddb4(void *resource);
 extern s32 func_020e666c(s32 mask);
 void func_020fd7d8(Unk0fd5a4Obj *o);
 extern u32 data_02176e1c;
+extern int Unk03e43c_Unk_03fa28(void);
+extern void func_021261d8(void *work, s32 x, s32 y, u32 a, u32 b);
+extern void func_0205de40(s32 kind, void *resource, s32 frame, s32 x, s32 y,
+                         float scaleX, float scaleY, s32 rotation, float alpha, s32 layer);
+
+/** Absolute distance; the paired frame is mirrored around frame 8. */
+static inline s32 frameAbs(s32 value)
+{
+    return value < 0 ? -value : value;
+}
 
 /** Release the owned resource if present, clear its slot, and reset the global word. */
 void Unk0fd5a4_Unk_0fd5a4(void **resource)
@@ -131,4 +141,38 @@ void func_020fd71c(Unk0fd5a4Obj *o)
         break;
     }
     Unk0fd5a4_Unk_0fd9dc();
+}
+
+/** Submit the mode- and flag-selected sprite frames; original 020fd7d8.
+ * Coordinates use work offsets +8/+48 and +12/+52; the signed counter at +32
+ * drives the first paired frame's alpha. The sin/cos table at 0x0212629c has
+ * no symbols.txt entry and begins exactly at the end (size 0xc4) of
+ * func_021261d8, so that symbol plus its size anchors the table without a
+ * fabricated data symbol (See DEC-009). No ownership transfer is implied. */
+void func_020fd7d8(Unk0fd5a4Obj *o)
+{
+    u8 seed = Unk03e43c_Unk_03fa28();
+    s32 frame, angle, paired, x, y; s32 index;
+    float scale, alpha; s32 brightness;
+    if (seed < 8) seed += 8;
+    else seed -= 8;
+    frame = seed;
+    angle = (o->counter * 180 / 80) % 180;
+    index = (u16)(((s64)(angle << 12) * 0xb60b60b60bLL + (1LL << 43)) >> 44);
+    index >>= 4;
+    brightness = ((40 * ((s16 *)((u8 *)func_021261d8 + 0xc4))[index * 2]) >> 12) + 60;
+    paired = 24 - frameAbs(8 - frame);
+    scale = 1.0f;
+    x = o->x + o->unk30;
+    y = o->y + o->unk34;
+    alpha = (float)(u32)brightness / 100.0f;
+    switch (o->mode) {
+    case 0: case 1:
+        func_0205de40(2, o->resource, 25, x, y, scale, scale, 0, 1.0f, 12);
+    }
+    if (o->flag) {
+        func_0205de40(2, o->resource, 0, x, y, scale, scale, 0, 1.0f, 14);
+        func_0205de40(2, o->resource, frame, x, y, scale, scale, 0, alpha, 15);
+        func_0205de40(2, o->resource, paired, x, y, scale, scale, 0, 1.0f, 15);
+    }
 }
