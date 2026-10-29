@@ -446,3 +446,53 @@ word, zero-extends its low halfword with two shifts, then stores a full word
 at node +0x7c. The explicit `(u16)` conversion preserves that sequence.
 The two recovery-metadata blocks in `func_020ab62c` intentionally remain
 in place to preserve the verified instruction layout and register allocation.
+
+## M1-T1085
+
+Two functions are retained in C and verify at 100% in the full objdiff report.
+The existing TU was extended. Request, context and record pointers are borrowed;
+temporary work and nodes are processed synchronously and released through the
+existing providers.
+
+- `func_020ae550` (824 B): configures a kind-six target node. A queried source
+  clears the node kind; a queried target is rejected unless
+  `Unk09974c_IsKind1or14(context)` succeeds. The packed 7-bit request at context
+  +0x2a consumes target state using the 12/13/14 special cases and exact-state
+  fallback; context halfword +0x24 and byte +0x28 (or +0x26 and +0x29) gate the
+  two provider-adjusted amount slots, with the second slot setting amount bit 5.
+  Context halfword +0x20 selects the two random outcomes: 61 may record provider
+  id 50/kind 3 and set node bit 12; 62 adds a clamped half amount and marks amount
+  bits 3..4. A node with neither amounts nor consumed state sets bit 8. Evidence:
+  the branch table and calls at 0x020ae550.
+- `func_020aadcc` (1276 B): resolves a request context and dispatches the
+  category-8 node builders. Operation 5 copies the provider table through its
+  +0x22 count; operation 6 rejects target kinds 6 and over-count requests before
+  applying the count. The context +0x23 byte selects builders 0..4/7/8/9; byte 8
+  has value cases 247 (no-op), 254/255 and 305..307. Value cases 51/145 build and
+  submit a temporary request; 254 resolves request 4 and stores its output words.
+  Context +0x34 bits 2/3 select the final record adjustment and optional request
+  25 submission. Evidence: the two jump tables and provider calls at 0x020aadcc.
+  Context +0x34 is read through the 1-bit fields `f2`/`f3`; the bitfield form is
+  required to reproduce the original `lsl`/`lsr` extraction and register pairing.
+  See DEC-538.
+
+### Hard list: M1-T1085
+
+These functions remain absent from C, so their original delinked
+implementations stay authoritative. No assembly inclusion was added.
+
+- `func_020adb30` (1316 B): the candidate collects category/classification
+  matching ids from the ten global slots, increments the +0x1e4 counters,
+  builds an amount-scaled kind-three work list and applies the three-short
+  provider values. Best full-report match: 96.25%. Removing a redundant count
+  guard and using `if (func_020b081c(1) || func_020b081c(2))` reproduced the
+  shared failure return, but the remaining differences are register allocation
+  among the source record, classification, category, id count and scan index
+  (target uses r11/r6/r7/r8/r9) plus the spill slots for the global owner and
+  the second loop index. Declaration-order swaps, scoping the loop index, and
+  inlining/hoisting the amount bit extraction did not close the gap.
+- `func_020ab97c` (4096 B): not implemented. Inspection shows a very large
+  request/kind dispatcher with two jump tables, deeply nested context-state
+  branches and several provider-scaled loops. No candidate was produced within
+  the task budget, so the original delink remains authoritative. This is the
+  best candidate for a human `tools/decompme.py` scratch.

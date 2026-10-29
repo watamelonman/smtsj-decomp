@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Match `func_020ae550` and `func_020aadcc` in game/unit_020aa118 and document the remaining `func_020adb30`/`func_020ab97c` hard functions (M1-T1085).
 - Correct M1-T1084 validation scope and document request masks, recovery duplication, and the zero-extended word store.
 
 - Match six M1-T1084 request/node handlers in game/unit_020aa118; document two remaining register-allocation mismatches.
