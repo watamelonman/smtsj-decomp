@@ -3,6 +3,40 @@
  * lifted from Ghidra output and cleaned; field meanings are not known yet.
  */
 #include "CampStatus.h"
+
+/* Draw the five stat rows (order +4, +8, +5, +6, +7) via CampStatus_Unk_0dab5c, with the add values
+ * when add is given. The first time all ten shown values equal unk_0118, set unk_0114 and
+ * call func_020bc9f4(3, 0) / func_020bcacc(unk_0014, 0). */
+void CampStatus_Unk_0da0e0(CampStatusWork *work, const CampStatusStats *cur, const CampStatusStats *next,
+                   const CampStatusStats *add, u32 arg5)
+{
+    if (add == 0) {
+        CampStatus_Unk_0dab5c(work, cur->unk_04, next->unk_04, 0, 0, arg5);
+        CampStatus_Unk_0dab5c(work, cur->unk_08, next->unk_08, 0, 1, arg5);
+        CampStatus_Unk_0dab5c(work, cur->unk_05, next->unk_05, 0, 2, arg5);
+        CampStatus_Unk_0dab5c(work, cur->unk_06, next->unk_06, 0, 3, arg5);
+        CampStatus_Unk_0dab5c(work, cur->unk_07, next->unk_07, 0, 4, arg5);
+    } else {
+        CampStatus_Unk_0dab5c(work, cur->unk_04, next->unk_04, add->unk_04, 0, arg5);
+        CampStatus_Unk_0dab5c(work, cur->unk_08, next->unk_08, add->unk_08, 1, arg5);
+        CampStatus_Unk_0dab5c(work, cur->unk_05, next->unk_05, add->unk_05, 2, arg5);
+        CampStatus_Unk_0dab5c(work, cur->unk_06, next->unk_06, add->unk_06, 3, arg5);
+        CampStatus_Unk_0dab5c(work, cur->unk_07, next->unk_07, add->unk_07, 4, arg5);
+    }
+    if (work->unk_0114 != 0) {
+        return;
+    }
+    if (work->unk_0118[0] == cur->unk_04 && work->unk_0118[1] == cur->unk_08 &&
+        work->unk_0118[2] == cur->unk_05 && work->unk_0118[3] == cur->unk_06 &&
+        work->unk_0118[4] == cur->unk_07 && work->unk_0118[5] == next->unk_04 &&
+        work->unk_0118[6] == next->unk_08 && work->unk_0118[7] == next->unk_05 &&
+        work->unk_0118[8] == next->unk_06 && work->unk_0118[9] == next->unk_07) {
+        work->unk_0114 = 1;
+        func_020bc9f4(3, 0);
+        func_020bcacc(work->unk_0014, 0);
+    }
+}
+
 u32 CampStatus_GetUnkField1c(CampStatusWork *work) { return work->unk_001c; }
 
 int CampStatus_GetTableByte(u32 i)
