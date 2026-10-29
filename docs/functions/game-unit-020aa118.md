@@ -297,3 +297,152 @@ Validation: build and match gate pass; all six retained functions are 100% in
 `build/report.json`. Anticheat passes, all nine unittest tests pass, and checksum
 reports every artifact byte-identical to the original. The earlier unittest
 infrastructure error recorded for M1-T1081 did not recur in this run.
+
+## M1-T1083
+
+Five functions retained in C match at 100% in the full objdiff report. Parameter
+storage is borrowed; temporary work and nodes use the existing allocation,
+processing and release providers. Names remain address-based because no strings
+or established callers identify a wider gameplay purpose.
+
+- `func_020ad5f8` (344 B): selects opposite-category forward/reverse tables,
+  copies the context +0x20 halfword, sets work bit 0 for two or more entries,
+  and creates one node per eight-byte input entry. A successful `func_020ad30c`
+  sets node bit 12. Evidence: category branches, sentinel loop and flag stores
+  at 0x020ad5f8. Input terminates when its second word is UINT_MAX.
+- `func_020ad750` (424 B): uses the same table selection and input sentinel.
+  Queried records clear the node kind; identical source/target ids produce kind
+  1 with bits 8 and 24; distinct ids produce kind 4, operation 18 and bit 12,
+  followed by the +0x64 provider setup and `func_020ab62c` with -1. Evidence:
+  record comparisons and node writes at 0x020ad750. Returns 1 after processing.
+- `func_020aa76c` (504 B): dispatches modes 0/2/7 to a possibly adjusted single
+  id, mode 4 to the source id, and modes 1/3/5/6/8 to existing collectors.
+  Mode 6 draws an inclusive count between ordered endpoints; a non-null context
+  supplies endpoints from bits 17..20 and 21..24 of word +0x24. Mode 8 uses
+  `func_020aa42c`. Evidence: jump tables and collector calls at 0x020aa76c.
+- `func_020acc9c` (528 B): resets collection state and visits target records
+  unless the source has query 8. Skips queried targets and kinds 1/2/5/7;
+  a queried source ends traversal. Nonzero target halfword +0x292 selects a
+  pending count. Query 9 decrements it and dispatches `Unk0aa118_Unk_0acb74`;
+  query 8 builds a variable-length local entry array, dispatches
+  `func_020aceac`, and clears the count. Halfword +0x290 equal to 392 selects
+  entry kind 2, otherwise 0. Evidence: halfword accesses and variable stack
+  allocation at 0x020acc9c. The six-word request reserves the original 24-byte
+  frame; only its first three words are populated and passed to the provider.
+- `func_020ad108` (516 B): builds mode-six nodes from copied eight-byte entries.
+  Queried records accept replacement only for entry kind 1 and a provider id
+  with nonzero category. Work bit 0 records multiple entries; bit 1 enables
+  the +0x80 adjustment through the existing record providers. Releases work
+  before calling `func_020acc9c` with the original inputs. Evidence: stack
+  entry copy, mode-six call and provider sequence at 0x020ad108.
+
+### Hard list: M1-T1083
+
+These candidates were compiled and compared, then removed because they did not
+reach 100%. Their original delinked implementations remain authoritative; this
+project does not use INCLUDE_ASM stubs. Each needs a human decomp.me scratch.
+
+- `func_020aa5f4` (376 B): candidate collects up to ten filtered ids, then draws
+  candidates and scans cyclically to avoid duplicates unless repeats are enabled.
+  Output entries have second word 1 and a UINT_MAX second-word sentinel. Best
+  full-report match: 98.72%. Tried delaying count initialization, signed and
+  unsigned counts, reversing the cyclic termination comparison, declaration
+  order permutations, a register hint and reusing the category parameter for
+  output count. Remaining differences are register allocation among category,
+  context, candidate count, output count and the random starting index.
+- `func_020ad8f8` (508 B): candidate builds kind-3 nodes, stores the difference
+  of two provider values in eight-byte slots, adds a context-byte percentage
+  to node +0x70, and optionally copies twelve bytes from record +0x170 and
+  clamps node halfword +0x6c to zero. Best full-report match: 97.91%. Tried
+  scalar versus two-word array indexing, multiplication operand order and local
+  declaration permutations. The two-word array removes an extra shift, but
+  register allocation and multiply operands still differ.
+- `func_020af59c` (484 B): candidate selects category-1 records with nonzero
+  +0x1d8, skips kind 7, and draws against context thresholds +0x3a/+0x3b/+0x3c
+  for classifications 4/1/5. Successful kind-1 nodes store slot/id metadata and
+  set bit 17; failures set bit 8. Empty output receives a kind-zero node.
+  Best full-report match: 99.01%. Tried bit extraction forms, early continues,
+  a shared loop-end label, flattened guards and separate conditional flag/store
+  checks. The remaining mismatch is conditional ARM instructions versus a
+  branch around the three-instruction bit-8 update.
+
+
+## M1-T1084
+
+Six functions retained in C verify at 100% in the full objdiff report. The
+existing TU was extended. Configured address-based names are retained because
+the instructions establish operations but do not establish gameplay names.
+All request, context and record pointers are borrowed. Temporary work and nodes
+are processed synchronously and released through the existing providers.
+
+- `func_020aceac` (604 B): builds opposite-category forward/reverse tables using
+  record queries selected by request operation 7, sets work bit 4 and marks
+  multiple entries. Queried targets accept category-provider replacements only
+  for entry kind 1. Creates nodes through `func_020ab97c`, applies the optional
+  work +0x80 adjustment, processes/releases the work, then dispatches pending
+  counts. Evidence: provider calls and stores at 0x020aceac. Entries terminate
+  at a UINT_MAX second word.
+- `func_020ae2d8` (632 B): rejects queried sources, initializes kind-six target
+  nodes, and checks queried targets against the context predicate. Context
+  +0x32's upper nibble selects target-state consumption, with special requests
+  12/13/14; its low twelve bits or byte +0x3d compute a provider-adjusted amount.
+  Stores that amount at node +0x0c and sets bit 8 when neither amount nor state
+  applies. Evidence: packed halfword loads and provider sequence at 0x020ae2d8.
+- `func_020aa964` (656 B): validates a request and dispatches operations 1..10
+  to collectors, node builders and request providers. Operation 5 uses context
+  halfword +0x22 and flag bit 7 at +0x2a; operation 6 can return 2. Clears queries
+  8/9 and halfword +0x292 for all ten populated global slots after dispatch.
+  Evidence: jump table and final slot loop at 0x020aa964. Null requests and
+  zero operations return -1; a failed initial provider result is returned.
+- `func_020ab62c` (716 B): rejects node flag bits 8/10/11, selecting the source
+  record for bit 9 and the target otherwise. Kind-three indexed amounts use
+  eight-byte entries at +0x0c, with bit 2 rejection and bits 3..4 adjustment.
+  Kinds 3/4 apply node +0x64 state; recovery metadata fills +0x88..+0x8e and
+  bits 19/21. Category-1 records with zero +0x1d8 and operations 6/7 can consume
+  provider id 106. Evidence: calls and field accesses at 0x020ab62c. A
+  nonnegative index must address a valid caller-populated amount entry.
+- `func_020aece4` (736 B): builds kind-six slot requests using source word 4.
+  Optionally applies `func_020ae2d8`; eligible absent records store slot/id at
+  +0x78/+0x7c and set bit 17. After processing/releases, emits rejection requests
+  18/19 or dispatches `func_020aeacc`. Evidence: two sentinel loops and record
+  queries at 0x020aece4. Nonnegative slots must index valid global storage.
+- `func_020ad30c` (748 B): initializes kind-four nodes, reads context bytes
+  +0x2b..+0x2d and operation bits 12..16, and applies flag-22/23 overrides.
+  Resolves kind through providers, optionally adds a context +0x38 percentage
+  to node +0x70, applies the node and records rejection/special flags. Returns
+  whether the resulting kind is nonzero. Evidence: branches, providers and
+  percentage arithmetic at 0x020ad30c.
+
+### Hard list: M1-T1084
+
+These two candidates were compiled and compared, then removed because neither
+reached 100%. Their original delinked implementations remain authoritative;
+this project does not use INCLUDE_ASM stubs. Each needs a human decomp.me scratch
+through `tools/decompme.py`; no upload was made.
+
+- `func_020af2f8` (676 B): candidate builds kind-five nodes, computes same-id
+  amounts from the context and sets bit 22, then moves the source-id node to
+  the list tail before processing. Best full-report match: 99.56%. Instructions
+  through the amount loop match; remaining differences allocate the final list
+  head/tail/cursor/found locals to different registers. Tried function/block
+  declarations, register hints, hoisting record/target locals and all 120
+  declaration-order permutations of five list/record locals.
+- `func_020aefc4` (820 B): candidate copies three signed context modifiers,
+  interprets modes -8..-5 against provider values, updates packed node +0x60
+  fields and handles context +0x31 requests. Best full-report match: 97.76%.
+  Tried conditional expressions versus explicit stores, typed adjusted-node
+  indexing to preserve the original subtract/add, initialization placement,
+  register hints, source-local scope and all 120 declaration-order permutations
+  of the five primary locals. Remaining differences include register allocation
+  for the changed flag, target, loop index and category.
+
+Validation: the match gate verifies all 63 C-defined functions in the changed
+file at 100%; the six functions added here are 100%, while `func_020af2f8`
+and `func_020aefc4` remain delinked, with candidate matches of 99.56%/97.76%. No behavioral tests were added (`tests_required = false`); objdiff
+compares emitted instructions and relocations against the original.
+
+Review clarification: `func_020aece4` at 0x020aee80..0x020aee8c loads a
+word, zero-extends its low halfword with two shifts, then stores a full word
+at node +0x7c. The explicit `(u16)` conversion preserves that sequence.
+The two recovery-metadata blocks in `func_020ab62c` intentionally remain
+in place to preserve the verified instruction layout and register allocation.

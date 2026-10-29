@@ -201,6 +201,17 @@ constraint, not evidence of hardware ownership or synchronization. Ordinary
 accesses let mwcc cache the count and hoist the second size load; revisit if
 original declaration evidence permits reproducing the accesses otherwise.
 
+## DEC-009 — Anchor 020fd7d8's sine table through the preceding function symbol
+
+The sin/cos table read by `func_020fd7d8` lives at `0x0212629c`, immediately
+after `func_021261d8` (whose recorded size is `0xc4`), but `config/arm9` has no
+data symbol there. A constant-pointer spelling matches every instruction except
+that it emits `ldrsh` with the index as base; an extern array gives the correct
+base/offset order but adds a relocation. Express the table as
+`(s16 *)((u8 *)func_021261d8 + 0xc4)`: the literal is a relocation resolved to
+the target address and objdiff reports 100%. This is a matching anchor, not a
+claim that the table is owned by that function. Add a real data symbol and
+replace the anchor when the symbol map permits it.
 ## DEC-009 — Preserve integer address calculation in 02058824
 
 The teardown wrapper computes a 48-byte record offset, then reloads the global
@@ -877,3 +888,18 @@ now documents that +0x14 is both the first caller word and the decode source;
 **What would make us revisit.** A reformulation that matches with an int-typed
 stride, or symbol-level evidence that +0x14 is a different object from the
 source interface.
+
+
+## DEC-537 — Preserve the request dispatcher's conditional-move order
+
+**Date:** 2026-10-29 · **Status:** Active
+**Context.** In `func_020aa964`, operation 7 selects mode 1 and every other
+operation selects mode 0. The original emits `movne` for zero before `moveq`
+for one. An equality expression or if/else emits those two instructions in
+the opposite order, giving 99.90% despite equivalent behavior.
+**Decision.** Use a two-arm switch with the default arm first. This expresses
+the same operation-dependent mode and reproduces the original instruction
+order at 100%, without compiler overrides or assembly.
+**Cost accepted.** A switch is longer than a boolean expression.
+**What would make us revisit.** A shorter readable C expression that also
+matches both instruction order and register allocation.
