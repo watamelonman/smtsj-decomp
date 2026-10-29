@@ -491,8 +491,57 @@ implementations stay authoritative. No assembly inclusion was added.
   (target uses r11/r6/r7/r8/r9) plus the spill slots for the global owner and
   the second loop index. Declaration-order swaps, scoping the loop index, and
   inlining/hoisting the amount bit extraction did not close the gap.
-- `func_020ab97c` (4096 B): not implemented. Inspection shows a very large
-  request/kind dispatcher with two jump tables, deeply nested context-state
-  branches and several provider-scaled loops. No candidate was produced within
-  the task budget, so the original delink remains authoritative. This is the
-  best candidate for a human `tools/decompme.py` scratch.
+- `func_020ab97c` (4096 B): absent from production C. Attempt 1 inspected the
+  request/kind dispatcher but produced no candidate. Attempt 2 reconstructs
+  the complete dispatcher and measures it at 89.74512%; see the source and
+  remaining differences below. The original delink remains authoritative.
+
+
+### M1-T1085 attempt 2: reconstruction evidence and acceptance status
+
+**Incomplete: the four-function acceptance criterion is not satisfied.**
+The hard-function exception permits leaving unmatched bodies delinked after
+real effort. This submission uses that exception to preserve scratch work;
+it does not establish or claim approval of reduced acceptance scope. Two
+retained functions still match; the other two need further matching work or
+an explicit scope decision by the task owner. Passing the match/checksum
+gates alone does not establish completion of this card.
+
+- `func_020adb30`: rebuilt a complete candidate covering the initial owner
+  guard, classification/category collection, all three counter loops, table
+  selection, node construction, signed Q12 scaling, three-short dispatch,
+  processing and cleanup. The full objdiff report scores **96.38602%**;
+  compiled size is **1336 B**, original **1316 B**. Typed indexed global/work
+  views removed strength-reduced offset induction variables. Moving `all = 1`
+  after the empty-owner guard restored its initialization placement. Remaining
+  differences include source/classification/category/count register allocation,
+  spill ordering and redundant high-word multiply terms in fixed-point scaling.
+  Direct expressions, an inline helper, 64-bit literals and unsigned constant
+  casts did not eliminate those multiply terms. The previous 96.25% candidate
+  is not relied on as evidence for this attempt. Reproducible source:
+  [adb30 trial](game-unit-020aa118-adb30-trial.md).
+- `func_020ab97c`: reconstructed the entire dispatcher from 0x020ab97c through
+  0x020ac96c, including both early record guards; context/provider parameter
+  paths; randomized repetition count; global Q12 scale; amount loop; context
+  override precedence; provider, critical, category and percentage adjustments;
+  state cases 2/3/4; six-id random recovery scan; operation cases 2..7/18;
+  deferred-state submission; termination and final source adjustments. The
+  first compiled candidate was **4060 B / 89.50781%**. Replacing raw amount
+  blocked/mode accesses with the existing bitfields reached **4072 B /
+  89.74512%**, versus **4096 B** original. Remaining instruction differences
+  include raw node/context bit extraction, branch layout, fixed-point code
+  generation and register/spill assignment. Full candidate source:
+  [ab97c trial](game-unit-020aa118-ab97c-trial.md). This supersedes the prior
+  inspection-only hard-list entry; a human can use `tools/decompme.py` with
+  this source without reconstructing the dispatcher again.
+
+The trials were compiled together in the owning TU for full-report measurement;
+`func_020ae550` and `func_020aadcc` remained at 100%. Both unmatched trial bodies
+were then removed from production. No assembly, binary payload, configuration
+change or claimed match was substituted for either function.
+
+Final validation after removing trial bodies: `ninja` (through the match gate)
+and all four prescribed gates pass. The match gate checks 111 retained C
+functions, unittest runs nine tests, anticheat passes, and checksum reports
+all artifacts byte-identical. These results do not verify the two hard-listed
+functions as C matches. No new tests were required by this card.
