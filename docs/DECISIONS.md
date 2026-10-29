@@ -888,3 +888,18 @@ now documents that +0x14 is both the first caller word and the decode source;
 **What would make us revisit.** A reformulation that matches with an int-typed
 stride, or symbol-level evidence that +0x14 is a different object from the
 source interface.
+
+
+## DEC-537 — Preserve the request dispatcher's conditional-move order
+
+**Date:** 2026-10-29 · **Status:** Active
+**Context.** In `func_020aa964`, operation 7 selects mode 1 and every other
+operation selects mode 0. The original emits `movne` for zero before `moveq`
+for one. An equality expression or if/else emits those two instructions in
+the opposite order, giving 99.90% despite equivalent behavior.
+**Decision.** Use a two-arm switch with the default arm first. This expresses
+the same operation-dependent mode and reproduces the original instruction
+order at 100%, without compiler overrides or assembly.
+**Cost accepted.** A switch is longer than a boolean expression.
+**What would make us revisit.** A shorter readable C expression that also
+matches both instruction order and register allocation.

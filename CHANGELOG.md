@@ -7,6 +7,13 @@
 - Expanded the M1-T1140 hard list with drawing-callback register differences and message-slot experiments; five unmatched functions continue to use the original delink.
 - Narrowed the M1-T1140 `func_020c0d48` hard-list entry to a single kind-6 scheduler swap after reproducing its stack value slot, getters, and descriptor code.
 - Matched three M1-T1140 functions in `game/unit_020bd5f0` at 100% objdiff (`func_020bd630`, `func_020c2110`, and the id-range row collector `func_020c760c`). The other five are on the hard list in the function doc.
+- Matched all three M1-T552 `game/unit_020a5680` targets, including the `func_020a59f4` entry search; the TU no longer links that function from the delink.
+- Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
+- Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
+
+- Correct M1-T1084 validation scope and document request masks, recovery duplication, and the zero-extended word store.
+
+- Match six M1-T1084 request/node handlers in game/unit_020aa118; document two remaining register-allocation mismatches.
 
 - Match five more game/unit_020aa118 request and node handlers; document three remaining hard functions (M1-T1083).
 - M1-T1129: verify eight CampStatus matches, including ordered packed-state overrides, status drawing and resource teardown; move shared types/prototypes to `include/CampStatus.h` so each file stays under the size limit.
