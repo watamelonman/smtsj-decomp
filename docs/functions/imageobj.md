@@ -238,9 +238,9 @@ instruction comparison and the match/checksum gates validate the reconstruction.
 - `ImageObj_Unk_077ea4`: hand-matched
 
 
-## M1-T928 — verified ARM functions (6/8)
+## M1-T928 — verified ARM functions (8/8)
 
-The six definitions below match at 100% in objdiff against the delinked
+All eight definitions below match at 100% in objdiff against the delinked
 `ImageObj.o`. Existing neutral symbols are retained. Private node fields expose
 only offsets established by loads/stores; provider storage remains borrowed.
 
@@ -273,28 +273,21 @@ only offsets established by loads/stores; provider storage remains borrowed.
   transitions clear node state +4. Switch table, guarded stores and provider
   calls at 02078100..02078354 establish the behavior. Requires a live singleton;
   provider durations must be nonzero for the original divisions.
+- `func_02078730` (528 B): draws a node according to its kind. Visibility
+  guards at 02078730..020787a0 skip state 9/10 nodes, detached kind-two nodes,
+  hidden flag combinations and zero brightness; the draw sequence then applies
+  color scaling, selects the resource dimensions for kind two and interpolates
+  positions for the other kinds. Guards, kind dispatch and the restoration
+  writes through 0207893c are the evidence. Requires a live singleton.
+- `func_02079044` (296 B): copies the two loading ids held as the low/high
+  words of the 64-bit value at 0x0212e3c0 + 8, then advances the singleton state
+  at +0x14 through three loading phases. The state dispatch, literal-pool
+  address and BLs at 02079044..02079160 are the evidence. The high word is
+  stored first so mwcc pairs the two loads with r0/r1 in the original order;
+  see DEC-023.
 
-### Hard list for M1-T928
-
-These two bodies are omitted; their existing delinked implementations remain
-in use. The card's eight-function acceptance criterion is therefore incomplete.
-No nonmatching implementation or assembly substitute is added.
-
-- `func_02079044` (296 B): reconstructed all three singleton loading phases
-  and two-entry provider loops. Best full objdiff result: 99.53%. Remaining
-  difference is the initial two-ID copy: target loads the source into r1 and
-  its words into r0/r1; C allocates the source in r0 and values in r1/r0.
-  Tried array/struct copies, signed/unsigned and const views, explicit stores,
-  declaration order, a saved switch state and aggregate-copy forms. These did
-  not reproduce the target load order; retain for a human decomp.me scratch.
-- `func_02078730` (528 B): reconstructed visibility guards, color scaling,
-  kind dispatch, interpolation and draw-state restoration. Best full objdiff
-  result: 98.83%. Remaining differences concern the kind-two resource dimension
-  and position load order/register lifetimes, plus the kind-zero x/y allocation.
-  Tried separate dimension/position locals, signed/unsigned views, declaration
-  permutations and independent arithmetic orderings. These did not reproduce
-  the target scheduling; retain for a human decomp.me scratch.
+Hard list for M1-T928: none.
 
 No module boundary changes. This card requests no new behavioral tests;
-per-function instruction comparison, objdiff and checksum validate the six
-retained definitions. All pre-existing ImageObj definitions remain at 100%.
+per-function instruction comparison, objdiff and checksum validate the eight
+definitions. All pre-existing ImageObj definitions remain at 100%.

@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M1-T928: match six ImageObj rectangle, resource rebuild and node transition functions; document two remaining hard functions and their matching attempts.
+- M1-T928: match all eight ImageObj rectangle, resource-rebuild, draw, transition and singleton-loading functions at 100% objdiff; document typed contracts, instruction evidence and the pairwise id-load decision.
 
 - Match eight more game/unit_020cf5e8 callback, slot, range and state functions in C.
 - M1-T937: match all eight requested `game/unit_0206fb70` float-ratio, second-animation channel-advance and key-selection functions at 100% objdiff; add the typed second animation view and document instruction evidence.

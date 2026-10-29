@@ -1210,21 +1210,22 @@ void *Unk05b82c_CreateNamedEntry(void *desc, int unused, const char *name);
 void func_0205b9a0(void *object);
 int Unk05ae50_Unk_05b388(void);
 void Unk05ae50_Unk_05af2c(u32 id);
-/* Two ids at fixed data 0x0212e3c0 + 8/+12 are copied, then the singleton
- * state at +0x14 advances through its three loading phases. Evidence: the
- * literal pool entry 0212e3c0, state dispatch and BLs at 02079044..02079160. */
+/* Copies the two ids held as the low/high words of the 64-bit value at
+ * 0x0212e3c0 + 8, then advances the singleton state at +0x14 through its three
+ * loading phases. Evidence: literals 0212e3c0, state dispatch and BLs at
+ * 02079044..02079160. Requires a live singleton. The high word is assigned
+ * first so the compiler emits the original pairwise load order; see DEC-023. */
 void func_02079044(void)
 {
     ImageObjTable *work = (ImageObjTable *)ImageObj_Get_data_0217231c();
     u32 ids[2];
     u32 *idList;
     int i;
+
     if (work->state == 0) return;
-    {
-        u32 *source = (u32 *)0x0212e3c0;
-        ids[0] = source[2];
-        ids[1] = source[3];
-    }
+    u64 *idSource = (u64 *)0x0212e3c0;
+    ids[1] = (u32)(idSource[1] >> 32);
+    ids[0] = (u32)idSource[1];
     idList = ids;
     switch (work->state) {
     case 1:
@@ -1247,10 +1248,7 @@ void func_02079044(void)
         break;
     case 3:
         if (Unk05ae50_Unk_05b388() == 0) return;
-        {
-            u32 *last = idList;
-            for (i = 0; i < 2; i++) Unk05ae50_Unk_05af2c(last[i]);
-        }
+        for (i = 0; i < 2; i++) Unk05ae50_Unk_05af2c(ids[i]);
         work->state++;
         break;
     case 0:

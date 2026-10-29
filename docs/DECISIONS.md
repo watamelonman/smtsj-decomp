@@ -396,3 +396,14 @@ outgoing stack-address calculation; the original calculates that address first.
 The argument assignment preserves both the reset-before-call contract and the
 original instruction order. The list copy reads +0x20..+0x91, disjoint from the
 reset word, so argument evaluation order does not change the submitted data.
+
+## DEC-023 — Preserve the 02079044 pairwise id load
+
+The two loading ids read at 0x0212e3c0 + 8/+12 are the low and high halves of
+one aligned 64-bit word. Expressing the copy as a `u64` view would normally fold
+the +8 offset into a fresh base and allocate the base to r0. Reading
+`((u64 *)0x0212e3c0)[1]` keeps the literal at 0212e3c0 with offsets +8/+12, and
+assigning the high half first makes mwccarm 2.0/sp1p5 emit `ldr r0,[r1,#8]`,
+`ldr r1,[r1,#12]`, matching the original r0/r1 pair and r1 base. The stores and
+all later loading-phase instructions are unchanged. The two words are ordinary
+u32 ids; no alignment, volatile access or byte blob is introduced.
