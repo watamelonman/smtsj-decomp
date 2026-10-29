@@ -42,3 +42,9 @@ no completion configuration was changed.
 - Attempt 2 revalidated all four gates. Ninja removes the tracked empty
   `.ninja_lock` during builds; it was restored afterward to avoid an out-of-scope
   deletion. No C changes were needed.
+- This worker revalidated the inherited implementation: all eight requested
+  report entries are 100%, anticheat passes, all nine tests pass, and checksum
+  confirms identical artifacts. The match gate passes for all 16 C definitions
+  with `FORGE_BASE=c220620a` (before the inherited partial-work commits).
+  Its default `HEAD~1` base includes only documentation changes and therefore
+  reports that no changed C definitions were checked.
