@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Matched six M1-T1082 unit_020aa118 functions, typed the temporary-node helper, and documented two unresolved instruction differences.
 
 - Match all eight M1-T1081 functions in game/unit_020aa118, including temporary node processing, table selection and record flag handling.
 - M2-T659: match the NitroSDK PM command lock, dummy result callback, LCD power query, sleep-callback list primitives and pre/post-sleep registration wrappers in `libs/NitroSDK/sdk_0200d9c0.c`.

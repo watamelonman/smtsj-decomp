@@ -208,16 +208,6 @@ The unittest gate runs nine tests with one infrastructure error:
 does not exist. The protected `tools/**` implementation and existing tests were
 left unchanged.
 
-## Not done in M1-T1082
-- `func_020ab54c`
-- `func_020ae888`
-- `func_020aa4f4`
-- `func_020ac97c`
-- `func_020aabf4`
-- `Unk0aa118_Unk_0acb74`
-- `func_020aa2f0`
-- `func_020aeb90`
-- `Unk0aa118_Unk_0acb74`: decompiler-derived (plain+fix cleanup)
 - `Unk0aa118_PeekItem`: hand-matched
 - `Unk0aa118_Clear814`: hand-matched
 - `Unk0aa118_CompareItems`: hand-matched
@@ -239,3 +229,71 @@ in `include/game/unit_020aa118.h` and documented in `docs/structs.md`.
 `func_020af9f4` returns borrowed `u8 *` storage; existing integer-address
 consumers cast explicitly. The jump-table return groups and bit-2 shift test
 have source comments. The deferred `func_020ae058` trials above are unchanged.
+
+## M1-T1082 (six verified at 100% objdiff)
+
+The existing TU was extended rather than recreated. Names retain the configured
+neutral symbols because the instructions establish operations, not gameplay names.
+No behavioral tests are required by this card; comparisons cover instructions
+and relocations against the original object.
+
+- `func_020ae888` (240 B): constructs temporary work with both context-selected
+  tables, sets work bit 4 from the context query, and processes eight-byte entries
+  until their second word is UINT_MAX. Successful node predicates set bit 13 and
+  clear bit 18. Copies context halfword +0x20 to work +0x0c and frees temporary
+  work and nodes. Evidence: loads, masks and provider calls at 0x020ae888.
+- `func_020aa4f4` (256 B): collects ids from ten global slots, optionally
+  restricting category. For a supplied context, bit 2 at +0x34 enables exclusion
+  by byte +0x23 and id; nonzero record queries enable the context predicate.
+  A nonzero filter id enables a second predicate for queried records. Writes
+  eight-byte (id, 0) entries and a UINT_MAX second-word sentinel to the existing
+  global output buffer. Evidence: branches and stores at 0x020aa4f4.
+- `func_020aabf4` (276 B): draws an unsigned outcome 0..6. Outcomes 0/2,
+  3/4 and 5/6 copy 64 bytes from resolved tables 106, 124 and 129 and write
+  kind 3/1 respectively. Outcome 1 resolves id 57, collects filtered ids,
+  processes them through `func_020aea20`, and returns null. Other outcomes return
+  caller-owned destination storage. Evidence: jump table and calls at 0x020aabf4.
+- `Unk0aa118_Unk_0acb74` (296 B): skips records failing its query-zero guard;
+  otherwise optionally submits request 32, allocates temporary work, selects
+  opposite-category tables (1 maps to 2, 2 maps to 1), and appends a kind-4 node.
+  Sets node bit 12, processes the work, then frees it and its node. Replaced the
+  existing decompiler-derived integer-address body with typed work/node accesses.
+  Evidence: table calls and flag stores at 0x020acb74.
+- `func_020aa2f0` (316 B): returns -1 for absent records and kinds 1/2/7.
+  Kind 8 uses an unsigned draw 0..99: below 25 rejects; 25..49 requires category
+  1 and nonzero record halfword +0x1d8, then writes (id, 3, -1, -1) to request
+  words 1..4. Kinds 5/11 resolve a new id and write operation 10. Other accepted
+  cases return 1. Evidence: jump table, comparisons and stores at 0x020aa2f0.
+- `func_020aeb90` (340 B): handles category-1 requests. A zero record halfword
+  +0x1d8 selects a replacement id from request word 4's low halfword. It checks
+  the current slot and duplicate-id query before submitting request 19 or 18;
+  otherwise submits the replacement and dispatches `func_020aeacc`. A nonzero
+  halfword submits request 13 and marks operation 13. Negative slots mean no
+  current record; nonnegative slots must index valid global storage. Evidence:
+  halfword access and provider sequence at 0x020aeb90.
+
+### Hard list: M1-T1082
+
+Both functions remain absent from C, so their original delinked implementations
+remain authoritative. The project uses delinked objects rather than assembly
+inclusion stubs; no assembly inclusion was added.
+
+- `func_020ab54c` (224 B): the candidate implements the record-kind guard,
+  operation-12/15/16 search over 1..11 with endpoint exclusions and operation-15
+  exclusions 9/10, and direct dispatch for other operations. The compiler removes
+  the original initial loop-bound comparison, producing 216 bytes rather than
+  224. Tried signed/unsigned counters, `< 12`/`<= 11`, for/while loops,
+  continue/nested conditions, switch dispatch, and moving counter initialization.
+  Full objdiff scored the tested candidate 90.50%. Needs a decomp.me scratch.
+- `func_020ac97c` (256 B): candidate computes a source-record stat difference,
+  visits same-category global slots, submits updates and optional operation 25,
+  and advances its offset by four only for matching slots. All instructions
+  match except one comparison: compiler emits `cmp r1,r0` where the original
+  emits `cmp r0,r1`. Tried operand reversal, explicit category locals, casts,
+  equality/inequality nesting and subtraction/xor forms. Full objdiff scored
+  the closest candidate 99.84%. Needs a decomp.me scratch.
+
+Validation: build and match gate pass; all six retained functions are 100% in
+`build/report.json`. Anticheat passes, all nine unittest tests pass, and checksum
+reports every artifact byte-identical to the original. The earlier unittest
+infrastructure error recorded for M1-T1081 did not recur in this run.
