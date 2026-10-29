@@ -220,15 +220,6 @@ instruction comparison and the match/checksum gates validate the reconstruction.
 - `func_02078940`
 - `func_02078364`
 
-## Not done in M1-T928
-- `func_02078f34`
-- `func_02078ce0`
-- `func_02079044`
-- `func_02077ac8`
-- `func_02077f8c`
-- `func_02078db4`
-- `func_02078730`
-- `func_020780f4`
 - `ImageObj_Unk_0775a0`: decompiler-derived (plain cleanup)
 - `ImageObj_Unk_077640`: decompiler-derived (plain cleanup)
 - `ImageObj_Unk_0791a8`: hand-matched, typed node view (M1-T927)
@@ -245,3 +236,58 @@ instruction comparison and the match/checksum gates validate the reconstruction.
 - `ImageObj_Unk_0779f4`: hand-matched
 - `ImageObj_Unk_077c30`: hand-matched
 - `ImageObj_Unk_077ea4`: hand-matched
+
+
+## M1-T928 — verified ARM functions (8/8)
+
+All eight definitions below match at 100% in objdiff against the delinked
+`ImageObj.o`. Existing neutral symbols are retained. Private node fields expose
+only offsets established by loads/stores; provider storage remains borrowed.
+
+- `func_02078f34` (204 B): takes a signed offset and two position coordinates,
+  computes its signed modulo-32 remainder, and submits two complementary
+  rectangles with handle 1408. Remainder at 02078f54..02078f60, stack arguments
+  and BLs at 02078fac/02078ff4 establish the split. Multiplied widths retain
+  the original signed multiply/divide behavior rather than simplifying it.
+- `func_02078ce0` (212 B): accepts a handle, position, four bounds and three
+  descriptor parameters. Rejects nonpositive spans, fills a provider descriptor
+  and submits it between graphics control writes. Bounds stores at
+  02078d60..02078d6c and register writes at 02078d7c..02078d9c establish the
+  contract. The 56-byte descriptor includes the final provider-owned word.
+- `func_02077ac8` (360 B): rebuilds a node's resource and companion using two
+  zeroed 64-byte descriptors, binds every resource child to the singleton
+  handle, and configures the display. Clear loops, child loop and calls at
+  02077ac8..02077c24 establish ordering. Requires live singleton storage and
+  successful provider results, as the original does.
+- `func_02077f8c` (360 B): accepts a nullable node and requested state. States
+  nine/ten defer the requested state at +8; other states update +4. The
+  requested state selects initialization of position, target, color, rate and
+  timer words. Jump table and stores at 02077f98..020780ec are the evidence.
+- `func_02078db4` (384 B): accepts a signed offset and two coordinates;
+  clips the moving modulo-96 strip against a 64-unit span, selecting a full
+  or partial rectangle with handle 1536. Signed remainder at 02078dd4..02078dec
+  and three paths through 02078f24 establish this. The unsigned subtraction
+  before the signed range test preserves the original arithmetic boundary.
+- `func_020780f4` (624 B): advances a node timer (wrapping at 65535), motion
+  and signed color transitions, and deferred loading states. Completed
+  transitions clear node state +4. Switch table, guarded stores and provider
+  calls at 02078100..02078354 establish the behavior. Requires a live singleton;
+  provider durations must be nonzero for the original divisions.
+- `func_02078730` (528 B): draws a node according to its kind. Visibility
+  guards at 02078730..020787a0 skip state 9/10 nodes, detached kind-two nodes,
+  hidden flag combinations and zero brightness; the draw sequence then applies
+  color scaling, selects the resource dimensions for kind two and interpolates
+  positions for the other kinds. Guards, kind dispatch and the restoration
+  writes through 0207893c are the evidence. Requires a live singleton.
+- `func_02079044` (296 B): copies the two loading ids held as the low/high
+  words of the 64-bit value at 0x0212e3c0 + 8, then advances the singleton state
+  at +0x14 through three loading phases. The state dispatch, literal-pool
+  address and BLs at 02079044..02079160 are the evidence. The high word is
+  stored first so mwcc pairs the two loads with r0/r1 in the original order;
+  see DEC-023.
+
+Hard list for M1-T928: none.
+
+No module boundary changes. This card requests no new behavioral tests;
+per-function instruction comparison, objdiff and checksum validate the eight
+definitions. All pre-existing ImageObj definitions remain at 100%.
