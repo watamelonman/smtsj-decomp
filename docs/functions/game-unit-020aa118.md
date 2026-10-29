@@ -484,13 +484,12 @@ implementations stay authoritative. No assembly inclusion was added.
 - `func_020adb30` (1316 B): the candidate collects category/classification
   matching ids from the ten global slots, increments the +0x1e4 counters,
   builds an amount-scaled kind-three work list and applies the three-short
-  provider values. Best full-report match: 96.25%. Removing a redundant count
-  guard and using `if (func_020b081c(1) || func_020b081c(2))` reproduced the
-  shared failure return, but the remaining differences are register allocation
-  among the source record, classification, category, id count and scan index
-  (target uses r11/r6/r7/r8/r9) plus the spill slots for the global owner and
-  the second loop index. Declaration-order swaps, scoping the loop index, and
-  inlining/hoisting the amount bit extraction did not close the gap.
+  provider values. The attempt-2 candidate scores **96.38602%** (1336 B) with
+  the pinned compiler; the earlier attempt-1 96.25% figure is superseded and
+  is not relied on. See the compiler-version note below: recompiling the same
+  candidate with mwccarm 2.0/sp2p2 produces the original 1316-byte size and the
+  original fixed-point instruction chains; the remaining differences are
+  register and stack-slot allocation.
 - `func_020ab97c` (4096 B): absent from production C. Attempt 1 inspected the
   request/kind dispatcher but produced no candidate. Attempt 2 reconstructs
   the complete dispatcher and measures it at 89.74512%; see the source and
@@ -539,6 +538,34 @@ The trials were compiled together in the owning TU for full-report measurement;
 `func_020ae550` and `func_020aadcc` remained at 100%. Both unmatched trial bodies
 were then removed from production. No assembly, binary payload, configuration
 change or claimed match was substituted for either function.
+
+### M1-T1085 attempt 3: compiler service-pack blocker
+
+The two hard functions cannot reach 100% with the pinned build compiler while
+remaining honest C. The `func_020adb30` trial is the decisive evidence: compile
+the same source with every installed 2.0 service pack and compare the emitted
+size against the original 1316 bytes.
+
+| mwccarm 2.0 pack | compiled size |
+| --- | --- |
+| base, sp1, sp1p2, sp1p5, sp1p6, sp1p7, sp2 | 1336 B |
+| sp2p2, sp2p3, sp2p4 | 1316 B |
+
+The 1336-byte output contains an extra high-word `mla` for each signed Q12
+multiply (0x1800, 0xc00, 0xb33). sp2p2 and later omit those dead terms and emit
+the original's `umull`/`asr`/`mla` sign-correction chain. No C spelling tried
+(direct expressions, a 64-bit local, inline helper, `LL`/`s64` constants,
+unsigned casts, or manual high/low composition) removes the extra instruction
+under sp1p5. `config/toolchain.toml` pins `mwcc_dir = "tools/mwccarm/2.0/sp1p5"`,
+whose comment already records that the game-code service pack is unpinned.
+
+This is an infrastructure decision, not a source rewrite: the card cannot be
+completed under sp1p5. With sp2p2 the trial reaches the correct 1316-byte size
+and the fixed-point chains match; only register/stack allocation differences
+remain, which are addressable once the build uses the matching service pack.
+`func_020ab97c` is in the same TU and therefore also compiled by sp2p2; its
+source still needs the additional 72 bytes that sp2p2 folds out of the current
+reconstruction. Both remain on the hard list and the delink stays authoritative.
 
 Final validation after removing trial bodies: `ninja` (through the match gate)
 and all four prescribed gates pass. The match gate checks 111 retained C

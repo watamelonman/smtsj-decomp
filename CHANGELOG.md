@@ -1,14 +1,16 @@
 # Changelog
 
 ## Unreleased
-- Preserve complete M1-T1085 reconstruction trials for `func_020ab97c` (89.75%) and `func_020adb30` (96.39%); both remain delinked and the four-function card remains incomplete.
+- M1-T1085: `func_020ae550` and `func_020aadcc` remain verified at 100%; the
+  `func_020adb30`/`func_020ab97c` reconstructions stay on the hard list because
+  their target codegen needs mwccarm 2.0/sp2p2 while the pinned build uses
+  sp1p5 (see the function document for evidence).
 - M1-T1130: all eight CampStatus functions now match, including typed C for
   `func_020dd0a4`; documented the frame draws and opacity setup in `0d7680`.
 - Matched all three M1-T552 `game/unit_020a5680` targets, including the `func_020a59f4` entry search; the TU no longer links that function from the delink.
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
-- Match `func_020ae550` and `func_020aadcc` in game/unit_020aa118 and document the remaining `func_020adb30`/`func_020ab97c` hard functions (M1-T1085).
 - Correct M1-T1084 validation scope and document request masks, recovery duplication, and the zero-extended word store.
 
 - Match six M1-T1084 request/node handlers in game/unit_020aa118; document two remaining register-allocation mismatches.

@@ -3,6 +3,11 @@
 M1-T1085 attempt 2. This is scratch material, **not a completed C match**.
 Measured with the configured mwccarm 2.0/sp1p5 and full objdiff report:
 96.38602%, 1336 compiled bytes. The original delink remains authoritative.
+Attempt 3 established that the target uses mwccarm 2.0/sp2p2 or later: under
+sp2p2/sp2p3/sp2p4 this same source compiles to the original 1316 bytes and the
+original fixed-point chains. The pinned sp1p5 build emits an extra dead
+high-word `mla` in each Q12 multiply, so 100% is unreachable without changing
+`config/toolchain.toml` (protected; see the main function document).
 The code below appends to `src/game/unit_020aa118.c` for a local trial; it
 reuses that TU's private types and declarations. Extract the fenced C into
 a temporary file, concatenate the TU followed by that file, then run
