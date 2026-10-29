@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M1-T1129: verify eight CampStatus matches, including ordered packed-state overrides, status drawing and resource teardown; move shared types/prototypes to `include/CampStatus.h` so each file stays under the size limit.
+- Matched six M1-T1082 unit_020aa118 functions, typed the temporary-node helper, and documented two unresolved instruction differences.
 - Investigated M1-T110 `func_021229b0` with 720 additional compiled candidates; documented the remaining request-call register mismatch and retained the original delink.
 
 - Match all eight M1-T1081 functions in game/unit_020aa118, including temporary node processing, table selection and record flag handling.
