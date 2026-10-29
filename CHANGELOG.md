@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Preserved complete M1-T1140 scratch candidates for both state callbacks and the kind-3 message callback, with measured objdiff results and concrete remaining differences; five targets remain deferred.
 - Clarified the allocation and output-buffer contracts of the three retained M1-T1140 C functions; reverified their individual objdiff matches.
 - Expanded the M1-T1140 hard list with drawing-callback register differences and message-slot experiments; five unmatched functions continue to use the original delink.
 - Narrowed the M1-T1140 `func_020c0d48` hard-list entry to a single kind-6 scheduler swap after reproducing its stack value slot, getters, and descriptor code.

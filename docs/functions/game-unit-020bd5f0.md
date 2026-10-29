@@ -336,22 +336,34 @@ unmatched in the original delink.
   brightness call is conditional on the message position being nonnegative.
   The message text itself is still drawn. The nonmatching draft and its unused
   type views were removed; the original delink supplies the callback.
-- `func_020bf240` (2972 bytes): kind-0 state update. Assembly review identifies
-  a state switch through 24, a 552-byte stack frame, transition-array updates
-  through `CampStatus_Unk_0dd308`, and a final refresh of signed record values
-  through the twelve shared mappings. No new C body was completed; it remains
-  in the original delink.
-- `func_020c5094` (3372 bytes): kind-3 state update. Assembly review identifies
-  a state switch through 20, a 768-byte stack frame, eleven-unit position
-  increments, floating-point transition values, selection-stack restoration,
-  and a fade byte at +0x1bc capped at 16. No new C body was completed; it
-  remains in the original delink.
-- `func_020c6888` (2588 bytes): kind-3 message callback. Assembly review
-  identifies a switch over message kinds 0..4, two flag bytes followed by
-  sixteen outgoing word slots, and the same optional incoming-slot getter
-  pattern as `func_020c0d48`. The tail sets context words +0x170/+0x174/+0x178
-  for parameter values 4/5/6. No new C body was completed; it remains in the
-  original delink.
+- `func_020bf240` (2972 bytes): a complete C update callback now reaches
+  **99.45491%** with the original size and 552-byte stack frame. Explicit
+  transition-bank indexing, signed mapping addressing, an unconditional saved-row
+  read and ordered pointer additions reproduce all but the state-8 global-load /
+  state-store / fade-store sequence. Local pointer/value variants, access-order
+  variants, global array types and volatile trials did not reproduce that sequence.
+- `func_020c5094` (3372 bytes): a complete C update callback now reaches
+  **98.30605%**, compiling to 3328 bytes with a 724-byte local frame instead of
+  768 bytes. All state arms, float transitions, descriptor submissions, temporary
+  halfword buffers, countdown and final subobject update are implemented. The ROM
+  retains eleven four-byte setter temporaries which the candidate eliminates;
+  those stores and the consequent stack offsets remain unresolved. A second
+  compile using pointer-valued setters and individual initialized locals produced
+  the same size and percentage.
+- `func_020c6888` (2588 bytes): a complete C message callback now reaches
+  **99.659966%**, with the original size and 140-byte local frame. Correcting
+  the kind-6 provider to receive its third pointer argument preserves its outgoing
+  descriptor. Separate value-1/value-2 arms and unsigned-byte classification
+  reproduce all but one adjacent instruction swap at +0x7b8/+0x7bc: selected-id
+  address calculation versus output-object load. Pointer expressions, local
+  temporaries, signedness, provider types, inline wrappers, volatile loads and
+  definition ordering did not remove the swap.
+
+The three complete candidates, shared context, exact comparison commands and
+concrete failed experiments are preserved in
+[the attempt-2 scratch notes](game-unit-020bd5f0-attempt2.md). They are excluded
+from production because none passes exact matching. This supersedes the earlier
+assembly-only observations; no additional target is claimed complete.
 
 These five entries are the hard list for a human scratch via
 `tools/decompme.py`; no public upload was performed. Only three of the eight
@@ -370,6 +382,14 @@ code. Source comments now state the descriptor allocation lifetimes and the
 collector's eight-word output capacities. No additional target was matched.
 The closest remaining target is `func_020c0d48`: the draft described above has
 the ROM's full 435-instruction length and every instruction, with only the
-kind-6 store/address pair in the opposite order. The other four need full
-bodies from the delink assembly; their hard-list entries record the
-control-flow and stack facts gathered so far.
+kind-6 store/address pair in the opposite order. Complete attempt-2 bodies for the two state callbacks and kind-3 message
+callback are preserved in the linked scratch notes. The drawing callback's
+previous full-body experiment remains documented above.
+
+Attempt-2 validation: reconstructed each of the three candidates directly from
+its saved Markdown code blocks and reproduced the percentages above. `ninja`
+succeeds; anticheat succeeds; all nine unit tests pass; the match gate checks
+4473 retained C functions at 100% against the current comparison base; checksum
+reports all artifacts byte-identical. The three retained card targets remain
+100% individually. The five deferred targets still have no compiled C body;
+passing these gates does not satisfy the eight-target acceptance criterion.
