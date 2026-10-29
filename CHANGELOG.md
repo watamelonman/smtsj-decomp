@@ -2,6 +2,10 @@
 
 ## Unreleased
 - M1-T786: matched six of eight grid/slot interaction functions at 100% objdiff, including `func_0204c804` after correcting the borrowed helper return width; documented `func_0204bb9c` and `func_0204ccb0` as register-allocation deferrals.
+- M1-T1132: verify seven CampStatus page and handler matches, document each in
+  `docs/functions/campstatus.md`, and record the `func_020d80cc` reconstruction
+  attempt on the hard list; the 3220-byte combined unit page remains in the delink.
+- Matched four M1-T558 `game/unit_020372ac` routines at 100% objdiff (including `func_020372ac` and `func_02037d50`), corrected the borrowed-body contract, and documented `func_020375c4` as a retained delink hard-list entry with its 53.66% attempted candidate.
 - M1-T1131: match the CampStatus HP/MP display in typed C; verify six existing
   targets and document the initializer scheduling blocker on the hard list.
 - M1-T1130: all eight CampStatus functions now match, including typed C for
