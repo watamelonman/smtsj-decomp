@@ -155,3 +155,21 @@ Partial views used by `src/game/unit_0203bba4.c`. `Unk02e000WorkArea` (returned 
 `Unk02e000_GetWorkArea`) names `unk_0358` (u32), `unk_0364`/`unk_0365` (s8).
 `Unk03aae8Ctx` (returned by `Unk03aae8_Unk_03ad14`) names `unk_00e8`, a pointer to
 `Unk03bba4Sub` whose `unk_0018` holds a substate code. Sizes unknown.
+
+
+## Private unit_020aa118 request views (M1-T1084)
+
+`src/game/unit_020aa118.c` extends its borrowed node view with amount words
++0x08/+0x0c, state +0x64, adjustment +0x70, slot/id +0x78/+0x7c, operation
++0x80, kind/flags +0x84 and recovery metadata +0x88..+0x8e. The low flag byte
+is an eight-bit kind; eight-byte indexed amount/flag entries overlap +0x0c.
+The work prefix also exposes its provider-adjusted amount at +0x80. Allocation
+sizes and ownership remain with the existing providers.
+
+The private context prefix exposes halfword +0x20, operation word +0x24,
+bytes +0x2b..+0x2d, the twelve-bit amount/four-bit request halfword +0x32,
+flags +0x34 and percentage bytes +0x38/+0x3d. Separate borrowed views expose
+record halfword +0x1d8, pending-count halfword +0x292, dispatch-context
+halfword +0x22/byte +0x2a, and provider-result halfwords +0x20/+0x26.
+Only instruction-observed fields are named; these prefixes claim no full-object
+sizes or ownership transfers.

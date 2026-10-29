@@ -1,0 +1,54 @@
+# lib_020207dc — 2D resource-bank helpers and animation callback functor
+
+This translation unit sits immediately after the ABNK loader in
+`sdk_02020744.c` and handles the game's byte-reversed resource tags:
+`0x43484152` ("CHAR"), `0x504c5454` ("PLTT") and `0x4345424b` ("CEBK").
+The neighboring loaders search those tags and return the bank at block+8; the
+functions here index, relocate and reset the resulting banks and animation
+state. All eight functions are 100% in objdiff.
+
+## Public source
+
+Checked against [pret/pokediamond at revision
+b623abef1b4dfe204ca50aab42447ac00c134290](https://github.com/pret/pokediamond/tree/b623abef1b4dfe204ca50aab42447ac00c134290),
+the same revision cited by the neighboring `libs/NitroSDK/sdk_02020744.c`:
+
+- `arm9/asm/NNS_G2D_g2d_ncg_load.s` uses tag `0x43484152` ("CHAR") and defines
+  `NNS_G2dUnpackNCG`, byte-identical to `func_02020ab0`.
+- `arm9/asm/NNS_G2D_g2d_ncl_load.s` uses tag `0x504C5454` ("PLTT") and defines
+  `NNS_G2dUnpackNCL`, byte-identical to `func_02020afc`.
+- `arm9/asm/NNS_G2D_g2d_nob_load.s` uses tag `0x4345424B` ("CEBK") and defines
+  `UnPackExtendedData_`, which adds 8 and tail-calls; `func_02020964` has the
+  same +8 forwarding form.
+- `arm9/asm/NNS_G2D_g2d_animation.s` defines `NNS_G2dInitAnimCallBackFunctor`,
+  byte-identical to `func_02020f04`.
+
+The original link symbols are retained because symbols are human-owned; the
+comments and type names above follow the cited public semantics.
+
+| Original symbol | Public identity | Contract | Result |
+| --- | --- | --- | --- |
+| `func_0202092c` | — | Return the 16-byte entry selected by `index`, or null when the u16 limit at +0 is not greater than the index. The entry array at +4 stays provider-owned. | 100% |
+| `func_02020964` | `UnPackExtendedData_` (+8 forwarding form) | Relocate the self-relative offset table of the bank embedded at block+8 by forwarding it to `func_02020b54`. Evidence: the CEBK loader `func_02020974` makes the same +8 adjustment before unpacking. | 100% |
+| `func_02020ab0` | `NNS_G2dUnpackNCG` | Add the bank address to the self-relative word at +0x14, converting the "CHAR" bank pointer to an absolute address. Evidence: `func_02020a74` returns block+8 and passes it here. | 100% |
+| `func_02020afc` | `NNS_G2dUnpackNCL` | Add the bank address to the self-relative word at +0xc, converting the "PLTT" bank pointer to an absolute address. Evidence: `func_02020ac0` returns block+8 and passes it here. | 100% |
+| `func_02020f7c` | — | Store the new animation resource at +0x1c, then tail-call `func_02020f1c`, which restarts the frame cursor and tail-calls `func_02020cf4`. Return that int status to the caller. | 100% |
+| `func_020210b0` | — | Store the active entry at +0, then tail-call `func_020210c0`, which clears the 0x18-byte frame range at +4 and installs two 0x1000 limits. | 100% |
+| `func_02020f04` | `NNS_G2dInitAnimCallBackFunctor` | Clear the callback functor: three words at +0/+4/+8 and the u16 state at +0xc. | 100% |
+| `func_02020ce8` | — | Read the active animation state through the handle: load the pointer at +4, then its first word. | 100% |
+
+The `Unk02020b54Bank` layout follows the only callee that reads it:
+`ldrh [r0]` gives the u16 count at +0 and `ldr [r0,#4]` gives the self-relative
+offset table at +4, so the type is `{ u16 count; u16 reserved; u32 offsetTable; }`.
+The callback functor keeps reserved field names because only the four cleared
+slots are evidenced.
+
+All functions are plain ARM code compiled with the configured MWCC
+2.0/sp1p5. The two bounds/relocation idioms needed the original comparison and
+store order (`bank->count > index` rather than `index >= bank->count`) to
+reproduce the original instruction schedule; no inline assembly is used.
+The TU remains linked from its delinked object until a human marks it complete.
+
+## Hard list
+
+None. No functions omitted.

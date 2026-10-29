@@ -47,3 +47,60 @@ The owner view contains six entries because 6 * 0x220 == 0xcc0; callers remain
 responsible for count validity. Volatile count preserves the original repeated
 loads. These views are private to the TU; no module boundary changes.
 Hard list for M1-T550: none.
+
+## M1-T551
+
+All eight targets match at 100% with the repository compiler and flags. Names
+remain neutral; the evidence establishes offsets and helper sequences rather
+than domain meaning. No module boundary changed.
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_020a6038` | At 020a6038, looks up an ID and rejects absent entries or negative +0x14. Calls selector refresh with the supplied force flag; when refreshed, copies 510 bytes from +0x20 to GetBuf00Slot(+0x14) and calls SetMask10Bit. Returns 0/1 for failure/success. |
+| `func_020a5fc8` | At 020a5fc8, rejects negative input, looks up +0x14, and rejects absent/negative slots. Refreshes without forcing; the second argument controls the same 510-byte copy and mask update independently of refresh's result. |
+| `func_020a594c` | At 020a594c, NULL owner returns immediately. Resolves each entry+8, calls 02061424 on non-NULL results, clears the slot mask, resets the handle, and sets +0x12/+0x14/+0x18 to -1. Reloads global count after each entry. |
+| `func_020a5b98` | At 020a5b98, entries qualify when ID bits 16..23 are zero or 02044ec4 returns zero. Chooses greatest signed word +0, preserving the first tie; returns NULL if none. Owner must exist. |
+| `func_020a5dac` | At 020a5dac, resolves ID through 02044ec4 and resource key +0x1d8 through 020a2250(owner+0xcc4). Reads unsigned resource->values[0], tries ID lookup, then 020a59f4, then 020a5b98; forwards the resulting entry, binding and ID to 020a5d08. Resource and resulting entry must exist. |
+| `func_020a5d08` | At 020a5d08, attaches the binding to entry+8 and owner; stores ID and resource key, obtains the two slot words, borrows resource+0x1a0, and forces selector refresh. Copies entry+4 to binding+4 and signed resource->values[3] to binding+8. All referenced objects must exist. |
+| `func_020a57c8` | At 020a57c8, resolves each entry+8. For a live object, writes +0x18 via SetUnkField34 unless 06ebb8 is negative and selector is -1, in which case it writes -1. For a missing object with nonnegative slot, clears its mask, resets the handle, and writes -1 to the selector and slot words. Owner must exist. |
+| `func_020a5c40` | At 020a5c40, scans for the last matching ID, defaulting to index zero. Checks only the immediate successor for nonzero direction or predecessor for zero direction, using the same eligibility predicate as 020a5b98. Returns 0/1; initial count bounds the successor, while loop count is reloaded. Owner must exist. |
+
+The private views now expose observed entry words +4/+0x18, halfword +0x10,
+and owner context +0xcc4. Resource prefix size 0x1a0 corresponds to the borrowed
+source address; neither resource nor entry storage is owned by the binding.
+The copy declaration allows the existing selector helper's explicit fourth
+register argument while the two new buffer-copy callers supply three arguments,
+as observed in their instructions.
+
+Hard list for M1-T551: none.
+
+## M1-T552
+
+All three targets match at 100% with the repository compiler and flags.
+`func_020a59f4` now has a retained C definition; it no longer links from the
+delink. Names remain neutral because the instruction evidence establishes field
+access and helper sequences without domain meaning. No module boundary changed.
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_020a587c` | At 020a587c, returns when the global owner exists. Otherwise allocates size 0xcc8 with update callback 020a57c8, cleanup callback 020a5718, group 3, priority 0xffff and flag 1. Optionally attaches the owner to its parent, resets six handles and signed fields +0x12/+0x14/+0x18, and borrows context at +0xcc4. Allocation must succeed. |
+| `func_020a5e8c` | At 020a5e8c, sums signed table widths indexed by entry+0, caps the total at 256, computes signed 16-bit position and spacing, and writes each entry+4 to its center. Separate first-pass count and loop index preserve repeated count reads. The second pass starts with the last observed count and reloads it after each width. Owner, count and table indices must be valid. |
+| `func_020a59f4` | At 020a59f4, eligibility uses ID bits 16..23 and 02044ec4. Zero category scans from the beginning; otherwise finds the last matching ID, defaulting to zero, and scans beside it in the specified direction. The first exact signed entry+0 match stops the scan; otherwise the last eligible value greater than the requested signed value wins. Returns a borrowed entry or NULL. Owner must exist. The initial scan uses a separate entry pointer from the zero-category path, the backward scan uses its own index, and the saved count is held in a one-element array so it stays in the callee-saved register chosen by the original code. |
+
+Attempt 2 resolved the earlier `func_020a5e8c` deferral: signed-halfword
+arithmetic and both loops now match, including register allocation. Declaring
+the second-pass index before its pointer preserves the original allocation.
+No new tests were added (`tests_required = false`); original instructions are
+the matching oracle.
+
+### Attempt 4 investigation (oc-dsflash)
+
+Earlier attempts reproduced the control flow but kept the saved count in `r6`
+or `r12`, scoring 99.86%. The final structure separates the zero-category entry
+pointer from the nonzero initial-scan pointer, uses a distinct backward index,
+and stores the count through a one-element holder. That combination reproduces
+all 105 instruction words; objdiff reports 100%.
+
+### Hard list for M1-T552
+
+None. All three original functions are defined in C in this TU.
