@@ -76,71 +76,31 @@ Hard list for M1-T551: none.
 
 ## M1-T552
 
-`func_020a587c` and `func_020a5e8c` match at 100% with the repository
-compiler and flags. `func_020a59f4` remains unresolved; this card is incomplete.
-Names remain neutral because the instruction evidence establishes field access
-and helper sequences without domain meaning. No module boundary changed.
+All three targets match at 100% with the repository compiler and flags.
+`func_020a59f4` now has a retained C definition; it no longer links from the
+delink. Names remain neutral because the instruction evidence establishes field
+access and helper sequences without domain meaning. No module boundary changed.
 
 | Function | Evidence and contract |
 | --- | --- |
 | `func_020a587c` | At 020a587c, returns when the global owner exists. Otherwise allocates size 0xcc8 with update callback 020a57c8, cleanup callback 020a5718, group 3, priority 0xffff and flag 1. Optionally attaches the owner to its parent, resets six handles and signed fields +0x12/+0x14/+0x18, and borrows context at +0xcc4. Allocation must succeed. |
 | `func_020a5e8c` | At 020a5e8c, sums signed table widths indexed by entry+0, caps the total at 256, computes signed 16-bit position and spacing, and writes each entry+4 to its center. Separate first-pass count and loop index preserve repeated count reads. The second pass starts with the last observed count and reloads it after each width. Owner, count and table indices must be valid. |
-| `func_020a59f4` | At 020a59f4, eligibility uses ID bits 16..23 and 02044ec4. Zero category scans from the beginning; otherwise finds the last matching ID, defaulting to zero, and scans beside it in the specified direction. The first exact signed entry+0 match stops the scan; otherwise the last eligible value greater than the requested signed value wins. Returns a borrowed entry or NULL. Owner must exist. No matching C body is retained. |
+| `func_020a59f4` | At 020a59f4, eligibility uses ID bits 16..23 and 02044ec4. Zero category scans from the beginning; otherwise finds the last matching ID, defaulting to zero, and scans beside it in the specified direction. The first exact signed entry+0 match stops the scan; otherwise the last eligible value greater than the requested signed value wins. Returns a borrowed entry or NULL. Owner must exist. The initial scan uses a separate entry pointer from the zero-category path, the backward scan uses its own index, and the saved count is held in a one-element array so it stays in the callee-saved register chosen by the original code. |
 
-Attempt 2 resolves the earlier `func_020a5e8c` deferral: signed-halfword
+Attempt 2 resolved the earlier `func_020a5e8c` deferral: signed-halfword
 arithmetic and both loops now match, including register allocation. Declaring
 the second-pass index before its pointer preserves the original allocation.
-The search function continues linking from the delink through its existing
-external declaration; this platform has no assembly inclusion stub in this TU.
 No new tests were added (`tests_required = false`); original instructions are
-the matching oracle. The earlier reviewer requirement to implement all three
-functions remains unmet; the worker has not revised the protected task card.
-
-### Attempt 3 investigation
-
-The reviewer blocker remains unresolved: this attempt does not supply a matching
-C implementation of `func_020a59f4`, and no human scope change has been obtained.
-The two previously matched targets are retained.
-
-Reconstructed the signed comparison and eligibility scans from the original
-420-byte ARM function. Compiled candidates with the repository flags and compared
-the emitted instruction words with the delinked object. Explored all declaration
-orders for six shared locals; separate initial-scan and candidate pointers;
-forward `for` and guarded `do` loops; register storage hints; signed integer types;
-owner pointer views; initialization orders; and phase-local declarations.
-These candidates reproduced the instruction count and control flow but still
-assigned different registers in the initial ID scan. None reached 100%; no
-unmatched body is retained. The existing hard-list entry remains applicable.
-
-The match gate checks only C definitions that exist, so a passing result does
-not resolve this missing-function acceptance criterion. This card remains
-incomplete regardless of the retained functions' gate results.
+the matching oracle.
 
 ### Attempt 4 investigation (oc-dsflash)
 
-Re-derived the search from the delinked instruction stream and reached a
-candidate that reproduces all 105 instruction words except three: the initial
-count load and the two count comparisons use `r6`/`r12` instead of `r9`.
-objdiff reports 99.86% for that candidate. The candidate is not retained.
-
-What was confirmed: the initial scan result (`found`), its separate counter (`j`)
-and the backward-loop index (`k`) must be distinct locals; reusing `candidate`
-for `found` breaks the path-A allocation. A local scan pointer must be separate
-from the forward/backward entry pointer. All register permutations tested for
-those locals preserve the flow but leave the count local in `r6` or `r12`
-because the later loop pointer keeps `r9`. Also tested: count declared at function
-or block scope, before/after `found`/`j`/`k`; initialized vs assigned; `s32`,
-`long`, `unsigned`, and `register` types; nested count scopes ending before the
-loops; goto-based block boundaries; single `u32` temporaries and unions holding
-both count and a pointer; count read through an entry-derived owner view; direct
-indexing instead of an entry pointer; and swapping the source branch order.
-None moved the three count accesses to `r9` while keeping the rest of the
-function identical.
+Earlier attempts reproduced the control flow but kept the saved count in `r6`
+or `r12`, scoring 99.86%. The final structure separates the zero-category entry
+pointer from the nonzero initial-scan pointer, uses a distinct backward index,
+and stores the count through a one-element holder. That combination reproduces
+all 105 instruction words; objdiff reports 100%.
 
 ### Hard list for M1-T552
 
-- `func_020a59f4` (420 bytes): remains unmatched. Best reconstructed candidate
-  differs in three words only (count kept in `r6`/`r12`, target `r9`), scoring
-  99.86% in objdiff. Open a decomp.me scratch with `tools/decompme.py` to resolve
-  the count register allocation. No C body is retained for this function; it
-  continues to link from the delink.
+None. All three original functions are defined in C in this TU.

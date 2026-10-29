@@ -103,9 +103,78 @@ void Unk0a5680_Unk_0a6150(u32 id)
 
 
 u32 func_020a1854(u32 value);
-/* Delinked search returns a borrowed entry; the owner must exist.
- * The unresolved register allocation is recorded in the M1-T552 hard list. */
-Unk0a5680Entry *func_020a59f4(u32 value, u32 id, u32 direction);
+/* Search the owner table for the entry closest to `value` in `id`'s category.
+ * A zero category scans every eligible entry from the start; otherwise the last
+ * entry with `id` anchors a scan forward or backward. Eligible entries have zero
+ * category bits or a zero 02044ec4 result; an exact signed +0 match wins, else the
+ * last eligible +0 greater than `value`. Returns a borrowed entry or NULL. */
+Unk0a5680Entry *func_020a59f4(u32 value, u32 id, u32 direction)
+{
+    int best = -1;
+    Unk0a5680Entry *e;
+    int found = 0;
+    if (((id >> 16) & 0xFF) == 0) {
+        e = data_02176b14->entries;
+        if (data_02176b14->count > 0) {
+            do {
+                u32 cid = e->id;
+                if (((cid >> 16) & 0xFF) == 0 || func_02044ec4(cid) == 0) {
+                    if (e->unk_0000 == (s32)value) { best = found; break; }
+                    if (e->unk_0000 > (s32)value) best = found;
+                }
+                found++;
+                e++;
+            } while (found < data_02176b14->count);
+        }
+    } else {
+        Unk0a5680Owner *owner;
+        Unk0a5680Entry *p;
+        int i;
+        int k;
+        /* One-element holder keeps the saved count in the callee-saved register
+         * used by the original loop (the count outlives the initial scan). */
+        int count[1];
+        i = found;
+        owner = data_02176b14;
+        p = owner->entries;
+        count[0] = owner->count;
+        if (count[0] > 0) {
+            do {
+                if (p->id == id) found = i;
+                i++;
+                p++;
+            } while (i < owner->count);
+        }
+        if (direction) {
+            if (++found >= count[0]) goto done;
+            for (;;) {
+                Unk0a5680Entry *cand = &((Unk0a5680Entry *)data_02176b14)[found];
+                u32 cid = cand->id;
+                if (((cid >> 16) & 0xFF) == 0 || func_02044ec4(cid) == 0) {
+                    if (cand->unk_0000 == (s32)value) { best = found; break; }
+                    if (cand->unk_0000 > (s32)value) best = found;
+                }
+                found++;
+                if (found >= data_02176b14->count) break;
+            }
+        } else {
+            k = found - 1;
+            if (k < 0) goto done;
+            do {
+                Unk0a5680Entry *cand = &((Unk0a5680Entry *)data_02176b14)[k];
+                u32 cid = cand->id;
+                if (((cid >> 16) & 0xFF) == 0 || func_02044ec4(cid) == 0) {
+                    if (cand->unk_0000 == (s32)value) { best = k; break; }
+                    if (cand->unk_0000 > (s32)value) best = k;
+                }
+                k--;
+            } while (k >= 0);
+        }
+    }
+done:
+    if (best < 0) return 0;
+    return &((Unk0a5680Entry *)data_02176b14)[best];
+}
 /* Normalize the entry search result after transforming the incoming value. */
 int Unk0a5680_Unk_0a5c14(u32 arg0,u32 arg1,u32 arg2)
 {

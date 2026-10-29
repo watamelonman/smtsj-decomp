@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Documented the M1-T552 attempt 4 reconstruction: `func_020a59f4` reaches 99.86% with only three count-register words differing, and remains on the hard list; the card is still incomplete.
+- Matched all three M1-T552 `game/unit_020a5680` targets, including the `func_020a59f4` entry search; the TU no longer links that function from the delink.
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
