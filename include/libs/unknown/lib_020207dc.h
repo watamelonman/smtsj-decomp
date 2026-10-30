@@ -2,6 +2,9 @@
 #define LIB_020207DC_H
 #include "types.h"
 
+typedef struct Unk02020b54Bank Unk02020b54Bank;
+typedef struct Unk02020964Block Unk02020964Block;
+
 /** Indexed bank view; entries are 16 bytes wide when flag bit 0 is set and
  * 8 bytes wide otherwise.
  * Evidence: func_0202092c loads the u16 limit at +0, the entry array at +4,
@@ -11,26 +14,30 @@ typedef struct {
     u16 count;
     u16 flags;
     void *entries;
+    u32 reserved8;
+    Unk02020b54Bank *extension;
+    u32 reserved10;
+    Unk02020964Block *extended;
 } Unk0202092cBank;
 
 /** Offset bank reached through the CEBK block selected by func_02020974.
  * Evidence: func_02020b54 loads the u16 entry count at +0 (ldrh [r0]) and the
  * self-relative offset table at +4 (ldr [r0,#4]), then relocates each 32-bit
  * table entry in place. The +2 halfword is not read by the matched code. */
-typedef struct {
+struct Unk02020b54Bank {
     u16 count;
     u16 reserved;
     u32 offsetTable;
-} Unk02020b54Bank;
+};
 
 /** Borrowed wrapper around the bank embedded eight bytes into a resource block.
  * Evidence: func_02020974/func_02020964 address the embedded bank at +8, the
  * same +8 forwarding used by public UnPackExtendedData_. */
-typedef struct {
+struct Unk02020964Block {
     u32 signature;
     u32 size;
     Unk02020b54Bank bank;
-} Unk02020964Block;
+};
 
 /** "CHAR" character bank; +0x14 holds a self-relative pointer.
  * Public identity: func_02020ab0 matches NNS_G2dUnpackNCG in
@@ -60,7 +67,7 @@ typedef struct {
 /** Borrowed sequence; 02020cb0 bounds the index by +0 and reads frames at +12. */
 typedef struct {
     u16 count;
-    u16 reserved2;
+    u16 start;
     u32 reserved4[2];
     Unk02020cb0Frame *frames;
 } Unk02020cb0Sequence;
@@ -73,10 +80,11 @@ typedef struct {
 typedef struct {
     Unk02020cb0Frame *current;
     Unk02020cb0Frame *active;
-    u32 reserved8;
+    u32 reverse;
     u32 enabled;
     u32 frameTime;
-    u8 reserved14[0x8];
+    s32 speed;
+    u32 reserved18;
     const Unk02020cb0Sequence *resource;
 } Unk02020f7cAnimation;
 
@@ -244,5 +252,25 @@ void func_0202126c(Unk02020f7cAnimation *animation);
 /** Reset a borrowed callback record's slot and install its argument words.
  * Evidence: 02021608 writes -1/+36 and caller arguments at +40/+44. */
 void func_02021608(u32 index, u32 argument0, u32 argument1);
+
+/** Borrowed cell-animation object; original 020211d8 writes +52/+56/+60. */
+typedef struct { u8 controller[52]; void *cells; s32 index; Unk020210b0Bank state; } Unk020211d8;
+
+/** Unpack a borrowed PLTT block, clearing output on failure. */
+int func_02020ac0(void *resource, Unk02020afcNCL **output);
+/** Find a block by signature in a borrowed binary resource. */
+void *func_02020b0c(void *resource, u32 signature);
+/** Relocate the caller's bank-relative offset table in place, exactly once. */
+void func_02020b54(Unk02020b54Bank *bank);
+/** Initialize caller-owned controller storage, including its inline callback at +32. */
+void func_02020ec4(Unk02020f7cAnimation *animation);
+/** Restart the selected sequence according to speed and direction; return tick status. */
+int func_02020f1c(Unk02020f7cAnimation *animation);
+/** Relocate borrowed cell-bank entries and optional extensions in place, exactly once. */
+void func_020209d8(Unk0202092cBank *bank);
+/** Bind borrowed sequence and cell-bank storage to the caller-owned animation object. */
+void func_020211d8(Unk020211d8 *object, const void *resource, void *cells);
+/** Reset provider-owned G2D cache arrays to their initial sentinel values. */
+void func_02020f8c(void);
 
 #endif

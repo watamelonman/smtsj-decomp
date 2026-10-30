@@ -1,4 +1,4 @@
-# CRI unit 020815b0 — M2-T698 / M2-T699
+# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700
 
 Public-source search for Nintendo DS CRI middleware found no matching source.
 The official [CRI repository listing](https://github.com/cri-middleware) and
@@ -49,6 +49,30 @@ queries, reuse r4 to save the result across exit. The four parameterless wrapper
 retain all four calls in order. No semantic API names are inferred from these
 sequences. The existing providers remain responsible for shared state.
 
+## M2-T700 wrappers and shared state
+
+A public-source search again found current [CRI error documentation](https://game.criware.jp/manual/native/adx2_en/latest/criatom_library_basic_error.html)
+but no matching DS implementation. Reconstruction uses the delinked ARM code;
+API identities remain unproven, so existing neutral linker names are retained.
+
+| Function | Size | Observed contract | objdiff |
+| --- | ---: | --- | --- |
+| `func_020816a0` | 36 | Entry, borrowed-object query 020816c4 (+0x24 after validation), exit, return saved word. | 100% |
+| `func_02081990` | 36 | Entry, borrowed-object query 020819b4 (+8 after validation), exit, return saved word. | 100% |
+| `func_020823b4` | 36 | Tag-one entry, forward two signed indices to 020823d8, exit. Provider checks ranges [0,8) and [0,6). | 100% |
+| `func_02081f9c` | 40 | Increment 02173d84 +8; clear +4 when reread count equals one. | 100% |
+| `func_02081fc4` | 40 | Decrement 02173d84 +8; clear +4 when reread count equals zero. | 100% |
+| `func_02082544` | 40 | Tag-one entry, store arguments to provider-owned 02173ff4/+4, exit. | 100% |
+| `func_02081858` | 44 | Entry, pass two setup words to 02081884, exit, return borrowed slot. | 100% |
+| `func_02081a08` | 44 | Entry, pass object and replacement +0x1c/+0x20 words to validating provider 02081a34, exit. | 100% |
+
+The private nesting view marks only the count volatile to preserve the explicit
+post-store load present in both original functions. Counter storage and the
+word pair remain provider-owned; these helpers allocate and retain no storage.
+All 24 C definitions in this partial TU match at 100%; the remaining functions
+continue linking from the delinked original. No additional tests are required
+by this card: objdiff checks the actual generated instructions and relocations.
+
 ## Hard list
 
-None of the sixteen requested functions remains unmatched.
+None of the twenty-four requested functions remains unmatched.
