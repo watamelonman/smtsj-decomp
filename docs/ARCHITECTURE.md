@@ -340,3 +340,10 @@ The private `sdk_020504a4.c` block view also exposes its borrowed 20-byte
 record array, size halfword +8 and enable word +24. Records borrow a buffer
 and synchronous copy callbacks; indexed flag and callback access requires valid
 caller-supplied indices. Packet storage remains caller-owned.
+
+The CRI `cri_020815b0.c` private views also describe borrowed two-word buffer
+descriptors (pointer +0, signed size +4). Protected forwarding uses existing
+CRI providers; descriptor/output storage remains caller-owned. Registration
+providers retain supplied labels, whose storage must outlive registration.
+Message composition owns a temporary 64-byte stack buffer during synchronous
+forwarding and depends only on existing CRI copy/append and message providers.

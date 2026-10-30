@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T701: match eight CRI protected forwarding and stack-message helpers in `cri_020815b0.c` at 100% objdiff.
 - M2-T700: match eight CRI query, setup, nesting-counter and protected word-pair helpers in `cri_020815b0.c` at 100% objdiff.
 - M2-T647: match eight G2D palette/block loaders, relocation, controller initialization/restart and cache reset helpers at 100% objdiff.
 - Matched eight additional sdk_020504a4 status, flag, callback and packet helpers.
