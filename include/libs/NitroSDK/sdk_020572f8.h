@@ -10,6 +10,14 @@ void func_02057524(u32 value);
 /** Resets the display state byte changed by func_02057524 to 0xff. */
 void func_02057534(void);
 
+/** Stores two caller words in the +0xa4 and +0xa8 fields of the 184-byte record at
+ * 0x02168524 selected by index, and clears the signed selection byte at +0x11 of
+ * 0x0215f05c when it equals index. The index is not bounds checked. */
+void func_020575f0(s32 index, u32 first, u32 second);
+
+/** Same as func_020575f0 but writes the +0xac and +0xb0 fields of the record. */
+void func_02057628(s32 index, u32 first, u32 second);
+
 /** Stores value in the 32-bit field at +0x9c of record index in the 184-byte record
  * array at 0x02168524. The index is caller-checked; this function does not clamp it. */
 void func_02057660(s32 index, u32 value);
@@ -17,6 +25,20 @@ void func_02057660(s32 index, u32 value);
 /** Copies the 48 bytes at +0x54 of the record selected by func_020576e8 into
  * destination. Both pointers must be valid; the size is fixed. */
 void func_02057748(void *destination);
+
+/** Packs b, g, r, a (in that byte order) into the 32-bit entry at
+ * 0x02168b04[index]; the index is not bounds checked. */
+void func_020577c0(u32 index, u32 b, u32 g, u32 r, u8 a);
+
+/** Disables fog through func_020041b8 when value is zero; other values do nothing. */
+void func_02057830(u32 value);
+
+/** Writes the 0x60030000 command and a display-state word to 0x040004a8/0x040004a4. */
+void func_0205789c(void);
+
+/** Resets word 0, bytes +0x54 and +0x55 and the rectangle of the display state, then
+ * calls the neighbouring display reset func_02058090. */
+void func_02057d94(void);
 
 /** Returns the base address of the display state at 0x02168b24. */
 u8 *func_02057dc0(void);
@@ -28,8 +50,15 @@ void func_02057dcc(u32 a, u32 b, u32 c, u32 d);
  * use it as the matching reset for func_02057dcc. */
 void func_02057ddc(u32 value);
 
+/** Resets the four display-state words at +4 through +16 to all ones. */
+void func_02057df8(void);
+
 /** Clamps value to 31 and stores it in the display-state byte at +0x55. Callers use
  * 31 for a full-range reset and 1..30 for scaled values. */
 void func_02057e18(u32 value);
+
+/** Clamps value to 63, stores it in the display-state byte at +0x54 and marks the
+ * clamped index in the byte table at 0x02168b38. */
+void func_02057e30(u32 value);
 
 #endif
