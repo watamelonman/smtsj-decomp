@@ -3,10 +3,19 @@
 /** Borrowed pool record; only fields used by these helpers are exposed. */
 typedef struct Unk02085b80Record {
     u16 unk_000;
-    u8 padding_002[0x1a];
+    u16 unk_002;
+    u8 *buffer;
+    u32 unk_008;
+    u32 unk_00c;
+    u32 unk_010;
+    u32 unk_014;
+    u16 unk_018;
+    u16 unk_01a;
     u16 unk_01c;
     u16 unk_01e;
-    u8 padding_020[6];
+    u16 unk_020;
+    s16 unk_022;
+    u16 unk_024;
     s16 unk_026;
     s16 unk_028;
     u16 unk_02a;
@@ -100,4 +109,114 @@ void func_02086108(Unk02085b80Record *record, u32 count)
     record->unk_01c += count;
     (void)*ime;
     *ime = previous;
+}
+
+extern u32 data_02175580;
+extern void func_0202ab84(void *context);
+extern s16 *func_02086448(Unk02085b80Record *record, const s16 *source, u32 count);
+extern void func_02008848(void *destination, s32 value, u32 size);
+extern void func_0200870c(s32 value, void *destination, u32 size);
+extern s32 func_0202a990(void *context, s32 mode, void *buffer, u32 size,
+                       u32 setting, s32 format, void (*callback)(void), void *argument);
+extern void func_02085e14(void);
+extern void func_0202ac60(void *context, s32 channel, u32 setting);
+extern void func_0202aba0(void *context, s32 setting);
+extern void func_0202ac0c(void *context, s32 first, s32 second);
+extern void func_020860d4(const Unk02085b80Record *record, u16 *first, u16 *second);
+
+/** Reset the eight provider-owned records and install the original default settings. */
+void func_02085b80(void)
+{
+    __builtin__clear(data_02175584, sizeof(data_02175584));
+    data_02175580 = 0;
+    func_02085bfc(0, 1);
+    func_02085bd8(2);
+}
+
+/** Reset circular-buffer counters and flag mask two while preserving hardware IME. */
+void func_02086140(Unk02085b80Record *record)
+{
+    volatile u16 *ime = (volatile u16 *)0x04000208;
+    u16 previous = *ime;
+    *ime = 0;
+    record->unk_01a = 0;
+    record->unk_01e = 0x1800;
+    record->unk_01c = 0;
+    record->unk_00c = 0;
+    record->unk_010 = 0;
+    record->unk_000 &= ~2;
+    (void)*ime;
+    *ime = previous;
+}
+
+/** Stop flag-eight playback and account for pending halfwords in the progress word. */
+void func_02086070(Unk02085b80Record *record)
+{
+    u16 first, second;
+    if (!(record->unk_000 & 8)) return;
+    func_0202ab84(record->unk_034);
+    record->unk_000 &= ~8;
+    func_020860d4(record, &first, &second);
+    if (second != 0) record->unk_014 += (u32)second >> 1;
+    record->unk_024 = 0;
+}
+
+/** Submit caller-owned samples and optionally store their absolute-magnitude metric. */
+u32 func_0208636c(Unk02085b80Record *record, const s16 *source, u32 count)
+{
+    func_02086108(record, count);
+    source = func_02086448(record, source, count);
+    if ((record->unk_000 & 4) && count >= 2) {
+        u32 sum = 0;
+        u32 i = 0;
+        for (; i < count; i++) {
+            s32 value = source[i];
+            if (value < 0) value = -value;
+            sum += value;
+        }
+        record->unk_024 = sum / (count >> 1);
+    }
+    return count;
+}
+
+/** Zero available circular-buffer bytes without transferring buffer ownership. */
+u32 func_02086acc(Unk02085b80Record *record)
+{
+    u16 available, pending;
+    u16 first, second;
+    s32 total;
+    u32 result;
+    if (record == 0) return 0;
+    func_020860d4(record, &available, &pending);
+    if (available == 0) return 0;
+    result = available;
+    total = record->unk_01a + result;
+    if (total <= 0x1800) {
+        first = available;
+        second = 0;
+    } else {
+        first = 0x1800 - record->unk_01a;
+        second = total - 0x1800;
+    }
+    func_02008848(record->buffer + record->unk_01a, 0, first);
+    if (second != 0) func_02008848(record->buffer, 0, second);
+    record->unk_02a = 0;
+    return result;
+}
+
+/** Configure the embedded provider once and mark playback active; buffer remains borrowed. */
+s32 func_02085d5c(Unk02085b80Record *record)
+{
+    s32 result;
+    if (record->unk_000 & 8) return 0;
+    func_0200870c(0, record->buffer, record->unk_018);
+    func_02086140(record);
+    result = func_0202a990(record->unk_034, 1, record->buffer, record->unk_018,
+                         record->unk_008, (s16)record->unk_02c, func_02085e14, record);
+    func_0202ac60(record->unk_034, 0, record->unk_020);
+    func_0202aba0(record->unk_034, record->unk_022);
+    func_0202ac0c(record->unk_034, 0, 0);
+    record->unk_02a = 0;
+    record->unk_000 |= 8;
+    return result;
 }

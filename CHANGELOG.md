@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T711: match six further CRI 02085b80 initialization, playback and circular-buffer helpers; document two hard functions.
+
 - Match eight CRI 02085b80 pool, lifecycle, setting and IME-protected counter helpers.
 - M2-T648: match the G2D playback-boundary handler; document four remaining animation/OAM hard functions.
 - M2-T673: match seven packet I/O, initialization and asynchronous record polling functions in `sdk_020504a4.c`.
