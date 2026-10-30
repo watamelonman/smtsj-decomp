@@ -60,6 +60,25 @@ s32 func_0205c00c(s32 bytes)
     return bytes & ~3;
 }
 
+/** Processes a scanline-budgeted chunk; original offsets establish byte progress. */
+int func_0205c064(Unk05bf18_Request *request, Unk05bf18_Copy copy)
+{
+    u32 remaining;
+    s32 bytes;
+    if (request->progress >= request->size) return 1;
+    remaining = request->size - request->progress;
+    bytes = func_0205c00c(remaining);
+    if (bytes > 0) {
+        u32 offset = request->size - remaining;
+        const u8 *source = request->source;
+        u8 *destination = request->destination;
+        func_02006c94(source + offset, bytes);
+        copy(source + offset, destination + offset, bytes);
+        request->progress += bytes;
+    }
+    return request->progress >= request->size;
+}
+
 /** Original VCOUNT polling and bit-26 updates establish the completion window and notification. */
 void func_0205c0ec(Unk05bf18_Work *work)
 {
