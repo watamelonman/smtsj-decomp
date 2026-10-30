@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T673: match seven packet I/O, initialization and asynchronous record polling functions in `sdk_020504a4.c`.
 - M2-T672: match eight record setup, aligned offset, packet I/O and lock lifecycle helpers in `sdk_020504a4.c`.
 - M2-T700: match eight CRI query, setup, nesting-counter and protected word-pair helpers in `cri_020815b0.c` at 100% objdiff.
 - M2-T647: match eight G2D palette/block loaders, relocation, controller initialization/restart and cache reset helpers at 100% objdiff.

@@ -345,3 +345,11 @@ The private `sdk_020504a4.c` block view additionally exposes alignment +10,
 packet capacity +12 and temporary packet +20. Lock acquisition allocates this
 packet through existing providers; release frees it and clears the slot. Record
 buffers and callbacks remain borrowed, with no new module dependency.
+
+The private `sdk_020504a4.c` view also exposes the polling state at block +16.
+Initialization installs the existing block at `data_0215f018`, allocates its
+record array and header through SDK providers, and leaves packet allocation to
+lock acquisition. Packet read/write wrappers retain no caller storage; asynchronous
+polling requires the index and provider state to remain valid until completion.
+The read poller's dispatch uses a volatile state view to preserve the original
+pointer reread (DEC-542), without introducing a synchronization guarantee.
