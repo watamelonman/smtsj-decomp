@@ -518,7 +518,10 @@ slot-step helpers, without casting either object to `ScanVisor`.
 ### Hard function for M1-T993
 
 The eight-function acceptance criterion remains unmet: `func_020a4a70` is
-**99.90179%**. All eight complete C bodies are present; seven match at 100%.
+**99.90179%**. Seven matching C bodies remain; the nonmatching
+`func_020a4a70` body was removed in attempt 2, as required by the card
+hard-function fallback. Its existing declaration and original delink linkage
+remain. The candidate below is retained for a human scratch.
 The remaining difference is argument scheduling for layer 21: original
 0x020a4c1c moves r6 into r3 before loading r0/r2 with 2/21; the C compiler
 moves r3 after those two constants. No behavior difference is inferred from
@@ -538,6 +541,93 @@ The original table literal is correctly reconciled with the SDK symbol by
 objdiff; the older assumption that this relocation prevented matching was
 incorrect.
 
-Validation: `ninja` succeeds; anticheat, all nine unittest tests and checksum
-pass (all built artifacts byte-identical). The match gate fails only on
-`func_020a4a70` at 99.90179%; the other seven card functions are 100%.
+Attempt 1 validation: `ninja`, anticheat, all nine unittest tests and checksum
+passed. The match gate failed only on `func_020a4a70` at 99.90179%.
+
+Attempt 2 also tried signed/unsigned and long negative-offset locals,
+assignment expressions, reordered inline helper parameters, scalar arrays,
+declaration order, comma sequencing and equivalent negation forms. None
+produced the missing argument ordering without other differences. No compiler
+output was patched. Removing this candidate permits the match gate to verify
+the remaining definitions, but does **not** complete the eight-function goal.
+
+Candidate for `tools/decompme.py` (requires the existing TU declarations):
+
+```c
+/* Draw the transition layers and the state-2 sine pulse.
+ * Evidence: 020a4a70 selects colors by +0x190 and uses the +0x194 countdown
+ * for interpolation and SDK sine-table opacity. The list owns its image.
+ */
+void func_020a4a70(ScanVisorList *list)
+{
+    s32 index;
+    float scale, alpha;
+    u16 phase;
+    s32 elapsed, offset, angle;
+    switch (list->unk_0190)
+    {
+    case 1:
+        func_02057ddc(0xfa8d1e00);
+        break;
+    case 2:
+        func_02057ddc(0xff000000);
+        break;
+    case 3:
+        func_02057ddc(0x2ae6b200);
+        break;
+    }
+    if (list->unk_0198 == 2)
+    {
+        func_0205de40(2, list->image, 14, 0, 0, 1.0f, 1.0f, 0, 1.0f, 13);
+    }
+    else
+    {
+        elapsed = list->unk_0194;
+        if (list->unk_0198 == 1)
+            elapsed = ScanVisor_GetConst6() - elapsed;
+        scale =
+            (float)Unk_InterpolateLinear(0, 100, ScanVisor_GetConst6(), elapsed) / 100.0f;
+        alpha = (float)func_020a4df0(elapsed) / 31.0f;
+        func_0205de40(2, list->image, 20, 0, 0, scale, 1.0f, 0, alpha, 13);
+        offset =
+            ((100 - Unk_InterpolateLinear(0, 100, ScanVisor_GetConst6(), elapsed)) * 40) /
+            100;
+        func_0205de40(2, list->image, 18, offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+
+        func_0205de40(2, list->image, 21, -offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+        if (offset < 32)
+        {
+            func_0205de40(2, list->image, 19, offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+            func_0205de40(2, list->image, 22, -offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+        }
+    }
+    if (list->unk_0198 != 2)
+        return;
+    angle = ((list->unk_0194 * 9) / 4) % 180;
+    phase = (u16)(((s64)(angle << 12) * 0xb60b60b60bLL + 0x80000000000LL) >> 44);
+    alpha = (float)(u32)(((SCAN_TRIG_TABLE[(phase >> 4) * 2] * 60) >> 12) + 40) / 100.0f;
+    index = 15;
+    switch (list->unk_0190)
+    {
+    case 1:
+        func_02057ddc(0xffce4c00);
+        index = 15;
+        break;
+    case 2:
+        func_02057ddc(0xfa8d1e00);
+        index = 16;
+        break;
+    case 3:
+        func_02057ddc(0x2ae6b200);
+        index = 17;
+        break;
+    }
+    func_0205de40(2, list->image, index, 0, 0, 1.0f, 1.0f, 0, alpha, 14);
+    func_02057df8();
+}
+```
+
+Attempt 2 final validation: `ninja`, anticheat, all nine unittest tests,
+the match gate and checksum pass. The match gate checks remaining C
+definitions; it does not establish a match for the omitted hard function.
+All built artifacts remain byte-identical to the original.

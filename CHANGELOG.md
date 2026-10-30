@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- M1-T993 attempt 2: retain `func_020a4a70` in the original delink after further scheduling attempts; preserve its C candidate and hard-function details for a human scratch.
 - M1-T993: retain all eight typed ScanVisor C bodies; match neighborhood visibility and camera-relative drawing at 100%, bringing this card to seven matches, with the transition draw still at 99.90179%.
 - M1-T939: verify six animation/key and manager functions at 100% objdiff;
   document the remaining mode-two callback scheduling blocker.
