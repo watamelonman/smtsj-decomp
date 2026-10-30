@@ -118,3 +118,6 @@ void Unk122850_Unk_122978(s32 *arg0)
   func_0205bb68();
   *data_02176e80 = 0;
 }
+
+/* func_021229b0 remains supplied by the delink: the request-call register
+ * allocation does not yet match. See docs/functions/game-unit-02122850.md. */

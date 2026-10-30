@@ -1,6 +1,52 @@
 # Changelog
 
 ## Unreleased
+- M2-T636: match eight record-field setters, a packed-byte store, a fog-disable guard, display-register writers and a clamped flag helper in `libs/NitroSDK/sdk_020572f8.c`.
+- M2-T343: match eight script-result wrappers for selectors 3 and 5–11 in
+  `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
+- M2-T342: match eight further command submission, registration and script-result
+  wrappers in `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
+- M2-T335: match the guarded type-three queue constructor `func_0204f24c`
+  with typed packed fields at 100% objdiff.
+- M2-T334: match eight additional typed queue-record constructors in
+  `libs/unknown/lib_0204f064.c` at 100% objdiff.
+- M2-T092: reconstruct the five remaining script command wrappers for commands
+  43–46 and 50 in `libs/unknown/lib_020b93cc.c`.
+- M1-T939: verify six animation/key and manager functions at 100% objdiff;
+  document the remaining mode-two callback scheduling blocker.
+- M1-T938: implement both animation constructors in typed C, resolving the
+  argument-load register mismatch; all eight requested functions now match at
+  100% in objdiff.
+- M1-T929: match both remaining ImageObj loading and layered-drawing functions at 100% objdiff; document their state, resource and fixed-point contracts.
+- M1-T786: retain five grid/slot interaction matches; correct the helper provider declaration to `int` and defer `func_0204c804` after its explicit byte conversion reached 98.33%; document all three delink deferrals.
+- M1-T928: match all eight ImageObj rectangle, resource-rebuild, draw, transition and singleton-loading functions at 100% objdiff; document typed contracts, instruction evidence and the pairwise id-load decision.
+- M1-T1132: verify seven CampStatus page and handler matches, document each in
+  `docs/functions/campstatus.md`, and record the `func_020d80cc` reconstruction
+  attempt on the hard list; the 3220-byte combined unit page remains in the delink.
+- Matched four M1-T558 `game/unit_020372ac` routines at 100% objdiff (including `func_020372ac` and `func_02037d50`), corrected the borrowed-body contract, and documented `func_020375c4` as a retained delink hard-list entry with its 53.66% attempted candidate.
+- M1-T1131: match the CampStatus HP/MP display in typed C; verify six existing
+  targets and document the initializer scheduling blocker on the hard list.
+- M1-T1130: all eight CampStatus functions now match, including typed C for
+  `func_020dd0a4`; documented the frame draws and opacity setup in `0d7680`.
+- Matched all three M1-T552 `game/unit_020a5680` targets, including the `func_020a59f4` entry search; the TU no longer links that function from the delink.
+- Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
+- Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
+
+- M2-T341: match eight shared command accessors and script wrappers in `libs/unknown/lib_020b8ac8.c`.
+
+- M2-T333: match eight 56-byte record initialization, submission and provider wrappers in `libs/unknown/lib_0204f064.c`.
+
+- Reconstruct and document the eight M2-T091 script command wrappers in `libs/unknown/lib_020b93cc.c`.
+- Correct M1-T1084 validation scope and document request masks, recovery duplication, and the zero-extended word store.
+
+- Match six M1-T1084 request/node handlers in game/unit_020aa118; document two remaining register-allocation mismatches.
+
+- Match five more game/unit_020aa118 request and node handlers; document three remaining hard functions (M1-T1083).
+- M1-T1129: verify eight CampStatus matches, including ordered packed-state overrides, status drawing and resource teardown; move shared types/prototypes to `include/CampStatus.h` so each file stays under the size limit.
+- Matched six M1-T1082 unit_020aa118 functions, typed the temporary-node helper, and documented two unresolved instruction differences.
+- Investigated M1-T110 `func_021229b0` with 720 additional compiled candidates; documented the remaining request-call register mismatch and retained the original delink.
+
+- Match all eight M1-T1081 functions in game/unit_020aa118, including temporary node processing, table selection and record flag handling.
 - M2-T659: match the NitroSDK PM command lock, dummy result callback, LCD power query, sleep-callback list primitives and pre/post-sleep registration wrappers in `libs/NitroSDK/sdk_0200d9c0.c`.
 - M2-T644: match eight 2D resource-bank index/relocation and animation callback-functor helpers in `libs/unknown/lib_020207dc.c`, with public pokediamond identities and the observed bank layout documented.
 - M2-T625: match eight CRI 0207ca2c tail thunks, provider-value setter and player position/state update helpers.
@@ -150,6 +196,7 @@
 - M2-T396: match six background mosaic helpers and two indexed callback dispatchers in `sdk_02054fb8.c`.
 - M2-T378: match eight CRI voice-record initialisation, release, query and master-volume helpers in `libs/NitroSDK/sdk_0208dc78.c`, adding `include/libs/NitroSDK/sdk_0208dc78.h`.
 
+- M2-T332: match the IMA ADPCM state setter and nibble decoder plus the shop/menu selection refresh in `libs/unknown/lib_020909c8.c`, completing the translation unit, and document the register-allocation shaping in DEC-039.
 - M2-T368: match six NitroSDK cleanup, transfer and IRQ callback registration helpers; document two deferred IRQ routines.
 - M2-T395: reconstruct eight main/sub background-priority wrappers in matching C.
 
@@ -702,6 +749,7 @@
 - Match all eight M1-T384 callbacks and initializers in game/unit_020f4c50.
 - M1-T381: matched `func_020953c4` and verified seven more game/unit_02094fe0 bit-array/slot helpers at 100% objdiff; typed the +0x200 bit array and the 28-byte slot record, and documented their contracts.
 
+- M1-T325: matched `func_020fd7d8` at 100% objdiff, anchoring the sine table at 0x0212629c through the preceding `func_021261d8` symbol and documenting the draw contract.
 - Match and document eight unit_020e5fb8 bit access wrappers and setters with explicit pair indices.
 - Verified all eight M1-T380 work accessors and forwarding helpers at 100% objdiff; corrected address-helper pointer types and documented original instruction evidence.
 - M1-T372: matched the final two `game/unit_020f470c` initialization and state callbacks and documented their contracts.
