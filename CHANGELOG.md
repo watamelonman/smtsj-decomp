@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M2-T661: match PM wait policies, synchronous command and power-off helpers; verify append/delete sleep callbacks.
+- M2-T699: match eight further CRI object-query and nested provider wrappers in `cri_020815b0.c` at 100% objdiff.
 - M2-T698: match eight CRI message-forwarding and numeric-tag entry/exit wrappers in `cri_020815b0.c`.
 - M2-T670: match eight SDK 020504a4 state queries, guarded provider wrappers, table membership, signed-byte checksum and buffer-clear helpers.
 - M2-T646: match eight G2D cell/character bank, animation frame/reset and callback-record helpers at 100% objdiff.
