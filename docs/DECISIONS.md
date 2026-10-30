@@ -1017,6 +1017,19 @@ qualification. This view matches both routines at 100% and introduces no
 synchronization or ownership guarantee. Revisit only if an evidenced shared
 CRI declaration preserves the same instruction sequence.
 
+
+## DEC-542 — Preserve CRI callback nesting and ARM variadic layout
+
+The exit path at 02082168 rereads the count after decrementing it and rereads
+the saved tag after comparing it. Mark both fields volatile in the private
+02173fd4 view to retain these observed accesses; this adds no synchronization
+guarantee. The entry path remains instruction-identical with this view.
+The formatter at 02082220 saves the four argument registers and obtains its
+variadic list from the word-aligned address immediately after its fixed format
+argument. Express that target ABI layout in C, since this repository provides
+no stdarg header. The pointer is consumed only by the existing synchronous
+0208d6fc formatter. This is specific to the configured 32-bit ARM compiler;
+revisit if a matching target stdarg header becomes available.
 ## DEC-542 — Keep the read-poller dispatch snapshot separate
 
 The read poller at 02051134 loads the shared block pointer for its state
