@@ -169,17 +169,17 @@ void func_0207ca2c(Cri0207ca2cPlayer *self)
 {
     Cri0207ca2cBlock block;
     Cri0207ca2cBlock prefix;
-    Cri0207ca2cStream *stream = self->stream;
     void *work = self->work;
-    s32 zeroes = 0;
+    Cri0207ca2cStream *stream = self->stream;
+    s32 zeroes;
     s32 status;
     s32 size;
     s32 state;
 
     stream->ops->read(stream, 1, 0xc800, &block);
-    size = block.size;
-    while (zeroes < size) {
-        if (block.ptr[zeroes] != 0)
+    zeroes = 0;
+    while (zeroes < block.size) {
+        if (((s8 *)block.ptr)[zeroes] != 0)
             break;
         zeroes++;
     }
@@ -218,7 +218,7 @@ void func_0207ca2c(Cri0207ca2cPlayer *self)
         self->unk_03 = 1;
     if (func_0207a6ec(work) == 2) {
         size = block.size;
-        if (size > 64)
+        if (size >= 64)
             size = 64;
         func_020119a0(self->buf_60, block.ptr, size);
     }
@@ -228,9 +228,9 @@ void func_0207ca2c(Cri0207ca2cPlayer *self)
         state == 15) {
         stream->ops->release(stream, 1, &block);
     } else {
-        func_020820d8(&block, status, &prefix, &block);
-        stream->ops->submit(stream, 0, &prefix);
-        stream->ops->release(stream, 1, &block);
+        func_020820d8(&block, status, &block, &prefix);
+        stream->ops->submit(stream, 0, &block);
+        stream->ops->release(stream, 1, &prefix);
     }
     self->unk_01 = 2;
 }
@@ -244,20 +244,15 @@ void func_0207ca2c(Cri0207ca2cPlayer *self)
 void func_0207ccb0(Cri0207ca2cPlayer *self, s32 *first, s32 *second,
                    s32 *third)
 {
-    void *work = self->work;
+    Cri0207ca2cChannel *channel = self->channel[0];
     s32 i;
     s32 samples;
 
-    for (i = 0; i < func_0207a6fc(work); i++) {
-        Cri0207ca2cChannel *channel = self->channel[i];
-
-        channel->ops->read(channel, 0, 0x4000, &self->channel_block[i]);
-        channel->ops->release(channel, 0, &self->channel_block[i]);
+    for (i = 0; i < func_0207a6fc(self->work); i++) {
+        self->channel[i]->ops->read(self->channel[i], 0, 0x4000,
+                                    &self->channel_block[i]);
     }
-
-    *first = ((s32)self->channel_block[0].ptr -
-              func_020815b0(self->channel[0])) /
-             2;
+    *first = ((s32)self->channel_block[0].ptr - func_020815b0(channel)) / 2;
     samples = self->channel_block[0].size / 2;
     if (self->unk_38 <= samples)
         samples = self->unk_38;
@@ -266,7 +261,7 @@ void func_0207ccb0(Cri0207ca2cPlayer *self, s32 *first, s32 *second,
         *third = self->unk_3c - self->unk_40;
     else
         *third = 0x1fffffff;
-    func_0207a6e4(work);
+    func_0207a6e4(self->work);
 }
 
 /** Advances the stream reader through the codec header (0207cd80). It runs the
@@ -281,6 +276,7 @@ void func_0207cd80(Cri0207ca2cPlayer *self)
     void *work = self->work;
     Cri0207ca2cBlock tail;
     s32 status;
+    s32 finished = 0;
     s32 size;
     s32 zeroes;
     s32 total;
@@ -300,10 +296,10 @@ void func_0207cd80(Cri0207ca2cPlayer *self)
         }
     }
 
-    stream->ops->read(stream, 1, 0x80000002, &self->in_block);
+    stream->ops->read(stream, 1, 0x80000003, &self->in_block);
     if (func_0207a6ec(work) == 0 && self->in_block.size >= 4) {
         raw = *(s16 *)self->in_block.ptr;
-        if ((u16)((raw >> 8) | (raw << 8)) == 0x8001) {
+        if ((u16)(s16)(((raw >> 8) & 255) | ((raw << 8) & 0xff00)) == 0x8001) {
             self->unk_01 = 3;
             status = func_0207b70c(self->in_block.ptr, self->in_block.size,
                                    &header);
@@ -317,18 +313,18 @@ void func_0207cd80(Cri0207ca2cPlayer *self)
                 stream->ops->submit(stream, 0, &self->in_block);
                 stream->ops->release(stream, 1, &tail);
             }
-        }
-    }
 
-    if (self->unk_a4 != 0) {
+    if (self->unk_a4 == 0)
+        return;
+    {
         for (;;) {
-            zeroes = 0;
             stream->ops->read(stream, 1, 0x7fffffff, &self->in_block);
             size = self->in_block.size;
             if (size == 0)
                 return;
+            zeroes = 0;
             while (zeroes < size) {
-                if (self->in_block.ptr[zeroes] != 0)
+                if (((s8 *)self->in_block.ptr)[zeroes] != 0)
                     break;
                 zeroes++;
             }
@@ -339,19 +335,20 @@ void func_0207cd80(Cri0207ca2cPlayer *self)
                 return;
         }
     }
+        }
+    }
 
     total = func_0207d7d0(self);
-    status = 0;
     if (self->unk_34 >= total) {
         if (func_0207a6ec(work) != 1 || func_0207d8fc(self) != 1)
-            status = 1;
+            finished = 1;
     } else if (func_0207a6ec(work) == 10) {
         if (self->unk_34 > 0 && self->unk_34 + 0x240 >= total)
-            status = 1;
+            finished = 1;
         if (total <= 0)
-            status = 1;
+            finished = 1;
     }
-    if (status != 0) {
+    if (finished != 0) {
         self->unk_01 = 3;
         stream->ops->release(stream, 1, &self->in_block);
         return;
@@ -360,16 +357,13 @@ void func_0207cd80(Cri0207ca2cPlayer *self)
     state = func_0207d7c0(self);
     size = self->channel[0]->ops->status(self->channel[0], 0) / 2;
     if (state > size) {
-        self->unk_01 = 3;
         stream->ops->release(stream, 1, &self->in_block);
         return;
     }
 
     if (func_0207d8fc(self) != 1 && func_0207a6ec(work) == 1) {
-        if (func_0207a720(work) != 16) {
-            func_0207c23c(data_02145e84, data_02145ea8);
-        } else {
-            s32 count = func_0207a6fc(work);
+        if (func_0207a720(work) == 16) {
+            s32 count = func_0207a6fc(self->work);
             s32 pos = self->unk_34;
             s32 trimmed;
 
@@ -380,6 +374,8 @@ void func_0207cd80(Cri0207ca2cPlayer *self)
                               &tail);
                 stream->ops->release(stream, 1, &tail);
             }
+        } else {
+            func_0207c23c(data_02145e84, data_02145ea8);
         }
     }
 
@@ -404,12 +400,13 @@ void func_0207d190(Cri0207ca2cPlayer *self)
     Cri0207ca2cBlock head;
     Cri0207ca2cBlock tail;
     s32 limit;
+    s32 total = func_0207a738(work);
     s32 advanced = func_0207a9b4(work);
-    s32 step = func_0207a9bc(work);
     s32 i;
+    s32 step = func_0207a9bc(work);
 
     if (func_0207a6ec(work) != 1 || func_0207d8fc(self) != 1) {
-        limit = func_0207a738(work) - self->unk_34;
+        limit = total - self->unk_34;
         if (step >= limit)
             step = limit;
     }
@@ -418,7 +415,7 @@ void func_0207d190(Cri0207ca2cPlayer *self)
     stream->ops->submit(stream, 0, &head);
     stream->ops->release(stream, 1, &tail);
 
-    for (i = 0; i < func_0207a6fc(work); i++) {
+    for (i = 0; i < func_0207a6fc(self->work); i++) {
         func_020820d8(&self->channel_block[i], step * 2, &head, &tail);
         if (self->unk_58 != 0)
             self->unk_58(self->unk_5c, i, head.ptr, head.size);
@@ -444,9 +441,10 @@ void func_0207d478(Cri0207ca2cPlayer *self)
     s32 i;
     s32 bytes;
     s32 half;
+    s32 rounded;
 
-    bytes = 0;
     i = self->unk_a8 * 2;
+    bytes = 0;
 
     while (bytes < self->unk_02) {
         self->channel[bytes]->ops->read(self->channel[bytes], 0, 0x7fffffff, &block);
@@ -456,13 +454,13 @@ void func_0207d478(Cri0207ca2cPlayer *self)
         bytes++;
     }
     half = i / 2;
-    i = half * 2;
-    if (i <= 0)
+    rounded = half * 2;
+    if (rounded <= 0)
         return;
     bytes = 0;
     while (bytes < self->unk_02) {
-        self->channel[bytes]->ops->read(self->channel[bytes], 0, i, &block);
-        func_020119c0(block.ptr, 0, i);
+        self->channel[bytes]->ops->read(self->channel[bytes], 0, rounded, &block);
+        func_020119c0(block.ptr, 0, rounded);
         self->channel[bytes]->ops->submit(self->channel[bytes], 1, &block);
         bytes++;
     }
@@ -479,8 +477,8 @@ void func_0207d5a8(Cri0207ca2cPlayer *self)
     s32 i;
     s32 bytes;
     s32 half;
+    s32 rounded;
 
-    i = 0;
     bytes = self->unk_ac * 2;
 
     for (i = 0; i < self->unk_02; i++) {
@@ -490,11 +488,11 @@ void func_0207d5a8(Cri0207ca2cPlayer *self)
         self->channel[i]->ops->release(self->channel[i], 1, &block);
     }
     half = bytes / 2;
-    bytes = half * 2;
-    if (bytes <= 0)
+    rounded = half * 2;
+    if (rounded <= 0)
         return;
     for (i = 0; i < self->unk_02; i++) {
-        self->channel[i]->ops->read(self->channel[i], 1, bytes, &block);
+        self->channel[i]->ops->read(self->channel[i], 1, rounded, &block);
         self->channel[i]->ops->submit(self->channel[i], 0, &block);
     }
     self->unk_ac -= half;
