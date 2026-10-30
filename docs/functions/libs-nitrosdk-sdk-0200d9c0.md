@@ -33,6 +33,23 @@ the GX power-control register at `0x04000304`.
 | `func_0200e6f4` | `PMi_DeleteList`: unlink a matching node under interrupt protection; a null list head or an absent node leaves the list unchanged. Defined here because the delete wrappers call it. | 100% |
 | `func_0200e74c` | `PMi_ExecuteList`: call every node's callback with its stored argument in list order. Defined here because `PM_GoSleepMode` uses it for both sleep lists. | 100% |
 
-The remaining functions in the delinked `sdk_0200d9c0` range (the PM command
-senders, `PM_Init`, `PM_GoSleepMode` and the register/backlight helpers) are
-still linked from the delink object and are not part of this card.
+## M2-T660
+
+The same public `pm.c` and `pm.h` sources above were consulted first. This
+build uses the indirect wait hook `data_0213cf88` instead of a direct
+`PMi_WaitBusy` call. The hook must finish the callback before the synchronous
+wrapper returns, since its result pointer borrows stack storage.
+
+| Original symbol | Evidence and contract | Result |
+| --- | --- | --- |
+| `func_0200dad8` | `PMi_CallCallbackAndUnlock`: state offsets +0x1c/+0x20/+0x24 identify the lock, callback and argument. This build clears the lock unconditionally before clearing and invoking the optional callback. | 100% |
+| `func_0200deac` | `PMi_SetLED`: sends the LED status with the dummy callback, waits through the hook on success and returns the callback result; send errors return directly. | 100% |
+| `func_0200df68` | `PM_SetBackLight`: same synchronous result contract, forwarding LCD target and switch. | 100% |
+| `func_0200e03c` | Power-off termination helper: retries `PM_ForceToPowerOff` at 0xa3a47-cycle intervals, disables interrupts, stops all four DMA channels and repeatedly halts. This extra helper is identified by the call sequence, rather than an exact public-source counterpart. | 100% |
+| `func_0200e078` | `PMi_SetAmp`: LCD-power guard matches public source; this build sends utility command 16, the low 16 switch bits and no result buffer through `func_0200de04`. Returns zero when LCD power is off. | 100% |
+| `func_0200e108` | `PMi_SendPxiData`: retries `PXI_SendWordByFifo` with PM tag 8 and error flag zero until success. | 100% |
+| `func_0200e658` | `PM_SetLCDPower`: only switch value 1 means on; forwards normalized switch, LED zero, skip-delay false and synchronous true. | 100% |
+| `func_0200e74c` | `PMi_ExecuteList`: already implemented by M2-T659; confirmed at 100%, traversing callbacks/arguments/next at +0/+4/+8. | 100% |
+
+All eight requested functions match. Hard list: none. Other unimplemented
+functions in this TU continue linking from the original delinked object.
