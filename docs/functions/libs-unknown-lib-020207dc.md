@@ -5,7 +5,7 @@ This translation unit sits immediately after the ABNK loader in
 `0x43484152` ("CHAR"), `0x504c5454` ("PLTT") and `0x4345424b` ("CEBK").
 The neighboring loaders search those tags and return the bank at block+8; the
 functions here index, relocate and reset the resulting banks and animation
-state, and wrap the controller tick/bind operations. All twenty-four implemented functions are
+state, and wrap the controller tick/bind operations. All thirty-two implemented functions are
 100% in objdiff.
 
 ## Public source
@@ -98,3 +98,25 @@ and unpack call; the latter confirms the CEBK loader and cell bank layout.
 The local original instructions establish the exact variable-stride lookup
 and frame-controller offsets. All eight M2-T646 functions also pass standalone
 instruction/relocation comparison; no additional tests are required by this card.
+
+## M2-T647
+
+Compared the public pokediamond `NNS_G2D_g2d_animation.s` at the pinned
+revision above (reset and initialization routines) before reconstruction.
+Original instructions establish the additional direction word at +8, Q12
+speed at +20, cell-bank extensions at +12/+20 and cache destinations.
+All eight functions pass instruction/relocation comparison and objdiff at 100%.
+
+| Original symbol | Behavior and evidence | Result |
+| --- | --- | --- |
+| `func_02020ac0` | PLTT unpack loader, parallel to public NNS_G2dGetUnpackedPaletteData; tag 0x504c5454 and bank +8. Missing blocks clear output. | 100% |
+| `func_020211d8` | Store borrowed cells at +52, reset index +56 to -1, initialize inline state +60 and controller, then bind resource. | 100% |
+| `func_02020ec4` | NNS_G2dInitAnimCtrl pattern: clear callback at +32 and controller fields; enable playback and set speed to Q12 one. Caller supplies storage including the callback. | 100% |
+| `func_02020b0c` | Walk the binary header's u16 block count from its u16 header size; compare signatures and advance by each block size, returning null if absent. | 100% |
+| `func_02020b54` | Relocate +4 table and each table offset relative to bank; u16 loop matches original count width. Must be called exactly once. | 100% |
+| `func_02020f1c` | NNS_G2dResetAnimCtrlState pattern: XOR positive speed with reverse flag, select start or last frame, reset time and tick by zero. | 100% |
+| `func_020209d8` | Relocate entries, their content relative to the end of the entry table, and optional transfer/extended banks. Original +12/+20 tests preserve absent extensions. | 100% |
+| `func_02020f8c` | Fill three provider cache groups: 1024 bytes with word 192, 256 and 64 bytes with word 65535. Destinations and sizes follow original literal loads. | 100% |
+
+Hard list remains empty. No additional tests are required by this card;
+matching checks verify exact code generation, and checksum verifies the image.
