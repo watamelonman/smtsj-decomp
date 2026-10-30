@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- M2-T636: match eight record-field setters, a packed-byte store, a fog-disable guard, display-register writers and a clamped flag helper in `libs/NitroSDK/sdk_020572f8.c`.
+- M2-T343: match eight script-result wrappers for selectors 3 and 5–11 in
+  `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
+- M2-T342: match eight further command submission, registration and script-result
+  wrappers in `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
+- M2-T335: match the guarded type-three queue constructor `func_0204f24c`
+  with typed packed fields at 100% objdiff.
+- M2-T334: match eight additional typed queue-record constructors in
+  `libs/unknown/lib_0204f064.c` at 100% objdiff.
 - M2-T092: reconstruct the five remaining script command wrappers for commands
   43–46 and 50 in `libs/unknown/lib_020b93cc.c`.
 - M1-T939: verify six animation/key and manager functions at 100% objdiff;
@@ -26,6 +35,7 @@
 - M2-T224 follow-up: remove the inherited nonmatching chunk-helper candidate and record the unresolved sixth-function investigation.
 
 - M2-T224: match five stack and scanline-budgeted transfer-ring helpers in `sdk_0205bf18`; document the remaining chunk helper on the hard list, including the unsuccessful second-attempt register-allocation investigation.
+- M2-T341: match eight shared command accessors and script wrappers in `libs/unknown/lib_020b8ac8.c`.
 
 - M2-T333: match eight 56-byte record initialization, submission and provider wrappers in `libs/unknown/lib_0204f064.c`.
 
