@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- M2-T343: match eight script-result wrappers for selectors 3 and 5–11 in
+  `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
 - M2-T342: match eight further command submission, registration and script-result
   wrappers in `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
 - M2-T335: match the guarded type-three queue constructor `func_0204f24c`

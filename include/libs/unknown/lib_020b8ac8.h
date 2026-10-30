@@ -54,4 +54,21 @@ s32 func_020b8dd4(void);
 /* Submits selector 2 and argument zero, publishes its Boolean result and returns 1. */
 s32 func_020b8e00(void);
 
+/* Submits selector 3 and argument zero, publishes the Boolean and returns 1. */
+s32 func_020b8e2c(void);
+/* Submits selector 5 and argument zero, publishes the Boolean and returns 1. */
+s32 func_020b8e58(void);
+/* Submits selector 6 and argument zero, publishes the Boolean and returns 1. */
+s32 func_020b8e84(void);
+/* Submits selector 7 and argument zero, publishes the Boolean and returns 1. */
+s32 func_020b8eb0(void);
+/* Submits selector 8 and argument zero, publishes the Boolean and returns 1. */
+s32 func_020b8edc(void);
+/* Submits selector 9 and argument zero, publishes the Boolean and returns 1. */
+s32 func_020b8f08(void);
+/* Submits selector 10 and argument zero, publishes the Boolean and returns 1. */
+s32 func_020b8f34(void);
+/* Submits selector 11 and argument zero, publishes the Boolean and returns 1. */
+s32 func_020b8f60(void);
+
 #endif

@@ -124,3 +124,59 @@ void func_020b8aec(u32 command, u32 argument1, u32 argument2)
     func_020b8ac8()->unk_04 = argument1;
     func_020b8ac8()->unk_08 = argument2;
 }
+
+/* ARM 20b8e2c submits selector 3 and argument zero, publishing the result. */
+s32 func_020b8e2c(void)
+{
+    Unk03aae8_Unk_03acf4(func_020b8b38(3, func_0203ac00(0), 0, 0));
+    return 1;
+}
+
+/* ARM 20b8e58 submits selector 5 and argument zero, publishing the result. */
+s32 func_020b8e58(void)
+{
+    Unk03aae8_Unk_03acf4(func_020b8b38(5, func_0203ac00(0), 0, 0));
+    return 1;
+}
+
+/* ARM 20b8e84 submits selector 6 and argument zero, publishing the result. */
+s32 func_020b8e84(void)
+{
+    Unk03aae8_Unk_03acf4(func_020b8b38(6, func_0203ac00(0), 0, 0));
+    return 1;
+}
+
+/* ARM 20b8eb0 submits selector 7 and argument zero, publishing the result. */
+s32 func_020b8eb0(void)
+{
+    Unk03aae8_Unk_03acf4(func_020b8b38(7, func_0203ac00(0), 0, 0));
+    return 1;
+}
+
+/* ARM 20b8edc submits selector 8 and argument zero, publishing the result. */
+s32 func_020b8edc(void)
+{
+    Unk03aae8_Unk_03acf4(func_020b8b38(8, func_0203ac00(0), 0, 0));
+    return 1;
+}
+
+/* ARM 20b8f08 submits selector 9 and argument zero, publishing the result. */
+s32 func_020b8f08(void)
+{
+    Unk03aae8_Unk_03acf4(func_020b8b38(9, func_0203ac00(0), 0, 0));
+    return 1;
+}
+
+/* ARM 20b8f34 submits selector 10 and argument zero, publishing the result. */
+s32 func_020b8f34(void)
+{
+    Unk03aae8_Unk_03acf4(func_020b8b38(10, func_0203ac00(0), 0, 0));
+    return 1;
+}
+
+/* ARM 20b8f60 submits selector 11 and argument zero, publishing the result. */
+s32 func_020b8f60(void)
+{
+    Unk03aae8_Unk_03acf4(func_020b8b38(11, func_0203ac00(0), 0, 0));
+    return 1;
+}

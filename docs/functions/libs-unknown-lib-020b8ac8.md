@@ -47,14 +47,32 @@ Definitions of 020b8bd8 and 020b8aec follow their callers to preserve call
 relocations in objdiff, as with the existing accessor. No script or provider
 storage is retained by these wrappers.
 
+## M2-T343 additions
+
+A renewed public-source search for the address and NitroSDK/pret script wrappers
+found no matching source. The original ARM disassembly shows the same script
+argument, command provider and result setter as the preceding wrappers. Existing
+neutral symbols are retained; there are no new layout or ownership contracts.
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_020b8e2c` | ARM 20b8e2c calls 0203ac00(0), then 020b8b38(3, argument, 0, 0), publishes its Boolean through 0203acf4 and returns completion 1. |
+| `func_020b8e58` | ARM 20b8e58 calls 0203ac00(0), then 020b8b38(5, argument, 0, 0), publishes its Boolean through 0203acf4 and returns completion 1. |
+| `func_020b8e84` | ARM 20b8e84 calls 0203ac00(0), then 020b8b38(6, argument, 0, 0), publishes its Boolean through 0203acf4 and returns completion 1. |
+| `func_020b8eb0` | ARM 20b8eb0 calls 0203ac00(0), then 020b8b38(7, argument, 0, 0), publishes its Boolean through 0203acf4 and returns completion 1. |
+| `func_020b8edc` | ARM 20b8edc calls 0203ac00(0), then 020b8b38(8, argument, 0, 0), publishes its Boolean through 0203acf4 and returns completion 1. |
+| `func_020b8f08` | ARM 20b8f08 calls 0203ac00(0), then 020b8b38(9, argument, 0, 0), publishes its Boolean through 0203acf4 and returns completion 1. |
+| `func_020b8f34` | ARM 20b8f34 calls 0203ac00(0), then 020b8b38(10, argument, 0, 0), publishes its Boolean through 0203acf4 and returns completion 1. |
+| `func_020b8f60` | ARM 20b8f60 calls 0203ac00(0), then 020b8b38(11, argument, 0, 0), publishes its Boolean through 0203acf4 and returns completion 1. |
+
 ## Validation
 
 The original instruction sequences are the acceptance oracle; the card requires
 no new tests. Objdiff checks all eight definitions against the delinked object.
-All sixteen definitions (the eight M2-T341 functions and eight M2-T342 additions)
+All twenty-four definitions (the eight functions from each of M2-T341, M2-T342 and M2-T343)
 report 100% in objdiff. Build, anticheat, unit tests and the original-image
 checksum pass. The remaining functions in this TU stay delinked.
 
 ## Hard list
 
-None of the sixteen implemented functions.
+None of the twenty-four implemented functions.
