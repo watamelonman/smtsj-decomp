@@ -216,10 +216,6 @@ semantics. The added views are private to this translation unit.
 Hard list for M1-T927: none. No new behavioral tests are required by this card;
 instruction comparison and the match/checksum gates validate the reconstruction.
 
-## Not done in M1-T929
-- `func_02078940`
-- `func_02078364`
-
 - `ImageObj_Unk_0775a0`: decompiler-derived (plain cleanup)
 - `ImageObj_Unk_077640`: decompiler-derived (plain cleanup)
 - `ImageObj_Unk_0791a8`: hand-matched, typed node view (M1-T927)
@@ -291,3 +287,30 @@ Hard list for M1-T928: none.
 No module boundary changes. This card requests no new behavioral tests;
 per-function instruction comparison, objdiff and checksum validate the eight
 definitions. All pre-existing ImageObj definitions remain at 100%.
+
+## M1-T929 — verified ARM functions (2/2)
+
+Both definitions match at 100% in objdiff against the delinked `ImageObj.o`.
+Existing neutral symbols are retained. No module boundary changes.
+
+- `func_02078364` (972 B): advances the signed halfword loading state at
+  node +0x44. Kind-specific names and 64-byte descriptors select resources,
+  with ID 600 as the observed fallback. State 99 polls the singleton loading
+  descriptor, restores the prior state, and rebuilds available resources;
+  states 1..3 release, submit and poll the singleton sub-object. Dispatch at
+  02078374 and calls/stores through 02078700 establish the sequence. Requires
+  live singleton and provider-owned resource storage. The private singleton
+  view now exposes the loading name at +0x20 and flag at +0x30.
+- `func_02078940` (928 B): draws kind-one nodes using resource dimensions and
+  a reveal descriptor, then conditionally draws auxiliary layers. State zero
+  adds a sine-derived opacity and moving rectangle strips; other states
+  interpolate complementary horizontal offsets. Caller kind dispatch at
+  02078914, descriptor submission at 02078a28, and draws through 02078cb4
+  are the evidence. The unsigned working value and signed Q12 angle conversion
+  preserve register allocation and arithmetic; see DEC-539.
+
+Validation: all ImageObj definitions remain at 100%; build, match, checksum,
+anticheat and all nine repository unit tests pass. No new behavioral tests
+are required by this card; objdiff validates both instruction sequences.
+
+Hard list for M1-T929: none.
