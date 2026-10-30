@@ -316,6 +316,12 @@ of table 0213c1d8: translation/position vectors, the vector at +0x88, and the
 angle/radius pair. Rendering providers retain their shared state and resource
 ownership; handler matrices and vectors are caller-owned stack storage.
 
+`include/libs/NitroSDK/sdk_0200d9c0.h` also declares the three PM wait policies,
+the synchronous command wrapper and power-off requests. Result storage stays
+caller-owned until completion, and asynchronous arguments must outlive their
+callback. The unit uses the existing SDK FIFO/processor-state providers and
+volatile IME/command-lock reads; its wait-hook changes introduce no ownership
+transfer or game-layer dependency.
 `include/libs/unknown/lib_020207dc.h` extends its borrowed G2D controller view
 with current/active frame pointers and the enable word at +12. Borrowed
 sequences expose the count and frame array; eight-byte frames expose only
@@ -326,3 +332,11 @@ record setter retain no storage and depend on existing G2D and fill providers.
 at 02173d84 (+4 pending word, volatile +8 count) and the word pair at 02173ff4.
 The wrappers depend only on existing CRI providers and base types; shared
 storage and returned object slots remain provider-owned.
+The G2D `lib_020207dc.h` views also expose direction/speed, sequence start,
+optional cell-bank extension pointers and the caller-owned cell-animation prefix.
+Controller initialization requires inline callback storage at +32. The cache
+reset borrows SDK-owned arrays; relocation mutates provider storage exactly once.
+The private `sdk_020504a4.c` block view also exposes its borrowed 20-byte
+record array, size halfword +8 and enable word +24. Records borrow a buffer
+and synchronous copy callbacks; indexed flag and callback access requires valid
+caller-supplied indices. Packet storage remains caller-owned.

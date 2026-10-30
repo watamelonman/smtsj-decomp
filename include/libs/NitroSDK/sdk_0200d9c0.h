@@ -47,4 +47,20 @@ void func_0200e108(u32 data);
 s32 func_0200e658(s32 sw);
 /** Run caller-owned sleep nodes in order; callbacks must preserve traversal. */
 void func_0200e74c(PMiSleepCallbackInfo* listp);
+/** Wait for PM completion, servicing FIFO callbacks from IRQ mode. */
+void func_0200d9e0(void);
+/** Wait for PM completion, polling FIFO when CPSR/IME blocks IRQ delivery. */
+void func_0200da20(void);
+/** Wait for PM completion, polling when IRQ delivery is blocked or in IRQ mode. */
+void func_0200da70(void);
+/** Send a command and wait; work remains borrowed until completion. */
+u32 func_0200de04(u16 command, u16 data, void* work);
+/** Prepare and send power-off utility 14; callback argument stays caller-owned. */
+u32 func_0200df9c(void (*callback)(u32, u32*), u32* arg);
+/** Wait for a power-off command and return its completed result or send error. */
+u32 func_0200dff0(void);
+/** Append a caller-owned node; it must stay alive until unlinked. */
+void func_0200e6a8(PMiSleepCallbackInfo** listp, PMiSleepCallbackInfo* info);
+/** Unlink a caller-owned node under interrupt protection. */
+void func_0200e6f4(PMiSleepCallbackInfo** listp, PMiSleepCallbackInfo* info);
 #endif
