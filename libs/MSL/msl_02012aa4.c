@@ -560,7 +560,8 @@ extern u32 func_02016750(s32 base, s32 limit, MslReadFn read, void *context,
 /** MSL errno storage; overflow writes ERANGE (34), as in public strtoul.c. */
 extern s32 data_02155d30;
 
-/** Borrowed MSL character classification and uppercase tables. */
+/** Borrowed MSL character classification and uppercase tables.
+ * See DEC-541: a human must configure these symbols before linking this TU. */
 extern const u16 data_0212b01c[];
 extern const u8 data_0212af9c[];
 

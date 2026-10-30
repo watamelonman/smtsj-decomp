@@ -192,6 +192,21 @@ they produce equivalent code, but mwcc folds the addresses into additions,
 reducing objdiff to 94.16% and 94.84%. Symbol declarations produce the original
 literal-load instructions (100%). The checksum build still uses the delink.
 
+## Completion status
+
+M2-T1055 is incomplete. Passing gates for the existing C definitions does not
+validate the omitted eighth target or link the C table references. See DEC-541.
+
+Human-owned configuration handoff:
+
+- Review `config/arm9/symbols.txt`: combine the 348-byte `func_02013c68`
+  body and eight-byte `func_02013dc4` restore into a 356-byte qsort symbol
+  if the control flow confirms the shared boundary, then regenerate the delink.
+- Define the existing tables at 0x0212b01c and 0x0212af9c with the names used
+  by the C declarations before linking this TU from C.
+- Reconstruct and validate qsort against the corrected boundary; require all
+  eight targets at 100% and checksum validation before declaring completion.
+
 ## Hard list
 
 ### func_02013c68 — 348 bytes (qsort) and func_02013dc4 — 8 bytes

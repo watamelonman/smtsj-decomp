@@ -527,27 +527,27 @@ symbol, unlike the neighboring state and callee literals. Retain a typed
 absolute data read rather than invent an unresolved external symbol. The
 address is data consumed by the wrapper, not encoded instructions.
 
-## DEC-029 — Leave the mwcc-2.0-unmatchable MSL blocks delinked
+## DEC-541 — Keep MSL qsort delinked pending symbol-boundary correction
 
-`libs/MSL/msl_02012aa4.c` keeps `func_02015134`, `func_02013c68`,
-`func_02016fa4`, `func_02016750` and `func_02016b38` linked from the delinked
-object instead of adding non-matching C. Two causes were verified:
+Seven of the eight M2-T1055 targets now have 100% matching C definitions.
+Only `func_02013c68` remains omitted: its reconstructed heapsort includes the
+frame restore at `func_02013dc4`, which the current symbol configuration splits
+into a separate eight-byte function. The prior reconstruction scored 95.3%
+against the truncated qsort symbol. Do not submit it as a complete match.
 
-- `func_02016fa4` contains `mvn r0, #0` for `return -1` after storing 34 into
-  errno. mwccarm 2.0 ({base,sp1,sp1p2,sp1p5,sp1p6,sp1p7,sp2,sp2p2,sp2p3,sp2p4})
-  always folds that to `sub r0, r1, #35`; mwccarm 1.2 emits `mvn`, but 1.2 also
-  emits different interworking returns, so the object was built with 2.0 and
-  the exact source shape could not be recovered.
-- The reconstructed `func_02013c68` emits a trailing frame restore that the
-  delinked image labels as the separate eight-byte `func_02013dc4`. A single C
-  function cannot match the qsort symbol while also producing a block the
-  splitter placed in another symbol.
+A human must review the boundary in `config/arm9/symbols.txt`, merge the
+348-byte qsort body and its eight-byte restore into one 356-byte function if
+confirmed, regenerate the delink, and then revalidate the C reconstruction.
+The worker cannot edit this protected configuration. The reconstruction is
+not retained as a C definition; its hard-list entry records the prerequisite.
 
-`func_02015134` (register coloring), `func_02016750` and `func_02016b38`
-(frame-slot and register coloring) are documented in the function doc with the
-permutations tried. Keeping any of them in C would make the `match` gate fail,
-so they stay delinked until a human supplies the original MSL source or adjusts
-the split/toolchain.
+The implemented integer parsers also borrow classification and uppercase
+tables at 0x0212b01c and 0x0212af9c. Their external declarations reproduce the
+original literal loads, but those addresses currently lack linker symbols.
+A human must define the existing table symbols before linking this TU from C.
+The matching object alone does not prove that the TU can replace the delink.
+Keep the unit incomplete until the boundary, symbols, all eight matches and
+checksum have been validated together.
 
 ## DEC-029 — Keep the 02061798 registry loop indexed
 
