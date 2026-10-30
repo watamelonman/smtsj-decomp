@@ -481,11 +481,12 @@ typedef struct Cri020815b0Callback {
     void (*callback)(void *context);
     void *context;
 } Cri020815b0Callback;
-/** Provider-owned nesting state; entry records the first tag before increment. */
+/** Provider-owned nesting state; entry records the first tag before increment.
+ * Volatile tag/count preserve the exit path rereads; see DEC-542. */
 typedef struct Cri020815b0Entry {
-    s32 tag;
+    volatile s32 tag;
     u32 reserved;
-    u32 count;
+    volatile u32 count;
 } Cri020815b0Entry;
 extern Cri020815b0Callback data_021742c4;
 extern Cri020815b0Entry data_02173fd4;
@@ -501,4 +502,122 @@ void func_0208211c(s32 tag)
     if (data_02173fd4.count == 0)
         data_02173fd4.tag = tag;
     data_02173fd4.count++;
+}
+
+extern const char data_0214687c[], data_02146888[], data_021468a4[], data_021468b0[];
+extern const char data_02146828[], data_02146834[], data_02146850[], data_0214685c[];
+extern const char data_02146924[], data_02146930[], data_0214694c[], data_02146958[];
+extern const char data_02146b1c[];
+extern void func_020119c0(void *output, s32 value, u32 size);
+extern void func_0208d69c(char *output, u32 capacity, const char *text, u32 limit);
+extern void func_0208d6fc(char *output, u32 capacity, const char *format, void *arguments);
+extern char data_021742cc[128];
+extern Cri020815b0Callback data_021742bc;
+
+/** Read borrowed object +8 after validation; 020819b4 reports invalid handles
+ * through the two-string message composer and returns zero. */
+u32 func_020819b4(Cri020815b0Object *object)
+{
+    if (object == 0) {
+        func_02081738(data_0214687c, data_02146888);
+        return 0;
+    }
+    if (object->active != 0)
+        return object->reserved[0];
+    func_02081738(data_021468a4, data_021468b0);
+    return 0;
+}
+
+/** Acquire a table reference, clearing provider storage only on first entry.
+ * Evidence: 0208201c checks 02173d90 before clearing 576 bytes at 02173d94. */
+void func_0208201c(void)
+{
+    if (data_02173d90 == 0)
+        __builtin__clear(data_02173d94, sizeof(data_02173d94));
+    data_02173d90++;
+}
+
+/** Reset an active object's +0x0c/+0x10 cursor from +0x18 and zero.
+ * Evidence: 02081aa0 validates +4 and then performs these ordered stores. */
+void func_02081aa0(Cri020815b0Object *object)
+{
+    if (object == 0) {
+        func_02081738(data_02146924, data_02146930);
+        return;
+    }
+    if (object->active == 0) {
+        func_02081738(data_0214694c, data_02146958);
+        return;
+    }
+    object->reserved[1] = object->reserved[4];
+    object->reserved[2] = 0;
+}
+
+/** Copy at most 127 message bytes into the provider's 128-byte buffer and
+ * notify its callback. Evidence: 0208228c calls 0208d69c then 02173ff4;
+ * null input is forwarded directly and requires a registered callback. */
+void func_0208228c(const char *message)
+{
+    if (message == 0) {
+        ((void (*)(void *, const char *))data_02173ff4.first)((void *)data_02173ff4.second, 0);
+        return;
+    }
+    func_0208d69c(data_021742cc, 128, message, 127);
+    if (data_02173ff4.first != 0)
+        ((void (*)(void *, const char *))data_02173ff4.first)((void *)data_02173ff4.second, data_021742cc);
+}
+
+/** Acquire a reference to the provider's 216-byte table, clearing on first use.
+ * Evidence: 0208178c tests 02173ca8 before clearing 02173cac and incrementing. */
+void func_0208178c(void)
+{
+    if (data_02173ca8 == 0)
+        __builtin__clear(data_02173cac, sizeof(data_02173cac));
+    data_02173ca8++;
+}
+
+/** Clear 36 bytes of an active borrowed object, then explicitly clear +4.
+ * Evidence: 02081930 validates the handle before 020119c0 and its final store. */
+void func_02081930(Cri020815b0Object *object)
+{
+    if (object == 0) {
+        func_02081738(data_02146828, data_02146834);
+        return;
+    }
+    if (object->active == 0) {
+        func_02081738(data_02146850, data_0214685c);
+        return;
+    }
+    func_020119c0(object, 0, 36);
+    object->active = 0;
+}
+
+/** Format into the provider's shared 128-byte buffer, then notify its callback.
+ * Evidence: 02082220 clears 021742cc and passes the variadic list to 0208d6fc.
+ * The callback borrows the resulting message only during this call. */
+void func_02082220(const char *format, ...)
+{
+    void *arguments;
+    func_020119c0(data_021742cc, 0, 128);
+    /* ARM variadic words follow the aligned final fixed argument. See DEC-542. */
+    arguments = (void *)(((u32)&format & ~3U) + sizeof(format));
+    func_0208d6fc(data_021742cc, 128, format, arguments);
+    if (data_02173ff4.first != 0)
+        ((void (*)(void *, const char *))data_02173ff4.first)((void *)data_02173ff4.second, data_021742cc);
+}
+
+/** Leave callback-protected nesting and report an outermost tag mismatch.
+ * Evidence: 02082168 decrements 02173fd4 +8, compares its saved tag and invokes
+ * 021742bc with its context. Requires a paired entry and a live callback context. */
+void func_02082168(s32 tag)
+{
+    if (data_021742bc.callback == 0)
+        return;
+    data_02173fd4.count--;
+    if (data_02173fd4.count == 0) {
+        if (data_02173fd4.tag != tag)
+            func_02082220(data_02146b1c, data_02173fd4.tag, tag);
+        data_02173fd4.tag = 0;
+    }
+    data_021742bc.callback(data_021742bc.context);
 }

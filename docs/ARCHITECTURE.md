@@ -357,3 +357,9 @@ query/replacement words +0x1c/+0x20/+0x24. Lifecycle clears borrow the word-alig
 216-byte and 576-byte provider tables; entry borrows the callback/context at
 021742c4 and tag/count state at 02173fd4. Buffer splitting writes caller-owned
 descriptors and retains no storage. No game-layer dependency is introduced.
+
+The CRI 020815b0 callback paths also borrow the exit callback at 021742bc and
+shared 128-byte message storage at 021742cc. The 02173ff4 pair supplies the
+message callback and context. Object reset uses words +0x0c/+0x10/+0x18;
+formatting and notification depend only on existing CRI and fill providers.
+No callback, context, table or object ownership changes.

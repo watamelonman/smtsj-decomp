@@ -1,4 +1,4 @@
-# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700 / M2-T701 / M2-T702
+# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700 / M2-T701 / M2-T702 / M2-T703
 
 Public-source search for Nintendo DS CRI middleware found no matching source.
 The official [CRI repository listing](https://github.com/cri-middleware) and
@@ -124,6 +124,30 @@ remain caller-owned. Descriptor splitting preserves the original ordered accesse
 including rereads after output stores. No extra aliasing restrictions are imposed.
 Tests are exempt for this card; objdiff verifies generated instructions and relocations.
 
+## M2-T703 validation, initialization and callback messages
+
+A renewed search of [CRI's public repositories](https://github.com/cri-middleware)
+found no matching DS implementation. These implementations follow original ARM
+instructions and relocations; existing neutral linker names remain.
+
+| Function | Size | Observed contract | objdiff |
+| --- | ---: | --- | --- |
+| `func_020819b4` | 84 | Validate a borrowed object and return its +8 word, or report null/inactive input and return zero. | 100% |
+| `func_0208201c` | 88 | Clear the 576-byte provider table on first acquisition, then increment 02173d90. | 100% |
+| `func_02081aa0` | 92 | Validate the object, copy +0x18 to +0x0c, then clear +0x10. | 100% |
+| `func_0208228c` | 92 | Copy at most 127 bytes to shared 128-byte message storage and notify a registered callback; null input directly invokes the callback with null. | 100% |
+| `func_0208178c` | 96 | Clear the 216-byte provider table on first acquisition, then increment 02173ca8. | 100% |
+| `func_02081930` | 96 | Validate the object, fill its first 36 bytes with zero, then explicitly clear +4. | 100% |
+| `func_02082220` | 108 | Clear shared 128-byte storage, format variadic arguments through 0208d6fc, and invoke a registered callback. | 100% |
+| `func_02082168` | 120 | With an exit callback registered, decrement nesting, report outermost tag mismatch, clear the outermost tag, then invoke the callback. | 100% |
+
+The tag and count use volatile accesses to preserve the original post-store
+and post-comparison rereads. The variadic list uses the target ARM word alignment
+and saved fixed-argument address; see DEC-542. Callback message storage remains
+provider-owned and is borrowed synchronously. The null-message path requires a
+registered callback, exactly as the unconditional original call does.
+Tests are exempt for this card; objdiff verifies instructions and relocations.
+
 ## Hard list
 
-None of the forty requested functions remains unmatched.
+None of the forty-eight requested functions remains unmatched.

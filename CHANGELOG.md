@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T703: match eight CRI object validation/reset, table initialization, nesting exit and message callback helpers at 100% objdiff.
 - M2-T702: match eight CRI validated queries, setter, buffer split and lifecycle helpers at 100% objdiff.
 
 - Match NitroSDK PM multiword transactions, LCD power changes and sleep handling in C.
