@@ -285,44 +285,6 @@ int func_0204c698(int a, int b, int c)
     return -1;
 }
 
-/* Insert a new packed record (kind `a`, byte keys `b`, `c`, `d`) into the
-   96-entry table behind Unk02e000_Unk_02e89c. Only a record whose six-bit
-   kind is zero is reused; 980 is stored as key zero. When key `d` equals the
-   context halfword +0xa20, the record's two high bits are set from the
-   0202f2a8 helper result for the object at (b, c). Commits via func_0204b6f4
-   and marks flag `a` when non-negative. Returns the record index or -1.
-   Evidence: the `and 0x3f` writes and bit packing at 0x0204c880..0x0204c8f4. */
-int func_0204c804(int a, int b, int c, int d)
-{
-    s8 i;
-    Unk04bb9cEnt *e;
-    int obj;
-
-    for (i = 0; i < 96; i++) {
-        e = Unk02e000_Unk_02e89c(i);
-        if (e->kind != 0) {
-            continue;
-        }
-        e->kind = a;
-        e->a = b;
-        e->b = c;
-        e->c = (d == 980) ? 0 : d;
-        e->hi = 0;
-        if (d == Unk04bb9c_GetCtxUnka20()) {
-            obj = Unk04bb9c_Unk_04cc4c(b, c);
-            if (obj != 0) {
-                e->hi = Unk02f2a8_Unk_035c14(d, obj);
-            }
-        }
-        func_0204b6f4();
-        if (a >= 0 && Unk02f078_TestFlag380(a) == 0) {
-            Unk02f078_SetFlag380(a);
-        }
-        return i;
-    }
-    return -1;
-}
-
 /* Direction/kind-to-slot mapping indexed by a cell kind 1..40; the jump table
    at 0x0204ca60 and the returned constants at 0x0204cb00..0x0204cb80 are the
    evidence. Values outside 1..40 map to zero. */

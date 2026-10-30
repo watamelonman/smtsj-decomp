@@ -59,15 +59,15 @@ Hard list: none.
 
 ## M1-T786 grid, slot-table and interaction routines
 
-Six of the eight card functions now match. `func_0204bb9c` and
-`func_0204ccb0` remain supplied by the delink: their C reconstructions compile
-to the right control flow but not to the original register allocation.
+Five of the eight card functions now match. `func_0204bb9c`,
+`func_0204c804` and `func_0204ccb0` remain supplied by the delink;
+the reconstruction attempts are documented below.
 
 | Function | Status | Contract and evidence |
 | --- | --- | --- |
 | `func_0204c074` | matched | Per-cell bit test selected by work-area id: index computes `x + y * 45`, splits it into `index >> 3` and `index - byte * 8`, then reads the context byte arrays at +0x6f2 (id == work area +0x35c) or +0x7d3; the row stride and both arrays are read at 0x0204c510..0x0204c590. |
 | `func_0204c698` | matched | Inserts a byte-keyed entry into the 32-slot +0x9b4/+0x9d4/+0x9f4 table; an occupied entry with equal keys (b, c) rejects the insert with -1, otherwise the first free slot records (a, b, c), commits through `func_0204b6f4` and sets flag `a`; conditional comparisons at 0x0204c6b0 and flag calls at 0x0204c730. |
-| `func_0204c804` | matched | Inserts a packed record into the 96-entry table behind `Unk02e000_Unk_02e89c`; reuses a zero-kind record, stores kind `a`, keys (b, c, d with 980 mapped to 0), clears then conditionally sets the two high bits from `Unk02f2a8_Unk_035c14`, commits and sets flag `a`; bit packing at 0x0204c8a0..0x0204c8f4. The helper is declared as returning `u8` here because the target site consumes only the low byte before shifting it into the two-bit field (0x0204c8f0); the actual return values in this use are 0..255. |
+| `func_0204c804` | hard | Inserts a packed record into the 96-entry table behind `Unk02e000_Unk_02e89c`; reuses a zero-kind record, stores kind `a`, keys (b, c, d with 980 mapped to 0), clears then conditionally sets the two high bits from `Unk02f2a8_Unk_035c14`, commits and sets flag `a`; bit packing at 0x0204c8a0..0x0204c8f4. The helper returns `int`, consistent with its definition in `src/game/unit_0202f2a8.c`. This caller explicitly converts the result to `u8` before storing the two-bit field, preserving the target site’s low-byte conversion before shifting (0x0204c8f0). |
 | `func_0204ca38` | matched | Jump-table mapping from cell kind 1..40 to an interaction slot; the table at 0x0204ca60 and the returned constants at 0x0204cb00..0x0204cb80 establish every case, including the grouped zero cases. |
 | `func_0204c164` | matched | Entrance predicate for grid (x, y): allows kinds 0/2/32..34, probes kinds 4..7 with `func_0204c074` on the forward neighbour, checks kind 35 through `Unk1124f0_Unk_1125ac`, kind 40 through the flag table, and kinds 24/25 through bit 24 of the grid cell word; comparisons and calls at 0x0204c164..0x0204c3f8. |
 | `func_0204c5f8` | matched | Clears every occupied slot whose +0x8f4/+0x934 keys match (a, b) and whose signed +0x974 halfword is -1. Restores -1/0/0/-1 across the four arrays; returns void. The branch at 0x0204c684 continues the scan after each clear. |
@@ -109,6 +109,17 @@ pointers, merged/split `i`/`j`/`x`/`y` identities, flat vs `[3][7]` counts, and
 scoped optimizer pragmas. None moved the row counter to r7 without changing
 the surrounding allocation. The nonmatching body was removed, so the delink
 supplies this function.
+
+### `func_0204c804` (240 bytes)
+
+Signature: `int func_0204c804(int a, int b, int c, int d)`.
+The previous match used an incompatible `u8` declaration for
+`Unk02f2a8_Unk_035c14`, whose provider definition returns `int`.
+Correcting the declaration to `int` and explicitly converting the call result
+with `(u8)` before assigning `e->hi` compiled successfully but reached only
+98.33% objdiff. Consuming low bits does not change the provider contract.
+Following the reviewer's requested fallback, the nonmatching body was removed;
+the original delink supplies this function pending a decomp.me scratch.
 
 ### `func_0204ccb0` (1292 bytes)
 
@@ -153,8 +164,8 @@ induction offset in the source while the target recomputes `area + i*16` with
 array declaration orders, and short vs int counters. The nonmatching body was
 removed, so the delink supplies this function.
 
-Verification: the six matched card functions defined in the changed file report
-100% in `build/report.json` after a clean rebuild, including the corrected
-`func_0204c804`. The full build/checksum gate reports all artifacts
+Verification: the five retained card functions defined in the changed file report
+100% in `build/report.json` after rebuilding. The correctly typed
+`func_0204c804` attempt reached 98.33% before its removal. The full build/checksum gate reports all artifacts
 byte-identical to the original; anticheat and all repository unit tests pass.
-Hard list: `func_0204bb9c`, `func_0204ccb0`.
+Hard list: `func_0204bb9c`, `func_0204c804`, `func_0204ccb0`.
