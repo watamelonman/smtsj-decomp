@@ -151,3 +151,7 @@ Tests are exempt for this card; objdiff verifies instructions and relocations.
 ## Hard list
 
 None of the forty-eight requested functions remains unmatched.
+
+M2-T703 retry: message registration now uses a typed callback/context pair,
+including the registration parameters. Direct member calls preserve the ARM ABI
+and avoid integer-to-function-pointer casts flagged by anticheat.

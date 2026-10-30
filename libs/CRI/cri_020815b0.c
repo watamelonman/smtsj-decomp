@@ -183,10 +183,11 @@ typedef struct Cri020815b0Nesting {
 } Cri020815b0Nesting;
 extern Cri020815b0Nesting data_02173d84;
 
-/** Provider-owned word pair; interpretation stays with the existing consumer. */
+/** Provider-owned message callback and borrowed context; 0208228c invokes
+ * the first word with the second word and a synchronously borrowed message. */
 typedef struct Cri020815b0Pair {
-    u32 first;
-    u32 second;
+    void (*callback)(void *context, const char *message);
+    void *context;
 } Cri020815b0Pair;
 extern Cri020815b0Pair data_02173ff4;
 
@@ -241,11 +242,11 @@ void func_02081fc4(void)
 
 /** Store the provider-owned pair under tag-one protection.
  * Evidence: 02082544 stores arguments at 02173ff4/+4 without retaining storage. */
-void func_02082544(u32 first, u32 second)
+void func_02082544(void (*callback)(void *context, const char *message), void *context)
 {
     func_020821e0();
-    data_02173ff4.first = first;
-    data_02173ff4.second = second;
+    data_02173ff4.callback = callback;
+    data_02173ff4.context = context;
     func_020821f0();
 }
 
@@ -559,12 +560,12 @@ void func_02081aa0(Cri020815b0Object *object)
 void func_0208228c(const char *message)
 {
     if (message == 0) {
-        ((void (*)(void *, const char *))data_02173ff4.first)((void *)data_02173ff4.second, 0);
+        data_02173ff4.callback(data_02173ff4.context, 0);
         return;
     }
     func_0208d69c(data_021742cc, 128, message, 127);
-    if (data_02173ff4.first != 0)
-        ((void (*)(void *, const char *))data_02173ff4.first)((void *)data_02173ff4.second, data_021742cc);
+    if (data_02173ff4.callback != 0)
+        data_02173ff4.callback(data_02173ff4.context, data_021742cc);
 }
 
 /** Acquire a reference to the provider's 216-byte table, clearing on first use.
@@ -602,8 +603,8 @@ void func_02082220(const char *format, ...)
     /* ARM variadic words follow the aligned final fixed argument. See DEC-542. */
     arguments = (void *)(((u32)&format & ~3U) + sizeof(format));
     func_0208d6fc(data_021742cc, 128, format, arguments);
-    if (data_02173ff4.first != 0)
-        ((void (*)(void *, const char *))data_02173ff4.first)((void *)data_02173ff4.second, data_021742cc);
+    if (data_02173ff4.callback != 0)
+        data_02173ff4.callback(data_02173ff4.context, data_021742cc);
 }
 
 /** Leave callback-protected nesting and report an outermost tag mismatch.

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T703: type CRI message callback registration and calls without function-pointer casts.
 - M2-T703: match eight CRI object validation/reset, table initialization, nesting exit and message callback helpers at 100% objdiff.
 
 - Match eight CRI 02085b80 pool, lifecycle, setting and IME-protected counter helpers.
