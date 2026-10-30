@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T661: match PM wait policies, synchronous command and power-off helpers; verify append/delete sleep callbacks.
 - M2-T660: match PM synchronous LED/backlight, callback completion, power-off, amplifier, FIFO and LCD-power helpers; verify sleep-list execution.
 - M2-T645: match eight animation controller bind/tick/refresh wrappers, frame-state setters, bank end-pointer and callback-record helpers in `libs/unknown/lib_020207dc.c`, with pokediamond G2D identities where the schedules agree.
 - M2-T636: match eight record-field setters, a packed-byte store, a fog-disable guard, display-register writers and a clamped flag helper in `libs/NitroSDK/sdk_020572f8.c`.

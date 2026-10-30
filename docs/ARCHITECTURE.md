@@ -310,3 +310,10 @@ release and range splitting depend only on existing CRI and memory providers.
 of table 0213c1d8: translation/position vectors, the vector at +0x88, and the
 angle/radius pair. Rendering providers retain their shared state and resource
 ownership; handler matrices and vectors are caller-owned stack storage.
+
+`include/libs/NitroSDK/sdk_0200d9c0.h` also declares the three PM wait policies,
+the synchronous command wrapper and power-off requests. Result storage stays
+caller-owned until completion, and asynchronous arguments must outlive their
+callback. The unit uses the existing SDK FIFO/processor-state providers and
+volatile IME/command-lock reads; its wait-hook changes introduce no ownership
+transfer or game-layer dependency.
