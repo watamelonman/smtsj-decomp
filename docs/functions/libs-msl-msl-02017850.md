@@ -1,5 +1,32 @@
 # libs/MSL/msl_02017850.c
 
+## Current worker verification
+
+Retained all six matching card definitions and clarified the numeric-digit,
+output-storage and special-value contracts in their C comments. No new
+matching definition was obtained for square root or float addition.
+
+Two additional square-root normalization probes used ordinary unsigned C:
+a left-shift loop counting leading zeros, and a binary search testing the
+upper 16, 8, 4, 2 and 1 bits. With the project's mwccarm 2.0/sp1p5 flags,
+these compiled to 48 and 84 bytes respectively; neither emitted CLZ.
+These probes were compiled outside the repository. Together with the earlier
+intrinsic probes, they leave the original CLZ normalization unresolved.
+
+Fresh inspection of the delink confirms `_fadd + 8` branches to section
+offset `0x7518` without a relocation, outside this unit's text. The existing
+cross-unit relocation issue below remains for human investigation.
+
+The objdiff report confirms 100% for `func_0201b27c`, `func_0201b8d4`,
+`func_0201c648`, `func_0201bc40`, `func_0201b40c` and `func_020186d4`;
+`func_0201d8c4` and `_fadd` still report 0%. The eight-function acceptance
+criterion remains unmet, despite preserving all six existing matches.
+
+Validation after these edits: anticheat passes; all nine unit tests pass;
+the match gate builds successfully and reports all 26 definitions in the
+changed C file at 100%; checksum reports all artifacts byte-identical.
+The two missing definitions are excluded from that gate's count.
+
 ## M2-T1101 public-source verification
 
 The current checkout already contains six matching C definitions for this card.

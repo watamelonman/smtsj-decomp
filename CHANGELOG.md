@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Revalidated the six M2-T1101 MSL matches, clarified decimal contracts, and recorded two further unsuccessful C normalization probes for the square-root hard case.
+
 - Identified public MSL assembly equivalents for the two remaining M2-T1101 hard cases; documented byte comparisons and the unresolved C matching requirement.
 
 - M2-T1101 attempt 3: document CLZ compiler probes and the missing cross-unit `_fadd` branch relocation; both outstanding matches remain unresolved.

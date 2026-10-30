@@ -374,7 +374,9 @@ int func_0201c2c4(const MslDecimal *left, const MslDecimal *right)
 }
 
 /** Multiply decimal magnitudes, retaining at most 32 digits with ties-to-even
- * rounding. Evidence: public MSL __timesdec in zeldaret/tp ansi_fp.c matches
+ * rounding. Inputs contain numeric digits (0..9), rather than ASCII; the
+ * caller supplies output storage distinct from both inputs.
+ * Evidence: public MSL __timesdec in zeldaret/tp ansi_fp.c matches
  * the original column products, carry propagation and rounding helper. */
 void func_0201bc40(MslDecimal *result, const MslDecimal *x, const MslDecimal *y)
 {
@@ -444,6 +446,8 @@ void func_0201bc40(MslDecimal *result, const MslDecimal *x, const MslDecimal *y)
 }
 
 /** Convert binary64 to a decimal magnitude, then restore its sign.
+ * Output is caller-owned; digits are numeric, with 'N' and 'I' reserved for
+ * NaN and infinity. The sign is retained even for zero.
  * Evidence: archived MSL __num2dec_internal has identical classification,
  * frexp, trailing-bit count, power-of-two and decimal multiplication calls.
  * A separate bit copy keeps the fraction available across the count helper. */
