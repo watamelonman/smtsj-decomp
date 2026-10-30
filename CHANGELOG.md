@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- M2-T233: document the unsuccessful final register-hint investigation; six
+  required SDK matrix matches remain unresolved.
 - M2-T092: reconstruct the five remaining script command wrappers for commands
   43–46 and 50 in `libs/unknown/lib_020b93cc.c`.
 - M1-T939: verify six animation/key and manager functions at 100% objdiff;

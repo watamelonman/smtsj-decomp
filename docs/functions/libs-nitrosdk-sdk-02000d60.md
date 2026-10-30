@@ -148,3 +148,17 @@ target definitions report 100%, anticheat passes, all nine unit tests pass, and
 checksum reports all artifacts byte-identical. The report has no match percentage
 for each of the six missing target definitions, so those gate results do not
 establish task completion.
+
+## Final-attempt register-hint investigation
+
+Re-fetched the public `FX_mtx33.c` reference and compared the local original
+object again. Tested 128 temporary C variants of the missing Y rotation:
+all combinations of `register` on the three parameters and the zero,
+negative-sine and Q12-unit locals, with two final sine-store orderings.
+The configured compiler reduced these to two distinct 14-instruction
+sequences. Neither was byte-identical to `func_02000edc`; register hints
+did not resolve the allocation and scheduling difference. No experimental
+code was retained.
+
+The reviewer blocker remains open for all six hard-list functions. No scope
+revision has been granted, and this task must not be marked complete.
