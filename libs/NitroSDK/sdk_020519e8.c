@@ -15,7 +15,10 @@ struct Unk0519e8Context {
  * zero and never dereference it. The +0x44 member is a byte flag:
  * func_020524f0 stores it with strb and func_02052500 loads it with ldrb. */
 typedef struct Unk0519e8State {
-    u8 pad_00[0x24];
+    u32 unk_00;
+    u8 pad_04[0x0c];
+    u64 unk_10;
+    u8 pad_18[0x0c];
     u32 unk_24;
     u8 pad_28[0x0c];
     u8 unk_34;
@@ -37,6 +40,11 @@ typedef struct Unk0519e8Block {
     u32 unk_04;
     u32 unk_08;
     s8 unk_0c;
+    s8 unk_0d;
+    u8 unk_0e;
+    u8 unk_0f;
+    u8 unk_10;
+    u8 unk_11;
 } Unk0519e8Block;
 
 extern Unk0519e8Block data_0215f48c;
@@ -184,4 +192,126 @@ u32 func_02052728(void)
 void func_02052b2c(void)
 {
     func_02003e58((volatile u16 *)0x04000050, 1, data_0215f48c.unk_0c / 2);
+}
+
+/* Existing providers retain their subsystem storage. */
+extern void func_02054fb8(void);
+extern void func_0205657c(void);
+extern void func_02056e44(void);
+extern void func_020583ac(void);
+extern void func_02051bd0(void);
+extern void func_02055058(void);
+extern void func_02054c60(void);
+extern void func_0205644c(void);
+extern void func_02054058(void);
+extern void func_020540cc(void);
+extern void func_020540a0(void);
+extern u64 func_02007550(void);
+extern void func_02003ffc(void);
+extern void func_02004068(void);
+extern void func_02058090(void);
+extern void func_02052bac(void);
+extern void func_020572d8(void);
+extern void func_02056688(void);
+
+/* Runs the ordered teardown providers, clears global +0, and runs the final
+ * provider only for zero mode; evidence: calls and CMP at 02051d4c. */
+void func_02051d4c(u32 mode)
+{
+    func_02054fb8();
+    func_0205657c();
+    func_02056e44();
+    func_020583ac();
+    data_0215f03c.unk_00 = 0;
+    func_02051bd0();
+    if (mode == 0) func_02055058();
+}
+
+/* Clears display-enable bits 8..12 on both engines for zero mode before
+ * calling the three providers; evidence: volatile register accesses at 02051eb4. */
+void func_02051eb4(u32 mode)
+{
+    if (mode == 0) {
+        *(volatile u32 *)0x04000000 &= ~0x1f00;
+        *(volatile u32 *)0x04001000 &= ~0x1f00;
+    }
+    func_02054c60();
+    func_0205644c();
+    func_02054058();
+}
+
+/* Resets the provider-owned block, retaining default step three; evidence:
+ * individual word/byte stores at 02052544, including STRB #3 to +15. */
+void func_02052544(void)
+{
+    data_0215f48c.unk_00 = 0;
+    data_0215f48c.unk_04 = 0;
+    data_0215f48c.unk_08 = 0;
+    data_0215f48c.unk_0c = 0;
+    data_0215f48c.unk_0d = 0;
+    data_0215f48c.unk_0e = 0;
+    data_0215f48c.unk_0f = 3;
+    data_0215f48c.unk_10 = 0;
+    data_0215f48c.unk_11 = 0;
+}
+
+/* Starts operation one only while idle; evidence: +4 guard, +8 operation,
+ * and byte stores at 02052590. The block remains provider-owned. */
+void func_02052590(u32 mode, u8 delay, u8 step)
+{
+    if (data_0215f48c.unk_04 != 0) return;
+    data_0215f48c.unk_08 = 1;
+    data_0215f48c.unk_00 = mode;
+    data_0215f48c.unk_04 = 1;
+    data_0215f48c.unk_0d = 1;
+    data_0215f48c.unk_10 = 0;
+    data_0215f48c.unk_11 = 0;
+    data_0215f48c.unk_0e = delay;
+    data_0215f48c.unk_0f = step;
+}
+
+/* Starts operation two only while idle and byte +13 equals one; evidence:
+ * conditional LDRSB/CMP and stores at 020525e0. No ownership changes. */
+void func_020525e0(u32 mode, u8 delay, u8 step)
+{
+    if (data_0215f48c.unk_04 != 0 || data_0215f48c.unk_0d != 1) return;
+    data_0215f48c.unk_08 = 2;
+    data_0215f48c.unk_04 = 1;
+    data_0215f48c.unk_00 = mode;
+    data_0215f48c.unk_10 = 0;
+    data_0215f48c.unk_11 = 0;
+    data_0215f48c.unk_0e = delay;
+    data_0215f48c.unk_0f = step;
+}
+
+/* Applies negated signed half-brightness to main-engine plane one; evidence:
+ * LDRSB, signed division correction and RSB before 02003e58 at 02052afc. */
+void func_02052afc(void)
+{
+    func_02003e58((volatile u16 *)0x04000050, 1, -(data_0215f48c.unk_0c / 2));
+}
+
+/* Dispatches brightness modes three/four while byte +13 is nonzero;
+ * evidence: LDRSB and the two guarded calls at 020528a8. */
+void func_020528a8(void)
+{
+    if (data_0215f48c.unk_0d == 0) return;
+    if (data_0215f48c.unk_00 == 3) func_02052afc();
+    else if (data_0215f48c.unk_00 == 4) func_02052b2c();
+}
+
+/* Snapshots the SDK tick pair at global +16 then updates providers in their
+ * original order; evidence: r0/r1 stores and BL sequence at 02052158. */
+void func_02052158(void)
+{
+    func_020540cc();
+    func_020540a0();
+    data_0215f03c.unk_10 = func_02007550();
+    func_02003ffc();
+    func_02004068();
+    func_02058090();
+    func_02052bac();
+    func_020572d8();
+    func_02056688();
+    func_020528a8();
 }

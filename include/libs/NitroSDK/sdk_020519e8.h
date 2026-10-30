@@ -53,4 +53,21 @@ u32 func_02052728(void);
 /* Applies signed half-brightness, rounded toward zero, to main-engine plane 1. */
 void func_02052b2c(void);
 
+/* Runs ordered teardown; zero mode also runs the final provider. */
+void func_02051d4c(u32 mode);
+/* Zero mode disables display planes before the ordered provider calls. */
+void func_02051eb4(u32 mode);
+/* Snapshots SDK ticks and invokes the frame providers in their required order. */
+void func_02052158(void);
+/* Resets shared operation state, with default step three. */
+void func_02052544(void);
+/* Starts operation one while idle, borrowing the provider-owned block. */
+void func_02052590(u32 mode, u8 delay, u8 step);
+/* Starts operation two while idle and byte +13 is one. */
+void func_020525e0(u32 mode, u8 delay, u8 step);
+/* Applies the selected brightness operation while byte +13 is nonzero. */
+void func_020528a8(void);
+/* Applies negated signed half-brightness, rounded toward zero, to plane one. */
+void func_02052afc(void);
+
 #endif
