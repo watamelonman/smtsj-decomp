@@ -188,7 +188,7 @@ helper `func_0206ff9c` is new. The two constructors remain on the hard list.
 - `Unk06fb70_Unk_070834` (0x02070834, 284 bytes): channel 2 key selector for the
   first animation view. It bounds state[2] at four keys, sets limit[2] from
   key time t[2], and on a positive delta stores velocity[4] through 0x0206fb9c
-  and max[4] as the current key's float value f0 rounded to 20.12. Evidence is
+  and max[4] as the next key's float value f0 rounded to 20.12. Evidence is
   the original mla/load sequence and the BL to 0x0206fb9c.
 - `Unk06fb70_Unk_070950` (0x02070950, 284 bytes): channel 3 counterpart using
   state[3], key time t[4], float f1, velocity[5] and max[5], with the same
@@ -197,7 +197,7 @@ helper `func_0206ff9c` is new. The two constructors remain on the hard list.
   state[4], key time t[5], float f2, velocity[6] and max[6].
 - `Unk06fb70_Unk_070b88` (0x02070b88, 312 bytes): channel 5 counterpart using
   state[5], key time t[3], signed halfword h0, velocity[7] and max[7]. When the
-  next key's h0 and delay word +0x40 are nonzero it refreshes h0 from
+  next key's h0 is nonzero and delay word +0x40 is positive it refreshes h0 from
   0x0206d68c before computing the velocity.
 - `Unk06fb70_Unk_070cc0` (0x02070cc0, 312 bytes): channel 6 counterpart using
   state[6], key time t[6], signed halfword h1, velocity[8] and max[8], with the
@@ -233,3 +233,22 @@ helper `func_0206ff9c` is new. The two constructors remain on the hard list.
   residual and was tried with the same source forms.
 - Both constructors' declarations remain in the source so the two forwarding
   callers still link; the bodies come from `build/delinks/src/game/unit_0206fb70.o`.
+
+### M1-T938 worker verification
+
+The inherited six bodies were retained. Explicit typed forward declarations and
+instruction-based contract comments now cover all five requested key selectors.
+The constructor blocker was reproduced independently with ordinary C: a local
+argument copy schedules the load too late; a volatile read of the stack argument
+plus volatile +0x220 store places it correctly but allocates r0 instead of r1.
+Additional single-word struct/union argument views (signed, unsigned, pointer,
+float and volatile members) retained the late load and did not resolve the
+blocker. The constructors remain on the hard list above; no approximate C body
+is included in the production unit.
+
+Validation: `python3 tools/anticheat.py`, all nine discovered unit tests,
+`python3 tools/match_gate.py`, and `python3 tools/checksum.py` pass. The report
+explicitly shows 100% for the six retained card bodies. The two constructor
+symbols have no candidate bodies in that report, so the passing match gate does
+not establish the card's eight-function acceptance criterion. Checksum confirms
+all built artifacts remain byte-identical to the original.

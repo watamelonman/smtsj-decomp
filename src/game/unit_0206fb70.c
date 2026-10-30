@@ -110,12 +110,12 @@ void Unk06fb70_Unk_06feb4(Unk06fb70Anim *a, Unk06fb70Anim *b)
 
 void Unk06fb70_Unk_0705f8();
 void Unk06fb70_Unk_070758();
-void Unk06fb70_Unk_070834();
+void Unk06fb70_Unk_070834(Unk06fb70Anim *a, Unk06fb70Anim *b);
 int func_0206fb9c(s32 t0, s32 t1, float f0, float f1);
-void Unk06fb70_Unk_070950();
-void Unk06fb70_Unk_070a6c();
-void Unk06fb70_Unk_070b88();
-void Unk06fb70_Unk_070cc0();
+void Unk06fb70_Unk_070950(Unk06fb70Anim *a, Unk06fb70Anim *b);
+void Unk06fb70_Unk_070a6c(Unk06fb70Anim *a, Unk06fb70Anim *b);
+void Unk06fb70_Unk_070b88(Unk06fb70Anim *a, Unk06fb70Anim *b);
+void Unk06fb70_Unk_070cc0(Unk06fb70Anim *a, Unk06fb70Anim *b);
 void Unk06fb70_Unk_070df8();
 void Unk06fb70_Unk_070f30();
 /* ARM 0x0206ff28 advances all nine animation channels through the second
@@ -616,6 +616,10 @@ void Unk06fb70_Unk_07057c(void *o, s32 *tick, s8 *state, s32 *limit, s32 *pos, s
     Unk06fb70_AddClamped(pos, *vel, *max);
 }
 
+/* ARM 0x02070834 selects channel 2's next key with a positive t[2]
+ * delta, stopping at signed state four. The original key loads and call to
+ * 0x0206fb9c establish float f0 velocity and the next key's rounded 20.12
+ * maximum. Both borrowed animation views must contain four keys. */
 void Unk06fb70_Unk_070834(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -640,6 +644,10 @@ void Unk06fb70_Unk_070834(Unk06fb70Anim *a, Unk06fb70Anim *b)
     }
 }
 
+/* ARM 0x02070950 selects channel 3's next positive t[4] interval.
+ * The original +0x30 key loads and BL 0x0206fb9c establish float f1 velocity
+ * and the next key's rounded 20.12 maximum; state is bounded at four.
+ * Both pointers borrow complete animation views for the duration of the call. */
 void Unk06fb70_Unk_070950(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -664,6 +672,10 @@ void Unk06fb70_Unk_070950(Unk06fb70Anim *a, Unk06fb70Anim *b)
     }
 }
 
+/* ARM 0x02070a6c selects channel 4's next positive t[5] interval.
+ * The original +0x34 key loads and BL 0x0206fb9c establish float f2 velocity
+ * and the next key's rounded 20.12 maximum; state is bounded at four.
+ * Both pointers borrow complete animation views for the duration of the call. */
 void Unk06fb70_Unk_070a6c(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -688,6 +700,10 @@ void Unk06fb70_Unk_070a6c(Unk06fb70Anim *a, Unk06fb70Anim *b)
     }
 }
 
+/* ARM 0x02070b88 selects channel 5's next positive t[3] interval.
+ * Original signed halfword accesses at key +0x2c establish h0 endpoints;
+ * nonzero next h0 with positive +0x40 is reduced by 0x0206d68c's result.
+ * The borrowed writable view receives velocity, 20.12 maximum and key state. */
 void Unk06fb70_Unk_070b88(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -713,6 +729,10 @@ void Unk06fb70_Unk_070b88(Unk06fb70Anim *a, Unk06fb70Anim *b)
     }
 }
 
+/* ARM 0x02070cc0 selects channel 6's next positive t[6] interval.
+ * Original signed halfword accesses at key +0x38 establish h1 endpoints;
+ * nonzero next h1 with positive +0x40 is reduced by 0x0206d68c's result.
+ * The borrowed writable view receives velocity, 20.12 maximum and key state. */
 void Unk06fb70_Unk_070cc0(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;

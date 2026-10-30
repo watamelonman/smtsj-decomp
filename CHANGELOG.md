@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M1-T938: add typed selector declarations and ARM-based contracts; correct next-key maximum and positive-delay documentation, and independently reproduce the constructor hard-list blocker.
 - M1-T938: match `game/unit_0206fb70` key-copy helper `func_0206ff9c` and re-verify the five 0x02070834..0x02070cc0 key selectors at 100% objdiff; the two constructors keep their declarations (bodies stay in the delink) because their only residual is one register in one load, measured across statement-order, view, helper and pragma sweeps and documented on the hard list.
 - Matched and documented the eight M1-T976 helpers in `game/unit_02113294`, with typed parameters and observed field layouts.
 
