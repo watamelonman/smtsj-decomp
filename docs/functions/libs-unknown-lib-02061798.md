@@ -748,3 +748,21 @@ Attempt 3 validation: `ninja` passed (no work); anticheat passed; all nine
 unit tests passed; match passed for 36 selected existing C definitions;
 checksum reported all artifacts byte-identical. The match result excludes
 the omitted candidate and is not evidence that this task is complete.
+
+## Current worktree verification (2026-10-29)
+
+The supplied worktree already contains the seven implementations above and
+the earlier investigation. Recompiled the documented candidate: the configured
+comparison still fails with `size 96 vs 92`. A read-only comparison extending
+the helper's in-memory size to 0x60 matches all instructions and relocations;
+no protected configuration was edited. Direct compiler comparisons and the
+generated objdiff report confirm all seven retained task functions at 100%.
+
+`ninja`, anticheat, all nine unit tests, and checksum pass. The default match
+gate rejects this unchanged C worktree with “no C function definitions found
+in changed src/ or libs/ files”; this is not an implementation mismatch.
+Running `FORGE_BASE=570eb052^ python3 tools/match_gate.py` against the parent
+of the existing implementation commit passes for all 124 selected definitions.
+The eighth function remains omitted under the card's hard-list rule, pending
+the human-owned symbol split correction described above. The task's full
+eight-function acceptance criterion remains unmet.

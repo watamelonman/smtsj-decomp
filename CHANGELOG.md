@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reverified M2-T1066's seven matching functions and full-ROM checksum; the remaining function still requires the documented human-owned symbol split correction.
+
 - M2-T1066 attempt 2: preserve the typed `func_02062208` candidate and verify its full 96-byte ROM match; human-owned symbol split still blocks integration.
 
 - M2-T1066: match seven text-library lookup, letter conversion and state helpers; document the split epilogue blocking `func_02062208`.
