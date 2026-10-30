@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- M2-T323: match the creation thunk and text polling callback in `libs/unknown/lib_0205f70c.c`; document the two rendering functions on the hard list.
+- M2-T323: match the creation thunk, transparent pixel copier and text polling callback in `libs/unknown/lib_0205f70c.c`; retain the text renderer on the hard list.
 - M2-T315: match four NitroSystem texture SRT scalar evaluation and material mapping/application functions in `sdk_020276f8.c`.
 - M2-T321: match the CRI 100-byte slot initializer and second-range allocator, completing the C implementations in `libs/CRI/cri_0207d7e0.c`.
 

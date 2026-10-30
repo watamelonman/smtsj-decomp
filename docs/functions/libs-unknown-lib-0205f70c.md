@@ -15,14 +15,14 @@ Provider ownership and release rules remain external.
 
 ## func_0205f718 (220 bytes)
 
-Not emitted; retained in the delinked object. Copies nonzero glyph pixels from
-a rectangle to a destination via `func_0205a18c` and `func_02056008`.
-The reconstruction used signed nested row/column loops, halfword coordinate
-casts and a four-word bounds aggregate. Loop instructions matched, but the
-compiler reused the incoming color stack slot and chose a different prologue
-and register allocation. Tried declaration ordering, signed/unsigned extents,
-scoped optimization options and aggregate argument layouts; none matched.
-Speculative aggregate color layouts were discarded.
+Matched (220 bytes). Copies nonzero glyph pixels from caller-supplied bounds
+through `func_0205a18c` and `func_02056008`; source coordinates narrow to unsigned
+halfwords, and destination coordinates remain signed words. Evidence: rectangle
+loads and the conditional provider calls at 0x0205f794–0x0205f7c4.
+The bounds aggregate spans r3 and the incoming stack. A scoped color local after
+the empty-height check preserves the original spill and prologue. The incoming
+source and destination remain provider-owned. Direct instruction comparison and
+objdiff both verify the complete function.
 
 ## func_0205f7f4 (792 bytes)
 
@@ -34,7 +34,11 @@ The reconstruction reproduced the size and dispatch prefix. An explicit packed
 loop exit and separate row-offset calculation reproduced the inner loop shape
 and multiply/add sequence, but the packed code used r0 rather than r1, with
 remaining instruction differences. Tried local types, declaration/expression
-ordering and scoped optimization options. No approximate implementation remains.
+ordering and scoped optimization options. This attempt also tried reversed and negated exit conditions, signed/unsigned
+packed-code locals, explicit low-byte locals, extraction order, and assignment
+in a while condition. The original loads the packed unit into r1; the closest
+reconstruction loads it into r0 (first mismatch at function offset 0x110).
+No approximate implementation remains.
 
 ## func_0205fb0c (64 bytes)
 
@@ -43,13 +47,14 @@ saved and current values. If either is nonzero, obtains text through the slot
 at +0x14 with `Unk0d297c_Unk_0d32f8` and calls `func_0205f7f4` at `(0, 0)`.
 Evidence: loads, slot address calculation and argument registers in the original
 0x0205fb0c–0x0205fb48 instructions. Both checks are required because polling can
-change the flag. The state view exposes only those two observed words.
+change the flag. The callback uses only those two observed state words.
 
 ## Hard list
 
-- `func_0205f718`: argument spilling, register allocation and prologue mismatch.
 - `func_0205f7f4`: packed-code scratch register allocation and instruction mismatch.
 
 A human can use `tools/decompme.py` to open scratches for these functions.
 No scratch was published. No new assembly or INCLUDE_ASM is necessary: this
 repository keeps unmatched code in the original delinked object.
+
+Public-source search references: [pret/pokeplatinum](https://github.com/pret/pokeplatinum) and its [text implementation](https://github.com/pret/pokeplatinum/blob/main/src/text.c). No matching implementation was identified.
