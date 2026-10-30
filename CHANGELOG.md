@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T648: match the G2D playback-boundary handler; document four remaining animation/OAM hard functions.
 - M2-T647: match eight G2D palette/block loaders, relocation, controller initialization/restart and cache reset helpers at 100% objdiff.
 - Matched eight additional sdk_020504a4 status, flag, callback and packet helpers.
 - M2-T661: match PM wait policies, synchronous command and power-off helpers; verify append/delete sleep callbacks.

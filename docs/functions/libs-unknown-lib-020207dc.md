@@ -5,7 +5,7 @@ This translation unit sits immediately after the ABNK loader in
 `0x43484152` ("CHAR"), `0x504c5454` ("PLTT") and `0x4345424b` ("CEBK").
 The neighboring loaders search those tags and return the bank at block+8; the
 functions here index, relocate and reset the resulting banks and animation
-state, and wrap the controller tick/bind operations. All thirty-two implemented functions are
+state, and wrap the controller tick/bind operations. All thirty-three implemented functions are
 100% in objdiff.
 
 ## Public source
@@ -28,7 +28,7 @@ the same revision cited by the neighboring `libs/NitroSDK/sdk_02020744.c`:
   the frame select succeeds). `func_02020f7c` and `func_02020ea8` reproduce
   those schedules; this game's controller places the fields four bytes later
   (+0x1c resource, +0x10 accumulated time).
-- The controller tick (`func_02020cf4`, not part of this card) matches
+- The controller tick (`func_02020cf4`, still delinked) matches
   `NNS_G2dTickAnimCtrl` in the same file. `func_0202122c` is the game's
   tick-then-refresh wrapper around it.
 
@@ -87,7 +87,7 @@ The TU remains linked from its delinked object until a human marks it complete.
 
 ## Hard list
 
-None. No functions omitted.
+The four M2-T648 functions listed below remain delinked.
 
 M2-T646 source comparison used the pinned public
 [NNS_G2D_g2d_ncg_load.s](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/NNS_G2D_g2d_ncg_load.s)
@@ -118,5 +118,46 @@ All eight functions pass instruction/relocation comparison and objdiff at 100%.
 | `func_020209d8` | Relocate entries, their content relative to the end of the entry table, and optional transfer/extended banks. Original +12/+20 tests preserve absent extensions. | 100% |
 | `func_02020f8c` | Fill three provider cache groups: 1024 bytes with word 192, 256 and 64 bytes with word 65535. Destinations and sizes follow original literal loads. | 100% |
 
-Hard list remains empty. No additional tests are required by this card;
+At completion of M2-T647 the hard list was empty. No additional tests were required by that card;
 matching checks verify exact code generation, and checksum verifies the image.
+
+## M2-T648
+
+Reviewed the pinned public `NNS_G2D_g2d_animation.s` before reconstruction.
+Its mode selection, callback functor and reset behavior support the playback
+interpretation. The game's extra direction word shifts later controller fields
+by four bytes relative to that public version. Original addresses remain the
+link names because symbol configuration is human-owned.
+
+| Original symbol | Behavior and evidence | Result |
+| --- | --- | --- |
+| `func_02020b9c` | Resolve the controller mode override at +24, otherwise use sequence +8. Modes 3/4 toggle direction; at the lower boundary they invoke callback type 1, then restart modes 2/4 or disable other modes. Other modes perform the same callback/restart policy immediately. Finally clamp the cursor to the frame array through its last entry. Original loads establish callback argument +36, function +40 and elapsed time +16. Callback storage is borrowed. | 100% |
+| `func_020207dc` | Relocate animation bank arrays at +4/+8/+12, sequence frame pointers and frame content pointers; optionally relocate the extended bank at +20 and its nested arrays. Original loops use u16 sequence/frame indices and word-sized extended indices. | Hard: left delinked |
+| `func_02020cf4` | Advance Q12 elapsed time using rounded signed speed multiplication and the absolute-value provider; step frames by speed/direction, handle boundaries, update active nonzero-duration frame and invoke selected-frame/every-frame callbacks. Original reads establish all offsets. | Hard: left delinked |
+| `func_020210e8` | Refresh the selected cell and inline transform from active frame content; sequence format byte selects translation versus scale/rotation/translation. Optional transfer entries feed the registered callback record. Original +48/+52/+56/+60 accesses establish the cell-animation layout. | Hard: left delinked |
+| `func_0202128c` | Copy six-byte cell OAM entries into eight-byte destination entries, bounded by cell count; optionally transform signed sprite coordinates, update affine mode/index and add translation, rounding Q12 results back into packed coordinates. Original masks, table lookups and signed multiply-accumulate instructions establish this behavior. | Hard: left delinked |
+
+### Hard list and reconstruction notes
+
+- `func_020207dc`: reconstructed both relocation stages. The initial candidate
+  compiled to 328 versus 336 bytes. Explicit byte offsets restored the extended
+  inner loop's shape, but pointer arithmetic and register allocation still
+  differed. Pointer-versus-integer content views and an inline extended helper
+  did not produce an exact match.
+- `func_02020cf4`: reconstructed signed Q12 ticking, direction and boundary
+  checks, callback dispatch and the enabled/time loop condition. The closest
+  candidate was 432 versus 436 bytes; inline helper variants still differed in
+  boundary-check register allocation and callback-type reload scheduling.
+- `func_020210e8`: reconstructed cell lookup, format dispatch, transform setters
+  and transfer record update. Candidates compiled to 208–244 bytes depending
+  on conditional lowering; materialized boolean checks and the final index
+  reload did not simultaneously match. No candidate was retained.
+- `func_0202128c`: inspected all original instructions and identified packed OAM
+  fields, signed coordinate extraction, shape/size table addressing, affine
+  center correction and Q12 rounding. The aliased temporary-vector multiply
+  schedule and packed attribute updates still require reconstruction; no C
+  implementation is claimed.
+
+These four functions are candidates for human-created decomp.me scratches via
+`tools/decompme.py`. They remain supplied by the original delinked object; no
+assembly, code bytes, or approximate implementations were added.
