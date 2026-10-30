@@ -53,8 +53,24 @@ the card's hard-function rule; the six-function acceptance criterion is **not me
 A successful match gate for the five existing definitions does not establish
 completion of this card.
 
+### M2-T224 resumed investigation
+
+The inherited C candidate was present despite the earlier documentation saying
+it was omitted. Direct inspection of the objdiff report measured it at
+96.32353%; the other five functions were 100%. Its 34 instructions had the
+original operations and length, with the register permutation described above.
+Additional experiments covered equivalent completion-result control flow,
+parameter aliases, integer address types, grouped chunk locals, inline chunk
+helpers and compiler optimization settings. None obtained the original register
+allocation. The unmatched candidate has now actually been removed, retaining
+the original delinked implementation as required by the card's fallback rule.
+The sixth-function reviewer request remains unresolved.
+
 ## Validation
 
-The five implemented functions compare identically with the original and pass
-objdiff's match gate. Anticheat, all nine unit tests and the checksum gate pass.
-The TU remains linked from the original delink pending human completion.
+The five implemented functions compare identically with the original. The
+match gate does not independently enforce the card's six-function checklist;
+its success must not be interpreted as completion of this card. The local
+build, anticheat, all nine unit tests, match gate and original-image checksum
+passed after removing the candidate. The TU remains linked from the original
+delink pending human completion.

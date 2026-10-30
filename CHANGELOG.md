@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M2-T224 follow-up: remove the inherited nonmatching chunk-helper candidate and record the unresolved sixth-function investigation.
+
 - M2-T224: match five stack and scanline-budgeted transfer-ring helpers in `sdk_0205bf18`; document the remaining chunk helper on the hard list, including the unsuccessful second-attempt register-allocation investigation.
 
 - M2-T280: match the NitroSDK GX display helpers (V-blank enable, display on/off, sub BG mode, master brightness and GX state init) in `libs/NitroSDK/sdk_020026a0.c`.
