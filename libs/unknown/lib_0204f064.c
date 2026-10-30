@@ -9,7 +9,8 @@ extern void func_020449c4(void *work, u32 id);
 extern void *func_02008848(void *destination, int value, u32 size);
 extern int func_02013c14(char *destination, u32 size, const char *format, ...);
 extern const char data_02143474[];
-extern void func_0204f24c(u32 value, u32 id, u32 argument, u32 selector, u32 flags, u32 enabled);
+extern void *func_02044ec4(u32 id);
+extern s32 func_0204a9ec(const void *entry);
 
 /* The type-one command has no argument payload in the original instructions. */
 void func_0204f0d4(void)
@@ -80,6 +81,22 @@ void func_0204f1f8(u32 value, u32 value0c, u32 value08, const u16 *values)
     record.unk_00 = 13;
     record.payload.pairs[0] = ((const Unk04f064Pair *)values)[0];
     record.payload.pairs[1] = ((const Unk04f064Pair *)values)[1];
+    func_0204f098(&record);
+}
+
+/* Original provider calls reject missing IDs and category-two IDs when the
+ * second provider test succeeds. Type three packs two nibbles and one bit. */
+void func_0204f24c(u32 value, u32 id, u32 argument, u32 selector, u32 flags, u32 enabled)
+{
+    Unk04f064Record record;
+    if (!func_02044ec4(id)) return;
+    if (func_0204a9ec(func_02044ec4(id)) && ((id >> 16) & 255) == 2) return;
+    func_0204f0a4(&record, id, id, value);
+    record.unk_00 = 3;
+    record.payload.request.argument = argument;
+    record.payload.request.selector = selector;
+    record.payload.request.flags = flags;
+    record.payload.request.enabled = enabled;
     func_0204f098(&record);
 }
 

@@ -3,6 +3,8 @@
 ## Unreleased
 - M2-T342: match eight further command submission, registration and script-result
   wrappers in `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
+- M2-T335: match the guarded type-three queue constructor `func_0204f24c`
+  with typed packed fields at 100% objdiff.
 - M2-T334: match eight additional typed queue-record constructors in
   `libs/unknown/lib_0204f064.c` at 100% objdiff.
 - M2-T092: reconstruct the five remaining script command wrappers for commands

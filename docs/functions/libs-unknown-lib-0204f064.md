@@ -1,6 +1,6 @@
 # lib_0204f064 — record submission helpers
 
-These sixteen functions retain their existing `func_` symbols because symbol renames
+These seventeen functions retain their existing `func_` symbols because symbol renames
 require edits to human-owned configuration. The instructions establish record
 construction and queue submission, but do not establish higher-level command names.
 
@@ -58,3 +58,18 @@ Pair assignment in 0204f1f8 preserves the original paired halfword loads and
 stores. The payload view in 0204f108 preserves its multi-register store.
 These are storage views within the existing queue boundary, with no new provider
 or ownership contract. No M2-T334 functions remain on the hard list.
+
+## M2-T335 addition
+
+A public-source search for the address and NitroSDK record helpers found no
+matching source. The original ARM instructions establish the behavior below;
+the existing neutral symbol is retained.
+
+| Function | Instruction-established behavior | Match |
+| --- | --- | --- |
+| `func_0204f24c` | Returns if ID lookup 02044ec4 fails; repeats the lookup and rejects category 2 (ID bits 16..23) when 0204a9ec succeeds. Otherwise constructs type 3 with duplicated ID, argument at +0x18, selector in bits 0..3, flags in bits 4..7 and enabled in bit 8 of +0x14, then submits. | 100% |
+
+The repeated lookup and narrowing of the three packed fields preserve the
+original calls and stores. The typed payload view stays within the existing
+56-byte record boundary and changes no ownership contract. All seventeen
+functions in the unit score 100% in objdiff. No M2-T335 hard functions remain.
