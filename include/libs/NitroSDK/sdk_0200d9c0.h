@@ -79,4 +79,10 @@ u32 func_0200dee0(s32 target, s32 sw, void (*callback)(u32, u32*), u32* arg);
 u32 func_0200e0a8(s32* top, s32* bottom);
 /** Prepare LCD power for shutdown; retries until providers accept changes. */
 void func_0200e7d4(void);
+/** Send borrowed FIFO words, retrying until their callback reports success. */
+void func_0200dc34(const u32* words, u32 count);
+/** Change LCD power with frame-delay policy and optional synchronous LED update. */
+s32 func_0200e440(s32 sw, s32 led, s32 skip, s32 sync);
+/** Preserve displays around sleep; trigger and key masks follow the PM protocol. */
+void func_0200e134(u32 trigger, u32 logic, u32 keyPattern);
 #endif

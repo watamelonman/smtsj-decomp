@@ -492,3 +492,152 @@ void func_0200e7d4(void)
         while (!func_0200e658(1)) func_02007ac8(10);
     }
 }
+
+/** Multiword PM transaction: original callback/result loop retries failed
+ * commands with interrupts restored; words stay borrowed until completion. */
+void func_0200dc34(const u32* words, u32 count)
+{
+    s32 i;
+    s32 enabled;
+    volatile u32 result;
+    for (;;) {
+        enabled = func_02007a58();
+        if (!func_0200d9c0()) {
+            func_02007a6c(enabled);
+            continue;
+        }
+        result = 0xffff0000;
+        data_021542cc.callback = (void (*)(u32, void*))func_0200dacc;
+        data_021542cc.callbackArg = (void*)&result;
+        for (i = 0; i < (s32)count; i++) func_0200e108(words[i]);
+        func_02007a6c(enabled);
+        while (result == 0xffff0000) func_02007ac8(0xa3a47);
+        if (result == 0) return;
+        func_02007ac8(0xa3a47);
+    }
+}
+
+extern void func_02007ad4(void);
+
+/** PMi_SetLCDPower in public pm.c; original adds command retries and a
+ * two-VBlank delay when shutting off soon after the previous power change. */
+s32 func_0200e440(s32 sw, s32 led, s32 skip, s32 sync)
+{
+    switch (sw) {
+    case 1:
+        if (!skip && *(volatile u32*)0x027ffc3c - data_021542cc.lcdCount <= 7) return 0;
+        if (led != 0) {
+            if (sync) {
+                while (func_0200deac(led) != 0) func_02007ac8(0xa3a47);
+            } else {
+                while (func_0200de48(led, 0, 0) != 0) func_02007ac8(0xa3a47);
+            }
+        }
+        REG_GX_POWCNT |= 1;
+        while (func_0200e078(*(s32*)((u8*)&data_021542cc + 0x10)) != 0) func_02007ac8(0xa3a47);
+        break;
+    case 0:
+        while (func_0200e078(0) != 0) func_02007ac8(0xa3a47);
+        if (*(volatile u32*)0x027ffc3c - data_021542cc.lcdOffCount <= 2) {
+            func_02007ad4();
+            func_02007ad4();
+        }
+        REG_GX_POWCNT &= ~1;
+        data_021542cc.lcdCount = *(volatile u32*)0x027ffc3c;
+        if (led != 0) {
+            if (sync) {
+                while (func_0200deac(led) != 0) func_02007ac8(0xa3a47);
+            } else {
+                while (func_0200de48(led, 0, 0) != 0) func_02007ac8(0xa3a47);
+            }
+        }
+        break;
+    }
+    return 1;
+}
+
+extern u32 func_020059d8(u32 mask);
+extern u32 func_0200597c(u32 mask);
+extern s32 func_020074d8(void);
+extern s32 func_02011010(void);
+#define PM_IME (*(volatile u16*)0x04000208)
+#define PM_VBLANK (*(volatile u32*)0x027ffc3c)
+#define PM_DISPLAY (*(volatile u32*)0x04000000)
+#define PM_SUB_DISPLAY (*(volatile u32*)0x04001000)
+
+/** PM_GoSleepMode in public pm.c; original registers and FIFO calls identify
+ * display preservation, wake triggers and callback order. Caller supplies the
+ * trigger mask and key logic; SDK retains the shared sleep state. */
+void func_0200e134(u32 trigger, u32 logic, u32 keyPattern)
+{
+    u32 preGX;
+    s32 powerOffFlag = 0;
+    u32 preGXS;
+    u32 prepIrq;
+    s32 prepIntrMode;
+    u32 prepIntrMask;
+    s32 preTop;
+    s32 preBottom;
+    s32 preLCDPower;
+    volatile u32 vcount;
+
+    func_0200e74c(*(PMiSleepCallbackInfo**)((u8*)&data_021542cc + 0x18));
+    prepIrq = PM_IME;
+    PM_IME = 0;
+    prepIntrMode = func_02007a58();
+    prepIntrMask = func_020059d8(0x3fffff);
+    func_0200597c(0x40000 | (func_020074d8() ? 8 : 0));
+    func_02007a6c(prepIntrMode);
+    (void)PM_IME;
+    PM_IME = 1;
+    if (trigger & 8) {
+        if (*(volatile u16*)0x027ffc40 == 2) trigger &= ~8;
+    }
+    if (trigger & 16) {
+        if (!func_02011010()) trigger &= ~16;
+    }
+    preGX = PM_DISPLAY;
+    preGXS = PM_SUB_DISPLAY;
+    preLCDPower = func_0200e678();
+    while (func_0200e0a8(&preTop, &preBottom) != 0) func_02007ac8(0xa3a47);
+    while (func_0200df68(2, 0) != 0) func_02007ac8(0xa3a47);
+    vcount = PM_VBLANK;
+    for (;;) {
+        u32 current = PM_VBLANK;
+        if (vcount != current) break;
+    }
+    vcount = PM_VBLANK;
+    PM_DISPLAY &= ~0x30000;
+    PM_SUB_DISPLAY &= ~0x10000;
+    for (;;) {
+        u32 current = PM_VBLANK;
+        if (vcount != current) break;
+    }
+    vcount = PM_VBLANK;
+    for (;;) {
+        u32 current = PM_VBLANK;
+        if (vcount != current) break;
+    }
+    data_021542cc.sleepEndFlag = 0;
+    func_0200dcf4((u16)(trigger | (preTop ? 0x40 : 0) | (preBottom ? 0x80 : 0)),
+                  (u16)(logic | keyPattern));
+    while (!data_021542cc.sleepEndFlag) func_02007ea4();
+    if ((trigger & 8) && (*(volatile u32*)0x04000214 & 0x100000)) powerOffFlag = 1;
+    if (!powerOffFlag) {
+        if (preLCDPower == 1) {
+            while (func_0200e440(1, 1, 1, 1) != 1) {}
+        } else {
+            while (func_0200deac(1) != 0) func_02007ac8(0xa3a47);
+        }
+        PM_DISPLAY = preGX;
+        PM_SUB_DISPLAY = preGXS;
+    }
+    func_02007ac8(0x360000);
+    func_02007a58();
+    func_0200597c(prepIntrMask);
+    func_02007a6c(prepIntrMode);
+    (void)PM_IME;
+    PM_IME = prepIrq;
+    if (powerOffFlag) func_0200e03c();
+    func_0200e74c(*(PMiSleepCallbackInfo**)((u8*)&data_021542cc + 0x14));
+}
