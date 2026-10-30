@@ -11,10 +11,15 @@ void func_0200e74c(PMiSleepCallbackInfo* listp);
 
 /** PM work state that starts at the shared init flag symbol. The two sleep-list heads at
  * +0x14/+0x18 have their own linker symbols (`data_021542e0`/`data_021542e4`) and are
- * therefore not addressed through this struct; only the lock is touched here. */
+ * therefore not addressed through this struct. Counters and callback/work fields
+ * remain SDK-owned; command work and callback arguments are borrowed. */
 typedef struct {
     u16 isInit;
-    u8 reserved_02[26];
+    u16 reserved_02;
+    u32 lcdCount;
+    u32 lcdOffCount;
+    u32 sleepEndFlag;
+    u8 reserved_10[12];
     volatile s32 lock;
     void (*callback)(u32 result, void* arg);
     void* callbackArg;
@@ -259,7 +264,7 @@ extern u32 func_02007ab0(void);
 extern u32 func_02007abc(void);
 extern void func_0200a528(void);
 extern volatile s32 data_021542e8;
-extern u32 func_0200dd80(u16 command, u16 data, void* work,
+extern u32 func_0200dd80(u32 command, u32 data, void* work,
                        void (*callback)(u32, u32*), u32* arg);
 extern void func_0200e7d4(void);
 
@@ -344,4 +349,146 @@ u32 func_0200dff0(void)
         return result;
     }
     return sent;
+}
+
+extern void func_0200a324(void);
+extern s32 func_0200a47c(u32 tag, s32 processor);
+extern void func_0200a430(u32 tag, void (*callback)(u32, u32, s32));
+extern void WaitByLoop(u32 cycles);
+extern u32 data_027ffc3c;
+extern void func_0200dc34(const u32* words, u32 count);
+
+/** PM_Init in public pm.c; FIFO readiness and the shared VBlank counter
+ * identify this build's initialization. Repeated calls preserve SDK state. */
+void func_0200db08(void)
+{
+    if (data_021542cc.isInit) return;
+    data_021542cc.isInit = 1;
+    data_021542cc.lock = 0;
+    data_021542cc.callback = 0;
+    func_0200a324();
+    while (!func_0200a47c(8, 1)) WaitByLoop(100);
+    func_0200a430(8, func_0200dba0);
+    data_021542cc.lcdCount = data_021542cc.lcdOffCount = data_027ffc3c;
+}
+
+/** PMi_CommonCallback in public pm.c; commands 0x60..0x63 in the
+ * original identify utility completion, register data and sleep completion. */
+void func_0200dba0(u32 tag, u32 data, s32 error)
+{
+    u16 command = (u16)((data & 0x7f00) >> 8);
+    u16 result = (u16)(data & 0xff);
+    if (error) {
+        switch (command) {
+        case 0x61:
+        case 0x62: result = 1; break;
+        default: result = 2; break;
+        }
+        func_0200dad8(result);
+        return;
+    }
+    switch (command) {
+    case 0x61:
+        if (data_021542cc.work) *(u16*)data_021542cc.work = result;
+        result = 0;
+        break;
+    case 0x60:
+        result = 0;
+        break;
+    case 0x62:
+        break;
+    case 0x63:
+        data_021542cc.sleepEndFlag = 1;
+        break;
+    }
+    func_0200dad8(result);
+}
+
+/** PMi_SendSleepStart in public pm.c; original packets identify sync and
+ * sleep commands. Caller retains trigger/key data; LCD power-off must finish. */
+u32 func_0200dcf4(u32 trigger, u32 keys)
+{
+    u32 words[2];
+    words[0] = 0x03006000;
+    func_0200dc34(words, 1);
+    while (func_0200e440(0, 2, 0, 1) != 1) {}
+    words[0] = 0x02006200 | (trigger & 0xff);
+    words[1] = 0x01010000 | (keys & 0xffff);
+    func_0200dc34(words, 2);
+    return 0;
+}
+
+/** Public pm.c command/callback pattern; original FIFO words combine the
+ * low command byte and 16-bit payload. Work stays borrowed until completion. */
+u32 func_0200dd80(u32 command, u32 data, void* work,
+                 void (*callback)(u32, u32*), u32* arg)
+{
+    s32 enabled = func_02007a58();
+    if (!func_0200d9c0()) {
+        func_02007a6c(enabled);
+        return 1;
+    }
+    data_021542cc.callback = (void (*)(u32, void*))callback;
+    data_021542cc.callbackArg = arg;
+    data_021542cc.work = work;
+    func_0200e108(0x02006100 | (command & 0xff));
+    func_0200e108(0x01010000 | (data & 0xffff));
+    func_02007a6c(enabled);
+    return 0;
+}
+
+/** PMi_SetLEDAsync in public pm.c; original maps statuses 1/3/2 to
+ * utility commands 1/2/3. Invalid status returns 0xffff without submission. */
+u32 func_0200de48(s32 status, void (*callback)(u32, u32*), u32* arg)
+{
+    u32 command;
+    switch (status) {
+    case 1: command = 1; break;
+    case 3: command = 2; break;
+    case 2: command = 3; break;
+    default: command = 0;
+    }
+    return command ? func_0200dd80(command, 0, 0, callback, arg) : 0xffff;
+}
+
+/** PM_SetBackLightAsync in public pm.c; target 0/1/2 selects top/bottom/
+ * both LCDs. Switch must be 0 or 1; callback storage remains caller-owned. */
+u32 func_0200dee0(s32 target, s32 sw, void (*callback)(u32, u32*), u32* arg)
+{
+    u32 command = 0;
+    if (target == 0) {
+        if (sw == 1) command = 6;
+        if (sw == 0) command = 7;
+    } else if (target == 1) {
+        if (sw == 1) command = 4;
+        if (sw == 0) command = 5;
+    } else if (target == 2) {
+        if (sw == 1) command = 8;
+        if (sw == 0) command = 9;
+    }
+    return command ? func_0200dd80(command, 0, 0, callback, arg) : 0xffff;
+}
+
+/** PM_GetBackLight in public pm.c; utility 15 reads register 1 and bits
+ * 3/2 report top/bottom state. Optional outputs change only after success. */
+u32 func_0200e0a8(s32* top, s32* bottom)
+{
+    u16 reg;
+    u32 result = func_0200de04(15, 1, &reg);
+    if (result == 0) {
+        if (top) *top = (reg & 8) ? 1 : 0;
+        if (bottom) *bottom = (reg & 4) ? 1 : 0;
+    }
+    return result;
+}
+
+/** Power-off preparation, identified by original calls to LCD/backlight
+ * providers: wait, extinguish both backlights, then ensure LCD power is on. */
+void func_0200e7d4(void)
+{
+    func_02007ac8(0x360000);
+    if (func_0200e678() != 1) {
+        while (func_0200df68(2, 0) != 0) func_02007ac8(0xa3a47);
+        while (!func_0200e658(1)) func_02007ac8(10);
+    }
 }

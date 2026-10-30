@@ -347,3 +347,7 @@ CRI providers; descriptor/output storage remains caller-owned. Registration
 providers retain supplied labels, whose storage must outlive registration.
 Message composition owns a temporary 64-byte stack buffer during synchronous
 forwarding and depends only on existing CRI copy/append and message providers.
+The private `sdk_020504a4.c` block view additionally exposes alignment +10,
+packet capacity +12 and temporary packet +20. Lock acquisition allocates this
+packet through existing providers; release frees it and clears the slot. Record
+buffers and callbacks remain borrowed, with no new module dependency.
