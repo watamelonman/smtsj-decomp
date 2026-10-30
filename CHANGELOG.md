@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- M2-T1101: record three additional C normalization probes and final validation;
+  square root and binary32 addition remain unresolved matching blockers.
 - M2-T1101: disambiguate the MSL subtraction decision as DEC-541 and record
   compiler capability evidence for the two unresolved runtime matches.
 - M2-T092: reconstruct the five remaining script command wrappers for commands

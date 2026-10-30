@@ -599,6 +599,22 @@ Human infrastructure follow-up: investigate the missing relocation from
 `0x0201de34` to `_fsub + 12` (`0x0201ed68`) in the protected ARM9 relocation
 configuration. Correcting this alone would not supply either missing C match.
 
+The final worker follow-up also tested compiler recognition of three ordinary
+C leading-zero algorithms with the exact project flags: a left-shift loop,
+successive 16/8/4/2/1-bit mask tests, and a right-shift bit-count loop. The
+resulting bodies were respectively 48, 84 and 32 bytes; disassembly contains
+shifts and branches, with no CLZ instruction. This checks optimization of C
+idioms in addition to the earlier intrinsic-name probes. Scratch code stayed
+outside the repository. It does not establish that all C formulations fail.
+The `_fadd` branch and absent relocation were rechecked in the delinked object;
+the infrastructure issue remains. Neither requested missing definition has
+been supplied, so the reviewer blocker remains unresolved.
+
+Final worker validation: `ninja` succeeds, anticheat passes, all nine unit
+tests pass, match reports all 26 selected C definitions at 100%, and checksum
+reports all artifacts byte-identical. The selected-definition gate result
+does not cover either absent definition or satisfy the eight-function card.
+
 Follow-up validation: anticheat, all nine unit tests, match (1,588 selected
 definitions across changed files), and checksum pass; checksum reports all
 artifacts byte-identical. The fresh report individually confirms the six card
