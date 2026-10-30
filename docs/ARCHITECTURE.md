@@ -351,3 +351,9 @@ The private `sdk_020504a4.c` block view additionally exposes alignment +10,
 packet capacity +12 and temporary packet +20. Lock acquisition allocates this
 packet through existing providers; release frees it and clears the slot. Record
 buffers and callbacks remain borrowed, with no new module dependency.
+
+The CRI `cri_020815b0.c` private object view exposes the active word +4 and
+query/replacement words +0x1c/+0x20/+0x24. Lifecycle clears borrow the word-aligned
+216-byte and 576-byte provider tables; entry borrows the callback/context at
+021742c4 and tag/count state at 02173fd4. Buffer splitting writes caller-owned
+descriptors and retains no storage. No game-layer dependency is introduced.

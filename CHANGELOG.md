@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T702: match eight CRI validated queries, setter, buffer split and lifecycle helpers at 100% objdiff.
 - M2-T701: match eight CRI protected forwarding and stack-message helpers in `cri_020815b0.c` at 100% objdiff.
 - M2-T662: match eight PM initialization, FIFO callback, sleep/command submission, LED/backlight and power-off preparation functions at 100% objdiff.
 - M2-T672: match eight record setup, aligned offset, packet I/O and lock lifecycle helpers in `sdk_020504a4.c`.

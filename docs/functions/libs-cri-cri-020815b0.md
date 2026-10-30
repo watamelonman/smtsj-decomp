@@ -1,4 +1,4 @@
-# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700 / M2-T701
+# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700 / M2-T701 / M2-T702
 
 Public-source search for Nintendo DS CRI middleware found no matching source.
 The official [CRI repository listing](https://github.com/cri-middleware) and
@@ -100,6 +100,30 @@ bytes. The forwarding consumer does not retain this stack buffer.
 No tests are added because the card exempts them; instruction and relocation
 matching provides the direct acceptance check.
 
+## M2-T702 validated access, splitting and lifecycle
+
+A renewed search of [CRI's public repositories](https://github.com/cri-middleware)
+found no matching DS implementation. Reconstruction follows the original ARM
+instructions and relocations, retaining neutral names.
+
+| Function | Size | Observed contract | objdiff |
+| --- | ---: | --- | --- |
+| `func_020820d8` | 68 | Copy a two-word buffer descriptor, clamp its signed size to the maximum, and output the remaining size and pointer (null for zero remainder). | 100% |
+| `func_0208208c` | 76 | Decrement 02173d90; clear the 576-byte table at 02173d94 on final exit. | 100% |
+| `func_0208211c` | 76 | If registered, invoke 021742c4 callback with its context, save the tag on first entry, then increment 02173fd4 +8. | 100% |
+| `func_02081a34` | 80 | Reject null/inactive objects through 02081738; otherwise replace +0x1c/+0x20. | 100% |
+| `func_020815d4` | 84 | Reject null/inactive objects through 02080ac0 and return zero; otherwise read +0x1c. | 100% |
+| `func_0208164c` | 84 | Reject null/inactive objects through 02080ac0 and return zero; otherwise read +0x20. | 100% |
+| `func_020816c4` | 84 | Reject null/inactive objects through 02080ac0 and return zero; otherwise read +0x24. | 100% |
+| `func_02081804` | 84 | Decrement 02173ca8; clear the 216-byte table at 02173cac on final exit. | 100% |
+
+The private object view exposes only the active word and queried/replaced words.
+The clear intrinsic uses word-aligned table declarations to reproduce the original
+block stores. Callback/context and tables remain provider-owned; buffer outputs
+remain caller-owned. Descriptor splitting preserves the original ordered accesses,
+including rereads after output stores. No extra aliasing restrictions are imposed.
+Tests are exempt for this card; objdiff verifies generated instructions and relocations.
+
 ## Hard list
 
-None of the thirty-two requested functions remains unmatched.
+None of the forty requested functions remains unmatched.
