@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- M1-T939: verify six animation/key and manager functions at 100% objdiff;
+  document the remaining mode-two callback scheduling blocker.
 - M1-T938: implement both animation constructors in typed C, resolving the
   argument-load register mismatch; all eight requested functions now match at
   100% in objdiff.

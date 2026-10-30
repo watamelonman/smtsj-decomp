@@ -949,3 +949,15 @@ angle shift: the fixed-point degree-to-index multiplication requires sign
 extension. The original interpolation providers consume signed integers;
 conversion at those calls preserves the original 32-bit argument words.
 This form matches at 100% without changing compiler options.
+
+
+## DEC-540 — Preserve manager ring store before the local pointer assignment
+
+The mode-three callback at 02071a14 stores the created object's pointer into
+its ring slot before moving that pointer into the callee-saved local register.
+Assigning the local first and then storing it produces 98.82% in objdiff.
+Keep the ordinary chained assignment to the ring slot and local pointer; it
+reproduces the original scheduling at 100%. The restart fill computes its
+byte span by subtracting integer addresses, preserving the original add/sub
+sequence that a constant-size expression folds away. These forms may be
+simplified only if the replacement still matches the original instructions.

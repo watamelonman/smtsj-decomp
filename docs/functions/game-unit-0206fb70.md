@@ -234,3 +234,54 @@ All eight named functions in `build/report.json` explicitly report 100%,
 including both 220-byte constructors. The full build, anticheat gate, nine
 unit tests, match gate and checksum gate pass. The TU remains linked from its
 delink until a human marks it complete, as required by the task card.
+
+
+## M1-T939 — six verified ARM matches
+
+Six requested functions have C definitions and report 100% in objdiff. The
+three existing helpers were already exact; their contracts are now commented.
+All storage views remain private and borrowed. No descriptive subsystem names
+are inferred from the instruction evidence.
+
+- `Unk06fb70_Unk_070df8` (0x02070df8, 312 bytes): selects channel 7's next
+  positive-duration segment from time t[7] and signed h2. Nonzero h2 with a
+  positive delay is reduced through 0206d68c; velocity/max use Q12 units.
+- `Unk06fb70_Unk_070f30` (0x02070f30, 312 bytes): channel 8 counterpart,
+  using t[8], h3, velocity[10] and max[10].
+- `func_0207112c` (0x0207112c, 320 bytes): selects among four eight-byte RGB
+  keys, whose time is at +4. A state reaching four is stored as four; positive
+  time deltas set three Q12 velocities and maxima and advance the state.
+- `Unk06fb70_Unk_0705f8` (0x020705f8, 352 bytes): selects the three RGB
+  components of the first animation layout, with a borrowed second object
+  supplying time deltas and the first supplying byte endpoints.
+- `func_020715a8` (0x020715a8, 536 bytes): deferred; see hard list below.
+- `func_0206fc24` (0x0206fc24, 656 bytes): clears ten state/tick/limit
+  entries, initializes eleven Q12 positions and velocities, copies source
+  keys through 0206ff9c, applies first-key random offsets, then dispatches
+  channel selection through 0206ff28. The private arrays now expose the
+  tenth slot established by the original loop bound without changing offsets.
+- `func_02071a14` (0x02071a14, 692 bytes): checks the duration/frame pair
+  +184/+24, restarts or releases on count expiry, advances the ring cursor,
+  creates pending mode-three objects in 50 slots, and initializes their Q12
+  scale, motion, and randomized signed-axis fields. Ring replacement releases
+  the prior object through 02061424. Chaining the slot store with assignment
+  to the local object pointer preserves the original store-before-move order.
+
+Evidence: original ARM loads/stores, signed comparisons, loop bounds, arithmetic
+and BL relocations at the listed addresses. Source keys and manager blocks are
+borrowed; allocation/release remain governed by the existing providers.
+
+### Hard list for M1-T939
+
+- `func_020715a8`: reconstructed the mode-two manager callback, including
+  restart/release, ring replacement, object creation, rounded Q12 multiply,
+  motion initialization and 020717e4 dispatch. Best objdiff was 98.36%.
+  The remaining differences are the initial zero-register scheduling and
+  comparison register allocation: the target loads duration/frame into r3/r2,
+  moves zero into r1 before comparing, while C uses r2/r1 and materializes
+  zero after the count load. Tried scalar temporary types, explicit zero
+  locals, alternate decrement/store order, chained assignments, pointer
+  locals, typed frame/duration fields, subtraction conditions, and variable
+  declaration ordering. The best candidate otherwise reproduces the full
+  instruction sequence. No definition is emitted; the original callback
+  remains in the delink for a human decomp.me scratch.
