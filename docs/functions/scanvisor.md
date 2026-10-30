@@ -631,3 +631,22 @@ Attempt 2 final validation: `ninja`, anticheat, all nine unittest tests,
 the match gate and checksum pass. The match gate checks remaining C
 definitions; it does not establish a match for the omitted hard function.
 All built artifacts remain byte-identical to the original.
+
+
+Attempt 3 restored and compiled the carried-over transition body, confirming
+99.90179% again before further work. Exhaustive permutations of the first
+four inline-wrapper arguments and 800 permutations of all ten arguments did
+not change the layer-21 ordering. Additional trials covered coordinate pairs
+in structs and arrays, moving-layer inline boundaries, pointer-borrowed
+coordinates, signed/unsigned negation and equivalent arithmetic, offset
+reassignment, volatile image reads, and function-local optimizer settings.
+None produced the original ordering without other differences. All trial
+forms and optimizer pragmas were removed. The candidate above remains the
+hard-list entry; the original delink still supplies this function. The
+reviewer's requirement to define and match all eight functions remains
+unresolved, regardless of the gate result for the seven retained bodies.
+
+Attempt 3 final validation: `ninja`, anticheat, all nine unittest tests,
+match (87 retained C definitions), and checksum pass. This does not satisfy
+the eight-function acceptance criterion: the match gate excludes the omitted
+`func_020a4a70` definition. Its last tested C candidate was 99.90179%.
