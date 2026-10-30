@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M1-T929: match both remaining ImageObj loading and layered-drawing functions at 100% objdiff; document their state, resource and fixed-point contracts.
+- M1-T786: retain five grid/slot interaction matches; correct the helper provider declaration to `int` and defer `func_0204c804` after its explicit byte conversion reached 98.33%; document all three delink deferrals.
 - M1-T928: match all eight ImageObj rectangle, resource-rebuild, draw, transition and singleton-loading functions at 100% objdiff; document typed contracts, instruction evidence and the pairwise id-load decision.
 - M1-T1132: verify seven CampStatus page and handler matches, document each in
   `docs/functions/campstatus.md`, and record the `func_020d80cc` reconstruction

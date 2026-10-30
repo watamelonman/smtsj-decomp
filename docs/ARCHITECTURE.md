@@ -35,6 +35,10 @@ and text-rectangle views for the list display callbacks. Offsets and descriptor
 strides follow the original loads and calls. External resource providers retain
 ownership; the work area owns display handles between allocation and teardown.
 
+`include/game/unit_0204bb9c.h` exposes partial borrowed context, packed-record,
+and grid-cell layouts plus provider declarations for the grid and slot helpers.
+Only instruction-observed fields are named. The singleton and resource providers
+retain ownership and their existing lifetime contracts.
 `include/game/unit_020cb32c.h` exposes borrowed work/display prefix views and
 provider declarations for the list teardown and paired drawing helpers.
 Offsets follow original loads and stores; resource providers retain ownership.
