@@ -37,4 +37,21 @@ s32 func_020b8c58(void);
 /* Submits the low halfword of script argument zero; returns completion 1. */
 s32 func_020b8c74(void);
 
+/* Writes three command words, reacquiring provider storage before each write. */
+void func_020b8aec(u32 command, u32 argument1, u32 argument2);
+/* Registers an ID and flag with the current provider word as auxiliary data. */
+void func_020b8bd8(u32 id, u32 flag);
+/* Publishes command 2 with script argument zero; returns completion 1. */
+s32 func_020b8c18(void);
+/* Registers the low halfword of argument zero with flag 0; returns 1. */
+s32 func_020b8cc8(void);
+/* Registers the low halfword of argument zero with flag 1; returns 1. */
+s32 func_020b8cec(void);
+/* Forwards the low halfword of argument zero to 020ba78c; returns 1. */
+s32 func_020b8d4c(void);
+/* Submits selector 1 and argument zero, publishes its Boolean result and returns 1. */
+s32 func_020b8dd4(void);
+/* Submits selector 2 and argument zero, publishes its Boolean result and returns 1. */
+s32 func_020b8e00(void);
+
 #endif
