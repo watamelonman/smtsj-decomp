@@ -260,3 +260,100 @@ void func_02081a08(Cri020815b0Object *object, u32 first, u32 second)
     func_02081a34(object, first, second);
     func_02081ff8();
 }
+
+/** Borrowed two-word buffer descriptor; providers interpret its pointer and size. */
+typedef struct Cri020815b0Buffer {
+    void *data;
+    s32 size;
+} Cri020815b0Buffer;
+
+extern s32 func_02081b28(Cri020815b0Object *object, s32 mode);
+extern void func_02081be4(Cri020815b0Object *object, s32 mode, s32 size,
+                         Cri020815b0Buffer *output);
+extern void func_02081ce4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer);
+extern void func_02081da4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer);
+extern s32 func_02081ef0(Cri020815b0Object *object, s32 mode, s32 size, s32 *output);
+extern s32 func_02082324(s32 index, u32 first, u32 second, const char *label);
+extern void func_020824a0(s32 index, s32 slot, u32 first, u32 second, const char *label);
+extern void func_0208d68c(char *output, u32 capacity, const char *text);
+extern void func_0208d6b0(char *output, u32 capacity, const char *text);
+
+/** Forward a mode query under paired protection, preserving the result.
+ * Evidence: 02081afc saves the object, mode and 02081b28 result across calls. */
+s32 func_02081afc(Cri020815b0Object *object, s32 mode)
+{
+    s32 result;
+    func_02081fec();
+    result = func_02081b28(object, mode);
+    func_02081ff8();
+    return result;
+}
+
+/** Forward a borrowed output descriptor under paired protection.
+ * Evidence: 02081bb0 passes all four arguments unchanged to 02081be4. */
+void func_02081bb0(Cri020815b0Object *object, s32 mode, s32 size, Cri020815b0Buffer *output)
+{
+    func_02081fec();
+    func_02081be4(object, mode, size, output);
+    func_02081ff8();
+}
+
+/** Forward a borrowed buffer under paired protection; no storage is retained.
+ * Evidence: 02081cb8 preserves three arguments for 02081ce4. */
+void func_02081cb8(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer)
+{
+    func_02081fec();
+    func_02081ce4(object, mode, buffer);
+    func_02081ff8();
+}
+
+/** Forward a borrowed buffer to the paired provider under protection.
+ * Evidence: 02081d78 preserves three arguments for 02081da4. */
+void func_02081d78(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer)
+{
+    func_02081fec();
+    func_02081da4(object, mode, buffer);
+    func_02081ff8();
+}
+
+/** Join two borrowed strings in a temporary 64-byte message and forward it.
+ * Evidence: 02081738 calls copy/append wrappers 0208d68c/0208d6b0 in order.
+ * Callers must keep the combined NUL-terminated message within 64 bytes. */
+void func_02081738(const char *first, const char *second)
+{
+    char message[64];
+    func_0208d68c(message, sizeof(message), first);
+    func_0208d6b0(message, sizeof(message), second);
+    func_02081718(message);
+}
+
+/** Query a size through 02081ef0 under protection, preserving its status.
+ * Evidence: provider writes the signed size to caller-owned output at +0. */
+s32 func_02081eb4(Cri020815b0Object *object, s32 mode, s32 size, s32 *output)
+{
+    s32 result;
+    func_02081fec();
+    result = func_02081ef0(object, mode, size, output);
+    func_02081ff8();
+    return result;
+}
+
+/** Forward registration words and a borrowed label under tag-one protection.
+ * Evidence: 02082324 checks index [0,8), stores three words and returns a slot. */
+s32 func_020822e8(s32 index, u32 first, u32 second, const char *label)
+{
+    s32 result;
+    func_020821e0();
+    result = func_02082324(index, first, second, label);
+    func_020821f0();
+    return result;
+}
+
+/** Forward slot replacement under tag-one protection; label stays caller-owned.
+ * Evidence: 02082464 forwards five arguments; 020824a0 stores the last three. */
+void func_02082464(s32 index, s32 slot, u32 first, u32 second, const char *label)
+{
+    func_020821e0();
+    func_020824a0(index, slot, first, second, label);
+    func_020821f0();
+}
