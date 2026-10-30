@@ -26,7 +26,9 @@ remaining bytes are zeroed by the initializer; their interpretation is unknown.
 | `func_0204f49c` | Builds a type-14 stack record with argument one at +4 and 65536 at both +8/+c, then submits it. | 100% |
 
 Definitions place callers before the small callees to avoid compiler inlining;
-this preserves the original separate entry points and calls. No command opcode
+this preserves the original separate entry points and calls. The independent
+provider wrapper separates the constructors from the forwarding entry point;
+all eight functions also score 100% in the generated progress report. No command opcode
 meaning is inferred from its numeric value.
 
 ## Hard list

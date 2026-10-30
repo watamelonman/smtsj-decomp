@@ -9,6 +9,15 @@ extern void func_020449c4(void *work, u32 id);
 extern void *func_02008848(void *destination, int value, u32 size);
 extern void func_0204f108(u32 value, u32 argument, const void *entry, u32 extra);
 
+/* The type-one command has no argument payload in the original instructions. */
+void func_0204f0d4(void)
+{
+    Unk04f064Record record;
+    func_0204f0a4(&record, 0, 0, 0);
+    record.unk_00 = 1;
+    func_0204f098(&record);
+}
+
 /* The original wrapper resolves argument three via the table at 02049350. */
 void func_0204f158(u32 value, u32 argument, s32 index, u32 extra)
 {
@@ -33,13 +42,11 @@ void func_0204f49c(u32 value04)
     func_0204f098(&record);
 }
 
-/* The type-one command has no argument payload in the original instructions. */
-void func_0204f0d4(void)
+/* Original calls establish that +8 is passed as the provider's identifier. */
+s32 func_0204f064(const Unk04f064Record *record)
 {
-    Unk04f064Record record;
-    func_0204f0a4(&record, 0, 0, 0);
-    record.unk_00 = 1;
-    func_0204f098(&record);
+    func_020449c4(Unk044904_Unk_04502c(), record->unk_08);
+    return 1;
 }
 
 /* Preserve the original forwarding entry point and its queue result. */
@@ -52,13 +59,6 @@ s32 func_0204f098(const Unk04f064Record *record)
 s32 func_0204f080(const Unk04f064Record *record)
 {
     return func_0204951c(Unk044904_Unk_044ff4(), (const Unk049398Record *)record);
-}
-
-/* Original calls establish that +8 is passed as the provider's identifier. */
-s32 func_0204f064(const Unk04f064Record *record)
-{
-    func_020449c4(Unk044904_Unk_04502c(), record->unk_08);
-    return 1;
 }
 
 /* Clear all 56 bytes before publishing the three words and enabled byte. */
