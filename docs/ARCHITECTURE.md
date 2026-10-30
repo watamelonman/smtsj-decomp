@@ -35,6 +35,10 @@ and text-rectangle views for the list display callbacks. Offsets and descriptor
 strides follow the original loads and calls. External resource providers retain
 ownership; the work area owns display handles between allocation and teardown.
 
+`include/game/unit_0204bb9c.h` exposes partial borrowed context, packed-record,
+and grid-cell layouts plus provider declarations for the grid and slot helpers.
+Only instruction-observed fields are named. The singleton and resource providers
+retain ownership and their existing lifetime contracts.
 `include/game/unit_020cb32c.h` exposes borrowed work/display prefix views and
 provider declarations for the list teardown and paired drawing helpers.
 Offsets follow original loads and stores; resource providers retain ownership.
@@ -78,6 +82,12 @@ regions and manager remain owned by the GFD VRAM manager.
 wrapper's flag distinguishes a borrowed resource from one released at teardown;
 the independent 320-byte buffer is caller-owned. These helpers depend only on
 base types and existing copy, fill, allocation, and resource-release providers.
+
+`include/libs/unknown/lib_0205f1d8.h` defines borrowed FBIN resource header,
+size-table and 12-byte file-locator views for the resource container helpers.
+The payload offset and entry sizes are read from the file header; the helpers
+never allocate or own the resource, and the 0x48-byte NitroSDK file context is
+stack-owned only while one open/read/close sequence runs.
 
 `include/libs/NitroSDK/sdk_02005a08.h` exposes the borrowed volatile `OSLockWord`
 view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
@@ -159,3 +169,140 @@ provider-owned; this unit allocates and releases nothing.
 at +0x14 (text slot) and +0x44 (poll flag). The creation thunk and polling
 callback depend only on existing library providers and base types; the provider
 retains ownership of state and text, and the unmatched renderer stays delinked.
+`include/libs/unknown/lib_0205fb4c.h` exposes borrowed 204-byte text-work and
+caller-owned rectangle views. The four helpers depend only on existing
+allocation, slot initialization, fill, font metric, glyph sampling and surface
+providers. The provider owns allocated work; rectangle and pixel storage remain
+caller-owned, and synchronous pixel copying retains no pointers.
+`include/libs/NitroSDK/sdk_0205de1c.h` exposes borrowed object/provider and
+range-table prefixes, caller-owned 24-byte records, and the 56-byte submission
+packet. The wrappers depend only on existing drawing and provider-state helpers
+and geometry stack registers. Providers retain all table and resource storage;
+auxiliary state is temporarily rebound and restored around submission.
+`libs/CRI/cri_0207a8d0.c` keeps its partial CRI work-area view private: the
+state word at +4, the released child pointer at +8, the result words at
++0x90/+0x94 and the boolean flag at +0xac. The accessors, state setter, release
+path and halfword row-shift helpers depend only on base types and the
+neighbouring CRI release provider (0x0208095c). The caller owns the work area
+and its child object; this unit allocates and retains nothing.
+
+`include/libs/CRI/cri_0208995c.h` exposes the borrowed CRI player handle only
+as far as this unit observes it: the bit-reader pointer at +4, signed state byte
+at +9, bit-stream source at +0x10, byte position at +0x24, accumulated offset
+at +0x28 and owner-defined word at +0x30. The accessors and setters borrow the
+handle, and the three setup wrappers tail-call the existing providers in
+`cri_02086b70.c`; no storage is allocated or retained here.
+
+`include/libs/NitroSDK/sdk_020054d0.h` declares nine argument-free IRQ
+entry points in this partial TU: eight dispatch fixed callback indices and one
+returns immediately. It also declares the borrowed IRQ queue initializer,
+three unsigned IRQ-mask helpers, and the GX texture/palette load and cleanup
+helpers. The IRQ mask helpers access volatile IME/IE hardware
+registers and preserve IME; they return the previous IE mask. Queue storage
+stays with the SDK, and no callback ownership crosses this boundary.
+The CRI work-area view also exposes format bytes +0xd/+0xe/+0xf, borrowed
+input/output pointers +0x48/+0x5c, row bookkeeping +0x64..+0x74 and callbacks
+with contexts at +0x78/+0x7c, +0x80/+0x84 and +0xe8/+0xec. Child-state
+providers control progression; callbacks borrow the work-area fields during
+calls. The result and progress words extend through +0xe4; ownership remains
+with the caller and existing providers.
+The CRI setup/result paths additionally expose signed row boundaries +0x40/+0x44
+and divisors/scales +0x50/+0x54/+0x58. They bound requests using the existing
+child submission providers and shift caller-owned rows through the existing
+halfword helpers; no new module dependency or ownership transfer is introduced.
+`libs/CRI/cri_0207ca2c.c` keeps a private borrowed work-area prefix for the
+words at +0x2c..+0x44 and the callback/context pair at +0x48/+0x4c, plus a
+two-word player-handle view whose +4 slot points at that work area. Its seven
+accessors take the work area directly; the tail-call wrapper forwards the
+handle's work pointer to the existing signed-halfword reader in
+`cri_02079ea0.c`. All storage stays with the caller, and the unit introduces no
+new dependency.
+
+`libs/NitroSDK/sdk_020054d0.c` also keeps private borrowed GX texture-load and
+12-byte IRQ callback record views. The shared GX state at `data_021521dc`
+exposes `sTexLCDCBlk1` at +4, `sTexPlttLCDCBlk` at +8, `sTexPltt` at +12,
+`sTex` at +20, `sTexLCDCBlk2` at +24 and `sSzTexBlk1` at +28, matching the
+`TexLoadState` already documented for `sdk_02005238.c`. The load helper copies
+caller-owned source into the LCDC block plus byte offset; the cleanup helpers
+wait on `GXi_DmaId` (`data_0213ce44`) and restore the saved texture/palette bank
+masks. DMA/timer registration borrows callbacks and arguments and uses the
+existing IRQ-mask provider; the timer symbols alias records 4..7 of the same
+OSIrqCallbackInfo table. The header exposes typed registration and GX cleanup
+contracts.
+
+The IRQ unit also exposes `SDK054d0IrqFunction` and its mask-based lookup: the
+lowest selected IRQ bit 0..21 returns a borrowed handler from the existing
+DTCM IRQ table or DMA/timer callback records, without changing registration.
+
+`include/libs/NitroSDK/sdk_0200d380.h` exposes caller-owned eight-byte raw
+touch samples and Q2-origin/Q8-scale calibration parameters. The unit depends
+only on existing FIFO and interrupt providers, firmware user information and
+divider hardware. Shared touch state and its calibration alias remain SDK-owned.
+
+`libs/CRI/cri_0208325c.c` keeps a private borrowed state prefix for the
+word at +0x0c in `data_021746e4` and `data_02174740`. Its accessors and
+wrappers depend only on base types and existing CRI providers. Callback
+registration borrows a callback/context pair; providers retain the pair and
+callers keep its context alive. No allocation or ownership transfer occurs.
+`include/libs/unknown/lib_0204e9d8.h` exposes borrowed request/object prefixes,
+the ten-slot singleton view and callback contracts for ID selection. The three
+implemented wrappers depend on existing request, lookup, candidate-collection and
+selection providers; requests, objects and entries remain provider-owned. The
+six-ID candidate array is local to the selector and no pointers are retained.
+
+The CRI `cri_0208325c.c` private views also expose nesting count +8, dispatch
+word +0x20, and two callback/context pairs in `data_02174700`. The nesting
+entry reads volatile hardware IE and uses existing SDK IRQ-mask providers;
+the mode-two path passes provider-owned thread storage to the existing SDK
+thread helper. No new ownership crosses these boundaries.
+
+`include/libs/unknown/lib_02090068.h` exposes the borrowed Mobiclip stream
+wrapper: the method-table pointer at +0x00, position +8, file pointer +0x0c
+and the open byte +0x10. The close, seek and read helpers depend only on base
+types and the existing FS primitives; the wrapper, its file and its method
+table remain provider owned. The unrolled YUV blit at 020901e0 stays in the
+delinked object.
+
+`include/libs/NitroSDK/sdk_02021a10.h` exposes borrowed NitroSystem texture,
+model, material, dictionary and binding prefixes for key assignment, palette
+upload and binding release. Resources stay provider-owned; key output words
+remain caller-owned. The helpers depend only on existing GX upload and G3D
+texture-binding release providers.
+
+The `sdk_02021a10.h` resource views also expose borrowed texture/palette entries,
+material dimensions and Q12 magnifications, and an embedded model-set dictionary.
+Binding uses the existing SDK dictionary-name lookup and Q12 division providers;
+texture upload uses the existing GX providers. Model-set traversal borrows all
+models and binding indices, and neither binding nor release allocates storage.
+
+`include/libs/NitroSDK/sdk_020029f8.h` declares GX bank-mask setters and the
+borrowed halfword bank-slot reset helper. The C unit keeps its SDK-owned GX
+state view private (LCDC at +0, palette/sub-engine slots at +16..+24) and
+accesses volatile GX registers directly; it allocates and retains no storage.
+`libs/unknown/lib_02029de4.c` adds private borrowed sound-main/sleep-callback
+views and uses the provider-owned sixteen-player pool and signed decibel table.
+Initialization registers SDK-owned callback records; heap creation carves storage
+from the supplied parent heap, while allocation/shutdown borrow handles and
+return sequence heaps to their owner's list. No game-layer dependency is added.
+
+The CRI `cri_0208995c.h` view additionally exposes the borrowed child at +0,
+the request word at +0x0c and caller parameters at +0x50/+0x54. Child wrappers
+use the existing 02087268 providers; setup/global setters borrow storage through
+02086e40 and the externally owned 02175c30/02175c2c slots. No ownership changes.
+
+The CRI `cri_0208995c.h` view also exposes the normalized word at +0x34 and a
+caller-owned output prefix with a halfword at +0x0e. State dispatch uses the
+existing CRI providers; clearing uses the existing memory-fill provider. The
+0214895c word pair and 02175c1c counter remain provider-owned.
+
+
+The CRI 0208995c handle view additionally exposes reset words +0x1c/+0x20
+and +0x38..+0x40. Its caller-owned setup prefix is distinct from the player
+handle. The private global view describes the count and setup words at
+02175c1c/+4/+8; the separate 02175c34 count remains provider-owned. Setup,
+release and range splitting depend only on existing CRI and memory providers.
+
+`include/CampStatus.h` exposes the borrowed transform prefix used by handler 4
+of table 0213c1d8: translation/position vectors, the vector at +0x88, and the
+angle/radius pair. Rendering providers retain their shared state and resource
+ownership; handler matrices and vectors are caller-owned stack storage.
