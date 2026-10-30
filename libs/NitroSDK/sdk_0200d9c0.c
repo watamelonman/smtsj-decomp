@@ -159,3 +159,97 @@ void func_0200e7bc(PMiSleepCallbackInfo* info)
 {
     func_0200e6f4(&data_021542e0, info);
 }
+
+/* PM command providers retain their original linker symbols. */
+extern u32 func_0200de48(s32 status, void (*callback)(u32, u32*), u32* arg);
+extern u32 func_0200dee0(s32 target, s32 sw, void (*callback)(u32, u32*), u32* arg);
+extern u32 func_0200de04(u16 command, u16 data, void* work);
+extern u32 func_0200dff0(void);
+extern s32 func_0200e440(s32 sw, s32 led, s32 skip, s32 sync);
+extern s32 func_0200a4a0(u32 tag, u32 data, s32 error);
+extern void func_02007ac8(u32 cycles);
+extern void func_0200825c(void);
+extern void func_02007ea4(void);
+extern void (*data_0213cf88)(void);
+
+/** PMi_CallCallbackAndUnlock: public pm.c and state offsets +0x1c..+0x24
+ * identify the lock and callback. Clear ownership before invoking the callback. */
+void func_0200dad8(u32 result)
+{
+    void (*callback)(u32, void*) = data_021542cc.callback;
+    void* arg = data_021542cc.callbackArg;
+    data_021542cc.lock = 0;
+    if (callback) {
+        data_021542cc.callback = 0;
+        callback(result, arg);
+    }
+}
+
+/** PMi_SetLED: public pm.c identifies the synchronous LED wrapper; the
+ * original loads its wait routine through data_0213cf88. */
+u32 func_0200deac(s32 status)
+{
+    u32 result;
+    u32 sent = func_0200de48(status, func_0200dacc, &result);
+    if (sent == 0) {
+        data_0213cf88();
+        return result;
+    }
+    return sent;
+}
+
+/** PM_SetBackLight: public pm.c identifies target/switch and the synchronous
+ * result contract. The callback borrows the stack result until the wait ends. */
+u32 func_0200df68(s32 target, s32 sw)
+{
+    u32 result;
+    u32 sent = func_0200dee0(target, sw, func_0200dacc, &result);
+    if (sent == 0) {
+        data_0213cf88();
+        return result;
+    }
+    return sent;
+}
+
+/** Power-off termination helper: calls the public-source PM_ForceToPowerOff
+ * wrapper until accepted, then disables interrupts, stops DMA and halts.
+ * Evidence: calls to dff0/7a58/825c/7ea4; retry interval is 0xa3a47 cycles. */
+void func_0200e03c(void)
+{
+    while (func_0200dff0() != 0) {
+        func_02007ac8(0xa3a47);
+    }
+    func_02007a58();
+    func_0200825c();
+    for (;;) {
+        func_02007ea4();
+    }
+}
+
+/** PMi_SetAmp: public pm.c and the LCD-power call identify the amplifier
+ * switch. This SDK build sends utility command 16 with no result buffer. */
+u32 func_0200e078(s32 status)
+{
+    if (func_0200e678()) {
+        return func_0200de04(16, (u16)status, 0);
+    }
+    return 0;
+}
+
+/** PMi_SendPxiData: public pm.c and FIFO tag 8 identify PM traffic; retry
+ * until the FIFO accepts the word, retaining no caller storage. */
+void func_0200e108(u32 data)
+{
+    while (func_0200a4a0(8, data, 0) != 0) {
+    }
+}
+
+/** PM_SetLCDPower: public pm.c identifies switch normalization and the
+ * synchronous LCD-power provider arguments (no LED change, normal delay). */
+s32 func_0200e658(s32 sw)
+{
+    if (sw != 1) {
+        sw = 0;
+    }
+    return func_0200e440(sw, 0, 0, 1);
+}
