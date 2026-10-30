@@ -5,7 +5,8 @@ This translation unit sits immediately after the ABNK loader in
 `0x43484152` ("CHAR"), `0x504c5454` ("PLTT") and `0x4345424b` ("CEBK").
 The neighboring loaders search those tags and return the bank at block+8; the
 functions here index, relocate and reset the resulting banks and animation
-state. All eight functions are 100% in objdiff.
+state, and wrap the controller tick/bind operations. All sixteen functions are
+100% in objdiff.
 
 ## Public source
 
@@ -22,6 +23,14 @@ the same revision cited by the neighboring `libs/NitroSDK/sdk_02020744.c`:
   same +8 forwarding form.
 - `arm9/asm/NNS_G2D_g2d_animation.s` defines `NNS_G2dInitAnimCallBackFunctor`,
   byte-identical to `func_02020f04`.
+- The same file defines `NNS_G2dBindAnimCtrl` (store at +0x18 then tail-call
+  reset) and `NNS_G2dSetAnimCtrlCurrentFrame` (clear the accumulated time when
+  the frame select succeeds). `func_02020f7c` and `func_02020ea8` reproduce
+  those schedules; this game's controller places the fields four bytes later
+  (+0x1c resource, +0x10 accumulated time).
+- The controller tick (`func_02020cf4`, not part of this card) matches
+  `NNS_G2dTickAnimCtrl` in the same file. `func_0202122c` is the game's
+  tick-then-refresh wrapper around it.
 
 The original link symbols are retained because symbols are human-owned; the
 comments and type names above follow the cited public semantics.
@@ -32,10 +41,18 @@ comments and type names above follow the cited public semantics.
 | `func_02020964` | `UnPackExtendedData_` (+8 forwarding form) | Relocate the self-relative offset table of the bank embedded at block+8 by forwarding it to `func_02020b54`. Evidence: the CEBK loader `func_02020974` makes the same +8 adjustment before unpacking. | 100% |
 | `func_02020ab0` | `NNS_G2dUnpackNCG` | Add the bank address to the self-relative word at +0x14, converting the "CHAR" bank pointer to an absolute address. Evidence: `func_02020a74` returns block+8 and passes it here. | 100% |
 | `func_02020afc` | `NNS_G2dUnpackNCL` | Add the bank address to the self-relative word at +0xc, converting the "PLTT" bank pointer to an absolute address. Evidence: `func_02020ac0` returns block+8 and passes it here. | 100% |
-| `func_02020f7c` | — | Store the new animation resource at +0x1c, then tail-call `func_02020f1c`, which restarts the frame cursor and tail-calls `func_02020cf4`. Return that int status to the caller. | 100% |
+| `func_02020f7c` | `NNS_G2dBindAnimCtrl` | Store the new animation resource at +0x1c, then tail-call `func_02020f1c`, which restarts the frame cursor and tail-calls `func_02020cf4`. Return that int status to the caller. | 100% |
 | `func_020210b0` | — | Store the active entry at +0, then tail-call `func_020210c0`, which clears the 0x18-byte frame range at +4 and installs two 0x1000 limits. | 100% |
 | `func_02020f04` | `NNS_G2dInitAnimCallBackFunctor` | Clear the callback functor: three words at +0/+4/+8 and the u16 state at +0xc. | 100% |
 | `func_02020ce8` | — | Read the active animation state through the handle: load the pointer at +4, then its first word. | 100% |
+| `func_02020944` | — | Return the address just past the entry table: `entries + count*16` when flag bit 0 at +2 is set, else `entries + count*8`. `func_020209d8` uses this as the per-entry relocation base. | 100% |
+| `func_02020ea8` | `NNS_G2dSetAnimCtrlCurrentFrame` | Select animation `index` through `func_02020cb0`; on success clear the accumulated frame time at +0x10 and return the status. | 100% |
+| `func_02021070` | — | While the frame state at controller+0x3c has state 1, set the 0x4 flag and store the u16 argument at +0x10. | 100% |
+| `func_02021090` | — | While the frame state has state 1, set the 0x2 flag and store the two word arguments at +4/+8 with one `stmib`. | 100% |
+| `func_02021214` | `NNS_G2dBindAnimCtrl` wrapper | Bind the resource with `func_02020f7c`, then refresh the controller through `func_020210e8`. | 100% |
+| `func_0202122c` | `NNS_G2dTickAnimCtrl` wrapper | Advance the controller by `delta` through `func_02020cf4` and refresh it through `func_020210e8` only when the tick moved. | 100% |
+| `func_0202124c` | `NNS_G2dSetAnimCtrlCurrentFrame` wrapper | Select animation `index` through `func_02020ea8` and refresh it through `func_020210e8` only on success. | 100% |
+| `func_020215f0` | — | Return the 48-byte callback record selected by `index` from the array at `data_02156d1c+8`; `func_02021608` fills its +0x24/+0x28/+0x2c slots. | 100% |
 
 The `Unk02020b54Bank` layout follows the only callee that reads it:
 `ldrh [r0]` gives the u16 count at +0 and `ldr [r0,#4]` gives the self-relative
@@ -43,10 +60,20 @@ offset table at +4, so the type is `{ u16 count; u16 reserved; u32 offsetTable; 
 The callback functor keeps reserved field names because only the four cleared
 slots are evidenced.
 
+The indexed bank shares its `{ u16 count; u16 flags; void *entries; }` layout
+with `func_0202092c`/`func_02020944`; bit 0 of the flag selects the 16-byte or
+8-byte entry stride. The frame state at controller+0x3c is typed as
+`{ u32 state; u32 limit0; u32 limit1; u16 field0c; u16 field0e; u16 field10;
+u16 flags; u32 reserved14[2]; }`, covering every slot the state setters touch
+while leaving the reset limits from `func_020210c0` named. The 48-byte callback
+record keeps +0x24/+0x28/+0x2c as `slot`/`argument0`/`argument1` because those
+are the only slots `func_02021608` writes.
+
 All functions are plain ARM code compiled with the configured MWCC
-2.0/sp1p5. The two bounds/relocation idioms needed the original comparison and
-store order (`bank->count > index` rather than `index >= bank->count`) to
-reproduce the original instruction schedule; no inline assembly is used.
+2.0/sp1p5. The bounds and state-setter idioms needed the original comparison
+and store order (`bank->count > index` rather than `index >= bank->count`, and
+the flag update before the value store) to reproduce the original instruction
+schedule; no inline assembly is used.
 The TU remains linked from its delinked object until a human marks it complete.
 
 ## Hard list
