@@ -1,6 +1,6 @@
 # lib_0204f064 — record submission helpers
 
-These eight functions retain their existing `func_` symbols because symbol renames
+These sixteen functions retain their existing `func_` symbols because symbol renames
 require edits to human-owned configuration. The instructions establish record
 construction and queue submission, but do not establish higher-level command names.
 
@@ -12,7 +12,8 @@ sufficient evidence to assign the unit to a particular public SDK.
 
 The caller-owned `Unk04f064Record` is 56 bytes, with words at +0, +4, +8, +c and
 an enabled byte at +0x10. Submission copies the record before returning. The
-remaining bytes are zeroed by the initializer; their interpretation is unknown.
+payload starts at +0x14 and occupies 36 bytes; +0x11 is an optional flag. All
+bytes are zeroed by the initializer before command-specific stores.
 
 | Function | Instruction-established behavior | Match |
 | --- | --- | --- |
@@ -35,3 +36,25 @@ meaning is inferred from its numeric value.
 
 None of the eight functions on M2-T333. The other functions in the translation
 unit remain supplied by the delink and belong to separate task cards.
+
+## M2-T334 additions
+
+A further public-source search for the unit address and NitroSDK queue records
+found no corresponding public implementation. The delinked ARM instructions
+remain the evidence for these neutral names and typed payload views.
+
+| Function | Instruction-established behavior | Match |
+| --- | --- | --- |
+| `func_0204f108` | Type 4; zero base arguments, entry pointer at +0x14, argument at +0x18, extra at +0x1c. | 100% |
+| `func_0204f188` | Type 2; duplicated ID, bounded 32-byte formatting through 02013c14 and format 02143474, code halfword at +0x34, boolean byte at +0x10. | 100% |
+| `func_0204f1f8` | Type 13; copies two halfword pairs from caller storage into +0x14..+0x1a. | 100% |
+| `func_0204f304` | Type 3; base arguments 65536, low payload nibble 8, three payload argument words. | 100% |
+| `func_0204f364` | Type 5; duplicates ID, explicitly stores it again at +8, and writes argument at +0x14. | 100% |
+| `func_0204f3a4` | Type 6; conditionally clears +0x10 and sets +0x11, submits then applies ID through 0204f064. | 100% |
+| `func_0204f400` | Type 10; nonzero payload follows submission with 0204f24c(value, id, payload, 1, 0, 1). | 100% |
+| `func_0204f4d0` | Type 15; base arguments 65536, payload word and low bytes at +0x18/+0x19. | 100% |
+
+Pair assignment in 0204f1f8 preserves the original paired halfword loads and
+stores. The payload view in 0204f108 preserves its multi-register store.
+These are storage views within the existing queue boundary, with no new provider
+or ownership contract. No M2-T334 functions remain on the hard list.
