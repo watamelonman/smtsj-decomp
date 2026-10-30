@@ -341,6 +341,12 @@ record array, size halfword +8 and enable word +24. Records borrow a buffer
 and synchronous copy callbacks; indexed flag and callback access requires valid
 caller-supplied indices. Packet storage remains caller-owned.
 
+The CRI `cri_020815b0.c` private views also describe borrowed two-word buffer
+descriptors (pointer +0, signed size +4). Protected forwarding uses existing
+CRI providers; descriptor/output storage remains caller-owned. Registration
+providers retain supplied labels, whose storage must outlive registration.
+Message composition owns a temporary 64-byte stack buffer during synchronous
+forwarding and depends only on existing CRI copy/append and message providers.
 The private `sdk_020504a4.c` block view additionally exposes alignment +10,
 packet capacity +12 and temporary packet +20. Lock acquisition allocates this
 packet through existing providers; release frees it and clears the slot. Record
@@ -353,3 +359,8 @@ lock acquisition. Packet read/write wrappers retain no caller storage; asynchron
 polling requires the index and provider state to remain valid until completion.
 The read poller's dispatch uses a volatile state view to preserve the original
 pointer reread (DEC-542), without introducing a synchronization guarantee.
+The CRI `cri_020815b0.c` private object view exposes the active word +4 and
+query/replacement words +0x1c/+0x20/+0x24. Lifecycle clears borrow the word-aligned
+216-byte and 576-byte provider tables; entry borrows the callback/context at
+021742c4 and tag/count state at 02173fd4. Buffer splitting writes caller-owned
+descriptors and retains no storage. No game-layer dependency is introduced.

@@ -1,4 +1,4 @@
-# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700
+# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700 / M2-T701 / M2-T702
 
 Public-source search for Nintendo DS CRI middleware found no matching source.
 The official [CRI repository listing](https://github.com/cri-middleware) and
@@ -73,6 +73,57 @@ All 24 C definitions in this partial TU match at 100%; the remaining functions
 continue linking from the delinked original. No additional tests are required
 by this card: objdiff checks the actual generated instructions and relocations.
 
+## M2-T701 protected forwarding and message composition
+
+A renewed search of [CRI's public repositories](https://github.com/cri-middleware)
+found no matching DS implementation. These eight functions follow the delinked
+ARM calls; neutral linker names remain because API identities are unproven.
+
+| Function | Size | Observed contract | objdiff |
+| --- | ---: | --- | --- |
+| `func_02081afc` | 44 | Entry, pass borrowed object and mode to 02081b28, exit, return saved result. | 100% |
+| `func_02081cb8` | 44 | Entry, pass object, mode and borrowed buffer descriptor to 02081ce4, exit. | 100% |
+| `func_02081d78` | 44 | Entry, pass object, mode and borrowed buffer descriptor to 02081da4, exit. | 100% |
+| `func_02081bb0` | 52 | Entry, pass object, mode, signed size and output descriptor to 02081be4, exit. | 100% |
+| `func_02081738` | 60 | Copy first string and append second into a 64-byte stack buffer, forward to 02081718. | 100% |
+| `func_02081eb4` | 60 | Entry, pass object, mode, signed size and output word to 02081ef0, exit, return saved status. | 100% |
+| `func_020822e8` | 60 | Tag-one entry, pass index, two words and borrowed label to 02082324, exit, return slot. | 100% |
+| `func_02082464` | 60 | Tag-one entry, forward index, slot, two words and borrowed label to 020824a0, exit. | 100% |
+
+The private descriptor exposes only the pointer at +0 and signed size at +4
+observed in providers 02081be4/02081ce4/02081da4. Descriptor storage remains
+caller-owned. Registration providers retain the supplied words and label, so
+any referenced storage must outlive registration. The message helpers discard
+the nominal capacity argument and tail-call MSL string copy (02015134) and
+append (0201524c); the combined message including its terminator must fit 64
+bytes. The forwarding consumer does not retain this stack buffer.
+No tests are added because the card exempts them; instruction and relocation
+matching provides the direct acceptance check.
+
+## M2-T702 validated access, splitting and lifecycle
+
+A renewed search of [CRI's public repositories](https://github.com/cri-middleware)
+found no matching DS implementation. Reconstruction follows the original ARM
+instructions and relocations, retaining neutral names.
+
+| Function | Size | Observed contract | objdiff |
+| --- | ---: | --- | --- |
+| `func_020820d8` | 68 | Copy a two-word buffer descriptor, clamp its signed size to the maximum, and output the remaining size and pointer (null for zero remainder). | 100% |
+| `func_0208208c` | 76 | Decrement 02173d90; clear the 576-byte table at 02173d94 on final exit. | 100% |
+| `func_0208211c` | 76 | If registered, invoke 021742c4 callback with its context, save the tag on first entry, then increment 02173fd4 +8. | 100% |
+| `func_02081a34` | 80 | Reject null/inactive objects through 02081738; otherwise replace +0x1c/+0x20. | 100% |
+| `func_020815d4` | 84 | Reject null/inactive objects through 02080ac0 and return zero; otherwise read +0x1c. | 100% |
+| `func_0208164c` | 84 | Reject null/inactive objects through 02080ac0 and return zero; otherwise read +0x20. | 100% |
+| `func_020816c4` | 84 | Reject null/inactive objects through 02080ac0 and return zero; otherwise read +0x24. | 100% |
+| `func_02081804` | 84 | Decrement 02173ca8; clear the 216-byte table at 02173cac on final exit. | 100% |
+
+The private object view exposes only the active word and queried/replaced words.
+The clear intrinsic uses word-aligned table declarations to reproduce the original
+block stores. Callback/context and tables remain provider-owned; buffer outputs
+remain caller-owned. Descriptor splitting preserves the original ordered accesses,
+including rereads after output stores. No extra aliasing restrictions are imposed.
+Tests are exempt for this card; objdiff verifies generated instructions and relocations.
+
 ## Hard list
 
-None of the twenty-four requested functions remains unmatched.
+None of the forty requested functions remains unmatched.
