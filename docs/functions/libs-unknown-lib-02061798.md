@@ -780,3 +780,14 @@ Validation after the reference correction: `ninja`, anticheat, nine unit
 tests, match (1657 existing C definitions at 100%), and checksum all pass.
 The match result excludes the omitted candidate and does not satisfy the
 eight-function acceptance criterion.
+
+## Reviewer feedback follow-up (M2-T1066, final attempt)
+
+The requested human prerequisite remains unapplied: symbols.txt still splits
+the function into 0x5c and 0x4 bytes. Recompiling the documented typed candidate
+reports `func_02062208 FAIL size 96 vs 92`. No protected file was changed;
+integration remains blocked by the split rather than a missing reconstruction.
+
+Local validation: `ninja`, anticheat, nine unit tests, match (78 existing C
+definitions at 100%), and checksum all pass. These results exclude the omitted
+function and do not fulfill the eight-function acceptance criterion.
