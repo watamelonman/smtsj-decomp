@@ -20,7 +20,7 @@ int Unk0e8228_Unk_0e8374(u32 x);
 int Unk0e8228_GetArr88Field20(int i);
 void Unk0e8228_Unk_0e8d90(u32 arg0,u32 arg1);
 void Unk0e8228_Unk_0e8e8c(u32 arg0);
-int func_020e9c00();
+void func_020e9c00(u32 work,int index,u32 value);
 int Unk0ea208_GetArr58();
 int Unk0ea208_Get_data_02176ddc();
 int Unk02e000_Unk_02e8f0(void);
@@ -428,10 +428,11 @@ void Unk0e8228_Unk_0e940c(void)
 
 int func_020e8628(void);
 void func_020ea0ec(void);
-int func_020ea160(void);
+void func_020ea160(void);
 /* Original 020e9728 calls 0ea0ec when 0e8628 returns exactly one; otherwise
- * calls 0ea160. Callee meanings are unestablished, so the name stays neutral. */
-void Unk0e8228_Unk_0e9728(void)
+ * calls 0ea160. The initializer forwards work in r0, which this callee ignores.
+ * Callee meanings are unestablished, so the name stays neutral. */
+void Unk0e8228_Unk_0e9728(u32 unusedWork)
 {
   int value;
   value = func_020e8628();
@@ -540,7 +541,7 @@ void Unk0e8228_Unk_0e9fa4(u32 arg0)
 
 int Unk044904_Unk_0459fc(void);
 int func_02053800(u32 selector, u32 mask);
-int func_020e82c8(void);
+void func_020e82c8(void);
 int Unk0e8228_IsField4One(void);
 int Unk0fd9f0_Unk_0fda58(u32 value);
 int Unk100208_Unk_100208(u32 value);
@@ -854,7 +855,7 @@ void func_020e93d8(u32 object, const u32 *state)
 extern u32 data_02150c0c[];
 int Unk0bc1a8_IsSlotEmptyOrFlag8(int i);
 int ScanVisor_Unk_0a2980(void);
-int func_020ea058(void);
+void func_020ea058(void);
 
 /* Original 020e942c stores the selector at work +0x0c, then dispatches:
  * selector 0 calls 020ea058; selector 1 calls 020e8628 and invokes 020ea0ec
@@ -1149,4 +1150,686 @@ void func_020ea0ec(void)
                       ((u32 (*)[2])data_02150ca0)[i][1]);
     }
     FIELD(u8, provider, 0x1c0) = 0;
+}
+
+void func_02057e58(int a, int b, int c);
+void func_020f7e48(u32 kind, u32 first, u32 second);
+void func_020bcacc(u32 kind, const void *request);
+int Unk0bc1a8_IsSlotEmpty(u32 slot);
+void Unk0bc1a8_Unk_0bc9b4(u32 slot, u32 value);
+u32 func_020ea630(u32 value);
+u32 Unk0ea208_Unk_0eac24(void);
+void Unk0d1c98_Unk_0d1d94(u32 value, s32 mode);
+void func_020d1e94(u32 value);
+int func_020e9814(u32 work, int index);
+int Unk0e8228_IsField4One(void);
+void Unk0e8228_Unk_0e8cbc(void);
+void Unk0e8228_Unk_0e8cd8(void);
+void Unk0e8228_Unk_0e9020(u32 arg0);
+int Unk0e8228_Unk_0e8ce8(u32 x);
+
+/* Original 020e9884 selects the +0x30 or +0x40 entry bank from work +4,
+ * scans downward from index-1 for the first entry accepted by 0e8ce8, and
+ * reports it after applying selector four to the entry at the supplied index.
+ * Returns -1 when no lower entry qualifies. Work and bank entries are borrowed. */
+int func_020e9884(u32 work, int index)
+{
+    int found = -1;
+    u32 *bank = (u32 *)(work + 0x30);
+    int i;
+    if (FIELD(u32, work, 4) == 2) bank = (u32 *)(work + 0x40);
+    for (i = index - 1; i >= 0; i--) {
+        if (bank[i] != 0 && Unk0e8228_Unk_0e8ce8(func_02044ec4(bank[i])) != 0) {
+            found = i;
+            break;
+        }
+    }
+    if (found == -1) return found;
+    {
+        u32 entry = func_02044ec4(bank[index]);
+        if (entry != 0) func_0204a7b4(entry, 4);
+    }
+    return found;
+}
+
+/* Original 020e9c00 stores value in one of the sixteen words after the
+ * two-byte flag block at work +392 and sets the matching flag bit. Signed
+ * indices outside 0..15 and a null flag block leave storage untouched. */
+void func_020e9c00(u32 work, int index, u32 value)
+{
+    Unk0e8228SelHost *host = (Unk0e8228SelHost *)work;
+    /* The original spills its third argument for the guarded store below. */
+    volatile u32 saved = value;
+    int nonneg;
+    int below16;
+    if (&host->sel == 0) return;
+    nonneg = index >= 0;
+    if (nonneg == 0) return;
+    below16 = index < 16;
+    if (below16 == 0) return;
+    {
+        u32 stored = saved;
+        if (&host->sel != 0 && nonneg != 0 && below16 != 0) {
+            u32 flags;
+            int byte = index / 8;
+            int bit = index % 8;
+            host->sel.b[index] = stored;
+            flags = host->sel.a[byte];
+            host->sel.a[byte] = flags | (1 << bit);
+        }
+    }
+}
+
+
+/* Original 020e82c8 stores state three, applies request (slot, zero, three) to
+ * every nonempty slot in the nine-word data_02150c0c table, then tears down
+ * through one of three mutually exclusive provider paths before notifying
+ * 020fda58 with one. Missing shared work does nothing. */
+void func_020e82c8(void)
+{
+    u32 work = Unk0e8228_Get_data_02176ce0();
+    u32 i;
+    if (work == 0) return;
+    FIELD(u32, work, 0) = 3;
+    for (i = 0; i < 9; i++) {
+        u32 slot = data_02150c0c[i];
+        if (Unk0bc1a8_IsSlotEmpty(slot) == 0)
+            func_020f7e48(slot, 0, 3);
+    }
+    if (FIELD(u32, work, 0x1c) != 0) {
+        Unk0d1c98_Unk_0d1d94(func_020ea630(9), -1);
+    }
+    else if (FIELD(u32, work, 0x2c) != 0) {
+        Unk0d1c98_Unk_0d1d94(Unk0ea208_Unk_0eac24(), -1);
+    }
+    else {
+        func_020d1e94(1);
+    }
+    Unk0fd9f0_Unk_0fda58(1);
+}
+
+/* Original 020e92a8 configures three display ranges, then dispatches on the
+ * object state. State one waits for the provider word at +0x1cc and either
+ * records submenu one or submits kind 27. State three releases one of two
+ * teardown paths, counts down a positive +0x20 word, and advances to state
+ * four when 020e9b10 reports ready. States zero, two and four return. */
+void func_020e92a8(u32 object)
+{
+    func_02057e58(2, 48, 10);
+    switch (FIELD(u32, object, 0)) {
+    case 1:
+        if (Unk0e8228_Unk_0ea040() == 0) return;
+        FIELD(u32, object, 0) = 2;
+        if (Unk0e8228_IsField4One() == 0) {
+            FIELD(u32, object, 0x0c) = 1;
+            return;
+        }
+        func_020bcacc(27, 0);
+        func_020ea058();
+        return;
+    case 3:
+        if (FIELD(u32, object, 0x2c) != 0) {
+            if (func_02053800(0, 0xc03) == 0) return;
+            Unk100208_Unk_100208(0);
+            Unk044904_Unk_045bd0(0);
+            func_020d1e94(0);
+        }
+        if (FIELD(u32, object, 0x1c) != 0 && FIELD(s32, object, 0x20) > 0) {
+            if (func_02053800(0, 0xc03) != 0) FIELD(u32, object, 0x20) = 0;
+            FIELD(s32, object, 0x20) = FIELD(s32, object, 0x20) - 1;
+            if (FIELD(s32, object, 0x20) > 0) return;
+            Unk100208_Unk_100208(0);
+            func_020d1e94(0);
+        }
+        if (func_020e9b10() == 0) return;
+        Unk0bc1a8_Unk_0bc9b4(26, 0);
+        FIELD(u32, object, 0) = 4;
+        return;
+    case 0:
+    case 2:
+    case 4:
+        return;
+    }
+}
+
+/* Original 020e9778 advances the signed work index either forward through the
+ * next accepted bank slot (selector zero) or backward through the previous one
+ * (selector one). Both paths flag the selection at +0x14 and refresh the visor
+ * view for state-one work; selector zero also handles an exhausted scan by
+ * resetting state and running 020e82c8. Other selectors do nothing. */
+void func_020e9778(u32 work, u32 selector)
+{
+    int index;
+    switch (selector) {
+    case 0:
+        index = func_020e9814(work, FIELD(s32, work, 8));
+        FIELD(s32, work, 8) = index;
+        if (index >= 10) {
+            if (Unk0e8228_IsField4One()) Unk0e8228_Unk_0e8cd8();
+            func_020e82c8();
+            return;
+        }
+        Unk0e8228_Unk_0e9020(1);
+        FIELD(u32, work, 0x14) = 1;
+        if (Unk0e8228_IsField4One()) Unk0e8228_Unk_0e8cbc();
+        return;
+    case 1:
+        index = func_020e9884(work, FIELD(s32, work, 8));
+        FIELD(s32, work, 8) = index;
+        Unk0e8228_Unk_0e9020(1);
+        FIELD(u32, work, 0x14) = 1;
+        if (Unk0e8228_IsField4One()) Unk0e8228_Unk_0e8cbc();
+        return;
+    }
+}
+
+u32 func_020445f4(int index, int item);
+u32 func_0204fed8(u32 resource, int index);
+int Unk0e651c_Unk_0e666c(u32 flag);
+extern u32 data_02150c80[][2];
+/* Original 020ea058 updates three provider handles from resource 39. Flag
+ * 0x707 selects entry 2 versus 13; provider storage remains borrowed. */
+void func_020ea058(void)
+{
+    u32 provider = Unk0ea208_Get_data_02176ddc();
+    u32 resource;
+    int i;
+    if (provider == 0 || FIELD(u32, provider, 0x1cc) == 0) return;
+    resource = func_020445f4(39, 0);
+    for (i = 0; i < 3; i++) {
+        int selector = i + 1;
+        if (selector == 2 && Unk0e651c_Unk_0e666c(0x707) == 0) selector = 13;
+        func_02061f10(((u32 *)provider)[i + 4], -1, 0, 0,
+                      func_0204fed8(resource, selector));
+    }
+}
+/* func_020ea160 is intentionally left to the delinked object. Its original
+ * object uses two literal-pool words that both resolve to data_02150c80, but
+ * the delink cannot distinguish the source alias that produced the second
+ * word, so this TU cannot reproduce it without a new symbol. See the function
+ * document. */
+
+/* Request layout submitted to 020bc9f4/020bcacc: two flag bytes and sixteen
+ * one-word records, as in the builders in unit_020f7188.c. See DEC-013. */
+typedef struct Unk0e8228RequestWord {
+    u32 value;
+} Unk0e8228RequestWord;
+typedef struct Unk0e8228Request {
+    u8 flags[2];
+    u8 pad[2];
+    Unk0e8228RequestWord words[16];
+} Unk0e8228Request;
+
+/* Clear the request; inlining reproduces the original two loops at both call
+ * sites. See DEC-013. */
+static inline void Unk0e8228_ClearRequest(Unk0e8228Request *p)
+{
+    int j;
+    for (j = 0; j < 2; j++) p->flags[j] = 0;
+    for (j = 0; j < 16; j++) p->words[j].value = 0;
+}
+
+void func_020bc9f4(u32 kind, const void *request);
+/* Original 020e8a30 submits two stack-owned requests for kind 35, then clears
+ * work +0x184. The first passes words 2/3 through one-word records; the second
+ * passes word 0 and a flag selected by work +0x184. Consumers run synchronously. */
+void func_020e8a30(u32 value, u32 mode)
+{
+    Unk0e8228Request request;
+    Unk0e8228RequestWord enabled;
+    Unk0e8228RequestWord selected;
+    u32 work;
+    int i;
+    work = Unk0e8228_Get_data_02176ce0();
+    if (work == 0) return;
+    func_020f7e48(35, 1, mode);
+    Unk0e8228_ClearRequest(&request);
+    enabled.value = 1;
+    request.words[2] = enabled;
+    selected.value = value;
+    request.words[3] = selected;
+    request.flags[0] |= 12;
+    func_020bc9f4(35, &request);
+    Unk0e8228_ClearRequest(&request);
+    request.words[0].value = 35;
+    request.flags[0] |= 1;
+    if (FIELD(u32, work, 0x184) != 0) {
+        request.words[1].value = 1;
+        request.flags[0] |= 2;
+    } else {
+        request.words[1].value = 0;
+        request.flags[0] |= 2;
+    }
+    FIELD(u32, work, 0x184) = 0;
+    func_020bcacc(13, &request);
+}
+
+extern u32 data_02176cec[];
+extern u32 data_02176d04[][6];
+
+/* Original 020e9ca8 selects a global six-word row using work +8.
+ * Selector zero uses the common word; selector five can use its override.
+ * Storage is borrowed and work must be readable. */
+int func_020e9ca8(u32 work, u32 selector)
+{
+  int index;
+  u32 *row;
+  if (FIELD(s32, work, 8) >= 10) { return 0; }
+  if (selector == 0) { return FIELD(u32, data_02176ce4, 0); }
+  if (selector == 5 && Unk0e8228_Unk_0e8bac() != 0) { return FIELD(u32, data_02176ce4, 4); }
+  index = FIELD(s32, work, 8);
+  if (index == 0) {
+    row = data_02176cec;
+    switch (selector) {
+    case 1: return row[0];
+    case 3: case 4: return row[1];
+    case 8: return row[2];
+    case 5: return row[3];
+    case 6: return row[4];
+    case 7: return row[5];
+    }
+  } else if (index != -1) {
+    row = data_02176d04[index - 1];
+    switch (selector) {
+    case 1: return row[1];
+    case 4: return row[2];
+    case 5: return row[3];
+    case 6: return row[4];
+    case 7: return row[5];
+    }
+  }
+  return 0;
+}
+
+/* Original 020e9de4 selects a global six-word row using work +8.
+ * Selector zero uses the common word; selector five can use its override.
+ * Storage is borrowed and work must be readable. */
+void func_020e9de4(u32 work, u32 selector, u32 value)
+{
+  int index;
+  u32 *row;
+  if (FIELD(s32, work, 8) >= 10) { return; }
+  if (selector == 0) { FIELD(u32, data_02176ce4, 0) = value; return; }
+  if (selector == 5 && Unk0e8228_Unk_0e8bac() != 0) { FIELD(u32, data_02176ce4, 4) = value; return; }
+  index = FIELD(s32, work, 8);
+  if (index == 0) {
+    row = data_02176cec;
+    switch (selector) {
+    case 1: row[0] = value; return;
+    case 3: case 4: row[1] = value; return;
+    case 8: row[2] = value; return;
+    case 5: row[3] = value; return;
+    case 6: row[4] = value; return;
+    case 7: row[5] = value; return;
+    }
+  } else if (index != -1) {
+    row = data_02176d04[index - 1];
+    switch (selector) {
+    case 1: row[1] = value; return;
+    case 4: row[2] = value; return;
+    case 5: row[3] = value; return;
+    case 6: row[4] = value; return;
+    case 7: row[5] = value; return;
+    }
+  }
+  return;
+}
+
+/* Original 020e9900 dispatches entry actions for selectors two through five.
+ * It preserves the nonzero input token on success and returns zero on failure.
+ * Bank offsets and provider byte 0x23 follow the original ARM loads. */
+u32 func_020e9900(u32 token, u32 work, u32 selector)
+{
+    u32 entry;
+    u32 record;
+    u32 key;
+    int index;
+    if (token != 0) {
+        entry = func_02044ec4(Unk0e8228_Unk_0e8c80());
+        switch (selector) {
+        case 5:
+            index = func_020e9ca8(work, 7);
+            if (index == -1) { token = 0; break; }
+            if (func_020e8d38(entry, entry + 0x1e8,
+                            FIELD(u32, work + index * 4, 0x58), 5) == 0) {
+                token = 0; break;
+            }
+            Unk0e8228_Unk_0e8d18(0);
+            break;
+        case 2: case 3:
+            func_020e9ca8(work, 4);
+            record = func_020cb1a0(Unk0e8228_Unk_0e8514());
+            key = FIELD(u32, work + func_020e9ca8(work, 6) * 4, 0x30);
+            if (FIELD(u8, record, 0x23) == 7) {
+                index = func_020e9ca8(work, 7);
+                if (index == -1) { token = 0; break; }
+                key = FIELD(u32, work + index * 4, 0x58);
+            }
+            if (func_020e8d38(entry, entry + 0x1e8, key, selector) == 0) {
+                token = 0; break;
+            }
+            Unk0e8228_Unk_0e8d18(0);
+            break;
+        case 4:
+            record = FIELD(u32, work + func_020e9ca8(work, 6) * 4, 0x30);
+            if (Unk0e8228_Unk_0e8fe4(Unk0e8228_GetArr88Field20(func_020e9ca8(work, 8))) == 1) {
+                index = func_020e9ca8(work, 7);
+                if (index == -1) { token = 0; break; }
+                record = FIELD(u32, work + index * 4, 0x58);
+            }
+            if (func_020e8d38(entry, entry + 0x1e8, record, selector) == 0) {
+                token = 0; break;
+            }
+            Unk0e8228_Unk_0e8d18(0);
+            break;
+        }
+    } else {
+        token = 0;
+    }
+    return token;
+}
+
+u32 func_020b0874(u32 key, u32 scale);
+u32 Unk044904_Unk_044fd8(void);
+void func_020aa188(u32 provider, const void *request);
+void func_0204a780(u32 entry, u32 state);
+
+/* Original 020e94d8 fills six request words at the supplied writable address.
+ * The source key and packed value seed the request; selector-specific provider
+ * fields determine the remaining words. Successful requests are submitted
+ * synchronously and mark the resolved entry with state four. */
+u32 func_020e94d8(u32 work, u32 source, u32 request, u32 value, u32 selector)
+{
+    u32 record = FIELD(u32, source, 0);
+    u32 *out = (u32 *)request;
+    int valid = 1;
+    out[0] = record;
+    out[1] = value;
+    switch (selector) {
+    case 0: case 1:
+        out[2] = 1;
+        out[5] = func_020b0874(out[0], 100) | 0x50000000;
+        if (((value >> 16) & 255) == 0) valid = 0;
+        break;
+    case 3:
+        if (func_020e9ca8(work, 3) == 0) {
+            out[2] = 7;
+            out[5] = func_020b0874(out[0], 100) | 0x50000000;
+            if (((value >> 16) & 255) == 0) valid = 0;
+            break;
+        }
+    case 2:
+        func_020e9ca8(work, 4);
+        record = func_020cb1a0(Unk0e8228_Unk_0e8514());
+        out[3] = FIELD(u16, record, 0x20);
+        out[2] = 6;
+        out[5] = func_020b0874(out[0], 100) | 0x50000000;
+        if (FIELD(u8, record, 0x23) == 7) out[4] = func_020e9ca8(work, 6);
+        if (((value >> 16) & 255) == 0) valid = 0;
+        break;
+    case 7:
+        out[2] = 2;
+        out[1] = out[0];
+        out[5] = func_020b0874(out[0], 100) | 0xe0000000;
+        break;
+    case 4:
+        record = Unk0e8228_GetArr88Field20(func_020e9ca8(work, 8));
+        out[2] = 5;
+        out[3] = record;
+        out[5] = func_020b0874(out[0], 100) | 0xd8000000;
+        if (Unk0e8228_Unk_0e8fe4(record) == 1) out[4] = func_020e9ca8(work, 6);
+        if (((value >> 16) & 255) == 0) valid = 0;
+        break;
+    case 6:
+        out[2] = 3;
+        out[1] = out[0];
+        out[5] = func_020b0874(out[0], 100) | 0xe8000000;
+        break;
+    case 5:
+        out[2] = 3;
+        out[1] = out[0];
+        record = func_020e9ca8(work, 6);
+        if (record == 0) { valid = 0; break; }
+        out[3] = record;
+        out[4] = (u16)FIELD(u32, work + func_020e9ca8(work, 7) * 4, 0x58);
+        out[5] = func_020b0874(out[0], 100) | 0xf0000000;
+        break;
+    }
+    if (valid != 0) {
+        func_020aa188(Unk044904_Unk_044fd8(), out);
+        func_0204a780(func_02044ec4(out[0]), 4);
+    }
+    return valid;
+}
+
+void Unk0feba0_Unk_0feba0(void);
+u32 Unk044904_Get_data_0215ee98(void);
+int func_0209993c(u32 id);
+void func_02013c68(void *base, int count, int size,
+                  int (*compare)(const Unk0e8228SortRecord *const *, const Unk0e8228SortRecord *const *));
+int Unk0cb0d0_Unk_0cb1f8(void);
+void Unk044394_Unk_044428(u32 id);
+void Unk044394_Unk_044534(u32 id);
+void Unk0bc1a8_Unk_0bc928(u32 slot, u32 kind, const void *request);
+
+/* Borrowed bank layout established by 020e9060's indexed stores. */
+typedef struct Unk0e8228InitBanks {
+    u8 prefix[0x30];
+    u32 bank30[4];
+    u32 bank40[6];
+    u32 bank58[12];
+    u32 bank88[60];
+} Unk0e8228InitBanks;
+/* Provider prefix exposes only the ten pointers read by initialization. */
+typedef struct Unk0e8228InitProvider {
+    u8 prefix[0x64];
+    u32 entries[10];
+} Unk0e8228InitProvider;
+
+/* Original 020e9060 initializes borrowed work and gathers keys from provider
+ * tables, sorts eligible records by byte 0x2e, then starts the provider path
+ * when a usable entry exists. All offsets and bounds come from ARM loads. */
+void func_020e9060(u32 work)
+{
+    int count2, count1, count3, count4, id;
+    Unk0e8228InitBanks *banks = (Unk0e8228InitBanks *)work;
+    u32 provider, record;
+    FIELD(u32, work, 0) = 1;
+    FIELD(u32, work, 4) = 1;
+    FIELD(s32, work, 8) = -1;
+    Unk0e8228_Unk_0e8b94();
+    FIELD(u32, work, 0x10) = 0;
+    FIELD(u32, work, 0x14) = 0;
+    FIELD(u32, work, 0x1c) = 0;
+    FIELD(u32, work, 0x20) = 0;
+    FIELD(u32, work, 0x24) = 0;
+    FIELD(u32, work, 0x28) = 0;
+    FIELD(u32, work, 0x2c) = 0;
+    FIELD(u32, work, 0x184) = 0;
+    FIELD(u32, work, 0x17c) = 0;
+    FIELD(u32, work, 0x180) = 27;
+    Unk0feba0_Unk_0feba0();
+    Unk0e8228_ClearSel((Unk0e8228SelHost *)work);
+    provider = Unk044904_Get_data_0215ee98();
+    count2 = 0; count1 = 0; count3 = 0;
+    for (int i = 0; i < 4; i++, count1++) {
+        record = ((Unk0e8228InitProvider *)provider)->entries[i];
+        if (record != 0) banks->bank30[count1] = FIELD(u32, record, 0);
+        else banks->bank30[count1] = 0;
+    }
+    for (int i = 0; i < 10; i++) {
+        record = ((Unk0e8228InitProvider *)provider)->entries[i];
+        if (record != 0) {
+            u32 key = FIELD(u32, record, 0);
+            if (((key >> 16) & 255) == 2) {
+                banks->bank40[count2] = key;
+                count2++;
+            }
+        }
+    }
+    int j;
+    u32 *cursor = (u32 *)(provider + 0x36c);
+    for (j = 0; j < 12; j++, cursor += 0xb8) {
+        u32 key = *cursor;
+        if (((key >> 16) & 255) == 1) {
+            banks->bank58[count3] = key;
+            count3++;
+        }
+    }
+    count4 = 0;
+    for (id = 0; id < 60; id++) {
+        record = (u32)Unk09974c_Unk_099d14(id + 51);
+        switch (FIELD(u8, record, 0x2d)) {
+        case 2: case 3:
+            if (func_0209993c(id + 51) > 0) {
+                banks->bank88[count4] = record;
+                count4++;
+            }
+            break;
+        }
+    }
+    FIELD(u32, work, 0x178) = count4;
+    func_02013c68((void *)(work + 0x88), count4, 4, Unk0e8228_Unk_0e9048);
+    FIELD(s32, data_02150c30, 0x34) = count1 - 1;
+    FIELD(s32, data_02150c30, 0x2c) = count2 - 1;
+    FIELD(s32, data_02150c30, 0x3c) = count3 - 1;
+    FIELD(s32, data_02150c30, 0x24) = Unk0cb0d0_Unk_0cb1f8() - 1;
+    Unk0e8228_Unk_0e9728(work);
+    if (func_020e9b54(work) == 0) {
+        FIELD(u32, work, 0x2c) = 1;
+        Unk044394_Unk_044428(39);
+        func_020e82c8();
+        Unk044394_Unk_044534(39);
+        return;
+    }
+    func_020e9fd0();
+    Unk0e8228_Unk_0e9c94(work, 0);
+    for (u32 i = 0; i < 9; i++) {
+        u32 slot = data_02150c0c[i];
+        Unk0bc1a8_Unk_0bc928(slot, 26, 0);
+        func_020bc9f4(slot, (void *)(work + 392));
+    }
+    if (Unk0e8228_Unk_0e82ac() != 0) return;
+    Unk0e8228_Call_02008848();
+}
+
+void Unk0ea208_Unk_0ea70c(void);
+void Unk0ea208_Unk_0ea828(void);
+/* Borrowed bitfield views follow the original shift pairs: record bits 5..8
+ * and provider byte 0x2a bit seven. */
+typedef struct Unk0e8228ActionRecord {
+    u8 prefix[0x24];
+    u32 low : 5;
+    u32 kind : 4;
+    u32 high : 23;
+} Unk0e8228ActionRecord;
+typedef struct Unk0e8228ActionFlag {
+    u8 prefix[0x2a];
+    u8 low : 7;
+    u8 flag : 1;
+} Unk0e8228ActionFlag;
+
+/* Original 020e8710 submits kind-35 requests using a stack-owned flag/word
+ * descriptor. Selector, record kind and work +0x184 choose the action and
+ * optional word four; the provider consumes the descriptor synchronously.
+ * See DEC-013 for the stack-owned one-word request records. */
+void func_020e8710(u32 value, u32 selector, u32 record)
+{
+    Unk0e8228Request request;
+    Unk0e8228RequestWord enabled, selected;
+    Unk0e8228RequestWord word4, word5, word6, word7, word8, word9, word10;
+    u32 work;
+    u32 action;
+    u32 kind;
+    work = Unk0e8228_Get_data_02176ce0();
+    if (work == 0) return;
+    func_020f7e48(35, 1, selector);
+    Unk0e8228_ClearRequest(&request);
+    enabled.value = 1;
+    request.words[2] = enabled;
+    selected.value = value;
+    request.words[3] = selected;
+    request.flags[0] |= 12;
+    func_020bc9f4(35, &request);
+    Unk0e8228_ClearRequest(&request);
+    action = 0;
+    switch (selector) {
+    case 0: case 1: action = 0; break;
+    case 4:
+        if (FIELD(u32, work, 0x184) != 0) { action = 2; break; }
+        if (record != 0) {
+            kind = ((Unk0e8228ActionRecord *)record)->kind;
+            switch (kind) {
+            case 3: case 8: action = 4; break;
+            case 4: {
+                action = 5;
+                word4.value = FIELD(u32, work, 8);
+                request.words[4] = word4;
+                request.flags[0] |= 16;
+                break;
+            }
+            default:
+                record = Unk0e8228_Unk_0e8374(6);
+                if (Unk0e8228_Unk_0e82ac() == 0) record = 0;
+                word5.value = record;
+                request.words[4] = word5;
+                request.flags[0] |= 16;
+                break;
+            }
+        } else {
+            if (((Unk0e8228ActionFlag *)Unk0e8228_Unk_0e84fc())->flag) { action = 4; break; }
+            action = 0;
+            record = Unk0e8228_Unk_0e8374(6);
+            if (Unk0e8228_Unk_0e82ac() == 0) record = 0;
+            word6.value = record;
+            request.words[4] = word6;
+            request.flags[0] |= 16;
+        }
+        break;
+    case 2: case 3:
+        if (FIELD(u32, work, 0x184) != 0) { action = 2; break; }
+        if (FIELD(u8, record, 0x23) == 7) { action = 3; break; }
+        switch (((Unk0e8228ActionRecord *)record)->kind) {
+        case 5:
+            Unk0ea208_Unk_0ea70c();
+            Unk0ea208_Unk_0ea828();
+        case 3: case 8:
+            action = 4;
+            break;
+        case 4:
+            action = 5;
+            word7.value = FIELD(u32, work, 8);
+            request.words[4] = word7;
+            request.flags[0] |= 16;
+            break;
+        default:
+            action = 0;
+            record = Unk0e8228_Unk_0e8374(6);
+            if (Unk0e8228_Unk_0e82ac() == 0) record = 0;
+            word8.value = record;
+            request.words[4] = word8;
+            request.flags[0] |= 16;
+            break;
+        }
+        break;
+    case 5:
+        action = Unk0e8228_Unk_0e8374(6);
+        if (Unk0e8228_Unk_0e82ac() == 0) action = 0;
+        word9.value = action;
+        request.words[4] = word9;
+        request.flags[0] |= 16;
+        action = 1;
+        break;
+    case 6: case 7:
+        action = 5;
+        word10.value = FIELD(u32, work, 8);
+        request.words[4] = word10;
+        request.flags[0] |= 16;
+        break;
+    }
+    selected.value = action;
+    request.words[3] = selected;
+    request.flags[0] |= 8;
+    FIELD(u32, work, 0x184) = 0;
+    Unk0bc1a8_Unk_0bc928(14, 35, &request);
 }

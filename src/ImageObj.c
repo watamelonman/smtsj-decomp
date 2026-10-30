@@ -26,12 +26,14 @@ typedef struct ImageObjNode {
     u32 kind;
     u32 state;
     u32 previous;
-    u8 pad_0c[0x18];
+    s32 tick;                 /* wraps at 65535 in 020780f4 */
+    u32 unk_10;
+    s32 unk_14, unk_18, unk_1c, unk_20;
     s32 x;
     s32 y;
     u32 unk_2c;
     s32 unk_30;
-    u8 pad_34[4];
+    s32 unk_34;
     s8 unk_38;
     u8 pad_39[3];
     u32 unk_3c;
@@ -39,10 +41,10 @@ typedef struct ImageObjNode {
     u16 unk_44;
     u8 pad_46[2];
     u32 unk_48;
-    u32 unk_4c;
+    s32 unk_4c;
     u32 unk_50;
     s32 unk_54;
-    u8 pad_58[8];
+    u8 unk_58[8];
     u32 unk_60;
     u32 unk_64;
     u32 unk_68;
@@ -889,4 +891,368 @@ void func_02077ca0(ImageObjNode *node)
     node->unk_30 = func_020a2250(work->sub, (u16)node->unk_50)->pair[5];
     func_02077e0c(node, 0, 0);
     ImageObj_Unk_0779f4(node);
+}
+
+void func_02057fd8(void);
+void func_02057e18(int value);
+void func_02058bf8(void *descriptor, u32 format, int x, int y,
+                   int width, int height, int stride);
+void func_020574d4(void);
+u32 Unk02e000_GetAddr_data_02140ac8(void);
+void func_02058f84(u32 handle, void *descriptor, u32 context);
+/* Borrowed draw descriptor: bounds occupy words 9..12 (02078d60..02078d6c).
+ * Other words are initialized by the provider before submission. */
+typedef struct ImageObjDrawDescriptor {
+    u32 prefix[9];
+    int top, bottom, left, right;
+    u32 tail;
+} ImageObjDrawDescriptor;
+/* Submits a nonempty rectangle and brackets it with the observed hardware
+ * control writes (02078d74..02078d9c). The caller supplies valid dimensions. */
+void func_02078ce0(u32 handle, int x, int y, int left, int top,
+                   int right, int bottom, int width, int height, int stride)
+{
+    ImageObjDrawDescriptor descriptor;
+    if (right - left <= 0) return;
+    if (bottom - top <= 0) return;
+    func_02058bf8(&descriptor, 0x20001, x, y, width, height, stride);
+    descriptor.top = top;
+    descriptor.bottom = bottom;
+    descriptor.left = left;
+    descriptor.right = right;
+    func_020574d4();
+    *(volatile u32 *)0x04000440 = 2;
+    *(volatile u32 *)0x04000444 = 0;
+    func_02058f84(handle, &descriptor, Unk02e000_GetAddr_data_02140ac8());
+    *(volatile u32 *)0x04000448 = 1;
+}
+
+/* Splits a signed modulo-32 offset into two submitted rectangles. Evidence:
+ * remainder and complementary widths at 02078f54..02078f60 and two BLs.
+ * Multiplied widths retain the original signed multiply/divide rounding. */
+void func_02078f34(int offset, int x, int y)
+{
+    int part, rest;
+    func_02057fd8();
+    func_02057e18(6);
+    part = offset % 32;
+    rest = 32 - part;
+    func_02078ce0(1408, x, y, 4, part, 12, 32, 128, rest * 32 / 32, 16);
+    func_02078ce0(1408, x, y + rest, 4, 0, 12, part, 128, part * 32 / 32, 16);
+}
+
+int func_02079350(void);
+int func_02079358(void);
+/* Selects node state (or the deferred state while nine/ten) and initializes
+ * its observed motion/color words. Evidence: switch and stores 02077f98..780ec.
+ * Null is accepted; state meanings are not established. */
+void func_02077f8c(ImageObjNode *node, u32 state)
+{
+    if (node == 0) return;
+    switch (node->state) {
+    case 9: case 10: node->previous = state; break;
+    default: node->state = state; break;
+    }
+    switch (state) {
+    case 0: break;
+    case 1:
+        node->unk_14 = 256; node->unk_18 = 0; node->unk_1c = 256; node->unk_20 = 0;
+        node->unk_34 = 22; node->unk_38 = 31; node->unk_4c = 10; break;
+    case 7:
+        node->unk_14 = 175; node->unk_18 = node->unk_20; node->unk_38 = 0;
+        node->unk_1c = 160; node->unk_20 = 0; node->unk_34 = 2; break;
+    case 3:
+        node->unk_14 = 64; node->unk_18 = 32; node->unk_38 = 31;
+        node->unk_4c = func_02079350(); node->tick = 0; break;
+    case 5:
+        node->unk_14 = 128; node->unk_18 = 151; node->unk_38 = 0;
+        node->unk_34 = 2; node->unk_4c = 0; break;
+    case 2:
+        node->unk_1c = 256; node->unk_20 = 0; node->unk_34 = 22;
+        node->unk_4c = 10; break;
+    case 8: node->unk_1c = 175; node->unk_34 = 2; break;
+    case 4: node->unk_4c = func_02079350(); break;
+    case 6: node->unk_34 = 2; node->unk_4c = func_02079358(); break;
+    }
+}
+
+/* Clips the moving modulo-96 strip to a 64-unit interval, submitting its
+ * visible span. Evidence: signed remainder and three paths at 02078dd4..78f24. */
+void func_02078db4(int offset, int x, int y)
+{
+    int position, region;
+    func_02057fd8();
+    func_02057e18(15);
+    position = 96 - offset % 96;
+    position = (u32)position - 16;
+    if (position < 0) region = 0;
+    else if (position < 48) region = 1;
+    else if (position < 64) region = 2;
+    else return;
+    if (region == 1) {
+        func_02078ce0(1536, x, y + position, 0, 0, 8, 16, 128, 16, 17);
+        func_02057e18(31);
+        return;
+    }
+    if (region == 0) {
+        int clipped = -position;
+        func_02078ce0(1536, x, y, 0, clipped, 8, 16, 128,
+                       (16 - clipped) * 16 / 16, 17);
+        return;
+    }
+    if (region == 2) {
+        int visible = 64 - position;
+        func_02078ce0(1536, x, position + y, 0, 0, 8, visible, 128,
+                       visible * 16 / 16, 17);
+    }
+}
+
+void func_02079044(void);
+
+extern u8 data_02145aa4[], data_02145aac[], data_02145abc[];
+u32 func_0205dcd4(void *descriptor, int flag);
+u32 func_0205c2c4(void *descriptor);
+u32 Unk065e88_Call_02065fc0(u32 resource, u32 companion, int a, int b);
+void Unk065e88_SetUnkFieldsc_10(u32 handle, int x, int y);
+void Unk065e88_SetUnkField24(u32 handle, int value);
+void Unk065e88_SetUnkField30(u32 handle, int value);
+/* Borrowed resource table: count and child array established by 02077b40..77b70. */
+typedef struct ImageObjChildren { u32 unk_00; ImageObjDisplay **entries; u32 count; } ImageObjChildren;
+/* Rebuilds a node's resource and companion from two zeroed descriptors, binds
+ * each child to the singleton handle, and configures the display. Evidence:
+ * zero loops and calls at 02077ac8..02077c24. Requires valid provider results. */
+void func_02077ac8(ImageObjNode *node)
+{
+    ImageObjTable *work = (ImageObjTable *)ImageObj_Get_data_0217231c();
+    ImageObjDisplay *display;
+    u32 i;
+    func_02077e74(node);
+    {
+        u8 first[64] = {0};
+        func_02013c3c(first, data_02145aa4, node->unk_58);
+        node->unk_60 = func_0205dcd4(first, 0);
+        for (i = 0; i < ((ImageObjChildren *)node->unk_60)->count; i++) {
+            ((ImageObjChildren *)node->unk_60)->entries[i]->unk_30 = work->handle;
+        }
+        u8 second[64] = {0};
+        func_02013c3c(second, data_02145aac, node->unk_58);
+        node->unk_64 = func_0205c2c4(second);
+    }
+    display = (ImageObjDisplay *)Unk065e88_Call_02065fc0(node->unk_60, node->unk_64, 1, 3);
+    func_0205c408(display->handle, 0);
+    func_0205c6e0(display->handle);
+    Unk065e88_SetUnkFieldsc_10((u32)display, 0, 8);
+    Unk065e88_SetUnkField24((u32)display, node->unk_3c);
+    if (func_02095818() == 0) Unk065e88_SetUnkField30((u32)display, 2);
+    else Unk065e88_SetUnkField30((u32)display, 4);
+    node->unk_68 = (u32)display;
+    Unk065e88_SetUnkField28((u32)display, 0);
+}
+
+void func_02078364(ImageObjNode *node);
+void func_02079044(void);
+/* Advances the node's timer, motion/color transition and deferred loading
+ * states; completed transitions return to state zero. Evidence: switch table
+ * and guarded stores at 02078100..02078354. Requires a live singleton. */
+void func_020780f4(ImageObjNode *node)
+{
+    ImageObjTable *work = (ImageObjTable *)ImageObj_Get_data_0217231c();
+    int done = 0;
+    node->tick++;
+    if (node->tick >= 65535) node->tick = 0;
+    switch (node->state) {
+    case 0: break;
+    case 1:
+        node->unk_4c--;
+        if (node->unk_4c < 1) { node->unk_14 = node->unk_1c; done = 1; }
+        break;
+    case 2:
+        node->unk_4c--;
+        if (node->unk_4c < 1) { node->unk_14 = node->unk_1c; node->unk_40 = 0; done = 1; }
+        break;
+    case 7:
+        node->unk_38 += node->unk_34;
+        node->unk_14--;
+        if (node->unk_38 >= 31) { node->unk_38 = 31; done = 1; }
+        break;
+    case 8:
+        node->unk_38 -= node->unk_34;
+        node->unk_14++;
+        if (node->unk_38 <= 0) { node->unk_40 = 0; done = 1; }
+        break;
+    case 3:
+        node->unk_4c--;
+        if (node->unk_4c < 1) done = 1;
+        break;
+    case 4:
+        node->unk_4c--;
+        if (node->unk_4c < 1) {
+            node->unk_14 = 400; node->unk_18 = 400;
+            node->unk_40 = 0; done = 1;
+        }
+        break;
+    case 5:
+        { int duration = func_02079358();
+          node->unk_38 = node->unk_4c * 31 / duration; }
+        node->unk_4c++;
+        if (node->unk_4c >= func_02079358()) {
+            node->unk_4c = 0; node->unk_38 = 31; done = 1;
+        }
+        ImageObj_Unk_0779f4(node);
+        break;
+    case 6:
+        { int duration = func_02079358();
+          node->unk_38 = node->unk_4c * 31 / duration; }
+        node->unk_4c--;
+        if (node->unk_4c < 1) {
+            node->unk_38 = 0; func_02077e74(node);
+            node->unk_40 = 0; done = 1;
+        }
+        ImageObj_Unk_0779f4(node);
+        break;
+    case 9: func_02078364(node); break;
+    case 10:
+        func_02079044();
+        if (ImageObj_Unk_079028() == 1) {
+            if (work->auxiliary == 0) work->auxiliary = func_0205dcd4(data_02145abc, 1);
+            node->state = 9;
+        }
+        break;
+    }
+    if (done == 1) node->state = 0;
+}
+
+int func_020523a8(void);
+void func_02057e58(int a, int b, int c);
+void func_02057eb8(int value);
+void func_020572d8(void);
+void func_02057524(u32 value);
+void func_02057ddc(u32 color);
+void func_02057df8(void);
+void func_02058d04(u32 a, u32 b, u32 c, u32 d, float e, u32 f, u32 g, u32 h);
+int Unk_InterpolateLinear(int from, int to, int frames, int frame);
+void func_02078940(ImageObjNode *node);
+/* Borrowed resource prefix used by the kind-two path: halfword +0x28 and +0x2a
+ * are the dimensions subtracted from the node's centre coordinates. */
+typedef struct ImageObjResourceSize {
+    u8 pad_00[0x28];
+    u16 width;
+    u16 height;
+} ImageObjResourceSize;
+/* Draws the node according to its kind, using the singleton handle for the
+ * resource. Guards at 02078730..020787a0 skip hidden or already-released nodes;
+ * kind dispatch, colour scaling and the draw sequence follow 020787a0..0207893c. */
+void func_02078730(ImageObjNode *node)
+{
+    ImageObjTable *work = (ImageObjTable *)ImageObj_Get_data_0217231c();
+    if (func_02077a9c(node) == 1) return;
+    if (node->unk_68 != 0 && node->kind == 2) return;
+    if (func_020523a8() == 0) {
+        if ((node->unk_40 & 1) == 0) return;
+    } else {
+        if ((node->unk_40 & 2) == 0) return;
+    }
+    if (node->unk_38 <= 0) return;
+    func_02057e58(0, 50, 10);
+    func_02057eb8(0);
+    func_02057e18(31);
+    if (node->unk_38 < 31) {
+        int alpha = node->unk_38 * 255 / 31;
+        func_02057ddc((alpha << 24) | (alpha << 16) | (alpha << 8));
+    } else {
+        func_02057ddc(0xffffffff);
+    }
+    func_02057524(4);
+    switch (node->kind) {
+    case 2:
+        {
+            u32 handle = work->handle;
+            int x = node->unk_14 - ((u32)*(u16 *)(handle + 0x28) >> 1);
+            int y = node->unk_18 - (u32)*(u16 *)(handle + 0x2a);
+            x = x + node->x;
+            y = y + node->y;
+            func_02058d04(handle, 2, x, y, 1.0f, 0, node->unk_3c, 0);
+        }
+        break;
+    case 0:
+        {
+            int y, x;
+            x = node->unk_14;
+            y = node->unk_18;
+            switch (node->state) {
+            case 1:
+            case 2:
+                {
+                    int frame = 10 - node->unk_4c;
+                    int delta = node->unk_1c - x;
+                    if (delta < 0) x -= Unk_InterpolateLinear(0, -delta, 10, frame);
+                    else x += Unk_InterpolateLinear(0, delta, 10, frame);
+                }
+                break;
+            }
+            func_02058d04(work->handle, 2, x + node->x, y + node->y,
+                          1.0f, 0, node->unk_3c, 0);
+        }
+        break;
+    case 1:
+        func_02078940(node);
+        break;
+    }
+    func_020572d8();
+    if (node->unk_38 < 31) func_02057df8();
+    func_02057eb8(0);
+}
+
+void Unk02e000_Unk_02e0cc(void);
+void *func_0205ad9c(int id);
+void func_0205ae60(void *work);
+void *Unk05b82c_CreateNamedEntry(void *desc, int unused, const char *name);
+void func_0205b9a0(void *object);
+int Unk05ae50_Unk_05b388(void);
+void Unk05ae50_Unk_05af2c(u32 id);
+/* Copies the two ids held as the low/high words of the 64-bit value at
+ * 0x0212e3c0 + 8, then advances the singleton state at +0x14 through its three
+ * loading phases. Evidence: literals 0212e3c0, state dispatch and BLs at
+ * 02079044..02079160. Requires a live singleton. The high word is assigned
+ * first so the compiler emits the original pairwise load order; see DEC-023. */
+void func_02079044(void)
+{
+    ImageObjTable *work = (ImageObjTable *)ImageObj_Get_data_0217231c();
+    u32 ids[2];
+    u32 *idList;
+    int i;
+
+    if (work->state == 0) return;
+    u64 *idSource = (u64 *)0x0212e3c0;
+    ids[1] = (u32)(idSource[1] >> 32);
+    ids[0] = (u32)idSource[1];
+    idList = ids;
+    switch (work->state) {
+    case 1:
+        Unk02e000_Unk_02e0cc();
+        for (i = 0; i < 2; i++) {
+            void *object = func_0205ad9c(ids[i]);
+            *(u32 *)((u8 *)object + 0x14) = 0;
+            func_0205ae60(object);
+        }
+        work->state++;
+        break;
+    case 2:
+        for (i = 0; i < 2; i++) {
+            u8 *desc = (u8 *)func_0205ad9c(idList[i]);
+            void *entry = Unk05b82c_CreateNamedEntry(desc, *(int *)(desc + 0x10) + 12, 0);
+            *(void **)(desc + 0x14) = entry;
+            func_0205b9a0(entry);
+        }
+        work->state++;
+        break;
+    case 3:
+        if (Unk05ae50_Unk_05b388() == 0) return;
+        for (i = 0; i < 2; i++) Unk05ae50_Unk_05af2c(ids[i]);
+        work->state++;
+        break;
+    case 0:
+    case 4:
+        break;
+    }
 }

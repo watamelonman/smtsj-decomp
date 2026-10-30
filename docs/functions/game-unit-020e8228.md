@@ -228,33 +228,65 @@ matches when packing explicitly updates the base word before returning it.
 The exact instruction/relocation comparison is the acceptance oracle; the card
 requires no new behavioral tests.
 
-## Not done in M1-T907
-- `func_020e9884`
-- `func_020e9c00`
-- `func_020ea058`
-- `func_020e9778`
-- `func_020ea160`
-- `func_020e82c8`
-- `func_020e8a30`
-- `func_020e92a8`
+## M1-T907 verified functions
 
-## Not done in M1-T908
-- `func_020e9de4`
-- `func_020e9ca8`
-- `func_020e9900`
-- `func_020e9060`
-- `func_020e94d8`
-- `func_020e8710`
-- `Unk0e8228_Unk_0e8e8c`: decompiler-derived (plain cleanup)
-- `Unk0e8228_Unk_0e8260`: hand-matched
-- `Unk0e8228_GetArr30`: hand-matched
-- `Unk0e8228_GetArr58`: hand-matched
-- `Unk0e8228_GetArr40`: hand-matched
-- `Unk0e8228_GetArr88Field20`: hand-matched
-- `Unk0e8228_Unk_0e8be8`: hand-matched
-- `Unk0e8228_Unk_0e8c80`: hand-matched
-- `Unk0e8228_Unk_0e8ce8`: hand-matched
-- `Unk0e8228_IsState3`: hand-matched
-- `Unk0e8228_Unk_0e8fe4`: hand-matched
-- `Unk0e8228_GetCurEntry`: hand-matched
-- `Unk0e8228_ClearSel`: hand-matched
+Seven of the eight requested functions match at 100% objdiff. The remaining
+function is on the hard list below; it stays delinked so the image keeps the
+original. Evidence is the original ARM instructions and relocations in the
+delinked object unless noted.
+
+| Function | Instruction evidence and contract |
+| --- | --- |
+| `func_020e9884` (124 B) | Selects the +0x30 bank, or +0x40 when work +4 equals two. Scans downward from index-1 for the first nonzero key whose resolved entry is accepted by `0e8ce8`, then resolves the entry at the supplied index and calls `0204a7b4(entry, 4)`. Returns -1 when no lower key qualifies; work and keys are borrowed. |
+| `func_020e9c00` (148 B) | Stores the word in one of the sixteen selection words at work +396 and sets the matching bit in the two-byte flag block at +392. Signed indices outside 0..15 or a null flag block return without writing. The original computes the byte and bit with signed `/ 8` and `% 8`, so the C uses the same division instead of shifts. |
+| `func_020ea058` (148 B) | Requires a provider and provider +0x1cc. Resolves resource 39 and updates three provider handles at +0x10 with `02061f10(handle, -1, 0, 0, descriptor-word)`. Selector two becomes thirteen when flag 0x707 is clear; the other selectors are one and three. Provider storage is borrowed. |
+| `func_020e9778` (156 B) | Advances work +8 with `0e9814` for selector zero or `0e9884` for selector one. Selector zero then either flags the selection at +0x14 and refreshes the visor view, or resets through `0e82c8` when the index is at least ten. Selector one always flags the selection and refreshes the view. Other selectors return. |
+| `func_020e8a30` (292 B) | Submits two kind-35 requests and clears work +0x184. The first sets words 2 and 3 through one-word records and flag byte 0x0c; the second sets word 0 to 35, word 1 from work +0x184, and adds flag bit 2. Both requests are stack-owned and consumed synchronously. See DEC-013 for the one-word record and inline clear helper that preserve the source stack stores and the original register allocation. |
+| `func_020e82c8` (172 B) | Stores state three, sends request `(slot, 0, 3)` to every nonempty slot in the nine-word `data_02150c0c` table, tears down through one of three provider paths, and notifies `020fda58(1)`. The two `Unk0d1c98_Unk_0d1d94` calls forward the preceding call's handle and -1. |
+| `func_020e92a8` (300 B) | Configures three display ranges, then dispatches on object state. State one waits for provider +0x1cc and records submenu one or submits kind 27. State three releases one of two teardown paths, counts down a positive +0x20 word, and advances to state four after `020e9b10`. States zero, two and four return. |
+
+The earlier empty `func_020e9c00` declaration is now typed; the function still
+uses the signed-division form because shifts produce different instructions.
+`func_020e9778` must stay after the other definitions in this file: objdiff
+mismatches its local branch targets when it is the first emitted function.
+
+### Hard list (M1-T907)
+
+- `func_020ea160` (168 B, best 99.98%): every instruction differs only in the
+  final descriptor load and literal word. The original literal pool contains
+  two `R_ARM_ABS32 data_02150c80 + 0` words; mwcc emits one and reuses it, so
+  the function is four bytes short. The duplicate is consistent with the
+  original source naming the same address through a second declaration that the
+  delink cannot recover; naming another address here changes the relocation and
+  does not match. Tried array, struct, union, const/volatile casts, local
+  pointer and integer address variables, inline getters, and optimization
+  pragmas; the compiler always either deduplicates the literal or keeps the
+  alias symbol addend in the relocation. Left out rather than freezing a fake
+  match. `func_020ea058` and `func_020e8a30` moved off this list after their
+  typed request/record forms matched.
+
+No matching attempt used asm, byte blobs, or hardcoded test-specific output.
+
+## M1-T908 verified functions
+
+All six requested functions match at 100% in objdiff. The original ARM loads,
+stores, branches and relocations establish these contracts; domain meanings
+remain unknown, so the original neutral symbols are retained. Work and provider
+storage are borrowed. Request consumers run synchronously.
+
+| Function | Instruction evidence and contract |
+| --- | --- |
+| `func_020e9de4` (308 B) | Writes a selected global row word. Work +8 at least ten returns immediately; selector zero writes data_02176ce4 +0, while selector five uses +4 when 0e8bac is nonzero. Index zero selects data_02176cec; other indices except -1 select 24-byte rows at data_02176d04. Unsupported selectors leave storage unchanged. Requires readable work and a valid row index. |
+| `func_020e9ca8` (316 B) | Reads the same row/override layout as 0e9de4, returning zero for unsupported selectors, index -1 or indices at least ten. Selector mappings differ between the index-zero row and subsequent rows, exactly as the two original jump tables specify. |
+| `func_020e9900` (416 B) | Nonzero token resolves the current entry and dispatches selectors two through five. Provider byte +0x23 or 0e8fe4 chooses bank +0x30 versus +0x58; missing selection (-1) or failed 0e8d38 returns zero. Success calls 0e8d18(0) and preserves the input token. Other selectors preserve a nonzero token without dispatching. |
+| `func_020e9060` (584 B) | Initializes state and selection words, gathers four initial keys plus filtered keys from ten pointer entries and twelve 736-byte records, then gathers up to sixty eligible provider records and sorts them using 0e9048. Writes global count bounds and starts the provider or no-entry teardown path. Requires writable work through the selection block and readable provider tables. The provider-kind switch preserves the original byte comparisons; typed bank arrays preserve indexed address formation. |
+| `func_020e94d8` (592 B) | Seeds a six-word writable request from the source key and packed value. Selectors zero through seven choose action, resource fields and upper flag bits; required packed selector bytes and selected keys determine validity. Valid requests go to 020aa188 and mark the resolved entry with 0204a780(entry, 4). Returns validity. Unsupported selectors retain the seeded request and follow the original valid submission path. |
+| `func_020e8710` (800 B) | Guards shared work, submits an initial kind-35 request, then submits slot fourteen/kind 35 with an action selected by selector, work +0x184 and record fields. Optional word four holds an entry index. Clears work +0x184 after constructing the final request. Selector two/three require a record; selector four permits null and uses provider byte +0x2a bit seven. |
+
+The request builder reuses the one-word records and inline clear helper from
+DEC-013. Borrowed bitfield views express record bits 5..8 and provider byte
+0x2a bit seven, reproducing the original shift pairs. The initializer passes
+work to 0e9728, whose typed unused argument records the observed call contract.
+No M1-T908 functions remain on the hard list. No new tests are required by
+this card; exact instruction and relocation matching supplies the acceptance
+oracle alongside the existing tests and full-image checksum.

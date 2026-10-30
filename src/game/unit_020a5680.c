@@ -103,7 +103,78 @@ void Unk0a5680_Unk_0a6150(u32 id)
 
 
 u32 func_020a1854(u32 value);
-Unk0a5680Entry *func_020a59f4(u32 value, u32 id, u32 direction);
+/* Search the owner table for the entry closest to `value` in `id`'s category.
+ * A zero category scans every eligible entry from the start; otherwise the last
+ * entry with `id` anchors a scan forward or backward. Eligible entries have zero
+ * category bits or a zero 02044ec4 result; an exact signed +0 match wins, else the
+ * last eligible +0 greater than `value`. Returns a borrowed entry or NULL. */
+Unk0a5680Entry *func_020a59f4(u32 value, u32 id, u32 direction)
+{
+    int best = -1;
+    Unk0a5680Entry *e;
+    int found = 0;
+    if (((id >> 16) & 0xFF) == 0) {
+        e = data_02176b14->entries;
+        if (data_02176b14->count > 0) {
+            do {
+                u32 cid = e->id;
+                if (((cid >> 16) & 0xFF) == 0 || func_02044ec4(cid) == 0) {
+                    if (e->unk_0000 == (s32)value) { best = found; break; }
+                    if (e->unk_0000 > (s32)value) best = found;
+                }
+                found++;
+                e++;
+            } while (found < data_02176b14->count);
+        }
+    } else {
+        Unk0a5680Owner *owner;
+        Unk0a5680Entry *p;
+        int i;
+        int k;
+        /* One-element holder keeps the saved count in the callee-saved register
+         * used by the original loop (the count outlives the initial scan). */
+        int count[1];
+        i = found;
+        owner = data_02176b14;
+        p = owner->entries;
+        count[0] = owner->count;
+        if (count[0] > 0) {
+            do {
+                if (p->id == id) found = i;
+                i++;
+                p++;
+            } while (i < owner->count);
+        }
+        if (direction) {
+            if (++found >= count[0]) goto done;
+            for (;;) {
+                Unk0a5680Entry *cand = &((Unk0a5680Entry *)data_02176b14)[found];
+                u32 cid = cand->id;
+                if (((cid >> 16) & 0xFF) == 0 || func_02044ec4(cid) == 0) {
+                    if (cand->unk_0000 == (s32)value) { best = found; break; }
+                    if (cand->unk_0000 > (s32)value) best = found;
+                }
+                found++;
+                if (found >= data_02176b14->count) break;
+            }
+        } else {
+            k = found - 1;
+            if (k < 0) goto done;
+            do {
+                Unk0a5680Entry *cand = &((Unk0a5680Entry *)data_02176b14)[k];
+                u32 cid = cand->id;
+                if (((cid >> 16) & 0xFF) == 0 || func_02044ec4(cid) == 0) {
+                    if (cand->unk_0000 == (s32)value) { best = k; break; }
+                    if (cand->unk_0000 > (s32)value) best = k;
+                }
+                k--;
+            } while (k >= 0);
+        }
+    }
+done:
+    if (best < 0) return 0;
+    return &((Unk0a5680Entry *)data_02176b14)[best];
+}
 /* Normalize the entry search result after transforming the incoming value. */
 int Unk0a5680_Unk_0a5c14(u32 arg0,u32 arg1,u32 arg2)
 {
@@ -147,11 +218,11 @@ void Unk0a5680_Unk_0a611c(u32 id)
   v1->unk_0038 = 0;
 }
 
-void func_020a5e8c(u32 owner);
+void func_020a5e8c(Unk0a5680Owner *owner);
 /* Forward the global owner to func_020a5e8c (tail call at 0x020a5fb0). */
 void Unk0a5680_Unk_0a5fb0(void)
 {
-  func_020a5e8c((u32)data_02176b14);
+  func_020a5e8c(data_02176b14);
 }
 
 /* Normalize resolved byte +0x38 to 0/1; missing IDs yield 0 (0x020a60fc). */
@@ -398,4 +469,73 @@ void func_020a5dac(Unk0a5680Binding *binding, u32 id, u32 value, u32 direction)
         if (e == 0) e = func_020a5b98();
     }
     func_020a5d08(e, binding, id);
+}
+
+Unk0a5680Owner *func_020611dc(void (*update)(Unk0a5680Owner *),
+    void *hook1, void *hook2, void (*cleanup)(void),
+    u32 size, u32 group, u32 priority, u32 enabled);
+/* Allocate the six-entry owner once; callbacks and size are literals at 020a58a0. */
+void func_020a587c(Unk0a5680Owner *parent, void *context)
+{
+    Unk0a5680Entry *e;
+    int i;
+    if (data_02176b14 != 0) return;
+    data_02176b14 = func_020611dc(func_020a57c8, 0, 0,
+        Unk0a5680_Clear_data_02176b14, 0xcc8, 3, 0xffff, 1);
+    if (parent != 0) func_020616ec(parent, (Unk0a5680Binding *)data_02176b14);
+    e = data_02176b14->entries;
+    for (i = 0; i < 6; i++, e++) {
+        func_020614b0(&e->handle);
+        e->unk_0012 = -1;
+        e->unk_0014 = -1;
+        e->unk_0018 = -1;
+    }
+    data_02176b14->unk_0cc4 = context;
+}
+
+/* Center widths from table 0213c3e0 within 256 units (020a5e8c).
+ * Owner/count and entry +0 table indices must be valid; positions truncate to s16. */
+void func_020a5e8c(Unk0a5680Owner *owner)
+{
+    int total;
+    int n;
+    Unk0a5680Entry *e;
+    int i;
+    s16 position;
+    int count;
+    s16 spacing;
+    total = 0;
+    n = 0;
+    e = owner->entries;
+    count = owner->count;
+    i = 0;
+    if (count > 0) do {
+        total += Unk0a5680_Unk_0a5e78(e->unk_0000);
+        count = owner->count;
+        n++;
+        i++;
+        e++;
+    } while (i < count);
+    if (total > 256) total = 256;
+    position = 4;
+    if (n == 1 || total + 8 + (n + 1) < 256) {
+        spacing = (s16)(256 - (total + 8)) / (n + 1);
+        position += spacing;
+    } else if (total + (n + 1) < 256) {
+        position = (256 - total) / (n + 1);
+        spacing = position;
+    } else {
+        position = (256 - total) / 2;
+        spacing = 1;
+    }
+    int j = 0;
+    Unk0a5680Entry *out = owner->entries;
+    if (count > 0) do {
+        int width = Unk0a5680_Unk_0a5e78(out->unk_0000);
+        out->unk_0004 = position + width / 2;
+        position = (s16)(position + width);
+        position += spacing;
+        j++;
+        out++;
+    } while (j < owner->count);
 }

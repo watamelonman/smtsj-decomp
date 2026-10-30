@@ -15,7 +15,8 @@ writable storage covering the accessed fields.
   writes 16 to word 3, and preserves word 1 of a four-word record.
 - `CaveArea_Unk_0eda18` (0x020eda18, 32 bytes): obtains table (0x25, 0)
   through `func_020445f4`, passes it and the input index to `func_0204fed8`,
-  and discards the result. The table pointer agrees with the callee's C definition.
+  and returns its provider record, consumed by `func_020eb83c`. The table
+  pointer agrees with the callee's C definition.
 - `CaveArea_Unk_0ed26c` (0x020ed26c, 36 bytes): returns immediately if
   work word 0x124 is zero; otherwise calls `func_0205bb68` and clears the word.
 - `CaveArea_InitParams` (0x020ed60c, 40 bytes): initializes three float
@@ -118,12 +119,97 @@ transferred.
 No hard-list entries remain for M1-T973. Exact object comparison is the
 acceptance oracle; the task card exempts behavioral tests.
 
-## Not done in M1-T974
-- `func_020ed800`
-- `func_020ed8f4`
-- `func_020ec330`
-- `func_020ed634`
-- `func_020ecfe8`
-- `func_020ec514`
-- `func_020ed3fc`
-- `func_020eb83c`
+## M1-T974 verified functions
+
+Seven functions match at 100% in full-TU objdiff. Contracts follow the ARM
+loads, stores, calls, and literals at the function addresses; original neutral
+symbols are retained. Provider storage is borrowed during draw/selection calls.
+
+- `func_020ed800` (244 bytes): reads the signed count at +0xb0 and selection
+  at +0xbc, stopping at signed byte +0x164. Draws the selected marker from
+  eight-byte coordinate entries in `data_0213c7a4`, then invokes `func_020edb94`.
+- `func_020ed8f4` (244 bytes): identical traversal using `data_0213c760`.
+  Both marker functions require storage covering +0x164 and valid table indices.
+- `func_020ec330` (272 bytes): state 3 dispatches input selectors 0..5 to
+  selection changes, cancellation, or area loading. State 9 chooses state 8
+  when +0x12c is nonzero, otherwise submits the selected provider result and
+  enters state 11. The second `func_020ec4a8` argument is observed but unused.
+- `func_020ed634` (308 bytes): updates a caller-owned sixteen-byte motion
+  record. Position decreases by 0.5; the timer decreases by 0.48 above 8 and
+  by 1 otherwise. Position/timer thresholds derive integer extents. Signed
+  conversions truncate; literal thresholds are 80, 96, 8, and 24.
+- `func_020ecfe8` (448 bytes): consumes a kind word followed by a borrowed
+  payload. Kind 3 initializes state 0 using payload words +8/+12/+16, or
+  completes states 10, 17, and 11. Kind 1 forwards to the provider with zero.
+  In state 10, payload flag 8 enables its optional result at +16. Payloads must
+  cover the fields accessed for their active state.
+- `func_020ed3fc` (528 bytes): obtains mutable provider span/frame records
+  for frames 40, 38, and 39, writes halfword extents from float +0x98, and
+  submits four draws. The frame-39 extents become zero above 31. Retains
+  separate signed/unsigned conversions as established by the runtime calls.
+- `func_020eb83c` (548 bytes): creates three parent resources, 23 row
+  handles, and nine text entries, then initializes selection, animation and
+  state fields through +0x164. Its use of `CaveArea_Unk_0eda18` establishes
+  that helper's provider-record return contract; correcting the declaration
+  preserves its existing matching machine code.
+
+Behavioral tests are exempt on this card. Object comparison is the acceptance
+oracle; full checksum confirms the image still uses the original delinked TU.
+No protected configuration or symbol files were changed.
+
+## M1-T974 hard list
+
+- `func_020ec514` (496 bytes): left in the original delink. A readable C
+  candidate reproduced both alternate/normal row branches, fixed-point scroll,
+  selected-row overlays, sentinel-row providers, and label submissions, but
+  full-TU objdiff measured 96%. Standalone comparison showed register allocation
+  differences: the row accumulator used r6/r7 instead of r8, the y coordinate
+  used r8 instead of r7, and the hoisted white color used r5 instead of r6.
+  Tried separate loop guards and do/while layout, local scope/declaration
+  ordering, explicit color locals, register hints, and scoped lifetime options.
+  None matched, so the candidate was removed. A human can use
+  `tools/decompme.py` for a scratch; no public upload was performed.
+
+## M1-T975 verified functions
+
+All three C definitions individually match the delinked ARM object at 100%
+(764, 1156 and 1892 bytes respectively). The missing `func_020ec704` definition
+was added and verified directly in the compiled object during attempt 2.
+Names stay neutral:
+callbacks are reached through the six-entry descriptor at 0x020eb824 and no
+string, data-table, or caller evidence supports a stronger description.
+
+- `func_020ecc24` (764 bytes): render callback that returns immediately in
+  state 0 or 12. Otherwise it configures four row ranges and two background
+  strips using the shifted indices at +0x130/+0x134, submits frame 19 at float
+  +0x128 offset by -192 and again unshifted, submits frame 18 at the origin,
+  then dispatches marker rendering to `func_020ed800` or `func_020ed8f4`
+  according to byte +0xa8. The two background/frame paths are deliberately
+  written out in full rather than hoisted above the test; hoisting changes the
+  branch layout and drops objdiff to about 55% (see DEC-027). `CaveAreaWork`
+  storage must cover those fields.
+- `func_020ec704` (1156 bytes): render callback. States 16..18 draw the layout
+  object at +0x50 from its origin words +0x14/+0x18 through `func_020eda38`,
+  using width entries at +0x138/+0x14c/+0x158 and color 0x26fffcff; states
+  7..11 and 16..18 also submit the frame indexed from handle +4. The shared
+  tail submits the +0x104-scaled overlay, provider spans/frame, the handle
+  pair at +0x14/+0x18 for the current area, and handles +0x44/+0x48. The
+  still-delinked row renderer `func_020ec514` is called with the area index.
+  Work storage must include the indexed width arrays and live borrowed provider
+  objects at +0x50/+0x84. See DEC-026: propagation/common-subexpression settings
+  preserve the branch setup and three conditional byte-state comparisons.
+  Initial readable C measured 91.30%; indexed array expressions and scoped
+  settings reached 99.76%, then local declaration order restored r4/r5 and 100%.
+- `func_020ebb14` (1892 bytes): 22-state callback dispatcher. State 1 seeds the
+  per-area rows and selects handle +0xc/+0x10 with the table at data_0213c814;
+  states 5..8 and 16/18 animate the +0x104/+0x110 floats and row offsets;
+  state 12 builds a 16-word request with `func_020bcacc`; states 13..15 drive
+  the layout load; states 20/19 handle the reverse transition; state 21
+  finishes with a float equality check. The +0x114 scroll uses the explicit
+  `func_0200219c` multiply/divide helper observed in the original. Every path
+  except the state-21 early return ends in the common animation and 23-handle
+  update tail.
+
+No hard-list entries were added for M1-T975. Behavioral tests are exempt on
+this card; object comparison is the acceptance oracle and the full checksum
+confirms the image still uses the original delinked TU.
