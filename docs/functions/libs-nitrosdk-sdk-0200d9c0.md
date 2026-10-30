@@ -76,3 +76,27 @@ and hook assignments establish the three polling policies below.
 All eight requested functions match. Hard list: none. These routines retain
 original linker names. No new tests are required by the card; objdiff checks
 instruction and relocation equivalence against the delinked original.
+
+## M2-T662
+
+Consulted the public NitroSDK `pm.c` linked above first. The original uses a
+single command/data/work submission helper instead of the public register and
+utility helpers. All eight routines below match at 100%, including relocations.
+
+| Original symbol | Evidence and contract | Result |
+| --- | --- | --- |
+| `func_0200db08` | `PM_Init`: init guard, PM FIFO tag 8, ARM7 readiness and receive callback registration identify initialization. This build waits 100 loop cycles between readiness polls and snapshots the shared VBlank count into both LCD counters. | 100% |
+| `func_0200dba0` | `PMi_CommonCallback`: decodes command bits 8..14 and result bits 0..7. Error commands 0x61/0x62 report 1, others report 2. Command 0x61 writes optional borrowed halfword work and succeeds; 0x60 succeeds; 0x63 sets sleep-end. Completion unlocks and dispatches the callback. | 100% |
+| `func_0200dcf4` | `PMi_SendSleepStart`: sends sync packet 0x03006000, waits for LCD-off with LED status 2, then submits the low trigger byte and low 16 key bits in two FIFO packets. Unlike public source, synchronization uses the existing multiword provider. | 100% |
+| `func_0200dd80` | Original command packet 0x02006100 and data packet 0x01010000 establish this build's shared async submission helper. Disables interrupts around lock acquisition, borrowed callback/work installation and FIFO sends; restores interrupts on both success and busy paths. | 100% |
+| `func_0200de48` | `PMi_SetLEDAsync`: statuses 1/3/2 map to utility commands 1/2/3; invalid values return 0xffff. | 100% |
+| `func_0200dee0` | `PM_SetBackLightAsync`: top/bottom/both targets 0/1/2 map to commands 6/4/8 for on and 7/5/9 for off; invalid requests return 0xffff. | 100% |
+| `func_0200e0a8` | `PM_GetBackLight`: command 15/register 1 fills a local halfword; bits 3/2 update optional top/bottom outputs only on success. | 100% |
+| `func_0200e7d4` | Power-off preparation identified by its caller and LCD/backlight calls. Waits 0x360000 cycles; if LCD power is off, retries both-backlights-off at 0xa3a47-cycle intervals and LCD-on at ten-cycle intervals. | 100% |
+
+State words +4/+8 are the two LCD VBlank counters and +0x0c is the sleep-end
+flag, established by initialization and callback stores. SDK ownership and
+existing dependencies are unchanged. Original linker names are retained.
+Hard list: none. No new tests are required; objdiff validates original machine
+instructions and relocations. The TU remains linked from its original delink
+pending the human-controlled completion switch.
