@@ -839,6 +839,7 @@ void ScanVisor_LoadSearchParts(int arg0,u32 arg1)
 int func_02057eb8();
 void ScanVisor_Unk_0a4578();
 void func_020a4a70(ScanVisorList *list);
+
 /* Refresh the list: call ScanVisor_Unk_0a4578 first, then, only when the
  * list's +0x198 word is non-zero, call func_02057eb8(1) and func_020a4a70 on
  * the same list. Original 0x020a4a44: zero-argument first call, load
@@ -2170,3 +2171,79 @@ void func_020a3ff0(ScanVisorWork *work)
     func_02001784(saved);
     func_02004600(saved);
 }
+
+static inline void ScanVisor_DrawMovingLayer(s32 a2, u32 a1, s32 a0, s32 a3, s32 a4, float a5, float a6, int a7, float a8, int a9)
+{ func_0205de40(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9); }
+
+/* Draw the transition layers and the state-2 sine pulse.
+ * Evidence: 020a4a70 selects colors by +0x190 and uses the +0x194 countdown
+ * for interpolation and SDK sine-table opacity. The list owns its image.
+ */
+void func_020a4a70(ScanVisorList *list)
+{
+    s32 index;
+    float scale, alpha;
+    u16 phase;
+    s32 elapsed, offset, angle;
+    switch (list->unk_0190)
+    {
+    case 1:
+        func_02057ddc(0xfa8d1e00);
+        break;
+    case 2:
+        func_02057ddc(0xff000000);
+        break;
+    case 3:
+        func_02057ddc(0x2ae6b200);
+        break;
+    }
+    if (list->unk_0198 == 2)
+    {
+        func_0205de40(2, list->image, 14, 0, 0, 1.0f, 1.0f, 0, 1.0f, 13);
+    }
+    else
+    {
+        elapsed = list->unk_0194;
+        if (list->unk_0198 == 1)
+            elapsed = ScanVisor_GetConst6() - elapsed;
+        scale =
+            (float)Unk_InterpolateLinear(0, 100, ScanVisor_GetConst6(), elapsed) / 100.0f;
+        alpha = (float)func_020a4df0(elapsed) / 31.0f;
+        func_0205de40(2, list->image, 20, 0, 0, scale, 1.0f, 0, alpha, 13);
+        offset =
+            ((100 - Unk_InterpolateLinear(0, 100, ScanVisor_GetConst6(), elapsed)) * 40) /
+            100;
+        func_0205de40(2, list->image, 18, offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+
+        ScanVisor_DrawMovingLayer(21, list->image, 2, -offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+        if (offset < 32)
+        {
+            func_0205de40(2, list->image, 19, offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+            func_0205de40(2, list->image, 22, -offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+        }
+    }
+    if (list->unk_0198 != 2)
+        return;
+    angle = ((list->unk_0194 * 9) / 4) % 180;
+    phase = (u16)(((s64)(angle << 12) * 0xb60b60b60bLL + 0x80000000000LL) >> 44);
+    alpha = (float)(u32)(((SCAN_TRIG_TABLE[(phase >> 4) * 2] * 60) >> 12) + 40) / 100.0f;
+    index = 15;
+    switch (list->unk_0190)
+    {
+    case 1:
+        func_02057ddc(0xffce4c00);
+        index = 15;
+        break;
+    case 2:
+        func_02057ddc(0xfa8d1e00);
+        index = 16;
+        break;
+    case 3:
+        func_02057ddc(0x2ae6b200);
+        index = 17;
+        break;
+    }
+    func_0205de40(2, list->image, index, 0, 0, 1.0f, 1.0f, 0, alpha, 14);
+    func_02057df8();
+}
+
