@@ -332,3 +332,7 @@ The G2D `lib_020207dc.h` views also expose direction/speed, sequence start,
 optional cell-bank extension pointers and the caller-owned cell-animation prefix.
 Controller initialization requires inline callback storage at +32. The cache
 reset borrows SDK-owned arrays; relocation mutates provider storage exactly once.
+The private `sdk_020504a4.c` block view also exposes its borrowed 20-byte
+record array, size halfword +8 and enable word +24. Records borrow a buffer
+and synchronous copy callbacks; indexed flag and callback access requires valid
+caller-supplied indices. Packet storage remains caller-owned.

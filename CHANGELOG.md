@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M2-T647: match eight G2D palette/block loaders, relocation, controller initialization/restart and cache reset helpers at 100% objdiff.
+- Matched eight additional sdk_020504a4 status, flag, callback and packet helpers.
 - M2-T661: match PM wait policies, synchronous command and power-off helpers; verify append/delete sleep callbacks.
 - M2-T699: match eight further CRI object-query and nested provider wrappers in `cri_020815b0.c` at 100% objdiff.
 - M2-T698: match eight CRI message-forwarding and numeric-tag entry/exit wrappers in `cri_020815b0.c`.
