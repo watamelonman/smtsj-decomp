@@ -2,7 +2,325 @@
 
 ## Unreleased
 - M1-T993: retain all eight typed ScanVisor C bodies; match neighborhood visibility and camera-relative drawing at 100%, bringing this card to seven matches, with the transition draw still at 99.90179%.
+- M1-T939: verify six animation/key and manager functions at 100% objdiff;
+  document the remaining mode-two callback scheduling blocker.
+- M1-T938: implement both animation constructors in typed C, resolving the
+  argument-load register mismatch; all eight requested functions now match at
+  100% in objdiff.
+- M1-T929: match both remaining ImageObj loading and layered-drawing functions at 100% objdiff; document their state, resource and fixed-point contracts.
+- M1-T786: retain five grid/slot interaction matches; correct the helper provider declaration to `int` and defer `func_0204c804` after its explicit byte conversion reached 98.33%; document all three delink deferrals.
+- M1-T928: match all eight ImageObj rectangle, resource-rebuild, draw, transition and singleton-loading functions at 100% objdiff; document typed contracts, instruction evidence and the pairwise id-load decision.
+- M1-T1132: verify seven CampStatus page and handler matches, document each in
+  `docs/functions/campstatus.md`, and record the `func_020d80cc` reconstruction
+  attempt on the hard list; the 3220-byte combined unit page remains in the delink.
+- Matched four M1-T558 `game/unit_020372ac` routines at 100% objdiff (including `func_020372ac` and `func_02037d50`), corrected the borrowed-body contract, and documented `func_020375c4` as a retained delink hard-list entry with its 53.66% attempted candidate.
+- M1-T1131: match the CampStatus HP/MP display in typed C; verify six existing
+  targets and document the initializer scheduling blocker on the hard list.
+- M1-T1130: all eight CampStatus functions now match, including typed C for
+  `func_020dd0a4`; documented the frame draws and opacity setup in `0d7680`.
+- Matched all three M1-T552 `game/unit_020a5680` targets, including the `func_020a59f4` entry search; the TU no longer links that function from the delink.
+- Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
+- Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
+- Correct M1-T1084 validation scope and document request masks, recovery duplication, and the zero-extended word store.
+
+- Match six M1-T1084 request/node handlers in game/unit_020aa118; document two remaining register-allocation mismatches.
+
+- Match five more game/unit_020aa118 request and node handlers; document three remaining hard functions (M1-T1083).
+- M1-T1129: verify eight CampStatus matches, including ordered packed-state overrides, status drawing and resource teardown; move shared types/prototypes to `include/CampStatus.h` so each file stays under the size limit.
+- Matched six M1-T1082 unit_020aa118 functions, typed the temporary-node helper, and documented two unresolved instruction differences.
+- Investigated M1-T110 `func_021229b0` with 720 additional compiled candidates; documented the remaining request-call register mismatch and retained the original delink.
+
+- Match all eight M1-T1081 functions in game/unit_020aa118, including temporary node processing, table selection and record flag handling.
+- M2-T659: match the NitroSDK PM command lock, dummy result callback, LCD power query, sleep-callback list primitives and pre/post-sleep registration wrappers in `libs/NitroSDK/sdk_0200d9c0.c`.
+- M2-T644: match eight 2D resource-bank index/relocation and animation callback-functor helpers in `libs/unknown/lib_020207dc.c`, with public pokediamond identities and the observed bank layout documented.
+- M2-T625: match eight CRI 0207ca2c tail thunks, provider-value setter and player position/state update helpers.
+- M2-T635: match eight display-state mode, record-field, rectangle and clamp helpers in `libs/NitroSDK/sdk_020572f8.c`.
+- M2-T608: match eight CRI decode, pool-slot construction, record reset, counter query and ring-buffer range helpers in `cri_0208093c.c`.
+- M2-T624: match eight CRI work-area accessor and setter helpers in `cri_0207ca2c.c`.
+- M2-T594: match the CRI 0208995c state-two frame decode and 0x8000-tagged block parser in `cri_0208995c.c`.
+- M2-T723: match eight FS-state getter/setter, path-helper and release-forwarding wrappers in `libs/NitroSDK/sdk_020519e8.c`.
+- M2-T610: match the CRI 02087268 frame-start, frame-descriptor and playback-header helpers; document three remaining hard decode functions.
+- M2-T731: match eight CRI player-record state, provider, source-path and locked-dispatch helpers in `cri_0207f504.c`.
+- M2-T584: match the expanded-heap free-block splitter and region recycler in `libs/NitroSDK/sdk_0201fb28.c`.
+- M2-T607: match eight CRI diagnostic reporting, record validation/getter, callback install, pool acquire/release and range-wrapper helpers in `cri_0208093c.c`.
+- M2-T583: match eight NitroSystem list insertion/removal, heap registration, expanded-heap init/head/tail allocation and frame-heap head allocation helpers.
+- M2-T606: match eight CRI record start/reset, slot-claim, field-read, callback-install and range-advance wrappers in `cri_0208093c.c`.
+- M2-T598: match five CRI registration, request creation, release and numeric parameter helpers.
+- M2-T588: match six display-configuration, buffer-publication and sprite-attribute helpers; document two remaining hard functions.
+- M2-T582: match eight SDK interrupt/input initialization and NitroSystem list, expanded-heap free and frame-heap helpers.
+- M2-T581: match eight NitroSystem heap creation/allocation, block insertion, frame reset/capacity and SDK flag/counter helpers.
+- M2-T597: match eight CRI mode, size, teardown, slot lookup and guarded provider helpers.
+- M2-T593: match eight CRI 0208995c global setup, work-area registration, bit-reader construction and big-endian header/record decoders.
+- Match eight more CRI 0208995c reset, setup, release and byte-range helpers (M2-T592).
+- M2-T587: match eight display, format-size, double-buffer, attribute-filter and upload helpers in `sdk_02056090.c`.
+- M2-T596: match eight CRI channel setup, guarded dispatch, request and callback helpers.
+- M2-T591: match eight CRI state dispatch, flag, clearing and field-transfer helpers.
+- Match eight startup, list and NitroSystem heap helpers in `sdk_0201fb28`.
+- M2-T586: match eight more display, work-record, buffer, arithmetic and attribute helpers in `sdk_02056090.c`.
+- M2-T590: match eight CRI global-storage, child-player forwarding and request/parameter setters.
+- M2-T574: match five NitroSDK GX setters for main BG/OBJ banks, BG extended palettes, textures and texture palettes.
+- Match seven NITROCI path, archive parsing, open, seek and transfer helpers in `cri_02083954.c`.
+
+- M2-T544: match six CRI provider registration, path parsing/resolution, open, query and setup functions in `cri_02082788.c`.
+- M2-T585: match eight display-register, attribute, work-lookup and queue helpers in `sdk_02056090.c`.
+
+- M2-T579: match eight NitroSystem list, heap reset/finalization and SDK release helpers.
+- M2-T573: match seven NitroSDK GX VRAM bank helpers; document the deferred sub BG setter.
+
+- M2-T534: match the six remaining NitroSystem sound initialization, heap creation, player allocation, frame update and shutdown helpers in `lib_02029de4.c`.
+- M2-T518 retry: pass the stream value explicitly to the hexadecimal formatter and correct parser and validation documentation.
+
+- M2-T518 retry: call the typed CRI header callback directly, removing its redundant function-pointer cast.
+- M2-T518: match four CRI work-area reinitialisation, slot-claim, decode-output and ADX header-parsing functions in `cri_02079ea0.c`; document `func_02079f64` in the hard list because its table addresses have no symbols.
+- M2-T543: match eight CRI registration, default-name, handle-hook and path-formatting wrappers in `cri_02082788.c`.
+
+- M2-T523: match the NITROCI work-area init/clear, request poll, transfer step, operation dispatcher, record close/cancel and NitroFS file-size helpers in `cri_02083954.c`.
+- M2-T542: add the CRI acquire, name-lookup, ASCII case-conversion, name-membership, slot search, name-copy, handle release and handle command helpers in `cri_02082788.c`.
+- M2-T517: match eight CRI reset, position-report, header-validation and provider field-transfer helpers in `cri_02079ea0.c`.
+- M2-T541: match eight CRI callback dispatch, registry, name-buffer, record-clear and reporting helpers in `cri_02082788.c`.
+
+- M2-T522: match the NITROCI request error-callback pair, request-state advance and four null-safe record getters in `cri_02083954.c`.
+- M2-T521: match eight CRI ADX player state forwarding thunks and the `data_021470e8` block getter in `cri_02083954.c`.
+- M2-T513: match the MSL integer-to-string and hexadecimal-double formatters in `sdk_02012080.c`; document the deferred 64-bit formatter's runtime-symbol mismatch.
+- M2-T516: match eight CRI registration-counter, callback-dispatch, null-safe byte/word query and stream-offset helpers in `cri_02079ea0.c`.
+- M2-T530: match eight NitroSystem sound system, resource-manager and sequence-player helpers in `lib_02029de4.c`.
+- M2-T531: match eight NitroSystem resource-manager alarm init/free, playable-count, handle-release and player volume/pause/priority helpers in `lib_02029de4.c`.
+- M2-T532: match eight NitroSystem frame-update, sleep, channel-lock, alarm-alloc, player-stop/init and force-stop helpers in `lib_02029de4.c`.
+- M2-T533: match eight NitroSystem sequence start/heap/priority-list helpers, the archive-sequence counting query and the player-heap dispose callback in `lib_02029de4.c`.
+
+- M2-T520: match eight CRI ADX player forwarding thunks in `cri_02083954.c`, with the target call contracts documented.
+- M2-T519: match eight CRI forwarding thunks, no-op/zero-return helpers and state word getters in `cri_02083954.c`.
+- M2-T515: match eight CRI work-area query, callback-install, indexed-halfword and registration-block helpers in `cri_02079ea0.c`.
+- M2-T514: match eight CRI work-area word, byte and halfword accessors in `cri_02079ea0.c`.
+- M2-T491: match the two-engine BG setup pass and its per-slot mode/bitmap dispatchers in `sdk_020546d8.c`.
+- M2-T511: match eight growth-curve, experience-consumption and level-table helpers in `lib_020b80c8.c`.
+- M2-T512: match six growth-base expansion, area reset and level-up helpers in `lib_020b80c8.c`; document the deferred weighted-stat helper.
+
+- M2-T609: match eight CRI player/frame accessor, frame-builder and blob-copy helpers in `cri_02087268.c`.
+- M2-T589: match eight CRI 0208995c accessor, setter and setup-forwarding helpers; expose the borrowed handle layout.
+- M2-T595: match eight CRI work-area registration, size-constant, register-update and callback-dispatch helpers in `cri_02079238.c`.
+
+- M2-T605: match eight CRI record accessors, state reset, bss flag store and call-sequence wrappers in `cri_0208093c.c`.
+- M2-T483: match eight NitroSystem texture upload, material binding and model-set binding/release helpers.
+
+- M2-T490: match four BG control setters, a state initializer and two state comparators; document the deferred size-table helper.
+- M2-T495: match eight NitroSDK shared-state, protected-read and forwarding helpers in `sdk_02010680.c`.
+- M2-T496: match eight NitroSDK readiness, command-submission, event-callback and error-reporting helpers in `sdk_02010680.c`.
+- M2-T497: match eight NitroSDK message-queue, command-packet, callback-table and provider-handshake helpers in `sdk_02010680.c`.
+- M2-T498: match the remaining NitroSDK command-13 submission and priority-list insertion helpers in `sdk_02010680.c`.
+
+- M2-T485: match eight background stride, transfer, dirty-buffer, page-selection and bounded pixel-write helpers in `sdk_020557c0.c`.
+- M2-T486: match the remaining eight background update dispatch, pixel-write and tile-pointer helpers in `sdk_020557c0.c`.
+- M2-T487: match the background size helper and the normal/extended palette upload and map-fill helpers in `sdk_020557c0.c`.
+
+- M2-T489: match five BG control updates and three state initialization wrappers in sdk_020546d8.
+- M2-T482: match eight NitroSystem texture/palette key, upload and model-binding release helpers.
+- M2-T472: match NitroSDK asynchronous RTC time requests, FIFO completion handling and Gregorian weekday conversion.
+- M2-T484: match eight background transfer wrappers, flag/update helpers and selector mappings in `sdk_020557c0.c`.
+
+- M2-T478: match the MSL 16-bit string-length helper; document the deferred acos runtime-symbol mismatch.
+- M2-T454: match WiFi state notifications, startup request and finalize dispatcher; reverify the heap initializer at 100%.
+
+- Match CRI 0208539c position-update and selector-query helpers; document the deferred read helper.
+- M2-T471: match seven NitroSDK RTC initialization, date, BCD and FIFO helpers; document the deferred assembly busy-wait.
+
+- M2-T466: match the remaining four displacement/intensity task constructors, updater and effect dispatcher in `lib_020b78d8.c`.
+- M2-T458: match the MSL printf conversion parser in `sdk_020118f8.c`; document its ASCII-table symbol prerequisite before C linking.
+- M2-T453: reconstruct seven WiFi heap and connection callback helpers; document the deferred conditional-move match in `func_02053230`.
+
+- M2-T462: match eight CRI table lookup, hexadecimal parsing, pool allocation and record sizing helpers in `cri_0208539c.c`.
+
+- M2-T465: match eight more task-effect helpers, including float ramps, packed intensity, effect creation and object-ID filtering.
+- Match eight more CRI 0208539c callback, record reset and field-access functions (M2-T461).
+- M2-T452: match eight WiFi connection request, state-transition and event-callback helpers; document the borrowed event and connection fields.
+
+- M2-T464: match eight task-effect callbacks in `lib_020b78d8.c`, including signed displacement updates and fifteen-step float completion.
+- M2-T457: match eight locale wide-character conversion and byte-memory routines in `sdk_020118f8.c`.
+
+- M2-T460: reconstruct eight CRI forwarding, callback registration, parser-result and record-clear helpers in `cri_0208539c.c`.
+- M2-T451: correct the WiFi head/tail allocation wrappers and allocator declaration to return storage pointers.
+
+- M2-T451: match the NitroWiFi `wifi_02052e68.c` buffer-group builder, heap-index save/restore pair, head/tail allocation wrappers, connection-state setter, event handler and state getter (nine functions at 100%).
+- M2-T450: match six Mobiclip stream wrapper helpers (seek, read, block read, close, vtable dispatch, empty); document the deferred unrolled YUV blit.
+
+- M2-T442: match the NitroSDK cartridge-presence probe (`CTRDG_IsExisting`) in `sdk_02010f98.c`; document the remaining cartridge module-info initializer on the hard list.
+- M2-T433: match the CRI 02086b70 player initialiser, reset routine and compressed-header parser (`func_02086ea0`, `func_02086f98`, `func_0208706c`); document `func_02086c6c` and its unnamed tables on the hard list.
+- M2-T441: match eight NitroSDK PXI/ARM7 bootstrap, WAITCNT readback, tag-13/17 callback and worker-start helpers in `sdk_02010f98.c`.
+- M2-T430: match six CRI worker initialization, polling and shutdown functions; document the deferred mode/setup dispatcher.
+
+- M2-T439: match six NitroSDK 3D init/stack-unwind/table-fill and orthographic matrix helpers; document the assembly-only 128-word FIFO filler.
+- M2-T440: match eight NitroSDK boot-status probes, interrupt-state restore, BSS flag stores and WAITCNT update helpers in `sdk_02010f98.c`.
+- M2-T413: match the `sdk_02056cac.c` main/sub OBJ palette upload (512-byte offset/count units; allocated bank mask selects extended or standard palettes) and slot-0 geometry reset; document the deferred eight-record initializer.
+- M2-T438: match eight NitroSDK fog, clear-color, matrix readback, stack-level and camera/projection helpers.
+
+- M2-T432: match the CRI 02086b70 volume/pan setters, library refcount pair and player reset/store helpers, completing the sixteen registry and player entry points of the unit.
+- M2-T437: match eight NitroSDK blend, geometry matrix, FIFO drain and fog-table helpers.
+- M2-T429: reconstruct eight CRI counter, callback and interrupt-related dispatch helpers in `cri_0208325c.c`.
+
+- M2-T431: match the CRI 02086b70 halfword accessors, library-word getter/setter and four registry forwarding thunks.
+- Match seven file/decompression wrappers in NitroSDK sdk_02051378; document the remaining whole-file loader.
+- M2-T428: reconstruct eight CRI provider wrappers and shared-state accessors in `cri_0208325c.c`.
+- M2-T422: match the request forwarder, group resolver and mode-based ID selector in `lib_0204e9d8`; document two deferred slot collectors.
+
+- M2-T416: reconstruct eight NitroSDK file-context open/close/seek/read wrappers, the word-read and free thunks, the work byte-span accessor and the lazy read-buffer allocator in `libs/NitroSDK/sdk_02051378.c`.
+- M2-T412: match eight transfer-queue, display-control and initialization helpers in `sdk_02056cac.c`.
+- M2-T398: match background-record cleanup and dual-engine display/transform reset in `sdk_02054fb8.c`.
+- M2-T411: match all eight NitroSDK touch-panel initialization, sampling and calibration functions.
+
+- M2-T400: match six NitroSystem stream initialization, setup, volume, stop and wake helpers; document the deferred buffer callback.
+- M2-T379: match five CRI voice assignment, path/timing, start and fade-update helpers; document the deferred teardown helper.
+
+- M2-T409: match three input-mask queries and five state accessors in `sdk_020535cc.c`.
+- M2-T410: match the input-record initializer, key updater with auto-repeat, another mask query, the one-hot key mapper and the `data_02160794` state machine in `sdk_020535cc.c`, completing the TU.
+
+- M2-T397: match four background affine wrappers, affine callback dispatch and two mosaic setters; document the deferred display-plane helper.
+
+- M2-T399: match seven NitroSystem stream channel, playback, alarm and sleep helpers; document the deferred volume setter.
+- M2-T369: match the NitroSDK IRQ-handler lookup, including DMA and timer callback slots.
+- M2-T396: match six background mosaic helpers and two indexed callback dispatchers in `sdk_02054fb8.c`.
+- M2-T378: match eight CRI voice-record initialisation, release, query and master-volume helpers in `libs/NitroSDK/sdk_0208dc78.c`, adding `include/libs/NitroSDK/sdk_0208dc78.h`.
+
+- M2-T368: match six NitroSDK cleanup, transfer and IRQ callback registration helpers; document two deferred IRQ routines.
+- M2-T395: reconstruct eight main/sub background-priority wrappers in matching C.
+
+- M2-T365: match the FBIN stream copy pair, entry-offset walker and the four locator-based header/entry readers in `libs/unknown/lib_0205f1d8.c`, completing the translation unit.
+- M2-T352: match both CRI 0207a8d0 request-bounding and result/row-shift helpers.
+
+- M2-T367: match the eighth NitroSDK IRQ callback wrapper, IRQ queue initializer and three interrupt-mask helpers; document three deferred routines.
+
+- M2-T366: reconstruct the NitroSDK return-only interrupt handler and seven indexed callback dispatcher wrappers in matching C.
+
+- M2-T364: match the FBIN resource count/offset/table/payload accessors and the header/locator file helpers in `libs/unknown/lib_0205f1d8.c`, adding `include/libs/unknown/lib_0205f1d8.h`.
+- Reconstructed six more CRI 0207a8d0 row-copy, child-state and callback helpers; documented two remaining instruction-order mismatches.
+- M2-T345: match four text-work allocation, device forwarding, glyph copy and rectangle helpers; document the remaining parser on the hard list.
+
+- Reconstructed the seven sdk_0205de1c indexed-object and record submission helpers in matching C.
+
+- M2-T350: match eight CRI work-area accessors, state/release helpers and halfword row-shift copiers in `libs/CRI/cri_0207a8d0.c`.
+- M2-T315: match four NitroSystem texture SRT scalar evaluation and material mapping/application functions in `sdk_020276f8.c`.
+- M2-T321: match the CRI 100-byte slot initializer and second-range allocator, completing the C implementations in `libs/CRI/cri_0207d7e0.c`.
+
+- M2-T327: match the record registration and selected-slot processing helpers in `libs/NitroSDK/sdk_0205ea18.c` (two functions).
+
+- M2-T326: match five interpolation/state helpers in `libs/NitroSDK/sdk_0205ea18.c`; document three hard functions retained in the delink.
+- M2-T320: match eight more CRI provider queries, pool reference/reset and slot-selection functions.
+
+- M2-T319: match eight CRI provider wrappers and storage accessors in `libs/CRI/cri_0207d7e0.c`.
+
+- M2-T305: match the CRI bit-reader refill, buffer-carve, availability, consumed-bits and end-of-stream helpers in `libs/CRI/cri_0208a5ac.c`, add `include/libs/CRI/cri_0208a5ac.h`, and document the two delinked functions (field read and sync scan) left on the hard list.
+- M2-T304: match the eight touch-sample record, touch-edge query, rectangle hit-test and integer-distance helpers in `libs/NitroSDK/sdk_02053c08.c`, and add `include/libs/NitroSDK/sdk_02053c08.h`.
+- M2-T295: match the stereo sample decoder and the one-shot CRI system initialiser in `libs/CRI/cri_0208d8e8.c`, completing the translation unit.
+- M2-T294: match the two CRI work-area accessor pairs, the mixer buffer clear/get, the circular sample writer and the alloc/free/notification wrappers in `libs/CRI/cri_0208d8e8.c`.
+- M2-T303: match the six remaining ACSVHL create/init/reset and fade-state entry points in `libs/CRI/cri_0208d1fc.c`, completing the translation unit.
+- M2-T298: match the two empty NitroSDK startup hooks in `libs/NitroSDK/sdk_02000800.c` and document the five CP15/stack assembly startup functions left on the hard list.
+- M2-T302: match the eight ACSVHL accessor, handle-release and state-byte helpers in `libs/CRI/cri_0208d1fc.c`, add `include/libs/CRI/cri_0208d1fc.h`, and document the remaining delinked functions of the unit.
+- M2-T291: match the queue normalizer `func_02049620` and the 3-axis/packed-flag updater `func_0204980c` in `libs/unknown/lib_02049620.c`, completing the translation unit.
+- M2-T289: match the six mode-driven navigation-state update helpers (mode initialiser, value clamp, single/step-2 increment and decrement with wrap) in `libs/unknown/lib_020ba90c.c`.
+- M2-T286: match the six blocking/queued transfer and command-object helpers in `libs/NitroSDK/sdk_0205bbac.c`.
+- M2-T290: match the queue scan, cursor accessors and fixed-stride slot clears in `libs/unknown/lib_02049620.c`, add `include/libs/unknown/lib_02049620.h`, and document the two still-delinked functions of that unit.
+- M2-T288: match the eight remaining shared navigation-state helpers (init/reset, limit, saved value, last-entry tests and sound cue) in `libs/unknown/lib_020ba90c.c`, completing the translation unit.
+- M2-T287: match the eight shared navigation-state accessors (state reset, flags, current value and provider) in `libs/unknown/lib_020ba90c.c`.
+- M2-T275: match the decimal-digit counter, clamped linear interpolation and Q12 interpolator in `sdk_02050160.c`, add `include/libs/NitroSDK/sdk_02050160.h`, and document the still-delinked cubic Bezier evaluator with instruction-level evidence on the hard list.
+- M2-T281: complete the NitroSDK GX unit by matching `GX_Init` and `GX_SetGraphicsMode` in `libs/NitroSDK/sdk_020026a0.c`.
+- M2-T279: match the provider start-up/state pair and both single-bit cursor helpers in `libs/unknown/lib_0205ee84.c`, completing the translation unit.
+- M2-T280: match the NitroSDK GX display helpers (V-blank enable, display on/off, sub BG mode, master brightness and GX state init) in `libs/NitroSDK/sdk_020026a0.c`.
+- M2-T278: match the eight bit-stream allocation, copy, bit-write and bit-read helpers in `libs/unknown/lib_0205ee84.c`.
+- M2-T272: match the CRI "RIFF" marker scan at 0208d5ac and the 16-bit sample crossfade at 0208d710 in `cri_0208d5ac.c`.
+- M2-T277: match the `.cmp` path builder and resource parser in `libs/NitroSDK/sdk_0205dacc.c`.
+- M2-T271: match the CRI string/format wrappers at 0208d674–0208d6fc and the zero-returning 0208d648 in `cri_0208d5ac.c`.
+- M2-T276: match eight resource-record, entry-table, lookup and wrapper helpers in `libs/NitroSDK/sdk_0205dacc.c`.
+
+- M2-T270: match and document eight more CRI no-op entry points at 0208d654–0208d670.
+- M2-T259: match the bounded halfword copier and token-to-slot resolver in `sdk_0204f9d8`.
+
+- M2-T269: match and document eight CRI no-op entry points in `cri_0208d5ac.c`.
+- M2-T258: match eight token, area-selector, slot and halfword-buffer helpers in `sdk_0204f9d8`.
+
+- M2-T248: match the touch-panel FIFO callback; document the two math context assembly routines on the hard list.
+- M2-T247: match six NitroSystem G3D animation allocation, initialization, chain and render attachment helpers.
+
+- Reconstruct all seven CRI callback/state helpers in `cri_02087ef8.c`.
+- M2-T242: match the SI3D texture SRT sender and general 3ds Max texture matrix constructor.
+
+- M2-T240: match all five singleton setup, teardown, resource submission and object update wrappers in `lib_02048e90`.
+- M2-T237: match the remaining eight provider, slot-allocation and level wrappers in `sdk_0205e53c`.
+
+- M2-T235: match the NitroSystem frame texture search, initialization and reset routines plus the adjacent failure callback; document the allocator register-allocation mismatch.
+- M2-T236: match eight shared-state and provider wrappers in `sdk_0205e53c`.
+
+- M2-T230: match the three command payload wrappers at 0204f68c, 0204f6d8 and 0204f788.
+
+- M2-T231: match seven SDK upload-state and bank-region helpers in `sdk_02053fd0`; the palette transfer dispatcher remains delinked.
+- Match two SDK pair-state guard/advance helpers; document the remaining GX helper.
+- M2-T229: reconstruct eight message submission wrappers in `libs/NitroSDK/sdk_0204f520.c`.
+
+- M2-T221: match all eight resource-stack transfer, creation and release wrappers in `libs/NitroSDK/sdk_0205b900.c`.
+
+- M2-T215: match eight more SDK table, byte-fill and borrowed-state helpers in `sdk_02052b58`.
+- M2-T219: match four NitroSystem 3ds Max texture SRT helpers in `lib_02028d00`.
+
+- M2-T214: match eight small NitroSDK state-block accessors and GX-port writers in `libs/NitroSDK/sdk_02052b58.c`.
+- M2-T211: match the Maya texture-matrix identity constructor, the texture-SRT submission wrapper and the joint-SRT sender in `libs/unknown/lib_02028578.c` (`func_02028578`, `func_0202859c`, `func_020286e4`).
+- M2-T210: match the NitroSDK sub-engine extended palette end/begin loaders and `GX_BeginLoadTex`/`GX_LoadTex` in `libs/NitroSDK/sdk_02005238.c` (`func_02005238`, `func_02005278`, `func_02005290`, `func_020052f4`, `func_02005334`, `func_02005390`).
+- M2-T207: match the five script request wrappers (requests 120-124) and the shared-record ID/command builders `func_020ba73c`, `func_020ba78c` and `func_020ba838` in `lib_020ba678`.
+- M2-T206: match the four 3ds Max texture-matrix constructors and submission wrapper in `lib_02028fa8` (`func_02028fa8`, `func_02029080`, `func_020290d0`, `func_020290f4`).
+- M2-T204: match the NitroSystem texture/palette animation object init, texture/palette parameter writers and frame sampler in `libs/NitroSDK/sdk_02027b1c.c`.
+- M2-T186: match six NitroSDK OS spin-lock/IRQ helpers in `sdk_02005a08`; OS_SetIrqStackChecker and OS_InitLock remain delinked and are documented on the hard list.
+- M2-T198: match the 140-byte run-sorting helper `func_02049594` in `lib_02049398`, completing the TU.
+- M2-T197: match the eight MTBL/TBL1 record lookup, battle-record forwarding, list reset/append and 56-byte record comparator helpers in `lib_02049398`.
+- M2-T196: match the NitroSDK `G2x_SetBGyAffine_` background affine-register writer in `sdk_02003bb4`, completing the TU.
+- M2-T195: match the eight NitroSDK main/sub BG0-BG3 character-base pointer helpers in `sdk_02003bb4`.
+- M2-T193: match the NNS resource-name `Plt:` flag parser and the four palette-state helpers in `libs/NitroSDK/sdk_020580ec.c`.
+- M2-T185: match the five NitroSystem sound capture state helpers in `lib_0202aeb0`.
+- M2-T176: match the CRI record creation, handle creation/release and worker-state mapping functions in `libs/CRI/cri_0208cf94.c`.
+- M2-T179: match `NNS_GfdAllocFrmPlttVram` (`func_02029c4c`) in `lib_02029b78`, completing the nine-function frame texture/palette VRAM manager TU.
+- M2-T163: match the NitroSDK resource dictionary binder and two G3X projection/basis wrappers in `sdk_020585a8`.
+- M2-T178: match the eight NitroSystem frame texture/palette VRAM manager functions in `lib_02029b78`.
+- M2-T175: match the eight CRI record-reset, clamped-forwarding and handle-forwarding wrappers in `libs/CRI/cri_0208cf94.c`.
+- M2-T174: match eight CRI handle-forwarding wrappers in `libs/CRI/cri_0208cf94.c`.
+- M2-T161: match the three Maya texture-matrix specializations in `lib_02028100`.
+- M2-T160: match the basic and Maya joint-scale/SRT routines in `lib_02027eac` (`func_02027eac`, `func_02027eec`, `func_02027fb0`).
+- M2-T158: match the eight message-pump, byte-comparison, absolute-value, sorted-array search and single-byte locale conversion helpers in `sdk_020116a8`.
+- M2-T154: match the TBB1 child-offset resolver `func_0204fd4c` in `sdk_0204fce8`.
+- M2-T152: match the four XSI texture-matrix specializations in `lib_02029470`.
+- M2-T133: match all seven graphics-bank, texture-capacity, geometry initialization and resource-lifetime wrappers.
+- M2-T153: match eight TBB1/TBL1/MTBL resource lookup and index helpers in `sdk_0204fce8`.
+- M2-T143: reconstruct six NitroSDK main/sub BG screen and character upload wrappers.
+
+- M2-T142: match all six main/sub BG0–BG2 screen loaders in `sdk_0200496c`.
+- M2-T140: match all seven setup and resource-table helpers in `lib_0204915c`.
+
+- M2-T128: match compressed/fallback resource path construction and the owned `.gtan` resource wrapper in `sdk_0205c1c8`.
+- M2-T132: match NitroSDK card DMA setup in `sdk_02008b9c`; document three hard decompression/unfilter routines.
+
+- M2-T127: match seven resource-table and buffer lifetime helpers in `sdk_0205c1c8`; document the remaining table binder.
+- Match NitroSystem joint blending, material SBC, node-description SBC, and cached envelope matrix mixing in sdk_020222d8; document the remaining projection-map mismatch.
+
+- M2-T126: match both XSI texture-matrix constructors in `lib_0202923c`.
+
+- M2-T123: match the remaining script request wrappers for codes 57 and 60 in `lib_020b95f0`.
+
+- M2-T122: reconstruct eight script request wrappers for codes 51–56 and 58–59 in `lib_020b95f0`.
+- Match eight more text-library font metric, state, and teardown functions (M2-T1065).
+
+- M2-T121: match the startup wrapper `func_0204ffa8`; document the remaining two-coordinate distance helper as hard.
+
+- M2-T1100: match MSL frexp, decimal equality/ordering and num2dec formatting helpers; document four remaining runtime or symbol-configuration hard cases.
+- M2-T1064: match all eight font/text dispatch, lookup, teardown and state helpers, including the four-slot registry lookup.
+- M2-T120: match eight MTBL index, random-stream and integer-power helpers in `libs/NitroSDK/sdk_0204ff30.c`.
+
+- M2-T1099: match four MSL decimal and double-classification helpers in `libs/MSL/msl_02017850.c` (`func_0201ba78`, `func_0201bdc4`, `func_0201ce94`, `func_0201cf3c`); document `func_0201d458` and the `_dgeq`/`_dgr`/`_deq` flag-returning comparison primitives as hard hand-written assembly.
+- M2-T112: match four NitroSDK sub-engine BG control setters and the free-block sort comparator in `libs/NitroSDK/sdk_02054284.c`; document the `func_02054294` free-block allocator as a hard register-allocation case.
+- M2-T1063: match the font-registry reset, text-buffer init, slot release, device-state setter, singleton counter and three singleton state helpers in `libs/unknown/lib_02061798.c` (`func_02061798`, `func_02062a00`, `func_02063920`, `func_02063f54`, `func_020641c4`, `func_02065c80`, `func_02065ca8`, `func_02065cd0`).
+- M2-T1028: match eight NitroSDK G3X command submission, state initialisation, render-state, texture, display-list, matrix, material and shape handlers in `libs/NitroSDK/sdk_020222d8.c` (`func_020252fc`, `func_020222d8`, `func_02022b3c`, `func_02022e6c`, `func_02024988`, `func_02024ad4`, `func_02023bc0`, `func_02023ec8`).
+- M2-T111: match seven NitroSDK extended palette upload and bank helpers in `libs/NitroSDK/sdk_0200500c.c` (`func_0200500c`, `func_0200507c`, `func_020050c4`, `func_0200510c`, `func_02005178`, `func_020051bc`, `func_020051d4`).
+- M2-T1062: match a font-table index, a render-object countdown and six message/release/state helpers in `libs/unknown/lib_02061798.c` (`func_02061928`, `func_020641f0`, `func_020658b4`, `func_0206597c`, `func_02065b74`, `func_02065b98`, `func_02065c30`, `func_02065c58`).
+- M2-T1098: match four MSL sign/exponent and decimal-state helpers in `libs/MSL/msl_02017850.c` (`func_0201b3ec`, `func_0201b254`, `func_0201cfac`, `func_0201bb34`); document `func_0201bae4` and the `_dfix`/`_dflt`/`_dfltu` runtime routines as hard hand-written assembly.
+- M2-T1061: match eight render-state predicates, a glyph-advance multiply and singleton/state setters in `libs/unknown/lib_02061798.c` (`func_0206232c`, `func_02062a3c`, `func_0206431c`, `func_0206433c`, `func_02065438`, `func_0206557c`, `func_0206567c`, `func_02065c10`).
+- M2-T1027: match eight NitroSDK draw/dispatch, callback and display-list transfer helpers in `libs/NitroSDK/sdk_020222d8.c` (`func_02022a6c`, `func_02022d40`, `func_02022fe8`, `func_0202353c`, `func_020235ec`, `func_020236c0`, `func_02025248`, `func_020253e0`).
+- M2-T1097: match eight MSL double-math wrappers, a sign-bit helper, a heap-free wrapper and an integer-bound helper in `libs/MSL/msl_02017850.c` (`func_0201ba48`, `func_0201ba54`, `func_0201ba60`, `func_0201ba6c`, `func_0201bb30`, `func_0201cf28`, `func_0201cfd8`, `func_0201e048`).
+- M2-T1060: match eight font/text state, bit-mask, singleton and allocation helpers in `libs/unknown/lib_02061798.c` (`func_02061e98`, `func_020629ac`, `func_02062a5c`, `func_0206541c`, `func_0206552c`, `func_0206559c`, `func_02065628`, `func_020658a0`).
 - M2-T1059: match eight font-record state predicates, setters and tail wrappers in `libs/unknown/lib_02061798.c` (`func_02061eb4`, `func_02062a74`, `func_02063a30`, `func_020642a8`, `func_0206435c`, `func_02065604`, `func_02065614`, `func_0206569c`).
 - M2-T1058: match the remaining eight font-record accessors and render-object reset/copy wrappers in `libs/unknown/lib_02061798.c`; the split four-byte `func_02062264` epilogue stays documented as hard.
 - M2-T1026: match eight NitroSDK command-stream, node-callback and packet helpers in `sdk_020222d8.c` (`func_02022498`, `func_02022af4`, `func_020224dc`, `func_020251c8`, `func_02022cd8`, `func_020225a4`, `func_02022610`, `func_02024a64`).
@@ -415,6 +733,7 @@
 - Match all eight M1-T384 callbacks and initializers in game/unit_020f4c50.
 - M1-T381: matched `func_020953c4` and verified seven more game/unit_02094fe0 bit-array/slot helpers at 100% objdiff; typed the +0x200 bit array and the 28-byte slot record, and documented their contracts.
 
+- M1-T325: matched `func_020fd7d8` at 100% objdiff, anchoring the sine table at 0x0212629c through the preceding `func_021261d8` symbol and documenting the draw contract.
 - Match and document eight unit_020e5fb8 bit access wrappers and setters with explicit pair indices.
 - Verified all eight M1-T380 work accessors and forwarding helpers at 100% objdiff; corrected address-helper pointer types and documented original instruction evidence.
 - M1-T372: matched the final two `game/unit_020f470c` initialization and state callbacks and documented their contracts.
