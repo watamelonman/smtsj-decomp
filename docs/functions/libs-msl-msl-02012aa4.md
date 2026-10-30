@@ -197,6 +197,21 @@ literal-load instructions (100%). The checksum build still uses the delink.
 M2-T1055 is incomplete. Passing gates for the existing C definitions does not
 validate the omitted eighth target or link the C table references. See DEC-541.
 
+Attempt 3 verification: the requested human-owned configuration changes have
+not landed. `config/arm9/symbols.txt` still declares qsort as 0x15c bytes and
+its restore as a separate eight-byte function, and contains neither table
+symbol. `readelf -Ws build/libs/MSL/msl_02012aa4.o` confirms both table
+references remain undefined. No production source was changed in this attempt.
+
+The anticheat gate, nine unit tests, match gate and checksum gate pass locally.
+The match gate reports 20 defined C functions across changed files; the unit's
+report independently shows seven requested targets at 100% and the omitted
+`func_02013c68` at 0%. The previous 95.3% figure describes the discarded
+candidate, not the current object. Checksum success validates the retained
+delink, not resolution of the C table references. These results do not satisfy
+the card's eight-target acceptance criterion; the card must remain incomplete
+until the human handoff below is resolved and the resulting C is validated.
+
 Human-owned configuration handoff:
 
 - Review `config/arm9/symbols.txt`: combine the 348-byte `func_02013c68`
