@@ -54,3 +54,30 @@ The TU continues linking from its delink pending human completion.
 ### M2-T714 hard list
 
 None.
+
+## M2-T715
+
+The public CRI/ADX source search again found no matching DS runtime. The
+[official CRI product page](https://game.criware.jp/) lists modern ADX SDKs;
+none supplied matching source for these eight entries. Original ARM instructions
+provide the contracts below, and the configured neutral symbols are preserved.
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_02085320` | Fills the shared 256-byte buffer at `02175240` with zero and clears the words at `02175238`/+4; identical behavior to `020852f0`. |
+| `func_02085014` | Walks four 72-byte slots at `021750f4`, calling `02084fa8` only when signed byte +0 is 1. |
+| `func_02085360` | Calls copy provider `020151fc` with a 255-byte bound and shared buffer, then invokes the non-null callback at `02175238` with context +4 and the buffer. Callback and context stay provider-owned. |
+| `func_0208449c` | Rejects counts above eight; otherwise stores the signed count at table +300. Positive counts with non-null input copy that many bytes into `02175224` through `020119a0`. Non-positive counts are stored without copying. |
+| `func_02084444` | Decrements `021750f0`; only zero triggers release through `02084720` for active slots, followed by `02085bd4` and `02085320`. |
+| `func_02084f50` | Selects two children when signed +4 >= 1, +3 == 1 and +2 == 2; otherwise uses signed +3. Calls `02086acc` for each selected child starting at +32. Caller must supply valid child slots. |
+| `func_02085144` | Null is ignored. Caps input at zero, converts to signed halfword, then clamps to -999 (literal `fffffc19`); stores at +24 and calls `02086b98` for each child counted by signed byte +2. |
+| `func_02084fa8` | Flag-zero query equal to 1 forwards to `02084a10`. Otherwise flag-one query equal to 1 selects `02084a10` for nonzero halfword +44, or `02084f50`; a zero `02086b70` result for child +32 clears state byte +6 and calls `020848d8`. |
+
+All eight entries match 100% in objdiff, alongside the inherited entries.
+The private layouts expose only observed offsets, including two child slots and
+the 72-byte stride. No allocation or ownership transfer is introduced. The TU
+continues linking from its delink pending human completion.
+
+### M2-T715 hard list
+
+None.

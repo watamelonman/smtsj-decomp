@@ -3,16 +3,22 @@
 /** Borrowed player prefix; only instruction-established byte and halfword
  * offsets are exposed. All storage remains owned by the caller/provider. */
 typedef struct Unk02084384Player {
-    u8 pad_000;
+    s8 unk_000;
     u8 unk_001;
-    u8 pad_002;
+    s8 unk_002;
     u8 unk_003;
-    u8 pad_004[2];
+    s8 unk_004;
+    u8 pad_005;
     u8 unk_006;
     u8 pad_007[7];
     u16 unk_00e;
-    u8 pad_010[0x10];
-    struct Cri02086b70Object *unk_020;
+    u8 pad_010[8];
+    s16 unk_018;
+    u8 pad_01a[6];
+    struct Cri02086b70Object *unk_020[2];
+    u8 pad_028[4];
+    u16 unk_02c;
+    u8 pad_02e[0x1a];
 } Unk02084384Player;
 
 /** Borrowed child prefix; the flag at +4 is written through the channel. */
@@ -123,7 +129,7 @@ u32 func_020849c8(const Unk02084384Player *object)
 {
     if (object == 0)
         return -1;
-    return func_02086b70(object->unk_020);
+    return func_02086b70(object->unk_020[0]);
 }
 
 /** Queries the borrowed provider at player+0x20 through 02086b84,
@@ -132,7 +138,7 @@ u32 func_020849e4(const Unk02084384Player *object)
 {
     if (object == 0)
         return -1;
-    return func_02086b84(object->unk_020);
+    return func_02086b84(object->unk_020[0]);
 }
 
 /** Sets bit two of player+1 when non-null, preserving other bits;
@@ -165,4 +171,140 @@ void func_02085350(u32 word0, u32 word1)
 {
     data_02175238[0] = word0;
     data_02175238[1] = word1;
+}
+
+/** Provider-owned four-slot table; the trailing count is observed at +300. */
+typedef struct Unk02084384Table {
+    Unk02084384Player players[4];
+    u8 pad_120[12];
+    s32 unk_12c;
+} Unk02084384Table;
+
+extern Unk02084384Table data_021750f4;
+extern s32 data_021750f0;
+extern u8 data_02175224[];
+extern void func_020119a0(void *destination, const void *source, u32 bytes);
+extern void func_020151fc(void *destination, const void *source, u32 bytes);
+extern void func_02084720(Unk02084384Player *object);
+extern void func_02085bd4(void);
+extern void func_02086acc(struct Cri02086b70Object *object);
+extern void func_02086b98(struct Cri02086b70Object *object, s32 value);
+extern void func_02084a10(Unk02084384Player *object);
+extern void func_020848d8(Unk02084384Player *object);
+void func_02084fa8(Unk02084384Player *object);
+void func_02085320(void);
+
+/** Clears the 256-byte message buffer and callback words, as at 02085320.
+ * Shared storage remains provider-owned. */
+void func_02085320(void)
+{
+    func_020119c0(data_02175240, 0, 256);
+    data_02175238[0] = 0;
+    data_02175238[1] = 0;
+}
+
+/** Polls each active 72-byte slot through 02084fa8; ldrsb at 02085020
+ * establishes that the first byte is a signed active-state discriminator. */
+void func_02085014(void)
+{
+    s32 i;
+    Unk02084384Player *object = data_021750f4.players;
+    for (i = 0; i < 4; i++, object++) {
+        if (object->unk_000 == 1)
+            func_02084fa8(object);
+    }
+}
+
+/** Copies at most 255 bytes through 020151fc and synchronously invokes the
+ * registered callback with its context and shared buffer (02085360). */
+void func_02085360(const char *message)
+{
+    func_020151fc(data_02175240, message, 255);
+    if (data_02175238[0] != 0)
+        ((void (*)(void *, const void *))data_02175238[0])(
+            (void *)data_02175238[1], data_02175240);
+}
+
+/** Stores counts up to eight at table+300 and copies positive byte counts
+ * from non-null caller storage into 02175224, per 0208449c. */
+void func_0208449c(const void *source, s32 bytes)
+{
+    if (bytes > 8)
+        return;
+    data_021750f4.unk_12c = bytes;
+    if (bytes <= 0)
+        return;
+    if (source == 0)
+        return;
+    func_020119a0(data_02175224, source, bytes);
+}
+
+/** Releases active slots only when the shared reference count reaches zero,
+ * then calls 02085bd4 and clears callback state, in original order. */
+void func_02084444(void)
+{
+    s32 i;
+    Unk02084384Player *object;
+    if (--data_021750f0 != 0)
+        return;
+    object = data_021750f4.players;
+    for (i = 0; i < 4; i++, object++) {
+        if (object->unk_000 == 1)
+            func_02084720(object);
+    }
+    func_02085bd4();
+    func_02085320();
+}
+
+/** Forwards to each selected child through 02086acc. Signed bytes +2/+3/+4
+ * establish the two-child special case; the player and children stay borrowed. */
+void func_02084f50(Unk02084384Player *object)
+{
+    s32 i;
+    s32 count;
+    if (object->unk_004 >= 1 && (s8)object->unk_003 == 1 && object->unk_002 == 2)
+        count = 2;
+    else
+        count = (s8)object->unk_003;
+    for (i = 0; i < count; i++)
+        func_02086acc(object->unk_020[i]);
+}
+
+/** Caps the input at zero, truncates to signed halfword, then clamps at -999,
+ * stores it at +24, and forwards it to the signed +2 child count. */
+void func_02085144(Unk02084384Player *player, s32 value)
+{
+    s32 i;
+    Unk02084384Player *object = player;
+    s16 clamped;
+    if (object == 0)
+        return;
+    if (value >= 0)
+        value = 0;
+    clamped = value;
+    if (clamped <= -999)
+        clamped = -999;
+    object->unk_018 = clamped;
+    for (i = 0; i < object->unk_002; i++)
+        func_02086b98(object->unk_020[i], object->unk_018);
+}
+
+/** Dispatches flag bits through the existing state providers. Halfword +44
+ * selects 02084a10 versus child updates; a zero child result clears byte +6. */
+void func_02084fa8(Unk02084384Player *object)
+{
+    if (func_020848b8(object) == 1) {
+        func_02084a10(object);
+        return;
+    }
+    if (func_020849a8(object) != 1)
+        return;
+    if (object->unk_02c != 0)
+        func_02084a10(object);
+    else
+        func_02084f50(object);
+    if (func_02086b70(object->unk_020[0]) != 0)
+        return;
+    object->unk_006 = 0;
+    func_020848d8(object);
 }

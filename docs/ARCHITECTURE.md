@@ -370,3 +370,10 @@ shared 128-byte message storage at 021742cc. The 02173ff4 pair supplies the
 message callback and context. Object reset uses words +0x0c/+0x10/+0x18;
 formatting and notification depend only on existing CRI and fill providers.
 No callback, context, table or object ownership changes.
+
+The CRI `cri_02084384.c` private borrowed player view now exposes signed
+state/count bytes, the halfword at +24, child pointers at +32/+36 and the
+halfword at +44 within a 72-byte slot. Four provider-owned slots at 021750f4
+precede the signed count at +300. Shared callback/context words at 02175238
+and the 256-byte message buffer at 02175240 remain provider-owned; synchronous
+callback dispatch and child updates introduce no ownership transfer.
