@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Match NitroSDK PM multiword transactions, LCD power changes and sleep handling in C.
 - M2-T662: match eight PM initialization, FIFO callback, sleep/command submission, LED/backlight and power-off preparation functions at 100% objdiff.
 - M2-T672: match eight record setup, aligned offset, packet I/O and lock lifecycle helpers in `sdk_020504a4.c`.
 - M2-T700: match eight CRI query, setup, nesting-counter and protected word-pair helpers in `cri_020815b0.c` at 100% objdiff.

@@ -100,3 +100,18 @@ existing dependencies are unchanged. Original linker names are retained.
 Hard list: none. No new tests are required; objdiff validates original machine
 instructions and relocations. The TU remains linked from its original delink
 pending the human-controlled completion switch.
+
+## M2-T663
+
+Consulted the public NitroSDK `pm.c` above before reconstruction. All three
+functions match at 100%, including relocations; original linker names remain.
+
+| Original symbol | Evidence and contract | Result |
+| --- | --- | --- |
+| `func_0200dc34` | Multiword PM transaction helper, established by FIFO sends, lock acquisition and dummy callback. Retries lock acquisition and nonzero completions; the caller's word buffer remains borrowed throughout. A volatile stack result starts at 0xffff0000 and is polled between 0xa3a47-cycle waits. | 100% |
+| `func_0200e440` | `PMi_SetLCDPower`: public source establishes switch, LED, skip and synchronous parameters. This build retries LED/amplifier commands, rejects early LCD-on within seven VBlanks unless skipped, and waits twice when LCD-off occurs within two VBlanks of the second counter. Amplifier status comes from shared state +0x10. | 100% |
+| `func_0200e134` | `PM_GoSleepMode`: public source and display-register access establish display preservation, trigger filtering and pre/post callback order. This build saves/restores IME, enables FIFO and optional tick IRQs, retries backlight queries/commands, waits for the callback's sleep-end flag and terminates on card-removal wake. Local VBlank snapshots and hardware reads remain volatile. | 100% |
+
+No new tests are required by the card. Objdiff checks original instructions and
+relocations. Hard list: none. The TU continues to link from its delinked object
+until a human marks it complete. No module boundary or ownership changes.
