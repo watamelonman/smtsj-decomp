@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M1-T993: match five ScanVisor draw/refresh/interaction functions at 100% objdiff, including the complete 020a3b04 state machine; preserve full C attempts and measured instruction blockers for the three remaining hard functions, and fix helper typing and duplicate declarations.
+- M1-T993: retain all eight typed ScanVisor C bodies; match neighborhood visibility and camera-relative drawing at 100%, bringing this card to seven matches, with the transition draw still at 99.90179%.
 
 - M2-T1059: match eight font-record state predicates, setters and tail wrappers in `libs/unknown/lib_02061798.c` (`func_02061eb4`, `func_02062a74`, `func_02063a30`, `func_020642a8`, `func_0206435c`, `func_02065604`, `func_02065614`, `func_0206569c`).
 - M2-T1058: match the remaining eight font-record accessors and render-object reset/copy wrappers in `libs/unknown/lib_02061798.c`; the split four-byte `func_02062264` epilogue stays documented as hard.

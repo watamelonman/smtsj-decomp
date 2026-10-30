@@ -494,67 +494,50 @@ The duplicate drawing-provider declarations were removed. The refresh function
 now uses an if/else countdown branch and correctly typed list-handle and
 slot-step helpers, without casting either object to `ScanVisor`.
 
-### Hard functions for M1-T993
+- `func_020a37d0` (0x020a37d0, 752 bytes): save and clear sixteen
+  visibility flags, then scan a Manhattan-radius-three neighborhood bounded
+  by 45 columns and 40 rows. Eligible records become visible; newly visible
+  records enter state 2 and trigger context-dependent updates and their first
+  nonempty 32-byte text field. Returns whether any eligible record was found.
+  The work object and all provider records are borrowed.
+- `func_020a3ff0` (0x020a3ff0, 660 bytes): draw the selected interaction
+  descriptor while the interaction state is nonzero. Camera distance and the
+  interleaved SDK sine/cosine table determine its position using rounded
+  signed 20.12 multiplication. The direction word selects a one-unit map
+  translation; geometry state is configured, the 92-byte descriptor is
+  submitted, and drawing state is restored. Camera and provider storage are
+  borrowed. Explicit intermediate coordinates preserve the original operand
+  evaluation order; the draw-state word at +0xfc has bits 0xa4 cleared.
+- `func_020a4a70` (0x020a4a70, 896 bytes): draw the list transition and
+  state-2 pulse. Mode +0x190 selects colors and layers 15/16/17. Countdown
+  +0x194 controls interpolation, symmetric moving layers, and a sine pulse
+  with opacity `(sine * 60 / 4096 + 40) / 100.0f`. The list retains ownership
+  of its image handle. The phase uses the original rounded fixed-point
+  conversion to the SDK's unsigned full-turn range.
 
-Three functions remain undefined in production, retaining their delinked
-implementations. **The eight-function 100% acceptance criterion is not met.**
-Each now has a complete compiled C attempt preserved in
-[scanvisor-attempts.md](scanvisor-attempts.md). These are experimental source,
-not implementations represented as complete; prepend the production TU's
-shared declarations/types when preparing a scratch with `tools/decompme.py`.
-The percentages below were measured with objdiff before excluding the bodies.
+### Hard function for M1-T993
 
-- `func_020a37d0` (752 bytes), final attempt **98.393616%**: fully implemented
-  the sixteen saved flags and Manhattan-radius-three traversal, provider
-  filtering, record activation, context-dependent updates and text scan.
-  Tried raw byte-stride indexing, then a typed sixteen-byte flag view;
-  computing the inner bound once per row and declaring `x, y, dx` in that
-  order reproduced the original traversal registers and all its instructions.
-  Tried both typed 84-byte text records and
-  `text = (u8 *)work->text + textIndex * 84`, with
-  `ch = FIELD(s8, text + j, 20)`, and moved counter/text declarations between
-  scopes. Remaining differences are localized to 0x020a3a2c..0x020a3a8c:
-  original `ldrsh r3,[r7,#4]`, `mov r1,#84`, `ldr r2,[r0,#316]`,
-  `smlabb r2,r3,r1,r2`, with counter r0 and character r1; the attempt uses
-  index r2, constant r0, text r1, counter r3 and character r0. No traversal
-  instruction differences remain. Matching that allocation/scheduling is
-  unresolved; the complete attempt is retained for a human scratch.
-- `func_020a4a70` (896 bytes), final attempt **99.85714%**: fully implemented
-  transition colour selection, interpolation, five layer draws, and state-2
-  sine pulse. The previous claimed `cmn` blocker was a disassembler error:
-  ARMv5TE decodes opcode `e1600081` as `smulbb r0,r1,r0`. The actual source
-  expression is `(sine * 60 >> 12) + 40`, cast to u32 before float conversion
-  and division by 100. The phase expression
-  `((s64)(angle << 12) * 0xb60b60b60bLL + 0x80000000000LL) >> 44`
-  matches the original fixed-point sequence. Tried a local negative offset,
-  reusing `elapsed = -offset`, literal versus local 1.0f, raw/table-pair
-  pointer indexing, and external table indexing. Two differences remain in
-  the final literal-address version: at 0x020a4c1c the original moves r6 into
-  r3 before preparing r0/r2 for layer 21, while the compiler moves it after;
-  at 0x020a4d20 the original `ldrsh r1,[r0,r1]` becomes the equivalent
-  `ldrsh r1,[r1,r0]`. External table indexing instead introduces a relocation
-  absent in the original. Neither instruction has been forced with assembly.
-- `func_020a3ff0` (660 bytes), final attempt **61.21212%**: fully implemented
-  selection, camera-relative position, projection, direction switch, matrix
-  setup, descriptor draw, geometry-register stores and restoration. Tried
-  rounded products `(s64)distance * trig + 0x800`, shifted right 12, and
-  angle indexing `(u16)(angle % 65536) >> 4` for the interleaved sine/cosine
-  table. Moved the nine-word zero matrix initialization from function entry
-  into its observed post-translation scope, which restored its stack lifetime.
-  The unresolved camera-angle expression is concrete: original 0x020a4050
-  onward has `lsr; rsb; adds ... ror #16; addmi #65536; lsl #16; lsr #16`;
-  the attempted u16 remainder removes `addmi` and changes scheduling across
-  the two 64-bit products, keeping extra operands in r7/lr. `%65535` was also
-  compiled and rejected: it produces a different magic-multiply division
-  sequence, so it is not a valid substitute. The frame includes the same
-  vector/matrix storage, but the attempt also saves r3/r7, whereas the original
-  saves only r4-r6/lr. Projection argument scheduling and matrix-register
-  store allocation consequently still differ. Source-level recovery of the
-  angle conversion and camera layout remains necessary.
+The eight-function acceptance criterion remains unmet: `func_020a4a70` is
+**99.90179%**. All eight complete C bodies are present; seven match at 100%.
+The remaining difference is argument scheduling for layer 21: original
+0x020a4c1c moves r6 into r3 before loading r0/r2 with 2/21; the C compiler
+moves r3 after those two constants. No behavior difference is inferred from
+this scheduling, but it is not an exact match.
 
-Validation after excluding the three unmatched attempts: `ninja` (through the
-match gate), `python3 tools/anticheat.py`, all nine unittest tests,
-`python3 tools/match_gate.py`, and `python3 tools/checksum.py` pass. The five
-implemented card functions are each 100%; a passing gate only checks C
-functions and does not establish a match for the three excluded functions.
-The full built image remains byte-identical to the original.
+Tried explicit negative-offset locals, reusing the elapsed variable, local
+image handles, separate interpolation intermediates, scoped alpha/offset
+variables, float-one locals, typed/raw field accesses, and inline drawing
+helpers. None resolved the ordering. Compiler 2.0/sp1p6 through sp2p4 also
+produced that order. This body remains a hard-function candidate for a human
+scratch with `tools/decompme.py`; it is not represented as a completed match.
+
+The earlier missing-body report is superseded: `func_020a37d0` now matches,
+and `func_020a3ff0` matches after making its coordinate intermediates explicit,
+using the SDK table symbol, and declaring the external draw-state layout.
+The original table literal is correctly reconciled with the SDK symbol by
+objdiff; the older assumption that this relocation prevented matching was
+incorrect.
+
+Validation: `ninja` succeeds; anticheat, all nine unittest tests and checksum
+pass (all built artifacts byte-identical). The match gate fails only on
+`func_020a4a70` at 99.90179%; the other seven card functions are 100%.

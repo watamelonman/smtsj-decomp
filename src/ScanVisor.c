@@ -1940,9 +1940,8 @@ s32 func_020a3b04(ScanVisorWork *work) {
 
 s32 Unk_InterpolateLinear(s32 start, s32 end, s32 duration, s32 elapsed);
 /* SDK sine/cosine table at its original fixed address. */
-#define SCAN_TRIG_TABLE ((s16 *)0x0212629c)
-typedef struct ScanVisorTrigPair { s16 sine, cosine; } ScanVisorTrigPair;
-#define SCAN_TRIG_PAIRS ((ScanVisorTrigPair *)0x0212629c)
+extern const s16 data_0212629c[];
+#define SCAN_TRIG_TABLE data_0212629c
 
 /* Sixteen-byte record prefix used by the neighborhood provider. */
 typedef struct ScanVisorRecord {
@@ -1955,7 +1954,10 @@ typedef struct ScanVisorRecord {
 /* Three signed 20.12 coordinates; passed by address to the geometry helpers. */
 typedef struct ScanVisorVector { s32 x,y,z; } ScanVisorVector;
 extern ScanVisorVector data_0213c3c8;
-extern u8 data_02156de4[], data_02156d28[];
+extern u8 data_02156de4[];
+/* Borrowed geometry state; only the flag word at +0xfc is observed here. */
+typedef struct { u8 pad[0xfc]; u32 flags; } ScanVisorDrawState;
+extern ScanVisorDrawState data_02156d28;
 void func_02058724(ScanVisorVector *position,void *rotation);
 void func_020586d0(s32 a,s32 b,s32 c,s32 d,s32 e);
 void func_02057494(ScanVisorVector *position,void *rotation);
@@ -1977,103 +1979,186 @@ s32 func_020987ac(s32 kind, u32 id);
 void func_0204c698(s32 id, s16 x, s16 y);
 void func_0204c4cc(s16 x, s16 y);
 
+/* Refresh visibility in the bounded Manhattan-radius-three neighborhood.
+ * Evidence: 020a37d0 saves sixteen +0x0e flags, visits provider records,
+ * activates newly visible entries and publishes their first text field.
+ * Returns one if any eligible entry is found; all provider storage is borrowed. */
 s32 func_020a37d0(ScanVisorWork *work)
 {
-    typedef struct { u8 pad[14]; u8 flag; u8 tail; } FlagRecord;
+    typedef struct
+    {
+        u8 pad[14];
+        u8 flag;
+        u8 tail;
+    } FlagRecord;
     u8 *table = Unk02e000_Unk_02e8b8();
     s32 old[16] = {0};
 
     s32 found = 0;
     s32 i, dy, x, y, dx, end;
-    for (i=0;i<16;i++) {
+    for (i = 0; i < 16; i++)
+    {
         old[i] = ((FlagRecord *)table)[i].flag;
         ((FlagRecord *)table)[i].flag = 0;
     }
-    for (dy=-3;dy<=3;dy++) {
-        y = dy + FIELD(s8,Unk02e000_GetWorkArea(),0x365);
-        if (y < 0) continue;
-        if (y >= 40) break;
-        dx=(dy>=0?dy:-dy)-3;
-        end=3-(dy>=0?dy:-dy);
-        for (;dx<=end;dx++) {
+    for (dy = -3; dy <= 3; dy++)
+    {
+        y = dy + FIELD(s8, Unk02e000_GetWorkArea(), 0x365);
+        if (y < 0)
+            continue;
+        if (y >= 40)
+            break;
+        dx = (dy >= 0 ? dy : -dy) - 3;
+        end = 3 - (dy >= 0 ? dy : -dy);
+        for (; dx <= end; dx++)
+        {
             u8 *cell;
             ScanVisorRecord *record;
             s8 *entry;
             s32 context, kind;
-            x = dx + FIELD(s8,Unk02e000_GetWorkArea(),0x364);
-            if (x < 0) continue;
-            if (x >= 45) break;
-            cell = Unk038fbc_Unk_039160(Unk02f2a8_Unk_034970(work->map,x,y),x,y);
-            if (cell && ((FIELD(u32,cell,4) << 16) >> 28) != 0 && work->show==0) continue;
-            entry = Unk0a6174_Unk_0a6a88(work->records,x,y);
-            if (entry[0] != 1) continue;
-            record = (ScanVisorRecord *)Unk0a6174_Unk_0a6aac(table,(u8)entry[1]);
-            if (record->available!=1) continue;
-            if (func_020987ac(1,record->kind)!=1) continue;
-            record->visible=1;
-            found=1;
-            if (old[(u8)entry[1]]!=0) continue;
+            x = dx + FIELD(s8, Unk02e000_GetWorkArea(), 0x364);
+            if (x < 0)
+                continue;
+            if (x >= 45)
+                break;
+            cell = Unk038fbc_Unk_039160(Unk02f2a8_Unk_034970(work->map, x, y), x, y);
+            if (cell && ((FIELD(u32, cell, 4) << 16) >> 28) != 0 && work->show == 0)
+                continue;
+            entry = Unk0a6174_Unk_0a6a88(work->records, x, y);
+            if (entry[0] != 1)
+                continue;
+            record = (ScanVisorRecord *)Unk0a6174_Unk_0a6aac(table, (u8)entry[1]);
+            if (record->available != 1)
+                continue;
+            if (func_020987ac(1, record->kind) != 1)
+                continue;
+            record->visible = 1;
+            found = 1;
+            if (old[(u8)entry[1]] != 0)
+                continue;
             ScanVisor_Unk_0a2a8c(1);
-            if (record->state>=2) continue;
-            if (record->textIndex>=0) Unk0e5fb8_Unk_0e631c(record->textIndex,2);
-            record->state=2;
+            if (record->state >= 2)
+                continue;
+            if (record->textIndex >= 0)
+                Unk0e5fb8_Unk_0e631c(record->textIndex, 2);
+            record->state = 2;
             ScanVisor_Unk_0a2ab0();
-            context=Unk04bb9c_GetCtxUnka20();
-            if (context==FIELD(u16,Unk02e000_GetWorkArea(),0x35c)) {
-                kind=2;
-                switch (record->kind) {
-                case 1: break;
-                case 3: kind=21; break;
-                case 5: kind=22; break;
+            context = Unk04bb9c_GetCtxUnka20();
+            if (context == FIELD(u16, Unk02e000_GetWorkArea(), 0x35c))
+            {
+                kind = 2;
+                switch (record->kind)
+                {
+                case 1:
+                    break;
+                case 3:
+                    kind = 21;
+                    break;
+                case 5:
+                    kind = 22;
+                    break;
                 }
-                func_0204c698(kind,(s16)x,(s16)y);
-                func_0204c4cc((s16)x,(s16)y);
+                func_0204c698(kind, (s16)x, (s16)y);
+                func_0204c4cc((s16)x, (s16)y);
             }
-            { u8 *text; s32 j; if (record->textIndex>-1) { text=(u8 *)work->text + record->textIndex * 84; for(j=0;j<32;j++) {  if(j==0) { if(FIELD(s8,text+j,20)!=48) {work->message=text+20; break;} } else if(FIELD(s8,text+j,20)!=0) {work->message=text+20;break;} } } }
+            {
+                u8 *text;
+                s32 j;
+                if (record->textIndex > -1)
+                {
+                    text = (u8 *)work->text + record->textIndex * 84;
+                    for (j = 0; j < 32; j++)
+                    {
+                        if (j == 0)
+                        {
+                            if (FIELD(s8, text + j, 20) != 48)
+                            {
+                                work->message = text + 20;
+                                break;
+                            }
+                        }
+                        else if (FIELD(s8, text + j, 20) != 0)
+                        {
+                            work->message = text + 20;
+                            break;
+                        }
+                    }
+                }
+            }
         }
     }
     return found;
 }
 
+/* Draw the transition layers and the state-2 sine pulse.
+ * Evidence: 020a4a70 selects colors by +0x190 and uses the +0x194 countdown
+ * for interpolation and SDK sine-table opacity. The list owns its image.
+ * This complete C attempt still differs in scheduling the layer-21 arguments. */
 void func_020a4a70(ScanVisorList *list)
 {
     s32 index;
     float scale, alpha;
     u16 phase;
     s32 elapsed, offset, angle;
-    switch (list->unk_0190) {
-    case 1: func_02057ddc(0xfa8d1e00); break;
-    case 2: func_02057ddc(0xff000000); break;
-    case 3: func_02057ddc(0x2ae6b200); break;
+    switch (list->unk_0190)
+    {
+    case 1:
+        func_02057ddc(0xfa8d1e00);
+        break;
+    case 2:
+        func_02057ddc(0xff000000);
+        break;
+    case 3:
+        func_02057ddc(0x2ae6b200);
+        break;
     }
-    if (list->unk_0198 == 2) {
-        func_0205de40(2, list->image,14,0,0,1.0f,1.0f,0,1.0f,13);
-    } else {
+    if (list->unk_0198 == 2)
+    {
+        func_0205de40(2, list->image, 14, 0, 0, 1.0f, 1.0f, 0, 1.0f, 13);
+    }
+    else
+    {
         elapsed = list->unk_0194;
-        if (list->unk_0198 == 1) elapsed = ScanVisor_GetConst6() - elapsed;
-        scale = (float)Unk_InterpolateLinear(0,100,ScanVisor_GetConst6(),elapsed) / 100.0f;
+        if (list->unk_0198 == 1)
+            elapsed = ScanVisor_GetConst6() - elapsed;
+        scale =
+            (float)Unk_InterpolateLinear(0, 100, ScanVisor_GetConst6(), elapsed) / 100.0f;
         alpha = (float)func_020a4df0(elapsed) / 31.0f;
-        func_0205de40(2,list->image,20,0,0,scale,1.0f,0,alpha,13);
-        offset = ((100 - Unk_InterpolateLinear(0,100,ScanVisor_GetConst6(),elapsed)) * 40) / 100;
-        func_0205de40(2,list->image,18,offset,0,1.0f,1.0f,0,alpha,12);
-        
-        func_0205de40(2,list->image,21,-offset,0,1.0f,1.0f,0,alpha,12);
-        if (offset < 32) {
-            func_0205de40(2,list->image,19,offset,0,1.0f,1.0f,0,alpha,12);
-            func_0205de40(2,list->image,22,-offset,0,1.0f,1.0f,0,alpha,12);
+        func_0205de40(2, list->image, 20, 0, 0, scale, 1.0f, 0, alpha, 13);
+        offset =
+            ((100 - Unk_InterpolateLinear(0, 100, ScanVisor_GetConst6(), elapsed)) * 40) /
+            100;
+        func_0205de40(2, list->image, 18, offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+
+        func_0205de40(2, list->image, 21, -offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+        if (offset < 32)
+        {
+            func_0205de40(2, list->image, 19, offset, 0, 1.0f, 1.0f, 0, alpha, 12);
+            func_0205de40(2, list->image, 22, -offset, 0, 1.0f, 1.0f, 0, alpha, 12);
         }
     }
-    if (list->unk_0198 != 2) return;
+    if (list->unk_0198 != 2)
+        return;
     angle = ((list->unk_0194 * 9) / 4) % 180;
     phase = (u16)(((s64)(angle << 12) * 0xb60b60b60bLL + 0x80000000000LL) >> 44);
     alpha = (float)(u32)(((SCAN_TRIG_TABLE[(phase >> 4) * 2] * 60) >> 12) + 40) / 100.0f;
     index = 15;
-    switch (list->unk_0190) {
-    case 1: func_02057ddc(0xffce4c00); index=15; break;
-    case 2: func_02057ddc(0xfa8d1e00); index=16; break;
-    case 3: func_02057ddc(0x2ae6b200); index=17; break;
+    switch (list->unk_0190)
+    {
+    case 1:
+        func_02057ddc(0xffce4c00);
+        index = 15;
+        break;
+    case 2:
+        func_02057ddc(0xfa8d1e00);
+        index = 16;
+        break;
+    case 3:
+        func_02057ddc(0x2ae6b200);
+        index = 17;
+        break;
     }
-    func_0205de40(2,list->image,index,0,0,1.0f,1.0f,0,alpha,14);
+    func_0205de40(2, list->image, index, 0, 0, 1.0f, 1.0f, 0, alpha, 14);
     func_02057df8();
 }
 
@@ -2081,46 +2166,74 @@ void func_020a4a70(ScanVisorList *list)
 static inline u16 ScanVisor_WrapPhase(s32 angle)
 {
     angle %= 65536;
-    if (angle < 0) angle += 65536;
+    if (angle < 0)
+        angle += 65536;
     return (u16)angle;
 }
 
+/* Draw the selected interaction descriptor while its state is nonzero.
+ * Evidence: 020a3ff0 projects the camera-relative position with rounded
+ * 20.12 products, translates by the direction word, submits the selected
+ * 92-byte descriptor, and restores geometry state. Provider storage is borrowed. */
 void func_020a3ff0(ScanVisorWork *work)
 {
     ScanVisorVector position, translation;
     u8 *camera, *record;
     s8 *entry;
     u8 id;
-    if (work->state==0) return;
-    entry=Unk0a6174_Unk_0a6a88(work->records,work->x,work->y);
-    record=Unk0a6174_Unk_0a6aac(Unk02e000_Unk_02e8b8(),(u8)entry[1]);
-    camera=work->camera;
-    id=(u8)(FIELD(u8,work->resource,7)+(record[9]-1));
-    position.x=FIELD(s32,camera,0x7c)+(s32)(((s64)FIELD(s32,camera,0x98)*SCAN_TRIG_TABLE[(ScanVisor_WrapPhase(FIELD(u16,camera,0x94))>>4)*2+1]+0x800)>>12);
-    position.y=FIELD(s32,camera,0x80);
-    position.z=FIELD(s32,camera,0x84)+(s32)(((s64)FIELD(s32,camera,0x98)*SCAN_TRIG_TABLE[(ScanVisor_WrapPhase(FIELD(u16,camera,0x94))>>4)*2]+0x800)>>12);
-    func_02058724(&position,camera+0x88);
-    func_020586d0(0x579,0xf09,0x1555,0x1000,0x190000);
-    func_02057494(&position,camera+0x88);
-    translation=data_0213c3c8;
-    translation.x=FIELD(s32,work->camera,0x70);
-    translation.z=FIELD(s32,work->camera,0x78);
-    switch (FIELD(u32,Unk02e000_GetWorkArea(),0x358)) {
-    case 1: translation.x+=0x1000; break;
-    case 2: translation.z+=0x1000; break;
-    case 3: translation.x-=0x1000; break;
-    case 0: translation.z-=0x1000; break;
+    if (work->state == 0)
+        return;
+    entry = Unk0a6174_Unk_0a6a88(work->records, work->x, work->y);
+    record = Unk0a6174_Unk_0a6aac(Unk02e000_Unk_02e8b8(), (u8)entry[1]);
+    camera = work->camera;
+    id = (u8)(FIELD(u8, work->resource, 7) + (record[9] - 1));
+    {
+        s32 distance = FIELD(s32, camera, 0x98);
+        s32 trig =
+            SCAN_TRIG_TABLE[(ScanVisor_WrapPhase(FIELD(u16, camera, 0x94)) >> 4) * 2 + 1];
+        s32 coord = FIELD(s32, camera, 0x7c);
+        position.x = coord + (s32)(((s64)distance * trig + 0x800) >> 12);
+    }
+    position.y = FIELD(s32, camera, 0x80);
+    {
+        s32 distance = FIELD(s32, camera, 0x98);
+        s32 trig =
+            SCAN_TRIG_TABLE[(ScanVisor_WrapPhase(FIELD(u16, camera, 0x94)) >> 4) * 2];
+        s32 coord = FIELD(s32, camera, 0x84);
+        position.z = coord + (s32)(((s64)distance * trig + 0x800) >> 12);
+    }
+    func_02058724(&position, camera + 0x88);
+    func_020586d0(0x579, 0xf09, 0x1555, 0x1000, 0x190000);
+    func_02057494(&position, camera + 0x88);
+    translation = data_0213c3c8;
+    translation.x = FIELD(s32, work->camera, 0x70);
+    translation.z = FIELD(s32, work->camera, 0x78);
+    switch (FIELD(u32, Unk02e000_GetWorkArea(), 0x358))
+    {
+    case 1:
+        translation.x += 0x1000;
+        break;
+    case 2:
+        translation.z += 0x1000;
+        break;
+    case 3:
+        translation.x -= 0x1000;
+        break;
+    case 0:
+        translation.z -= 0x1000;
+        break;
     }
     func_02022468(&translation);
-    { s32 zero[9]={0};
-    *(volatile u32 *)0x04000444=0;
-    func_02000edc(zero,0,0x1000);
-    func_020087dc(zero,data_02156de4);
+    {
+        s32 zero[9] = {0};
+        *(volatile u32 *)0x04000444 = 0;
+        func_02000edc(zero, 0, 0x1000);
+        func_020087dc(zero, data_02156de4);
     }
-    FIELD(u32,data_02156d28,0xfc)&=~0xa4;
+    data_02156d28.flags &= ~0xa4;
     func_0202242c();
-    func_02022d40(((u8 *)work+0x41c)+id*92);
-    *(volatile u32 *)0x04000448=1;
+    func_02022d40(((u8 *)work + 0x41c) + id * 92);
+    *(volatile u32 *)0x04000448 = 1;
     func_020572d8();
     func_02057df8();
     func_020222d8();
