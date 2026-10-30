@@ -50,16 +50,34 @@ typedef struct {
     u32 pointer0c;
 } Unk02020afcNCL;
 
+/** Borrowed eight-byte frame; +4 is its duration (02020cb0 ldrh). */
+typedef struct {
+    void *content;
+    u16 duration;
+    u16 reserved;
+} Unk02020cb0Frame;
+
+/** Borrowed sequence; 02020cb0 bounds the index by +0 and reads frames at +12. */
+typedef struct {
+    u16 count;
+    u16 reserved2;
+    u32 reserved4[2];
+    Unk02020cb0Frame *frames;
+} Unk02020cb0Sequence;
+
 /** Animation controller whose +0x10 word is the accumulated frame time and
  * whose +0x1c word holds the selected animation resource.
  * Evidence: func_02020f1c reads +0x1c as the resource and func_02020f7c stores
  * the new selection there; func_02020ea8 clears +0x10 when the current frame
  * changes. Words this unit does not touch stay reserved. */
 typedef struct {
-    u8 reserved0[0x10];
+    Unk02020cb0Frame *current;
+    Unk02020cb0Frame *active;
+    u32 reserved8;
+    u32 enabled;
     u32 frameTime;
     u8 reserved14[0x8];
-    const void *resource;
+    const Unk02020cb0Sequence *resource;
 } Unk02020f7cAnimation;
 
 /** Frame state block reached through the controller's +0x3c word.
@@ -193,5 +211,38 @@ void func_0202124c(Unk02020f7cAnimation *animation, u32 index);
  * Evidence: func_02021608 fills the returned record's +0x24/+0x28/+0x2c slots;
  * the record array base is the registry's +8 pointer and the stride is 48. */
 Unk020215f0Record *func_020215f0(u32 index);
+
+/** Unpack the CEBK bank at block+8, or clear the output on absence.
+ * Evidence: tag 0x4345424b and the relocation call at 02020974. */
+int func_02020974(void *resource, Unk0202092cBank **output);
+
+/** Return a borrowed cell entry, choosing its stride from flag bit zero.
+ * Evidence: 020209b0 bounds by +0 and selects shifts four/three using +2. */
+void *func_020209b0(Unk0202092cBank *bank, u32 index);
+
+/** Unpack a borrowed CHAR bank, clearing output when the tag is absent.
+ * Public source: NNS_G2dGetUnpackedCharacterData in pret/pokediamond
+ * arm9/asm/NNS_G2D_g2d_ncg_load.s (same tag, +8 and unpack sequence). */
+int func_02020a74(void *resource, Unk02020ab0NCG **output);
+
+/** Select a frame when in range; zero-duration frames leave active unchanged.
+ * Evidence: 02020cb0 reads sequence +0/+12 and tests frame halfword +4. */
+int func_02020cb0(Unk02020f7cAnimation *animation, u32 index);
+
+/** Store two caller-supplied halfwords only for state one.
+ * Evidence: 0202104c sets flag 8 at +18 before writing +12/+14. */
+void func_0202104c(Unk020210b0Bank *bank, u16 value0, u16 value1);
+
+/** Reset the caller-owned frame fields and install Q12 identity limits.
+ * Evidence: 020210c0 fills +4..+27 then stores 4096 at +4/+8. */
+void func_020210c0(Unk020210b0Bank *bank);
+
+/** Restart and enable the controller before refreshing its derived state.
+ * Evidence: 0202126c calls the restart provider, writes one at +12, refreshes. */
+void func_0202126c(Unk02020f7cAnimation *animation);
+
+/** Reset a borrowed callback record's slot and install its argument words.
+ * Evidence: 02021608 writes -1/+36 and caller arguments at +40/+44. */
+void func_02021608(u32 index, u32 argument0, u32 argument1);
 
 #endif
