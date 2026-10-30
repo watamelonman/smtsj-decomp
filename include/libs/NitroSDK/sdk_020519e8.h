@@ -36,4 +36,21 @@ u8 func_02052500(void);
 /* Reads the signed byte at data_0215f48c + 0x0c. */
 s8 func_02052624(void);
 
+/* Boolean snapshot of the provider-owned byte at global +0x34. */
+int func_02051bb4(void);
+/* Stores the conversion input at global +0x40 and runs the converter. */
+void func_02052510(u32 value);
+/* Stores the conversion input at global +0x40 and raises the byte latch. */
+void func_02052528(u32 value);
+/* Borrows shared state through the provider with delay=0 and step=3. */
+void func_0205257c(u32 mode);
+/* Borrows shared state through the alternate provider with delay=0, step=3. */
+void func_020525cc(u32 mode);
+/* Forwards operation, mode and byte value with delay=0 and step=3. */
+void func_02052634(u32 operation, u32 mode, u8 value);
+/* Returns a snapshot of the provider-owned word at block +4. */
+u32 func_02052728(void);
+/* Applies signed half-brightness, rounded toward zero, to main-engine plane 1. */
+void func_02052b2c(void);
+
 #endif

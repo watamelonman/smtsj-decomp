@@ -3,6 +3,8 @@
 ## Unreleased
 - M2-T703: type CRI message callback registration and calls without function-pointer casts.
 - M2-T703: match eight CRI object validation/reset, table initialization, nesting exit and message callback helpers at 100% objdiff.
+- M2-T724: match eight state, default-argument, color-update and brightness wrappers in `libs/NitroSDK/sdk_020519e8.c`.
+- M2-T713: match eight CRI 02084384 forwarding, no-op, state-query and field-store helpers.
 
 - Match eight CRI 02085b80 pool, lifecycle, setting and IME-protected counter helpers.
 - M2-T648: match the G2D playback-boundary handler; document four remaining animation/OAM hard functions.
