@@ -1,5 +1,34 @@
 # libs/MSL/msl_02017850.c
 
+## M2-T1101 public-source verification
+
+The current checkout already contains six matching C definitions for this card.
+The two hard cases below remain unresolved; this update adds source evidence,
+not additional C matches. Public-source lookup found both routines in
+pret/pokediamond at commit `b623abef1b4dfe204ca50aab42447ac00c134290`:
+
+- [`RUNTIME_d_sqrt.s`](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/RUNTIME_d_sqrt.s):
+  `_dsqrt` assembles to exactly the target's 412 bytes, including all constants,
+  with the unresolved errno word zero in both objects. This establishes the
+  identity of `func_0201d8c4`; the external errno relocation must still be
+  checked separately when comparing linked code.
+- [`RUNTIME_f_add.s`](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/RUNTIME_f_add.s):
+  the first 540 bytes match `_fadd` except the branch instruction at offset 8.
+  The public source explicitly branches to `__fsub_start`, confirming the
+  cross-unit interior entry described below. Its final eight bytes are an
+  additional unreferenced NaN return, outside this target's 540-byte function.
+
+These comparisons were performed by assembling the public sources in `/tmp`
+after adapting only assembler directives and conditional mnemonic spelling,
+then comparing `.text` bytes against the delinked object. No assembly source,
+binary assets, or unmatched replacement C were added to the repository.
+Both sources are assembly and therefore cannot serve as the card's required
+readable C implementations. The existing hard list remains applicable.
+
+Validation: anticheat, all nine unit tests, match (17 definitions selected by
+the gate), and checksum pass. This does not fulfill the requirement for eight
+matching card functions: square root and `_fadd` still lack C definitions.
+
 Twenty functions in this delink unit are reconstructed as readable C and match
 the delinked original at 100% with mwccarm 2.0/sp1p5. Twelve further routines
 remain delinked; their individual limits are recorded below. M2-T1100 adds four

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Identified public MSL assembly equivalents for the two remaining M2-T1101 hard cases; documented byte comparisons and the unresolved C matching requirement.
+
 - M2-T1101 attempt 3: document CLZ compiler probes and the missing cross-unit `_fadd` branch relocation; both outstanding matches remain unresolved.
 
 - M2-T1101 attempt 2: record new integer square-root and float-add matching experiments and the unresolved two-function acceptance blocker.
