@@ -201,6 +201,17 @@ constraint, not evidence of hardware ownership or synchronization. Ordinary
 accesses let mwcc cache the count and hoist the second size load; revisit if
 original declaration evidence permits reproducing the accesses otherwise.
 
+## DEC-009 — Anchor 020fd7d8's sine table through the preceding function symbol
+
+The sin/cos table read by `func_020fd7d8` lives at `0x0212629c`, immediately
+after `func_021261d8` (whose recorded size is `0xc4`), but `config/arm9` has no
+data symbol there. A constant-pointer spelling matches every instruction except
+that it emits `ldrsh` with the index as base; an extern array gives the correct
+base/offset order but adds a relocation. Express the table as
+`(s16 *)((u8 *)func_021261d8 + 0xc4)`: the literal is a relocation resolved to
+the target address and objdiff reports 100%. This is a matching anchor, not a
+claim that the table is owned by that function. Add a real data symbol and
+replace the anchor when the symbol map permits it.
 ## DEC-009 — Preserve integer address calculation in 02058824
 
 The teardown wrapper computes a 48-byte record offset, then reloads the global
@@ -415,6 +426,16 @@ The argument assignment preserves both the reset-before-call contract and the
 original instruction order. The list copy reads +0x20..+0x91, disjoint from the
 reset word, so argument evaluation order does not change the submitted data.
 
+## DEC-023 — Preserve the 02079044 pairwise id load
+
+The two loading ids read at 0x0212e3c0 + 8/+12 are the low and high halves of
+one aligned 64-bit word. Expressing the copy as a `u64` view would normally fold
+the +8 offset into a fresh base and allocate the base to r0. Reading
+`((u64 *)0x0212e3c0)[1]` keeps the literal at 0212e3c0 with offsets +8/+12, and
+assigning the high half first makes mwccarm 2.0/sp1p5 emit `ldr r0,[r1,#8]`,
+`ldr r1,[r1,#12]`, matching the original r0/r1 pair and r1 base. The stores and
+all later loading-phase instructions are unchanged. The two words are ordinary
+u32 ids; no alignment, volatile access or byte blob is introduced.
 ## DEC-023 — Keep one live range for the 020ecf20 selection index
 
 The mode dispatcher derives a selection index before its switch, and the
@@ -656,6 +677,24 @@ operation rather than carrying an incremented byte offset. This also preserves
 the original register allocation; the source still expresses the bounded scan
 and its early exit directly. The pool uses an aligned 250-word declaration
 because the original reset writes 1000 bytes with word stores.
+
+## DEC-039 — Preserve the 02090b34 scan index allocation
+
+`func_02090b34` scans 30 requested identifiers against a 28-byte-stride entry
+array and then walks a 12-entry window of the selected list. With one shared
+loop index mwccarm 2.0/sp1p5 colours the outer cursor, the inner entry index
+and the strength-reduced byte offset one way round (r3 for the entry index,
+r2 for the offset); the original uses r2 for the index and r3 for the offset.
+Giving the entry scan its own block-scoped index reproduces the original
+assignment without changing any access.
+
+The window walk needs an absolute slot index and its window-relative form.
+Keeping the relative index in its own block-scoped local, initialised before
+the absolute index in the `for` header (`i = start, k = start, j = start`)
+and reset together in the update (`j = k = ++i`), reproduces the original
+r9/sl split and the two-instruction assignment order. The body still reads the
+selection with the absolute index and indexes `slots[]` with the relative one;
+no assembly, volatile access or byte blob is involved.
 
 
 ## DEC-039 — Preserve CRI request/result temporary lifetimes
@@ -905,3 +944,65 @@ allocation; the byte table's length and meaning remain unknown.
 **What would make us revisit.** A source form that matches without the pragmas,
 or symbol-level evidence that the byte table is a distinct object rather than
 the state block's +0x14 array.
+
+## DEC-537 — Preserve the request dispatcher's conditional-move order
+
+**Date:** 2026-10-29 · **Status:** Active
+**Context.** In `func_020aa964`, operation 7 selects mode 1 and every other
+operation selects mode 0. The original emits `movne` for zero before `moveq`
+for one. An equality expression or if/else emits those two instructions in
+the opposite order, giving 99.90% despite equivalent behavior.
+**Decision.** Use a two-arm switch with the default arm first. This expresses
+the same operation-dependent mode and reproduces the original instruction
+order at 100%, without compiler overrides or assembly.
+**Cost accepted.** A switch is longer than a boolean expression.
+**What would make us revisit.** A shorter readable C expression that also
+matches both instruction order and register allocation.
+
+## DEC-538 — Preserve CampStatus previous-value local widths
+
+`func_020da2cc` borrows signed 16-bit HP/MP pairs. Its previous HP local is
+signed 16-bit, while previous MP is signed 32-bit. Both hold precisely the
+same range (including the null-pair sentinel -1). Using a signed 32-bit HP
+local changes the compiler's conditional load/store scheduling and yields
+99.09871%; the asymmetric local widths reproduce the original at 100%.
+Retain these widths and the nested fixed-point gauge divisions rather than
+rewriting them into an algebraically equivalent percentage calculation.
+
+
+## DEC-539 — Preserve constructor metadata snapshots and chained sentinels
+
+**Context.** The animation constructors at 0x0207142c and 0x02071898 load
+argument f into r1 between their +0x21c and +0x220 metadata stores. Direct
+assignments schedule that load later; forcing an early volatile load assigns
+r0 instead, leaving a register mismatch.
+**Decision.** Snapshot f and the -1 sentinel in signed word locals before the
+metadata writes, then initialize both sentinel fields with a chained assignment.
+This ordinary C form reproduces all 220 bytes of each constructor, including
+the original load scheduling and register allocation.
+**Cost accepted.** Keep the two locals and chained assignment even though
+independent assignments would have the same observable behavior.
+**What would make us revisit.** A simpler source form that still matches both
+constructors at 100% without assembly or compiler overrides.
+## DEC-539 — Preserve ImageObj draw working-value signedness
+
+`func_02078940` uses one unsigned 32-bit working value across reveal timing,
+signed-halfword auxiliary offsets and the wrapped angle phase. A signed local
+produces the same-sized draw sequence but exchanges r6/r7 and fails objdiff.
+Retain the unsigned local and the explicit signed conversion before the Q12
+angle shift: the fixed-point degree-to-index multiplication requires sign
+extension. The original interpolation providers consume signed integers;
+conversion at those calls preserves the original 32-bit argument words.
+This form matches at 100% without changing compiler options.
+
+
+## DEC-540 — Preserve manager ring store before the local pointer assignment
+
+The mode-three callback at 02071a14 stores the created object's pointer into
+its ring slot before moving that pointer into the callee-saved local register.
+Assigning the local first and then storing it produces 98.82% in objdiff.
+Keep the ordinary chained assignment to the ring slot and local pointer; it
+reproduces the original scheduling at 100%. The restart fill computes its
+byte span by subtracting integer addresses, preserving the original add/sub
+sequence that a constant-size expression folds away. These forms may be
+simplified only if the replacement still matches the original instructions.
