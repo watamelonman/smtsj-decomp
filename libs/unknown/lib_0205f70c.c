@@ -35,7 +35,8 @@ void func_0205f718(void *destination, s32 x, s32 y, Unk05f70cRect bounds,
     }
 }
 
-/* Tests +0x44 both before and after polling, preserving redraw on either flag. */
+/* The +0x14 slot and +0x44 loads at 0205fb0c establish the borrowed state
+ * view; polling can set or clear the redraw flag, so both values are tested. */
 void func_0205fb0c(Unk05f70cState *state)
 {
     u32 old = state->unk_0044;

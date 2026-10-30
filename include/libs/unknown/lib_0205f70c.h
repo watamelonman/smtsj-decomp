@@ -5,24 +5,10 @@
 /* Borrowed callback state; only the slot and flag observed by 0205fb0c are
  * exposed. The provider retains ownership of the state and its text storage. */
 typedef struct Unk05f70cState {
-    u32 unk_0000;
-    u32 flags;
-    u8 pad_0008[8];
-    u32 mode;
+    u8 pad_0000[0x14];
     u32 text_slot;
-    u8 pad_0018[0x10];
-    void *font;
-    u32 color;
-    u8 pad_0030[7];
-    s8 limit_x;
-    s8 limit_y;
-    u8 pad_0039[3];
-    u32 unk_003c;
-    u8 dirty;
-    u8 pad_0041[3];
+    u8 pad_0018[0x2c];
     u32 unk_0044;
-    u8 pad_0048[0x60];
-    void *destination;
 } Unk05f70cState;
 
 /* Caller-owned source bounds in the provider's pixel coordinate system. */

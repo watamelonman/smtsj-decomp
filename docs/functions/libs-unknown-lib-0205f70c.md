@@ -38,7 +38,16 @@ ordering and scoped optimization options. This attempt also tried reversed and n
 packed-code locals, explicit low-byte locals, extraction order, and assignment
 in a while condition. The original loads the packed unit into r1; the closest
 reconstruction loads it into r0 (first mismatch at function offset 0x110).
-No approximate implementation remains.
+Attempt 2 rebuilt the full renderer as typed C and reproduced all 792 bytes
+in size, with 188 of 198 instruction words equal after ignoring call relocation
+encodings. The ten differences remain confined to the packed-unit load,
+sentinel comparison, byte extraction and flags test: the candidate allocates
+the packed unit to r0 while the original allocates it to r1. Tried signed and
+unsigned word/halfword locals, byte-sized upper locals, declaration scopes,
+separate low-byte and flag locals, direct indexed expressions, explicit
+sentinel locals, and loop guards instead of explicit exits. None eliminated
+those register differences. The unmatching candidate was removed; the hard-list
+status is preserved. No approximate implementation remains.
 
 ## func_0205fb0c (64 bytes)
 
@@ -47,7 +56,8 @@ saved and current values. If either is nonzero, obtains text through the slot
 at +0x14 with `Unk0d297c_Unk_0d32f8` and calls `func_0205f7f4` at `(0, 0)`.
 Evidence: loads, slot address calculation and argument registers in the original
 0x0205fb0c–0x0205fb48 instructions. Both checks are required because polling can
-change the flag. The callback uses only those two observed state words.
+change the flag. The callback uses only those two observed state words. The public state view
+now pads every other offset; renderer-only fields are not exposed by emitted C.
 
 ## Hard list
 
