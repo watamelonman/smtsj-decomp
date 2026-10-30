@@ -316,3 +316,8 @@ with current/active frame pointers and the enable word at +12. Borrowed
 sequences expose the count and frame array; eight-byte frames expose only
 content and duration. The resource loaders, frame selection/reset and callback
 record setter retain no storage and depend on existing G2D and fill providers.
+
+The G2D `lib_020207dc.h` views also expose direction/speed, sequence start,
+optional cell-bank extension pointers and the caller-owned cell-animation prefix.
+Controller initialization requires inline callback storage at +32. The cache
+reset borrows SDK-owned arrays; relocation mutates provider storage exactly once.

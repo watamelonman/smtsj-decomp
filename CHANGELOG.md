@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T647: match eight G2D palette/block loaders, relocation, controller initialization/restart and cache reset helpers at 100% objdiff.
 - M2-T646: match eight G2D cell/character bank, animation frame/reset and callback-record helpers at 100% objdiff.
 - M2-T660: match PM synchronous LED/backlight, callback completion, power-off, amplifier, FIFO and LCD-power helpers; verify sleep-list execution.
 - M2-T645: match eight animation controller bind/tick/refresh wrappers, frame-state setters, bank end-pointer and callback-record helpers in `libs/unknown/lib_020207dc.c`, with pokediamond G2D identities where the schedules agree.
