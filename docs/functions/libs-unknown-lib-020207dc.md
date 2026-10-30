@@ -5,7 +5,7 @@ This translation unit sits immediately after the ABNK loader in
 `0x43484152` ("CHAR"), `0x504c5454` ("PLTT") and `0x4345424b` ("CEBK").
 The neighboring loaders search those tags and return the bank at block+8; the
 functions here index, relocate and reset the resulting banks and animation
-state, and wrap the controller tick/bind operations. All sixteen functions are
+state, and wrap the controller tick/bind operations. All twenty-four implemented functions are
 100% in objdiff.
 
 ## Public source
@@ -54,6 +54,15 @@ comments and type names above follow the cited public semantics.
 | `func_0202124c` | `NNS_G2dSetAnimCtrlCurrentFrame` wrapper | Select animation `index` through `func_02020ea8` and refresh it through `func_020210e8` only on success. | 100% |
 | `func_020215f0` | — | Return the 48-byte callback record selected by `index` from the array at `data_02156d1c+8`; `func_02021608` fills its +0x24/+0x28/+0x2c slots. | 100% |
 
+| `func_0202126c` | — | Restart through `func_02020f1c`, enable the controller at +12, then refresh through `func_020210e8`. | 100% |
+| `func_0202104c` | — | In state 1, set flag 8 before writing the two halfwords at +12/+14. Other states leave the borrowed frame state untouched. | 100% |
+| `func_02021608` | — | Look up the 48-byte callback record, reset its slot at +36 to -1, and store the two caller-supplied words at +40/+44. | 100% |
+| `func_020209b0` | `NNS_G2dGetCellDataByIdx` variant | Reject indices at or above the u16 count; return an entry with stride 16 when flag bit 0 is set, otherwise stride 8. The public nob loader uses the same bank layout. | 100% |
+| `func_020210c0` | — | Fill the 24 bytes at frame state +4 with zero through the existing fill provider, then install Q12 identity values (4096) at +4/+8. | 100% |
+| `func_02020cb0` | `NNS_G2dSetAnimCtrlCurrentFrame` | Reject indices outside the selected sequence's count at +0; use the frame array at sequence +12 with stride 8. Always update controller +0 on success; update +4 only for a nonzero frame duration at frame +4. Return success independently of duration. | 100% |
+| `func_02020974` | `NNS_G2dGetUnpackedCellBank` | Find the CEBK block (0x4345424b), relocate its bank at +8, and return that borrowed bank. Missing blocks clear the output and return zero. | 100% |
+| `func_02020a74` | `NNS_G2dGetUnpackedCharacterData` | Find the CHAR block (0x43484152), unpack its bank at +8, and return that borrowed bank. Missing blocks clear the output and return zero. | 100% |
+
 The `Unk02020b54Bank` layout follows the only callee that reads it:
 `ldrh [r0]` gives the u16 count at +0 and `ldr [r0,#4]` gives the self-relative
 offset table at +4, so the type is `{ u16 count; u16 reserved; u32 offsetTable; }`.
@@ -79,3 +88,13 @@ The TU remains linked from its delinked object until a human marks it complete.
 ## Hard list
 
 None. No functions omitted.
+
+M2-T646 source comparison used the pinned public
+[NNS_G2D_g2d_ncg_load.s](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/NNS_G2D_g2d_ncg_load.s)
+and
+[NNS_G2D_g2d_nob_load.s](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/NNS_G2D_g2d_nob_load.s).
+The former has the same CHAR tag, block+8 adjustment, failure output clearing
+and unpack call; the latter confirms the CEBK loader and cell bank layout.
+The local original instructions establish the exact variable-stride lookup
+and frame-controller offsets. All eight M2-T646 functions also pass standalone
+instruction/relocation comparison; no additional tests are required by this card.

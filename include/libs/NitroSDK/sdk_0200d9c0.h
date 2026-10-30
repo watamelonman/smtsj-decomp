@@ -31,4 +31,20 @@ void func_0200e78c(PMiSleepCallbackInfo* info);
 void func_0200e7a4(PMiSleepCallbackInfo* info);
 /** Remove a callback from the post-sleep list. */
 void func_0200e7bc(PMiSleepCallbackInfo* info);
+/** Unlock the PM command and invoke its optional callback after clearing it. */
+void func_0200dad8(u32 result);
+/** Send a synchronous LED request; return the send error or completed result. */
+u32 func_0200deac(s32 status);
+/** Send a synchronous backlight request for the specified LCD target. */
+u32 func_0200df68(s32 target, s32 sw);
+/** Retry power-off, disable interrupts and halt permanently after acceptance. */
+void func_0200e03c(void);
+/** Change the amplifier only while LCD power is on; otherwise return success. */
+u32 func_0200e078(s32 status);
+/** Retry a PM FIFO word until accepted; this call can block indefinitely. */
+void func_0200e108(u32 data);
+/** Normalize the LCD switch to 0/1 and request a synchronous power change. */
+s32 func_0200e658(s32 sw);
+/** Run caller-owned sleep nodes in order; callbacks must preserve traversal. */
+void func_0200e74c(PMiSleepCallbackInfo* listp);
 #endif
