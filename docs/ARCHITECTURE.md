@@ -293,3 +293,9 @@ and +0x38..+0x40. Its caller-owned setup prefix is distinct from the player
 handle. The private global view describes the count and setup words at
 02175c1c/+4/+8; the separate 02175c34 count remains provider-owned. Setup,
 release and range splitting depend only on existing CRI and memory providers.
+
+`libs/NitroSDK/sdk_020504a4.c` keeps private borrowed views for the state
+halfword at `data_0215f010` +0, its block pointer at +4 and that block's
+buffer pointer at +28. Its queries, checksum and guarded wrappers depend only
+on base types and existing SDK providers; buffer clearing borrows provider
+storage and transfers no ownership.
