@@ -622,3 +622,153 @@ void func_02082168(s32 tag)
     }
     data_021742bc.callback(data_021742bc.context);
 }
+
+/** Borrowed callback view of +0x1c/+0x20, established by indirect mode errors. */
+typedef struct Cri020815b0ModeView {
+    u32 prefix[7];
+    void (*callback)(void *context, s32 error);
+    void *context;
+} Cri020815b0ModeView;
+extern const char data_02146978[], data_02146984[], data_021469a0[], data_021469ac[];
+
+/** Validate borrowed object and process mode; evidence: ARM 02081b28 reads +4, +0x0c and callback +0x1c. */
+s32 func_02081b28(Cri020815b0Object *object, s32 mode)
+{
+    Cri020815b0ModeView *view = (Cri020815b0ModeView *)object;
+    if (object == 0) { func_02081738(data_02146978, data_02146984); return 0; }
+    if (object->active == 0) { func_02081738(data_021469a0, data_021469ac); return 0; }
+    if (mode == 1) return object->reserved[1];
+    if (mode == 0) return 0;
+    if (view->callback != 0) view->callback(view->context, -3);
+    return 0;
+}
+extern const char data_021469cc[], data_021469d8[], data_021469f4[], data_02146a00[];
+
+/** Validate borrowed object and process mode; evidence: ARM 02081be4 reads +4, +0x0c and callback +0x1c. */
+void func_02081be4(Cri020815b0Object *object, s32 mode, s32 size, Cri020815b0Buffer *output)
+{
+    Cri020815b0ModeView *view = (Cri020815b0ModeView *)object;
+    if (object == 0) { func_02081738(data_021469cc, data_021469d8); return; }
+    if (object->active == 0) { func_02081738(data_021469f4, data_02146a00); return; }
+    if (mode == 0) { output->size = 0; output->data = 0; return; }
+    if (mode == 1) {
+        output->size = (s32)object->reserved[1] < size ? (s32)object->reserved[1] : size;
+        output->data = (u8 *)object->reserved[3] + object->reserved[2];
+        object->reserved[2] += output->size;
+        object->reserved[1] -= output->size;
+        return;
+    }
+    output->size = 0;
+    output->data = 0;
+    if (view->callback != 0) view->callback(view->context, -3);
+}
+extern const char data_02146a20[], data_02146a2c[], data_02146a48[], data_02146a54[];
+
+/** Validate borrowed object and process mode; evidence: ARM 02081ce4 reads +4, +0x0c and callback +0x1c. */
+void func_02081ce4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer)
+{
+    Cri020815b0ModeView *view = (Cri020815b0ModeView *)object;
+    if (object == 0) { func_02081738(data_02146a20, data_02146a2c); return; }
+    if (object->active == 0) { func_02081738(data_02146a48, data_02146a54); return; }
+    if (buffer->size <= 0) return;
+    if (buffer->data == 0) return;
+    if (mode == 0 || (u32)mode == 1U) return;
+    buffer->size = 0;
+    buffer->data = 0;
+    if (view->callback != 0) view->callback(view->context, -3);
+}
+extern const char data_02146ac8[], data_02146ad4[], data_02146af0[], data_02146afc[];
+
+/** Validate borrowed object and process mode; evidence: ARM 02081ef0 reads +4, +0x0c and callback +0x1c. */
+s32 func_02081ef0(Cri020815b0Object *object, s32 mode, s32 size, s32 *output)
+{
+    s32 result;
+    Cri020815b0ModeView *view = (Cri020815b0ModeView *)object;
+    if (object == 0) { func_02081738(data_02146ac8, data_02146ad4); return 0; }
+    if (object->active == 0) { func_02081738(data_02146af0, data_02146afc); return 0; }
+    if (mode == 0) result = 0;
+    else if (mode == 1) result = (s32)object->reserved[1] < size ? (s32)object->reserved[1] : size;
+    else { result = 0; if (view->callback != 0) view->callback(view->context, -3); }
+    *output = result;
+    return result == size;
+}
+
+/** Provider-owned registration rows: eight categories, six borrowed entries each. */
+typedef struct Cri020815b0Registration { u32 first, second; const char *label; } Cri020815b0Registration;
+extern Cri020815b0Registration data_0217403c[8][6];
+extern const char data_02146b64[], data_02146b8c[], data_02146b94[];
+extern const char data_02146c0c[], data_02146c30[], data_02146c58[], data_02146c90[];
+
+/** Fill the first free registration; ARM 02082324 establishes bounds and 12-byte stride.
+ * Referenced words/labels must remain valid until registration is cleared. */
+s32 func_02082324(s32 index, u32 first, u32 second, const char *label)
+{
+    Cri020815b0Registration *entry;
+    s32 slot;
+    if (index < 0 || index >= 8) { func_0208228c(data_02146b64); return -1; }
+    entry = data_0217403c[index];
+    for (slot = 0; slot < 6; slot++, entry++) {
+        if (entry->first == 0) {
+            entry->first = first;
+            entry->second = second;
+            if (label != 0) entry->label = label;
+            else entry->label = data_02146b8c;
+            break;
+        }
+    }
+    if (slot == 6) { func_0208228c(data_02146b94); return -1; }
+    return slot;
+}
+
+/** Set a specified registration, reporting occupied slots before overwriting.
+ * Evidence: 020824a0 bounds and stores; label storage remains caller-owned. */
+void func_020824a0(s32 index, s32 slot, u32 first, u32 second, const char *label)
+{
+    Cri020815b0Registration *entry;
+    if (slot < 0 || slot >= 6) { func_0208228c(data_02146c0c); return; }
+    if (index < 0 || index >= 8) { func_0208228c(data_02146c30); return; }
+    entry = &data_0217403c[index][slot];
+    if (entry->first != 0) func_0208228c(data_02146c58);
+    entry->first = first;
+    entry->second = second;
+    if (label != 0) entry->label = label;
+    else entry->label = data_02146c90;
+}
+
+/** Borrowed pool entry layout; ARM 02081884 initializes these 36-byte records. */
+typedef struct Cri020815b0PoolEntry {
+    const void *table;
+    u32 active;
+    u32 marker;
+    s32 remaining;
+    u32 position;
+    u32 first;
+    u32 second;
+    void (*callback)(void);
+    void *context;
+} Cri020815b0PoolEntry;
+extern const char data_021467ec[];
+
+/** Acquire one of six provider-owned records and reset its cursor.
+ * Evidence: 02081884 scans +4 with stride 36, sets callback and self-context.
+ * The fixed +8 word is the original opaque marker; no ownership transfers. */
+Cri020815b0Object *func_02081884(u32 first, u32 second)
+{
+    Cri020815b0PoolEntry *result;
+    s32 slot;
+    Cri020815b0PoolEntry *entry = (Cri020815b0PoolEntry *)data_02173cac;
+    for (slot = 0; slot < 6; slot++, entry++) {
+        if (entry->active == 0) break;
+    }
+    if (slot == 6) return 0;
+    result = &((Cri020815b0PoolEntry *)data_02173cac)[slot];
+    result->active = 1;
+    result->table = data_021467ec;
+    result->first = first;
+    result->second = second;
+    result->marker = 0x0212ec64;
+    result->callback = func_02081724;
+    result->context = result;
+    func_02081aa0((Cri020815b0Object *)result);
+    return (Cri020815b0Object *)result;
+}

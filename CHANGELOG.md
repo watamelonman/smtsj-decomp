@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T704: match seven CRI pool, mode-buffer and registration helpers; document the remaining registration-clear helper for scratch work.
 - M2-T703: type CRI message callback registration and calls without function-pointer casts.
 - M2-T703: match eight CRI object validation/reset, table initialization, nesting exit and message callback helpers at 100% objdiff.
 - M2-T724: match eight state, default-argument, color-update and brightness wrappers in `libs/NitroSDK/sdk_020519e8.c`.

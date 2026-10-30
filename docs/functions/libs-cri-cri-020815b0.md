@@ -1,4 +1,4 @@
-# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700 / M2-T701 / M2-T702 / M2-T703
+# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700 / M2-T701 / M2-T702 / M2-T703 / M2-T704
 
 Public-source search for Nintendo DS CRI middleware found no matching source.
 The official [CRI repository listing](https://github.com/cri-middleware) and
@@ -150,8 +150,40 @@ Tests are exempt for this card; objdiff verifies instructions and relocations.
 
 ## Hard list
 
-None of the forty-eight requested functions remains unmatched.
+M2-T704: `func_020823d8` (140 bytes) remains in the delink. Its two signed
+range checks and three zero stores were reconstructed using 12-byte records
+and the three original relocated column bases. Plain, volatile, byte-offset and
+explicit column-pointer variants reached at most 93.14%; register allocation
+and store scheduling still differ. A human can create a decomp.me scratch with
+`tools/decompme.py`; no unmatched C definition is retained.
 
 M2-T703 retry: message registration now uses a typed callback/context pair,
 including the registration parameters. Direct member calls preserve the ARM ABI
 and avoid integer-to-function-pointer casts flagged by anticheat.
+
+
+## M2-T704 mode operations and registration
+
+A renewed public-source search found [CRI error handling documentation](https://game.criware.jp/manual/native/adx2_en/latest/criatom_tutorials_prog_error.html),
+but no matching DS source. Reconstruction follows the delinked ARM instructions.
+Existing neutral linker names remain; API identities and mode names are unproven.
+
+| Function | Size | Observed contract | objdiff |
+| --- | ---: | --- | --- |
+| `func_02081b28` | 136 | Validate object; mode 1 returns remaining size, mode 0 returns zero; other modes report callback error -3. | 100% |
+| `func_020823d8` | 140 | Validate slot [0,6) and category [0,8), then clear three registration columns. | Hard list; original retained |
+| `func_02081884` | 144 | Acquire first inactive 36-byte pool record, initialize its fields and reset its cursor; return null if all six are active. | 100% |
+| `func_02082324` | 144 | Validate category, fill first free registration with borrowed words/label; return slot or -1 on invalid/full row. | 100% |
+| `func_02081ce4` | 148 | Validate object and descriptor; ignore empty/null buffers and modes 0/1; otherwise clear descriptor and report error -3. | 100% |
+| `func_020824a0` | 164 | Validate category/slot, report existing registration, then replace words/label using provider default for null label. | 100% |
+| `func_02081ef0` | 172 | Validate object, compute zero or signed clamped remaining size by mode, write output, and return whether requested size was met. | 100% |
+| `func_02081be4` | 212 | Validate object; mode 1 extracts a clamped buffer and advances cursor, mode 0 clears output; other modes clear output and report -3. | 100% |
+
+Private layout views expose instruction-observed fields only. Pool storage remains
+provider-owned; descriptors and output words remain caller-owned. Registration
+words and labels are borrowed and must outlive registration. The pool marker
+0x0212ec64 is copied as the original opaque data word, without inferring a name.
+Separate scan/result locals preserve the allocator's original register lifetimes.
+The signed/unsigned mode comparison preserves the original separate equality
+checks. No new module boundary is introduced. Tests are exempt; objdiff directly
+checks instructions and relocations.
