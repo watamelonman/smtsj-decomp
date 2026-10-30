@@ -17,7 +17,10 @@ struct Unk0519e8Context {
 typedef struct Unk0519e8State {
     u8 pad_00[0x24];
     u32 unk_24;
-    u8 pad_28[0x1c];
+    u8 pad_28[0x0c];
+    u8 unk_34;
+    u8 pad_35[0x0b];
+    u32 unk_40;
     u8 unk_44;
 } Unk0519e8State;
 
@@ -30,7 +33,9 @@ extern u32 data_021437dc;
 /* Private view of the SDK block whose +0x0c member is read signed by
  * func_02052624; func_02052544 clears +0x0c..+0x11 individually with strb. */
 typedef struct Unk0519e8Block {
-    u8 pad_00[0x0c];
+    u32 unk_00;
+    u32 unk_04;
+    u32 unk_08;
     s8 unk_0c;
 } Unk0519e8Block;
 
@@ -113,4 +118,70 @@ u8 func_02052500(void)
 s8 func_02052624(void)
 {
     return data_0215f48c.unk_0c;
+}
+
+/* Providers retain all shared state; these wrappers supply only defaults. */
+extern void func_02052494(void);
+extern void func_02052590(u32 mode, u8 delay, u8 step);
+extern void func_020525e0(u32 mode, u8 delay, u8 step);
+extern void func_0205264c(u32 operation, u32 mode, u8 value, u8 delay, u8 step);
+extern void func_02003e58(volatile u16 *control, u32 planes, s32 brightness);
+
+/* Normalizes the byte at global +0x34 to a boolean; evidence: LDRB/CMP
+ * and conditional MOVs at 02051bb4. No state or ownership changes. */
+int func_02051bb4(void)
+{
+    return data_0215f03c.unk_34 != 0;
+}
+
+/* Stores the caller's word at +0x40 then invokes the existing converter;
+ * evidence: STR followed by tail call to 02052494 at 02052510. */
+void func_02052510(u32 value)
+{
+    data_0215f03c.unk_40 = value;
+    func_02052494();
+}
+
+/* Stores the word at +0x40 and sets the existing byte latch to one;
+ * evidence: STR/MOV and tail call to 020524f0 at 02052528. */
+void func_02052528(u32 value)
+{
+    data_0215f03c.unk_40 = value;
+    func_020524f0(1);
+}
+
+/* Supplies delay zero and step three to 02052590; the original MOVs at
+ * 0205257c establish both defaults, leaving the caller's mode unchanged. */
+void func_0205257c(u32 mode)
+{
+    func_02052590(mode, 0, 3);
+}
+
+/* Supplies delay zero and step three to 020525e0; evidence: MOV r1,#0
+ * and MOV r2,#3 before the tail call at 020525cc. */
+void func_020525cc(u32 mode)
+{
+    func_020525e0(mode, 0, 3);
+}
+
+/* Forwards the three register arguments and supplies zero/three defaults;
+ * evidence: r3=0 and stack argument=3 before BL 0205264c at 02052634. */
+void func_02052634(u32 operation, u32 mode, u8 value)
+{
+    func_0205264c(operation, mode, value, 0, 3);
+}
+
+/* Returns the provider-owned word at block +4; evidence: LDR at 0205272c.
+ * This is a value snapshot and transfers no storage. */
+u32 func_02052728(void)
+{
+    return data_0215f48c.unk_04;
+}
+
+/* Applies half the signed byte at +0x0c to the main-engine blend register.
+ * Evidence: 02052b2c loads 04000050, planes=1, and divides signed by two
+ * before tail-calling the existing brightness provider 02003e58. */
+void func_02052b2c(void)
+{
+    func_02003e58((volatile u16 *)0x04000050, 1, data_0215f48c.unk_0c / 2);
 }
