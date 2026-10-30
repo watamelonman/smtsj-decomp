@@ -169,6 +169,10 @@ provider-owned; this unit allocates and releases nothing.
 at +0x14 (text slot) and +0x44 (poll flag). The creation thunk and polling
 callback depend only on existing library providers and base types; the provider
 retains ownership of state and text, and the unmatched renderer stays delinked.
+`include/libs/unknown/lib_0204f064.h` defines the caller-owned 56-byte queue
+record used by the record-construction wrappers. The unit depends only on base
+types and existing fill, resource-lookup, queue and state providers; submission
+copies the record, and provider-owned state and table entries remain borrowed.
 `include/libs/unknown/lib_0205fb4c.h` exposes borrowed 204-byte text-work and
 caller-owned rectangle views. The four helpers depend only on existing
 allocation, slot initialization, fill, font metric, glyph sampling and surface

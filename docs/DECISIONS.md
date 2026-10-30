@@ -678,6 +678,24 @@ the original register allocation; the source still expresses the bounded scan
 and its early exit directly. The pool uses an aligned 250-word declaration
 because the original reset writes 1000 bytes with word stores.
 
+## DEC-039 — Preserve the 02090b34 scan index allocation
+
+`func_02090b34` scans 30 requested identifiers against a 28-byte-stride entry
+array and then walks a 12-entry window of the selected list. With one shared
+loop index mwccarm 2.0/sp1p5 colours the outer cursor, the inner entry index
+and the strength-reduced byte offset one way round (r3 for the entry index,
+r2 for the offset); the original uses r2 for the index and r3 for the offset.
+Giving the entry scan its own block-scoped index reproduces the original
+assignment without changing any access.
+
+The window walk needs an absolute slot index and its window-relative form.
+Keeping the relative index in its own block-scoped local, initialised before
+the absolute index in the `for` header (`i = start, k = start, j = start`)
+and reset together in the update (`j = k = ++i`), reproduces the original
+r9/sl split and the two-instruction assignment order. The body still reads the
+selection with the absolute index and indexes `slots[]` with the relative one;
+no assembly, volatile access or byte blob is involved.
+
 
 ## DEC-039 — Preserve CRI request/result temporary lifetimes
 

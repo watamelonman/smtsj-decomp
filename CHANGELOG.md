@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Narrow the 0205f70c borrowed state view to the text slot and redraw flag; record the remaining renderer register mismatch.
+- M2-T334: match eight additional typed queue-record constructors in
+  `libs/unknown/lib_0204f064.c` at 100% objdiff.
 - M2-T092: reconstruct the five remaining script command wrappers for commands
   43–46 and 50 in `libs/unknown/lib_020b93cc.c`.
 - M1-T939: verify six animation/key and manager functions at 100% objdiff;
@@ -26,6 +28,8 @@
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
 - M2-T323: match the creation thunk, transparent pixel copier and text polling callback in `libs/unknown/lib_0205f70c.c`; retain the text renderer on the hard list.
+- M2-T333: match eight 56-byte record initialization, submission and provider wrappers in `libs/unknown/lib_0204f064.c`.
+
 - Reconstruct and document the eight M2-T091 script command wrappers in `libs/unknown/lib_020b93cc.c`.
 - Correct M1-T1084 validation scope and document request masks, recovery duplication, and the zero-extended word store.
 
@@ -186,6 +190,7 @@
 - M2-T396: match six background mosaic helpers and two indexed callback dispatchers in `sdk_02054fb8.c`.
 - M2-T378: match eight CRI voice-record initialisation, release, query and master-volume helpers in `libs/NitroSDK/sdk_0208dc78.c`, adding `include/libs/NitroSDK/sdk_0208dc78.h`.
 
+- M2-T332: match the IMA ADPCM state setter and nibble decoder plus the shop/menu selection refresh in `libs/unknown/lib_020909c8.c`, completing the translation unit, and document the register-allocation shaping in DEC-039.
 - M2-T368: match six NitroSDK cleanup, transfer and IRQ callback registration helpers; document two deferred IRQ routines.
 - M2-T395: reconstruct eight main/sub background-priority wrappers in matching C.
 
