@@ -148,13 +148,24 @@ void Unk06fb70_AddClamped(s32 *p, s32 d, s32 lim)
     }
 }
 
-/* ARM 0x0207142c and 0x02071898 remain on the hard list and are still linked
- * from the delink. A C body reproduces all 220 bytes except one register in
- * one load: the original loads arg6 into r1 before the +0x220 store, and every
- * source form that keeps that load early allocates r0 instead (or moves the
- * first parameter out of r8). See docs/functions/game-unit-0206fb70.md. */
-void func_0207142c(int a, int b, int c, int d, int e, int option, int f, int g);
-void func_02071898(int a, int b, int c, int d, int e, int option, int f, int g);
+/* Constructor work storage is owned by the task allocator; fields follow
+ * the stores at 0x0207142c and 0x02071898. */
+typedef struct Unk06fb70Task {
+    u8 pad[0x21c];
+    s32 arg3, arg0, arg4, arg6, sentinel0, sentinel1;
+    u8 tail[0xc8];
+    s16 count0, count1;
+} Unk06fb70Task;
+/* Allocator owns returned work until task teardown; size is in bytes. */
+Unk06fb70Task *func_020611dc(void (*callback)(Unk06fb70Task *), void *b, void *c, int option, u32 size, int mode, int value, int flag);
+/* Existing callbacks consume the allocator-owned work without transferring it. */
+void func_020715a8(Unk06fb70Task *task);
+void func_02071a14(Unk06fb70Task *task);
+/* Byte-counted fill and copy providers; caller must supply valid extents. */
+void func_02008848(void *dst, int value, u32 size);
+void func_02008904(const void *src, void *dst, u32 size);
+Unk06fb70Task *func_0207142c(int a, const void *b, const void *c, int d, int e, int option, int f, int g);
+Unk06fb70Task *func_02071898(int a, const void *b, const void *c, int d, int e, int option, int f, int g);
 void func_020703b4(Unk06fb70Anim2 *anim, s32 *tick, s32 *state, s32 *limit, s32 *pos, s32 *vel, s32 *max, s32 *extra);
 void func_02070440(Unk06fb70Anim2 *anim, s32 *tick, s32 *state, s32 *limit, s32 *pos, s32 *vel, s32 *max);
 void func_02071068(Unk06fb70Anim2 *anim, s32 *state, s32 *limit, s32 *vel, s32 *max);
@@ -162,13 +173,13 @@ void func_0207112c(Unk06fb70Anim2 *anim, s32 *state, s32 *limit, s32 *vel, s32 *
 /* Target ARM call to 0207142c forwards seven words, inserting zero as word six. */
 void Unk06fb70_Call_07142c(int a, int b, int c, int d, int e, int f, int g)
 {
-    func_0207142c(a, b, c, d, e, 0, f, g);
+    func_0207142c(a, (const void *)b, (const void *)c, d, e, 0, f, g);
 }
 
 /* Target ARM call to 02071898 forwards seven words, inserting zero as word six. */
 void Unk06fb70_Call_071898(int a, int b, int c, int d, int e, int f, int g)
 {
-    func_02071898(a, b, c, d, e, 0, f, g);
+    func_02071898(a, (const void *)b, (const void *)c, d, e, 0, f, g);
 }
 /* Target ARM call to 020703b4 forwards object views at +0x16c, +0x2c, +0x28,
  * +0x30, +0, +0xc, +0x18 and +0x34. */
@@ -919,4 +930,64 @@ void func_02071d6c(Unk06fb70Mgr *m)
         *m->unk_224 = 0;
     }
     func_02061424(m);
+}
+
+/* ARM 0x0207142c allocates and initializes 0x300 bytes, copies the two
+ * caller-owned key blocks and seeds channel zero via 0x02071068.
+ * b/c must provide 308/176 readable bytes. Returns allocator-owned storage
+ * or null on allocation failure; callback is func_020715a8. */
+Unk06fb70Task *func_0207142c(int a, const void *b, const void *c, int d, int e, int option, int f, int g)
+{
+    Unk06fb70Task *p = func_020611dc(func_020715a8, 0, 0, option, 0x300, 3, 0, 0);
+    s32 initial_value;
+    s32 sentinel;
+    if (p) {
+        func_02008848(p, 0, 0x300);
+        func_02008904(b, (u8 *)p + 0x38, 308);
+        func_02008904(c, (u8 *)p + 0x16c, 176);
+        /* Keep the snapshots and chained sentinel stores: See DEC-539. */
+        initial_value = f;
+        sentinel = -1;
+        p->arg3 = d;
+        p->arg0 = a;
+        p->arg6 = initial_value;
+        p->sentinel0 = p->sentinel1 = sentinel;
+        func_02071068((Unk06fb70Anim2 *)((u8 *)p + 364),
+                     (s32 *)((u8 *)p + 40), (s32 *)((u8 *)p + 48),
+                     (s32 *)((u8 *)p + 12), (s32 *)((u8 *)p + 24));
+        p->arg4 = e;
+        p->count1 = g;
+        p->count0 = p->count1;
+    }
+    return p;
+}
+
+/* ARM 0x02071898 allocates and initializes 0x300 bytes, copies the two
+ * caller-owned key blocks and seeds channel zero via 0x02071068.
+ * b/c must provide 308/176 readable bytes. Returns allocator-owned storage
+ * or null on allocation failure; callback is func_02071a14. */
+Unk06fb70Task *func_02071898(int a, const void *b, const void *c, int d, int e, int option, int f, int g)
+{
+    Unk06fb70Task *p = func_020611dc(func_02071a14, 0, 0, option, 0x300, 3, 0, 0);
+    s32 initial_value;
+    s32 sentinel;
+    if (p) {
+        func_02008848(p, 0, 0x300);
+        func_02008904(b, (u8 *)p + 0x38, 308);
+        func_02008904(c, (u8 *)p + 0x16c, 176);
+        /* Keep the snapshots and chained sentinel stores: See DEC-539. */
+        initial_value = f;
+        sentinel = -1;
+        p->arg3 = d;
+        p->arg0 = a;
+        p->arg6 = initial_value;
+        p->sentinel0 = p->sentinel1 = sentinel;
+        func_02071068((Unk06fb70Anim2 *)((u8 *)p + 364),
+                     (s32 *)((u8 *)p + 40), (s32 *)((u8 *)p + 48),
+                     (s32 *)((u8 *)p + 12), (s32 *)((u8 *)p + 24));
+        p->arg4 = e;
+        p->count1 = g;
+        p->count0 = p->count1;
+    }
+    return p;
 }

@@ -174,10 +174,11 @@ None.
 
 ## M1-T938 — verified against original ARM
 
-Six of the eight requested functions match at 100% in objdiff. The five
-per-channel key selectors 0x02070834 through 0x02070cc0 were already present in
-this file from earlier work and were re-verified against the original; the copy
-helper `func_0206ff9c` is new. The two constructors remain on the hard list.
+All eight requested functions have C definitions and match at 100% in objdiff.
+The two constructors use a borrowed source pointer for each copied block and
+return allocator-owned work storage, or null on allocation failure. Neutral
+symbol names are retained because the instruction evidence establishes their
+initialization behavior but does not identify the owning game subsystem.
 
 - `func_0206ff9c` (0x0206ff9c, 248 bytes): copies the four 68-byte key records
   at +0x10 of a source animation object into a destination object, one field at
@@ -203,52 +204,33 @@ helper `func_0206ff9c` is new. The two constructors remain on the hard list.
   state[6], key time t[6], signed halfword h1, velocity[8] and max[8], with the
   same h1 refresh through 0x0206d68c.
 
+- `func_0207142c` (0x0207142c, 220 bytes): allocates 0x300 bytes through
+  0x020611dc with callback 0x020715a8, zeroes them, copies 308 bytes from b
+  to +0x38 and 176 bytes from c to +0x16c, stores d/a/f/e at
+  +0x21c/+0x220/+0x228/+0x224, writes two -1 words at +0x230/+0x22c, calls
+  0x02071068 with the second animation block and channel-zero state, limit,
+  velocity and maximum, then stores g as signed halfword counts at
+  +0x2fe/+0x2fc. Evidence is the original allocator/copy calls and field
+  stores. The return is the work pointer, including the allocator's null result.
+- `func_02071898` (0x02071898, 220 bytes): the same initialization contract
+  and instruction sequence as 0x0207142c, with callback 0x02071a14.
+
+### Constructor matching decision
+
+See DEC-539. Snapshotting f and the -1 sentinel before writing metadata, then
+using a chained assignment for the sentinel pair, reproduces the original
+load into r1 between the +0x21c and +0x220 stores. Independent stores or an
+inlined f assignment change register allocation or scheduling. These ordinary
+scalar locals and chained stores resolve the previous attempt's constructor
+blocker without volatile qualifiers, compiler pragmas, or assembly.
+
 ### Hard list for M1-T938
 
-- `func_0207142c` (0x0207142c, 220 bytes): allocates 0x300 bytes through
-  0x020611dc with callback 0x020715a8, zeroes them, copies 308 bytes from arg1
-  to +0x38 and 176 bytes from arg2 to +0x16c, stores arg3/arg0/arg6/arg4 at
-  +0x21c/+0x220/+0x228/+0x224, writes two -1 words at +0x230/+0x22c, calls
-  0x02071068 and stores the halfword count at +0x2fc/+0x2fe. The original
-  schedules the load of arg6 from [sp+0x30] between the +0x21c store and the
-  +0x220 store. The best C body reproduces all 55 instruction words and the
-  whole prologue; the residual is one register in that load and its store
-  (`ldr r1`/`str r1` in the original versus `ldr r0`/`str r0`, 99.82% fuzzy).
-  The original therefore materialises the arg6 load into r1 while keeping it
-  ahead of the volatile +0x220 store; the bundled compilers only produce that
-  combination when the load is coalesced into a later store, or keep the load
-  early but allocate r0. Every source shape tried (all 360 statement orders of
-  the +0x21c/+0x220/+0x228 stores, the temporary and the two -1 stores in a
-  generated sweep; local/cast/register/const/volatile temporaries; pointer,
-  array, `u32*`, `volatile u32*` and struct views; inline setter helpers with
-  and without their own temporary; `#pragma` matrices over `opt_*`,
-  `optimization_level 0..4`, `optimize_for_size/speed` and `peephole`) leaves
-  either the load after the +0x220 store or moves the first parameter out of
-  r8. `*(u32 *)&a6`, `*(volatile int *)&f`, ternary and comma forms force the
-  early load but change the prologue or add instructions. All bundled mwccarm
-  1.2/2.0/dsi versions and -O2/-O3/-O4/-O4,s reproduce the same mismatch, so
-  this stays in the delink rather than being faked.
-- `func_02071898` (0x02071898, 220 bytes): byte-identical to 0x0207142c except
-  that the allocator callback is 0x02071a14. It has the same one-register
-  residual and was tried with the same source forms.
-- Both constructors' declarations remain in the source so the two forwarding
-  callers still link; the bodies come from `build/delinks/src/game/unit_0206fb70.o`.
+None.
 
 ### M1-T938 worker verification
 
-The inherited six bodies were retained. Explicit typed forward declarations and
-instruction-based contract comments now cover all five requested key selectors.
-The constructor blocker was reproduced independently with ordinary C: a local
-argument copy schedules the load too late; a volatile read of the stack argument
-plus volatile +0x220 store places it correctly but allocates r0 instead of r1.
-Additional single-word struct/union argument views (signed, unsigned, pointer,
-float and volatile members) retained the late load and did not resolve the
-blocker. The constructors remain on the hard list above; no approximate C body
-is included in the production unit.
-
-Validation: `python3 tools/anticheat.py`, all nine discovered unit tests,
-`python3 tools/match_gate.py`, and `python3 tools/checksum.py` pass. The report
-explicitly shows 100% for the six retained card bodies. The two constructor
-symbols have no candidate bodies in that report, so the passing match gate does
-not establish the card's eight-function acceptance criterion. Checksum confirms
-all built artifacts remain byte-identical to the original.
+All eight named functions in `build/report.json` explicitly report 100%,
+including both 220-byte constructors. The full build, anticheat gate, nine
+unit tests, match gate and checksum gate pass. The TU remains linked from its
+delink until a human marks it complete, as required by the task card.

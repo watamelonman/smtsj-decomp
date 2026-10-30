@@ -923,3 +923,19 @@ local changes the compiler's conditional load/store scheduling and yields
 99.09871%; the asymmetric local widths reproduce the original at 100%.
 Retain these widths and the nested fixed-point gauge divisions rather than
 rewriting them into an algebraically equivalent percentage calculation.
+
+
+## DEC-539 — Preserve constructor metadata snapshots and chained sentinels
+
+**Context.** The animation constructors at 0x0207142c and 0x02071898 load
+argument f into r1 between their +0x21c and +0x220 metadata stores. Direct
+assignments schedule that load later; forcing an early volatile load assigns
+r0 instead, leaving a register mismatch.
+**Decision.** Snapshot f and the -1 sentinel in signed word locals before the
+metadata writes, then initialize both sentinel fields with a chained assignment.
+This ordinary C form reproduces all 220 bytes of each constructor, including
+the original load scheduling and register allocation.
+**Cost accepted.** Keep the two locals and chained assignment even though
+independent assignments would have the same observable behavior.
+**What would make us revisit.** A simpler source form that still matches both
+constructors at 100% without assembly or compiler overrides.

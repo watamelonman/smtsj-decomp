@@ -1,8 +1,9 @@
 # Changelog
 
 ## Unreleased
-- M1-T938: add typed selector declarations and ARM-based contracts; correct next-key maximum and positive-delay documentation, and independently reproduce the constructor hard-list blocker.
-- M1-T938: match `game/unit_0206fb70` key-copy helper `func_0206ff9c` and re-verify the five 0x02070834..0x02070cc0 key selectors at 100% objdiff; the two constructors keep their declarations (bodies stay in the delink) because their only residual is one register in one load, measured across statement-order, view, helper and pragma sweeps and documented on the hard list.
+- M1-T938: implement both animation constructors in typed C, resolving the
+  argument-load register mismatch; all eight requested functions now match at
+  100% in objdiff.
 - M1-T786: retain five grid/slot interaction matches; correct the helper provider declaration to `int` and defer `func_0204c804` after its explicit byte conversion reached 98.33%; document all three delink deferrals.
 - M1-T928: match all eight ImageObj rectangle, resource-rebuild, draw, transition and singleton-loading functions at 100% objdiff; document typed contracts, instruction evidence and the pairwise id-load decision.
 - M1-T1132: verify seven CampStatus page and handler matches, document each in
