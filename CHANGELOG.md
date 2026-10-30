@@ -4,6 +4,8 @@
 
 - M1-T993 attempt 2: retain `func_020a4a70` in the original delink after further scheduling attempts; preserve its C candidate and hard-function details for a human scratch.
 - M1-T993: retain all eight typed ScanVisor C bodies; match neighborhood visibility and camera-relative drawing at 100%, bringing this card to seven matches, with the transition draw still at 99.90179%.
+- M2-T092: reconstruct the five remaining script command wrappers for commands
+  43–46 and 50 in `libs/unknown/lib_020b93cc.c`.
 - M1-T939: verify six animation/key and manager functions at 100% objdiff;
   document the remaining mode-two callback scheduling blocker.
 - M1-T938: implement both animation constructors in typed C, resolving the
@@ -24,6 +26,7 @@
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
+- Reconstruct and document the eight M2-T091 script command wrappers in `libs/unknown/lib_020b93cc.c`.
 - Correct M1-T1084 validation scope and document request masks, recovery duplication, and the zero-extended word store.
 
 - Match six M1-T1084 request/node handlers in game/unit_020aa118; document two remaining register-allocation mismatches.
