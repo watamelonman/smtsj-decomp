@@ -557,7 +557,7 @@ DEC-029, scope strength reduction and loop rotation off to retain the indexed
 `mla` loop and forward condition branch; restore options afterward. The stride
 uses `sizeof(Unk061798Font)` so it follows the documented 56-byte layout.
 
-## DEC-032 — Preserve indexed font search and text advance loop shapes
+## DEC-541 — Preserve indexed font search and text advance loop shapes
 
 `func_02061bd4` uses byte-stride indexing in its sentinel test and array
 indexing in its comparison, with loop strength reduction and rotation

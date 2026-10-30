@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T1066: give the font-loop decision the unique ID DEC-541; retain the documented human-owned symbol-split blocker.
 - M2-T092: reconstruct the five remaining script command wrappers for commands
   43–46 and 50 in `libs/unknown/lib_020b93cc.c`.
 - M1-T939: verify six animation/key and manager functions at 100% objdiff;

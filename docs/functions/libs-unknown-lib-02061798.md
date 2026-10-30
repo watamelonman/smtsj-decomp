@@ -634,7 +634,7 @@ Objdiff: 100%.
 Searches four-byte font records by their initial halfword, stopping at the
 zero sentinel. Returns a one-based index truncated to u16, or one when no
 match exists. Evidence: +0x2c load at 0x02061be0, indexed halfword loads and
-return at 0x02061bf8..0x02061c24. See DEC-032 for address expressions and
+return at 0x02061bf8..0x02061c24. See DEC-541 for address expressions and
 scoped compiler loop options. Objdiff: 100%.
 
 ## func_02061e44 — 84 bytes
@@ -669,7 +669,7 @@ word +8 exceeds the byte. Evidence: 0x02063310..0x0206335c. The original
 setup function forwards the selected provider's result: its declaration and
 those providers now expose this return contract, with identical instructions.
 The slot reader likewise returns the code consumed by func_0204f9d8.
-See DEC-032 for the scoped loop option. Objdiff: 100%.
+See DEC-541 for the scoped loop option. Objdiff: 100%.
 
 ## M2-T1066 validation
 
@@ -766,3 +766,17 @@ of the existing implementation commit passes for all 124 selected definitions.
 The eighth function remains omitted under the card's hard-list rule, pending
 the human-owned symbol split correction described above. The task's full
 eight-function acceptance criterion remains unmet.
+
+## Reviewer feedback follow-up (M2-T1066, attempt 2)
+
+Assigned this task's font-loop decision DEC-541 and updated both C comments
+and this document; the graphics wrapper keeps DEC-032. The protected
+`config/arm9/symbols.txt` still defines sizes 0x5c and 0x4 for
+`func_02062208` and `func_02062264`. Recompiling the documented candidate
+with `tools/hand/cmp.py` fails with `size 96 vs 92`. The reviewer's human
+configuration prerequisite remains unresolved, so integration is deferred.
+
+Validation after the reference correction: `ninja`, anticheat, nine unit
+tests, match (1657 existing C definitions at 100%), and checksum all pass.
+The match result excludes the omitted candidate and does not satisfy the
+eight-function acceptance criterion.

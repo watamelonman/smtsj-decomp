@@ -834,7 +834,7 @@ void func_02065bc0(void)
 }
 
 /* Searches the font's four-byte records until their zero halfword sentinel;
- * returns a one-based index, or fallback index one (0x02061be0..0x02061c24). See DEC-032. */
+ * returns a one-based index, or fallback index one (0x02061be0..0x02061c24). See DEC-541. */
 
 #pragma push
 #pragma opt_strength_reduction off
@@ -865,7 +865,7 @@ void func_02061e44(u32 id, u16 *out, s32 letter)
 }
 
 /* Advances once beyond the signed +0x34 threshold, or repeatedly while it
- * is -1; a nonzero setup result stops the loop (0x02063310..0x0206335c). See DEC-032. */
+ * is -1; a nonzero setup result stops the loop (0x02063310..0x0206335c). See DEC-541. */
 
 #pragma push
 #pragma opt_rotateloops off
