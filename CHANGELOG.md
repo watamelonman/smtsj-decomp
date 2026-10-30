@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- M2-T092: reconstruct the five remaining script command wrappers for commands
+  43–46 and 50 in `libs/unknown/lib_020b93cc.c`.
 - M1-T939: verify six animation/key and manager functions at 100% objdiff;
   document the remaining mode-two callback scheduling blocker.
 - M1-T938: implement both animation constructors in typed C, resolving the
