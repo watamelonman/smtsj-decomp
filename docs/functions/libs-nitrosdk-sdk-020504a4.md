@@ -74,3 +74,27 @@ record buffers and callbacks remain borrowed.
 All eight additions passed direct instruction/relocation comparison against the
 original object. Tests are not required by this card; objdiff is the acceptance
 oracle. No added function remains on the hard list.
+
+## M2-T673 additions
+
+A public-source web search for NitroSDK backup/save-record checksum code did
+not identify matching source. The existing neutral symbols remain; no public
+SDK identity is asserted. The delinked ARM instructions supply the contracts.
+The state word at block +16 is interpreted as signed for polling dispatch.
+See DEC-542 for the read poller's dispatch snapshot and block reload.
+
+| Function | Contract and evidence | Result |
+| --- | --- | --- |
+| `func_02050afc` | Reads the shared header if disabled; verifies its identity and signed-byte sum, setting enabled on success. Read failure clears the header and returns 3; invalid identity/checksum clears it and returns 4. Loads and comparisons at 02050b48..02050ba4. | 100% objdiff. |
+| `func_02050d1c` | Validates index, probes one byte, constructs and writes its prefixed packet, then marks the record. Async payloads over 32768 bytes return 9 before construction; 02050d78..02050de4. | 100% objdiff. |
+| `func_020508c4` | Requires a held lock and device byte 1 or 2; submits command 6 with borrowed offset/destination/size. Mode zero waits, nonzero returns 2 while pending; 02050900..020509a8. | 100% objdiff. |
+| `func_0205111c` | Polls an indexed read through states 0, -1 and -2; payloads over 32768 bytes defer validation/copy by a poll. Nonpending results reset state; 02051160..02051200. Index and buffers must stay valid. | 100% objdiff. |
+| `func_020509b4` | Probes a byte before submitting a write; device byte 1 selects command 8, byte 2 command 7, with ten retries and mode 2. Mode selects wait versus polling; 020509e8..02050ad4. | 100% objdiff. |
+| `func_02051210` | Polls writes through construction, submission and completion. Status 9 splits large construction/submission into states 1 and 2; pending status uses -1. Nonpending results reset state; 02051254..0205134c. | 100% objdiff. |
+| `func_02050ee8` | Rejects existing state/unknown tags; initializes the device under a lock, installs block 0215f018 and allocates records/header. Tags 1202/1302/1402 select alignment. Ordered providers and stores at 02050f10..0205102c establish behavior. | 100% objdiff. |
+
+Validation: all seven additions and existing C definitions pass the objdiff
+match gate; the full build and byte-identical checksum pass. Anti-cheat and
+all nine repository tests pass. No new tests are required: the original object
+is the acceptance oracle. Hard list for M2-T673: none. The remaining functions
+in this partial unit continue to link from the delinked object.

@@ -19,6 +19,52 @@ extern void func_020209d8(Unk0202092cBank *bank);
 extern void func_02008644(u32 value, void *destination, u32 length);
 /** Callback-record registry addressed by func_020215f0. */
 extern Unk02156d1c data_02156d1c;
+/** Borrowed controller plus callback slots at +32/+36/+40 and frame at +44.
+ * Evidence: the original end handler invokes +40 with +36 and elapsed time. */
+typedef struct {
+    Unk02020f7cAnimation ctrl;
+    u32 type;
+    u32 argument;
+    void (*callback)(u32, u32);
+    u16 frame;
+} Unk02020b9cController;
+/** Prefer the controller override; zero selects the sequence playback mode. */
+static inline s32 PlaybackMode(Unk02020b9cController *a)
+{
+    return a->ctrl.reserved18 ? a->ctrl.reserved18 : a->ctrl.resource->reserved4[1];
+}
+/** Handle playback boundaries and clamp the cursor to valid frame storage.
+ * Evidence: original 02020b9c toggles direction for modes 3/4, invokes the
+ * type-one callback, restarts modes 2/4 and clamps to sequence +12/count. */
+void func_02020b9c(Unk02020f7cAnimation *animation)
+{
+    Unk02020b9cController *a = (Unk02020b9cController *)animation;
+    s32 mode = PlaybackMode(a);
+    switch (mode) {
+    case 3:
+    case 4:
+        animation->reverse ^= 1;
+        if (animation->current <= animation->resource->frames + animation->resource->start - 1) {
+            if (a->type == 1) a->callback(a->argument, animation->frameTime);
+            mode = PlaybackMode(a);
+            if (mode == 2 || mode == 4) func_02020f1c(animation);
+            else animation->enabled = 0;
+        }
+        break;
+    default:
+        if (a->type == 1) a->callback(a->argument, animation->frameTime);
+        mode = PlaybackMode(a);
+        if (mode == 2 || mode == 4) func_02020f1c(animation);
+        else animation->enabled = 0;
+        break;
+    }
+    const Unk02020cb0Sequence *seq = animation->resource;
+    Unk02020cb0Frame *current = animation->current;
+    Unk02020cb0Frame *last = seq->frames + seq->count - 1;
+    if (current > last) animation->current = last;
+    else if (current < seq->frames) animation->current = seq->frames;
+}
+
 /** Unpack the CEBK bank at block+8, or clear the output on absence.
  * Evidence: tag 0x4345424b and the relocation call at 02020974. */
 int func_02020974(void *resource, Unk0202092cBank **output)

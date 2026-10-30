@@ -1030,3 +1030,14 @@ argument. Express that target ABI layout in C, since this repository provides
 no stdarg header. The pointer is consumed only by the existing synchronous
 0208d6fc formatter. This is specific to the configured 32-bit ARM compiler;
 revisit if a matching target stdarg header becomes available.
+## DEC-542 — Keep the read-poller dispatch snapshot separate
+
+The read poller at 02051134 loads the shared block pointer for its state
+switch. Its deferred-copy entry at 020511cc loads the pointer again, including
+when reached from the initial state dispatch. A volatile-qualified state view
+at the switch preserves this access boundary; subsequent accesses retain the
+ordinary private view. Qualifying every block access instead adds loads absent
+from the original. This local view reproduces the original instructions and
+relocations at 100%; it does not establish an interrupt, threading or memory
+ordering contract. The switch interprets the raw state word as signed because
+its -2/-1 comparison order and the write poller's -1..2 jump table require it.

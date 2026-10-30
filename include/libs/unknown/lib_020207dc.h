@@ -273,4 +273,8 @@ void func_020211d8(Unk020211d8 *object, const void *resource, void *cells);
 /** Reset provider-owned G2D cache arrays to their initial sentinel values. */
 void func_02020f8c(void);
 
+/** Handle a reached playback boundary; storage and callback remain provider-owned.
+ * Modes 3/4 reverse direction and modes 2/4 restart; the cursor is clamped. */
+void func_02020b9c(Unk02020f7cAnimation *animation);
+
 #endif

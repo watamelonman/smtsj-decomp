@@ -2,6 +2,10 @@
 
 ## Unreleased
 - M2-T703: match eight CRI object validation/reset, table initialization, nesting exit and message callback helpers at 100% objdiff.
+
+- Match eight CRI 02085b80 pool, lifecycle, setting and IME-protected counter helpers.
+- M2-T648: match the G2D playback-boundary handler; document four remaining animation/OAM hard functions.
+- M2-T673: match seven packet I/O, initialization and asynchronous record polling functions in `sdk_020504a4.c`.
 - M2-T702: match eight CRI validated queries, setter, buffer split and lifecycle helpers at 100% objdiff.
 
 - Match NitroSDK PM multiword transactions, LCD power changes and sleep handling in C.
