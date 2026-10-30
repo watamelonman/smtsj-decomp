@@ -65,3 +65,97 @@ void func_02082210(void)
 {
     func_02082168(3);
 }
+
+/** Opaque borrowed CRI object; providers validate and interpret its fields. */
+typedef struct Cri020815b0Object Cri020815b0Object;
+
+extern u32 func_020815d4(Cri020815b0Object *object);
+extern u32 func_0208164c(Cri020815b0Object *object);
+extern void func_02081930(Cri020815b0Object *object);
+extern void func_02081aa0(Cri020815b0Object *object);
+extern void func_02081f9c(void);
+extern void func_02081fc4(void);
+extern void func_0208178c(void);
+extern void func_02081804(void);
+extern void func_0208201c(void);
+extern void func_0208208c(void);
+
+/** Return the provider's +0x1c word query inside paired entry/exit calls.
+ * Evidence: 020815b0..020815d0 preserves the borrowed object and result. */
+u32 func_020815b0(Cri020815b0Object *object)
+{
+    u32 result;
+    func_02081fec();
+    result = func_020815d4(object);
+    func_02081ff8();
+    return result;
+}
+
+/** Return the provider's +0x20 word query inside paired entry/exit calls.
+ * Evidence: 02081628..02081648 preserves the borrowed object and result. */
+u32 func_02081628(Cri020815b0Object *object)
+{
+    u32 result;
+    func_02081fec();
+    result = func_0208164c(object);
+    func_02081ff8();
+    return result;
+}
+
+/** Increment outer nesting, then call 0208178c inside paired entry/exit.
+ * Evidence: four ordered calls at 02081778..02081784; providers own state. */
+void func_02081774(void)
+{
+    func_02081f9c();
+    func_02081fec();
+    func_0208178c();
+    func_02081ff8();
+}
+
+/** Call 02081804 inside paired entry/exit, then decrement outer nesting.
+ * Evidence: ordered calls at 020817f0..020817fc; providers own state. */
+void func_020817ec(void)
+{
+    func_02081fec();
+    func_02081804();
+    func_02081ff8();
+    func_02081fc4();
+}
+
+/** Pass a borrowed object to 02081930 inside paired entry/exit calls.
+ * Evidence: 02081918..02081928 saves and restores the incoming pointer. */
+void func_02081914(Cri020815b0Object *object)
+{
+    func_02081fec();
+    func_02081930(object);
+    func_02081ff8();
+}
+
+/** Pass a borrowed object to 02081aa0 inside paired entry/exit calls.
+ * Evidence: 02081a88..02081a98 saves and restores the incoming pointer. */
+void func_02081a84(Cri020815b0Object *object)
+{
+    func_02081fec();
+    func_02081aa0(object);
+    func_02081ff8();
+}
+
+/** Increment outer nesting, then call 0208201c inside paired entry/exit.
+ * Evidence: ordered calls at 02082008..02082014; providers own state. */
+void func_02082004(void)
+{
+    func_02081f9c();
+    func_02081fec();
+    func_0208201c();
+    func_02081ff8();
+}
+
+/** Call 0208208c inside paired entry/exit, then decrement outer nesting.
+ * Evidence: ordered calls at 02082078..02082084; providers own state. */
+void func_02082074(void)
+{
+    func_02081fec();
+    func_0208208c();
+    func_02081ff8();
+    func_02081fc4();
+}
