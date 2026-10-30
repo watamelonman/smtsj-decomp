@@ -12,7 +12,7 @@ static const double log10_2hi = 3.01029995663611771306e-01;
 static const double log10_2lo = 3.69423907715893078616e-13;
 
 /** ROM symbol _dadd is binary64 subtraction, identified by its archived
- * MSL _dsub body and the cosine/sine negation paths; preserve its relocation. See DEC-032. */
+ * MSL _dsub body and the cosine/sine negation paths; preserve its relocation. See DEC-541. */
 extern double _dadd(double left, double right);
 /** Cosine kernel: arguments are the two parts of a reduced radian angle. */
 extern double func_0201a0fc(double high, double low);

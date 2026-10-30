@@ -412,7 +412,7 @@ provides [`ansi_fp.c`](https://github.com/zeldaret/tp/blob/main/libs/PowerPC_EAB
 and [`e_log10.c`](https://github.com/zeldaret/tp/blob/main/libs/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common_Embedded/Math/Double_precision/e_log10.c).
 Sun's [fdlibm sources](https://www.netlib.org/fdlibm/) provide `s_cos.c`,
 `s_sin.c`, `s_floor.c` and `e_sqrt.c`. Existing ROM symbol names are retained.
-See DEC-032 for why typed calls to `_dadd` implement subtraction here.
+See DEC-541 for why typed calls to `_dadd` implement subtraction here.
 
 ### func_0201b27c — cosine, 368 bytes
 
@@ -578,3 +578,29 @@ anticheat, all nine project tests, match, and checksum passed. The report
 individually confirms the six retained card functions at 100%, while
 `func_0201d8c4` and `_fadd` remain at 0%. Thus these passing commands do not
 satisfy this card's eight-function acceptance criterion.
+
+### Reviewer follow-up — decision reference and remaining blocker
+
+The MSL subtraction relocation decision now uses the unique identifier DEC-541;
+the graphics-wrapper DEC-032 is unchanged. Both MSL references use DEC-541.
+
+A further compiler capability probe used mwccarm's own `__has_intrinsic` operator,
+rather than externally declaring a possible builtin. With the project flags,
+it returned zero for `__clz`, `__CLZ`, `__builtin_clz`,
+`__count_leading_zeros`, `__cntlzw`, `_CountLeadingZeros`,
+`__builtin_arm_clz`, `_clz`, `__builtin_clzll` and `__builtin_arm_clz32`.
+Each probe compiled to `mov r0, #0; bx lr`. This confirms that these names
+are not advertised intrinsics; it does not prove a C match is impossible.
+The scratch source/object remain outside the repository.
+
+The requested implementations of `func_0201d8c4` and `_fadd` are still absent.
+No explicit scope revision has been obtained. The card remains incomplete.
+Human infrastructure follow-up: investigate the missing relocation from
+`0x0201de34` to `_fsub + 12` (`0x0201ed68`) in the protected ARM9 relocation
+configuration. Correcting this alone would not supply either missing C match.
+
+Follow-up validation: anticheat, all nine unit tests, match (1,588 selected
+definitions across changed files), and checksum pass; checksum reports all
+artifacts byte-identical. The fresh report individually confirms the six card
+matches at 100% and both missing functions at 0%. A passing gate therefore
+does not resolve the reviewer blocker. `git diff --check` also passes.

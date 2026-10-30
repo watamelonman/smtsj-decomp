@@ -557,7 +557,7 @@ DEC-029, scope strength reduction and loop rotation off to retain the indexed
 `mla` loop and forward condition branch; restore options afterward. The stride
 uses `sizeof(Unk061798Font)` so it follows the documented 56-byte layout.
 
-## DEC-032 — Preserve the MSL subtraction relocation name
+## DEC-541 — Preserve the MSL subtraction relocation name
 
 The current symbol map calls the ARM binary64 subtraction entry `_dadd` at
 0x0201da78. Archived HeartGold MSL names the identical entry `_dsub`; the
