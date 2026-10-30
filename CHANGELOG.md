@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T672: match eight record setup, aligned offset, packet I/O and lock lifecycle helpers in `sdk_020504a4.c`.
 - Matched eight additional sdk_020504a4 status, flag, callback and packet helpers.
 - M2-T661: match PM wait policies, synchronous command and power-off helpers; verify append/delete sleep callbacks.
 - M2-T699: match eight further CRI object-query and nested provider wrappers in `cri_020815b0.c` at 100% objdiff.
