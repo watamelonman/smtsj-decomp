@@ -923,3 +923,14 @@ local changes the compiler's conditional load/store scheduling and yields
 99.09871%; the asymmetric local widths reproduce the original at 100%.
 Retain these widths and the nested fixed-point gauge divisions rather than
 rewriting them into an algebraically equivalent percentage calculation.
+
+## DEC-539 — Preserve ImageObj draw working-value signedness
+
+`func_02078940` uses one unsigned 32-bit working value across reveal timing,
+signed-halfword auxiliary offsets and the wrapped angle phase. A signed local
+produces the same-sized draw sequence but exchanges r6/r7 and fails objdiff.
+Retain the unsigned local and the explicit signed conversion before the Q12
+angle shift: the fixed-point degree-to-index multiplication requires sign
+extension. The original interpolation providers consume signed integers;
+conversion at those calls preserves the original 32-bit argument words.
+This form matches at 100% without changing compiler options.

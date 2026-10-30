@@ -719,7 +719,12 @@ typedef struct ImageObjTable {
     u32 handle;
     u32 state;
     u32 auxiliary;
-    u8 pad_1c[0x18];
+    struct {
+        u32 unk_1c;
+        void *name;
+        u8 pad_24[12];
+        u32 flag;
+    } load;
     u8 sub[0x8c];
     u32 flag_c0;
     u32 flag_c4;
@@ -1254,5 +1259,184 @@ void func_02079044(void)
     case 0:
     case 4:
         break;
+    }
+}
+
+extern u8 data_02145ad0[], data_02145ad8[], data_02145ae0[];
+extern u8 data_02145ae8[], data_02145af0[], data_02145af8[];
+extern u8 data_02145b00[], data_02145b08[], data_02145b10[];
+extern u8 data_02145b18[], data_02145b20[];
+void Unk05ae50_Unk_05afd8(u32 value);
+int func_020513d4(void *descriptor);
+void func_0205b398(u32 handle, void *work);
+int func_0205b36c(void *work);
+void Unk05ae50_Unk_05af3c(void *work);
+int Unk0a163c_Thunk_020a208c(void *work);
+/* Advances the resource-loading states recorded in signed halfword +0x44.
+ * Evidence: state dispatch at 02078374 and provider calls through 02078700.
+ * Requires a live singleton and valid provider-owned resource storage. */
+void func_02078364(ImageObjNode *node)
+{
+    ImageObjTable *work = (ImageObjTable *)ImageObj_Get_data_0217231c();
+    switch ((s16)node->unk_44) {
+    case 0: {
+        Unk05ae50_Unk_05afd8(24576);
+        func_020773dc(work->kind);
+        func_02077f30(node->kind);
+        u8 descriptor[64] = {0};
+        int direct = 0;
+        func_02008848(node->unk_58, 0, 8);
+        switch (node->kind) {
+        case 0:
+            func_02013c3c(node->unk_58, data_02145ad0, node->unk_50);
+            ImageObj_Unk_077a4c(descriptor, node->kind, node->unk_58, data_02145ad8);
+            if (!func_020513d4(descriptor)) {
+                func_02013c3c(node->unk_58, data_02145ae0, 600);
+                node->unk_54 = node->unk_50;
+                node->unk_50 = 600;
+            }
+            break;
+        case 1:
+            func_02013c3c(node->unk_58, data_02145ae8, node->unk_50);
+            ImageObj_Unk_077a4c(descriptor, node->kind, node->unk_58, data_02145af0);
+            if (!func_020513d4(descriptor)) {
+                func_02013c3c(node->unk_58, data_02145af8, 600);
+                node->unk_54 = node->unk_50;
+                node->unk_50 = 600;
+            }
+            break;
+        case 2:
+            func_02013c3c(node->unk_58, data_02145b00, node->unk_50);
+            if (ImageObj_Unk_077d68((s32 *)node)) direct = 1;
+            else {
+                ImageObj_Unk_077a4c(descriptor, node->kind, node->unk_58, data_02145b08);
+                if (!func_020513d4(descriptor)) {
+                    func_02013c3c(node->unk_58, data_02145b10, 600);
+                    node->unk_54 = node->unk_50;
+                    node->unk_50 = 600;
+                }
+            }
+            break;
+        }
+        if (direct) { node->unk_44 = 1; return; }
+        work->load.name = node->unk_58;
+        work->load.flag = 0;
+        func_0205ae60(&work->load);
+        func_0205b398(work->handle, &work->load);
+        node->unk_44 = 99;
+    }
+    case 99: {
+        if (!func_0205b36c(&work->load)) return;
+        Unk05ae50_Unk_05afd8(98304);
+        Unk05ae50_Unk_05af3c(&work->load);
+        node->state = node->previous;
+        if (work->flag_c4) { ImageObj_Unk_077554(node->kind); return; }
+        node->unk_2c = ((ImageObjResourceSize *)work->handle)->width;
+        ImageObj_Unk_07916c((ImageObjWork *)node);
+        u8 descriptor[64] = {0};
+        u8 name[16] = {0};
+        func_02013c3c(name, data_02145b18, node->unk_58);
+        ImageObj_Unk_077a4c(descriptor, node->kind, name, data_02145b20);
+        if (!func_020513d4(descriptor)) return;
+        func_02077f30(node->kind);
+        func_02077ac8(node);
+        break;
+    }
+    case 1:
+        func_02077e74(node);
+        node->unk_44 = (s16)node->unk_44 + 1;
+        break;
+    case 2:
+        ImageObj_Unk_077c30(node);
+        node->unk_44 = (s16)node->unk_44 + 1;
+        break;
+    case 3:
+        if (!Unk0a163c_Thunk_020a208c(work->sub)) return;
+        Unk05ae50_Unk_05afd8(98304);
+        node->unk_6c = 1;
+        node->state = node->previous;
+        func_02077ca0(node);
+        if (work->flag_c4) ImageObj_Unk_077554(node->kind);
+        break;
+    }
+}
+int func_02079350(void);
+int func_02079300(int value);
+void func_02058bb8(void *descriptor, u32 format, int x, int y,
+                   float horizontal, float vertical, int order);
+void func_020598ac(u32 handle, u32 index);
+void func_02058fd0(u32 handle, u32 index, void *descriptor);
+void func_0205de40(int mode, u32 handle, int index, int x, int y,
+                   float scaleX, float scaleY, int angle, float alpha, int order);
+extern const s16 data_0212629c[];
+/* Draws kind-one nodes and their auxiliary layers, interpolating the reveal
+ * width and opacity. Evidence: caller's kind dispatch at 02078914, descriptor
+ * submission at 02078a28 and auxiliary draws through 02078cb4. Resources are
+ * borrowed from the live singleton; timing comes from the node's tick. */
+void func_02078940(ImageObjNode *object)
+{
+    /* Keep one unsigned working value across reveal, offset and angle phases.
+     * Signed consumers convert explicitly; see DEC-539. */
+    u32 frame;
+    ImageObjNode *node = object;
+    ImageObjTable *work = (ImageObjTable *)ImageObj_Get_data_0217231c();
+    u32 handle = work->handle;
+    frame = node->unk_4c;
+    int width, height;
+
+    ImageObjDrawDescriptor descriptor;
+    if (node->state == 3) frame = func_02079350() - frame;
+    func_02057fd8();
+    int value = frame;
+    if (node->state == 0) value = func_02079350();
+    func_02057e18(func_02079300(value));
+    float horizontal = 1.0f;
+    float vertical = 1.0f;
+    width = ((ImageObjResourceSize *)handle)->width;
+    height = ((ImageObjResourceSize *)handle)->height;
+    if (node->state != 0)
+        horizontal = (float)Unk_InterpolateLinear(0, 100, func_02079350(), frame) / 100.0f;
+    func_02058bb8(&descriptor, 0x400a8081, node->unk_14, node->unk_18,
+                   horizontal, vertical, node->unk_3c);
+    descriptor.prefix[7] = width;
+    descriptor.prefix[8] = height;
+    descriptor.top = 0;
+    descriptor.bottom = height;
+    descriptor.left = 0;
+    descriptor.right = width;
+    func_020598ac(handle, 0);
+    func_020574d4();
+    *(volatile u32 *)0x04000444 = 0;
+    func_02058fd0(handle, 0, &descriptor);
+    *(volatile u32 *)0x04000448 = 1;
+    func_02057e18(31);
+    func_02057fd8();
+    if (work->auxiliary == 0) return;
+    if (node->state == 0 && node->unk_48 == 1) return;
+    {
+        float scale = 1.0f;
+        float alpha = 1.0f;
+        int order = node->unk_3c + 1;
+        width = ((ImageObjResourceSize *)handle)->width;
+        if (node->state != 0)
+            alpha = (float)Unk_InterpolateLinear(0, 100, func_02079350(), frame) / 100.0f;
+        if (node->state == 0) {
+            func_0205de40(2, work->auxiliary, 0, 0, 0, scale, scale, 0, alpha, order);
+        } else {
+            frame = (s16)((int)((u32)width >> 1) *
+                (100 - Unk_InterpolateLinear(0, 100, func_02079350(), frame)) / 100);
+            func_0205de40(2, work->auxiliary, 4, frame, 0, scale, scale, 0, alpha, order);
+            func_0205de40(2, work->auxiliary, 5, -frame, 0, scale, scale, 0, alpha, order);
+        }
+        if (node->state == 0) {
+            frame = (node->tick * 180 / 40) % 180;
+            u16 angle = (u16)(((s64)((s32)frame << 12) * 0xb60b60b60bLL + 0x80000000000LL) >> 44);
+            u32 opacity = ((data_0212629c[(angle >> 4) * 2] * 100) >> 12) & 255;
+            func_0205de40(2, work->auxiliary, 1, 0, 0, scale, scale, 0,
+                           (float)opacity / 100.0f, order + 1);
+            func_02078db4(node->tick * 25 / 32, node->unk_14, node->unk_18);
+            func_02078f34((65535 - node->tick) / 2, node->unk_14, node->unk_18);
+            func_02078f34((65535 - node->tick) / 2, node->unk_14, node->unk_18 + 32);
+        }
     }
 }
