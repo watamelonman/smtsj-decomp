@@ -3,12 +3,16 @@
 /** Borrowed player prefix; only instruction-established byte and halfword
  * offsets are exposed. All storage remains owned by the caller/provider. */
 typedef struct Unk02084384Player {
-    u8 pad_000[3];
+    u8 pad_000;
+    u8 unk_001;
+    u8 pad_002;
     u8 unk_003;
     u8 pad_004[2];
     u8 unk_006;
     u8 pad_007[7];
     u16 unk_00e;
+    u8 pad_010[0x10];
+    struct Cri02086b70Object *unk_020;
 } Unk02084384Player;
 
 /** Borrowed child prefix; the flag at +4 is written through the channel. */
@@ -86,4 +90,79 @@ void func_02085238(Unk02084384Player *object, s32 value)
 void func_020852e4(Unk02084384Channel *channel, s32 value)
 {
     channel->unk_00c->unk_004 = value;
+}
+
+/* Existing provider-owned state; neither the player nor these helpers own it. */
+extern u32 func_02086b70(const struct Cri02086b70Object *object);
+extern u32 func_02086b84(const struct Cri02086b70Object *object);
+extern void *func_020119c0(void *destination, s32 value, u32 bytes);
+extern u32 data_02175238[2];
+extern u8 data_02175240[256];
+
+/** Returns bit zero of player+1 as a boolean, or -1 for null.
+ * The 020848c4 byte load and tst #1 establish the borrowed flag contract. */
+s32 func_020848b8(const Unk02084384Player *object)
+{
+    if (object == 0)
+        return -1;
+    return (object->unk_001 & 1) != 0;
+}
+
+/** Returns bit one of player+1 as a boolean, or -1 for null;
+ * 020849b4/020849b8 establish the byte offset and mask. */
+s32 func_020849a8(const Unk02084384Player *object)
+{
+    if (object == 0)
+        return -1;
+    return (object->unk_001 & 2) != 0;
+}
+
+/** Queries the borrowed provider at player+0x20 through 02086b70,
+ * as shown by 020849d8; null players return the all-ones sentinel. */
+u32 func_020849c8(const Unk02084384Player *object)
+{
+    if (object == 0)
+        return -1;
+    return func_02086b70(object->unk_020);
+}
+
+/** Queries the borrowed provider at player+0x20 through 02086b84,
+ * as shown by 020849f4; null players return the all-ones sentinel. */
+u32 func_020849e4(const Unk02084384Player *object)
+{
+    if (object == 0)
+        return -1;
+    return func_02086b84(object->unk_020);
+}
+
+/** Sets bit two of player+1 when non-null, preserving other bits;
+ * the ldrb/orr/strb sequence at 02085248 establishes this update. */
+void func_02085244(Unk02084384Player *object)
+{
+    if (object != 0)
+        object->unk_001 |= 4;
+}
+
+/** Tests bit three of player+1 (02085258 and/cmp #8).
+ * The borrowed player must be valid; the original has no null guard. */
+s32 func_02085258(const Unk02084384Player *object)
+{
+    return (object->unk_001 & 8) == 8;
+}
+
+/** Clears the provider-owned 256-byte table and adjacent two-word state.
+ * The 02085300 fill call and 0208530c/10 stores establish sizes and order. */
+void func_020852f0(void)
+{
+    func_020119c0(data_02175240, 0, 256);
+    data_02175238[0] = 0;
+    data_02175238[1] = 0;
+}
+
+/** Stores the supplied pair in provider-owned global state at 02175238/+4.
+ * The original stm at 02085354 establishes word order; API meaning is unknown. */
+void func_02085350(u32 word0, u32 word1)
+{
+    data_02175238[0] = word0;
+    data_02175238[1] = word1;
 }

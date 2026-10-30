@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T714: match eight CRI 02084384 flag, provider-query and global-state helpers at 100% objdiff.
 - M2-T713: match eight CRI 02084384 forwarding, no-op, state-query and field-store helpers.
 
 - Match eight CRI 02085b80 pool, lifecycle, setting and IME-protected counter helpers.
