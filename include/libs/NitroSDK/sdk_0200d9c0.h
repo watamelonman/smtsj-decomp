@@ -63,4 +63,26 @@ u32 func_0200dff0(void);
 void func_0200e6a8(PMiSleepCallbackInfo** listp, PMiSleepCallbackInfo* info);
 /** Unlink a caller-owned node under interrupt protection. */
 void func_0200e6f4(PMiSleepCallbackInfo** listp, PMiSleepCallbackInfo* info);
+/** Initialize PM FIFO registration once and snapshot the VBlank count. */
+void func_0200db08(void);
+/** Decode a PM FIFO result; tag is supplied by the FIFO dispatcher. */
+void func_0200dba0(u32 tag, u32 data, s32 error);
+/** Synchronize and request sleep with the low trigger byte and key mask. */
+u32 func_0200dcf4(u32 trigger, u32 keys);
+/** Submit a PM command; work and callback argument outlive completion. */
+u32 func_0200dd80(u32 command, u32 data, void* work, void (*callback)(u32, u32*), u32* arg);
+/** Submit LED status 1..3; other statuses return invalid-command. */
+u32 func_0200de48(s32 status, void (*callback)(u32, u32*), u32* arg);
+/** Submit backlight switch 0/1 for top/bottom/both target 0/1/2. */
+u32 func_0200dee0(s32 target, s32 sw, void (*callback)(u32, u32*), u32* arg);
+/** Read optional top/bottom backlight outputs only on command success. */
+u32 func_0200e0a8(s32* top, s32* bottom);
+/** Prepare LCD power for shutdown; retries until providers accept changes. */
+void func_0200e7d4(void);
+/** Send borrowed FIFO words, retrying until their callback reports success. */
+void func_0200dc34(const u32* words, u32 count);
+/** Change LCD power with frame-delay policy and optional synchronous LED update. */
+s32 func_0200e440(s32 sw, s32 led, s32 skip, s32 sync);
+/** Preserve displays around sleep; trigger and key masks follow the PM protocol. */
+void func_0200e134(u32 trigger, u32 logic, u32 keyPattern);
 #endif

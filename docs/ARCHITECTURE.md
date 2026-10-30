@@ -328,6 +328,10 @@ sequences expose the count and frame array; eight-byte frames expose only
 content and duration. The resource loaders, frame selection/reset and callback
 record setter retain no storage and depend on existing G2D and fill providers.
 
+`libs/CRI/cri_020815b0.c` keeps private borrowed views for the nesting state
+at 02173d84 (+4 pending word, volatile +8 count) and the word pair at 02173ff4.
+The wrappers depend only on existing CRI providers and base types; shared
+storage and returned object slots remain provider-owned.
 The G2D `lib_020207dc.h` views also expose direction/speed, sequence start,
 optional cell-bank extension pointers and the caller-owned cell-animation prefix.
 Controller initialization requires inline callback storage at +32. The cache
@@ -336,3 +340,20 @@ The private `sdk_020504a4.c` block view also exposes its borrowed 20-byte
 record array, size halfword +8 and enable word +24. Records borrow a buffer
 and synchronous copy callbacks; indexed flag and callback access requires valid
 caller-supplied indices. Packet storage remains caller-owned.
+
+The CRI `cri_020815b0.c` private views also describe borrowed two-word buffer
+descriptors (pointer +0, signed size +4). Protected forwarding uses existing
+CRI providers; descriptor/output storage remains caller-owned. Registration
+providers retain supplied labels, whose storage must outlive registration.
+Message composition owns a temporary 64-byte stack buffer during synchronous
+forwarding and depends only on existing CRI copy/append and message providers.
+The private `sdk_020504a4.c` block view additionally exposes alignment +10,
+packet capacity +12 and temporary packet +20. Lock acquisition allocates this
+packet through existing providers; release frees it and clears the slot. Record
+buffers and callbacks remain borrowed, with no new module dependency.
+
+The CRI `cri_020815b0.c` private object view exposes the active word +4 and
+query/replacement words +0x1c/+0x20/+0x24. Lifecycle clears borrow the word-aligned
+216-byte and 576-byte provider tables; entry borrows the callback/context at
+021742c4 and tag/count state at 02173fd4. Buffer splitting writes caller-owned
+descriptors and retains no storage. No game-layer dependency is introduced.

@@ -2,6 +2,13 @@
 
 ## Unreleased
 - M2-T648: match the G2D playback-boundary handler; document four remaining animation/OAM hard functions.
+- M2-T702: match eight CRI validated queries, setter, buffer split and lifecycle helpers at 100% objdiff.
+
+- Match NitroSDK PM multiword transactions, LCD power changes and sleep handling in C.
+- M2-T701: match eight CRI protected forwarding and stack-message helpers in `cri_020815b0.c` at 100% objdiff.
+- M2-T662: match eight PM initialization, FIFO callback, sleep/command submission, LED/backlight and power-off preparation functions at 100% objdiff.
+- M2-T672: match eight record setup, aligned offset, packet I/O and lock lifecycle helpers in `sdk_020504a4.c`.
+- M2-T700: match eight CRI query, setup, nesting-counter and protected word-pair helpers in `cri_020815b0.c` at 100% objdiff.
 - M2-T647: match eight G2D palette/block loaders, relocation, controller initialization/restart and cache reset helpers at 100% objdiff.
 - Matched eight additional sdk_020504a4 status, flag, callback and packet helpers.
 - M2-T661: match PM wait policies, synchronous command and power-off helpers; verify append/delete sleep callbacks.

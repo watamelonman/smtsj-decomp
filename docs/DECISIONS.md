@@ -1006,3 +1006,13 @@ reproduces the original scheduling at 100%. The restart fill computes its
 byte span by subtracting integer addresses, preserving the original add/sub
 sequence that a constant-size expression folds away. These forms may be
 simplified only if the replacement still matches the original instructions.
+
+## DEC-541 — Preserve CRI nesting counter rereads
+
+The 02081f9c and 02081fc4 instructions store the changed count at 02173d84 +8,
+then load that count again before testing the boundary. The private borrowed
+view marks this word volatile so ordinary C preserves both accesses instead
+of testing the arithmetic result directly. The +4 word needs no volatile
+qualification. This view matches both routines at 100% and introduces no
+synchronization or ownership guarantee. Revisit only if an evidenced shared
+CRI declaration preserves the same instruction sequence.

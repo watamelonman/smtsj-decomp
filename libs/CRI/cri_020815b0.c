@@ -66,8 +66,16 @@ void func_02082210(void)
     func_02082168(3);
 }
 
-/** Opaque borrowed CRI object; providers validate and interpret its fields. */
-typedef struct Cri020815b0Object Cri020815b0Object;
+/** Borrowed CRI prefix; offsets follow the validated queries at 020815d4.
+ * Providers own storage; reserved words carry no inferred meaning. */
+typedef struct Cri020815b0Object {
+    u32 unknown;
+    u32 active;
+    u32 reserved[5];
+    u32 word1c;
+    u32 word20;
+    u32 word24;
+} Cri020815b0Object;
 
 extern u32 func_020815d4(Cri020815b0Object *object);
 extern u32 func_0208164c(Cri020815b0Object *object);
@@ -158,4 +166,339 @@ void func_02082074(void)
     func_0208208c();
     func_02081ff8();
     func_02081fc4();
+}
+
+extern u32 func_020816c4(Cri020815b0Object *object);
+extern u32 func_020819b4(Cri020815b0Object *object);
+extern Cri020815b0Object *func_02081884(u32 first, u32 second);
+extern void func_02081a34(Cri020815b0Object *object, u32 first, u32 second);
+extern void func_020823d8(s32 first, s32 second);
+
+/** Borrowed shared state; volatile count preserves the observed post-store read.
+ * See DEC-541 for the access contract. */
+typedef struct Cri020815b0Nesting {
+    u32 unknown;
+    u32 pending;
+    volatile u32 count;
+} Cri020815b0Nesting;
+extern Cri020815b0Nesting data_02173d84;
+
+/** Provider-owned word pair; interpretation stays with the existing consumer. */
+typedef struct Cri020815b0Pair {
+    u32 first;
+    u32 second;
+} Cri020815b0Pair;
+extern Cri020815b0Pair data_02173ff4;
+
+/** Return the validated +0x24 query within paired entry/exit calls.
+ * Evidence: 020816a0 preserves the object and provider result across calls. */
+u32 func_020816a0(Cri020815b0Object *object)
+{
+    u32 result;
+    func_02081fec();
+    result = func_020816c4(object);
+    func_02081ff8();
+    return result;
+}
+
+/** Return the validated +8 query within paired entry/exit calls.
+ * Evidence: 02081990 forwards the borrowed object to 020819b4. */
+u32 func_02081990(Cri020815b0Object *object)
+{
+    u32 result;
+    func_02081fec();
+    result = func_020819b4(object);
+    func_02081ff8();
+    return result;
+}
+
+/** Forward two signed indices under tag-one protection; 020823d8 checks
+ * first in [0,8) and second in [0,6). No storage is transferred. */
+void func_020823b4(s32 first, s32 second)
+{
+    func_020821e0();
+    func_020823d8(first, second);
+    func_020821f0();
+}
+
+/** Enter outer nesting, clearing +4 on the first entry.
+ * Evidence: 02081f9c increments and rereads the shared +8 word. */
+void func_02081f9c(void)
+{
+    data_02173d84.count++;
+    if (data_02173d84.count == 1)
+        data_02173d84.pending = 0;
+}
+
+/** Leave outer nesting, clearing +4 on the final exit; requires a paired entry.
+ * Evidence: 02081fc4 decrements and rereads the shared +8 word. */
+void func_02081fc4(void)
+{
+    data_02173d84.count--;
+    if (data_02173d84.count == 0)
+        data_02173d84.pending = 0;
+}
+
+/** Store the provider-owned pair under tag-one protection.
+ * Evidence: 02082544 stores arguments at 02173ff4/+4 without retaining storage. */
+void func_02082544(u32 first, u32 second)
+{
+    func_020821e0();
+    data_02173ff4.first = first;
+    data_02173ff4.second = second;
+    func_020821f0();
+}
+
+/** Forward two setup words and return the borrowed slot from 02081884.
+ * Evidence: 02081858 preserves both arguments and result across entry/exit. */
+Cri020815b0Object *func_02081858(u32 first, u32 second)
+{
+    Cri020815b0Object *result;
+    func_02081fec();
+    result = func_02081884(first, second);
+    func_02081ff8();
+    return result;
+}
+
+/** Forward the borrowed object and its +0x1c/+0x20 replacement words.
+ * Evidence: 02081a34 validates the object before storing both words. */
+void func_02081a08(Cri020815b0Object *object, u32 first, u32 second)
+{
+    func_02081fec();
+    func_02081a34(object, first, second);
+    func_02081ff8();
+}
+
+/** Borrowed two-word buffer descriptor; providers interpret its pointer and size. */
+typedef struct Cri020815b0Buffer {
+    void *data;
+    s32 size;
+} Cri020815b0Buffer;
+
+extern s32 func_02081b28(Cri020815b0Object *object, s32 mode);
+extern void func_02081be4(Cri020815b0Object *object, s32 mode, s32 size,
+                         Cri020815b0Buffer *output);
+extern void func_02081ce4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer);
+extern void func_02081da4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer);
+extern s32 func_02081ef0(Cri020815b0Object *object, s32 mode, s32 size, s32 *output);
+extern s32 func_02082324(s32 index, u32 first, u32 second, const char *label);
+extern void func_020824a0(s32 index, s32 slot, u32 first, u32 second, const char *label);
+extern void func_0208d68c(char *output, u32 capacity, const char *text);
+extern void func_0208d6b0(char *output, u32 capacity, const char *text);
+
+/** Forward a mode query under paired protection, preserving the result.
+ * Evidence: 02081afc saves the object, mode and 02081b28 result across calls. */
+s32 func_02081afc(Cri020815b0Object *object, s32 mode)
+{
+    s32 result;
+    func_02081fec();
+    result = func_02081b28(object, mode);
+    func_02081ff8();
+    return result;
+}
+
+/** Forward a borrowed output descriptor under paired protection.
+ * Evidence: 02081bb0 passes all four arguments unchanged to 02081be4. */
+void func_02081bb0(Cri020815b0Object *object, s32 mode, s32 size, Cri020815b0Buffer *output)
+{
+    func_02081fec();
+    func_02081be4(object, mode, size, output);
+    func_02081ff8();
+}
+
+/** Forward a borrowed buffer under paired protection; no storage is retained.
+ * Evidence: 02081cb8 preserves three arguments for 02081ce4. */
+void func_02081cb8(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer)
+{
+    func_02081fec();
+    func_02081ce4(object, mode, buffer);
+    func_02081ff8();
+}
+
+/** Forward a borrowed buffer to the paired provider under protection.
+ * Evidence: 02081d78 preserves three arguments for 02081da4. */
+void func_02081d78(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer)
+{
+    func_02081fec();
+    func_02081da4(object, mode, buffer);
+    func_02081ff8();
+}
+
+/** Join two borrowed strings in a temporary 64-byte message and forward it.
+ * Evidence: 02081738 calls copy/append wrappers 0208d68c/0208d6b0 in order.
+ * Callers must keep the combined NUL-terminated message within 64 bytes. */
+void func_02081738(const char *first, const char *second)
+{
+    char message[64];
+    func_0208d68c(message, sizeof(message), first);
+    func_0208d6b0(message, sizeof(message), second);
+    func_02081718(message);
+}
+
+/** Query a size through 02081ef0 under protection, preserving its status.
+ * Evidence: provider writes the signed size to caller-owned output at +0. */
+s32 func_02081eb4(Cri020815b0Object *object, s32 mode, s32 size, s32 *output)
+{
+    s32 result;
+    func_02081fec();
+    result = func_02081ef0(object, mode, size, output);
+    func_02081ff8();
+    return result;
+}
+
+/** Forward registration words and a borrowed label under tag-one protection.
+ * Evidence: 02082324 checks index [0,8), stores three words and returns a slot. */
+s32 func_020822e8(s32 index, u32 first, u32 second, const char *label)
+{
+    s32 result;
+    func_020821e0();
+    result = func_02082324(index, first, second, label);
+    func_020821f0();
+    return result;
+}
+
+/** Forward slot replacement under tag-one protection; label stays caller-owned.
+ * Evidence: 02082464 forwards five arguments; 020824a0 stores the last three. */
+void func_02082464(s32 index, s32 slot, u32 first, u32 second, const char *label)
+{
+    func_020821e0();
+    func_020824a0(index, slot, first, second, label);
+    func_020821f0();
+}
+
+extern void func_02080ac0(const char *first, const char *second);
+extern const char data_021466f0[];
+extern const char data_021466fc[];
+extern const char data_02146718[];
+extern const char data_02146724[];
+
+/** Read borrowed object +0x1c after null/active checks.
+ * Evidence: 020815d4 loads +4 and reports invalid objects through 02080ac0. */
+u32 func_020815d4(Cri020815b0Object *object)
+{
+    if (object == 0) {
+        func_02080ac0(data_021466f0, data_021466fc);
+        return 0;
+    }
+    if (object->active != 0)
+        return object->word1c;
+    func_02080ac0(data_02146718, data_02146724);
+    return 0;
+}
+extern const char data_02146744[];
+extern const char data_02146750[];
+extern const char data_0214676c[];
+extern const char data_02146778[];
+
+/** Read borrowed object +0x20 after null/active checks.
+ * Evidence: 0208164c loads +4 and reports invalid objects through 02080ac0. */
+u32 func_0208164c(Cri020815b0Object *object)
+{
+    if (object == 0) {
+        func_02080ac0(data_02146744, data_02146750);
+        return 0;
+    }
+    if (object->active != 0)
+        return object->word20;
+    func_02080ac0(data_0214676c, data_02146778);
+    return 0;
+}
+extern const char data_02146798[];
+extern const char data_021467a4[];
+extern const char data_021467c0[];
+extern const char data_021467cc[];
+
+/** Read borrowed object +0x24 after null/active checks.
+ * Evidence: 020816c4 loads +4 and reports invalid objects through 02080ac0. */
+u32 func_020816c4(Cri020815b0Object *object)
+{
+    if (object == 0) {
+        func_02080ac0(data_02146798, data_021467a4);
+        return 0;
+    }
+    if (object->active != 0)
+        return object->word24;
+    func_02080ac0(data_021467c0, data_021467cc);
+    return 0;
+}
+
+extern const char data_021468d0[], data_021468dc[];
+extern const char data_021468f8[], data_02146904[];
+
+/** Replace borrowed +0x1c/+0x20 words only for an active object.
+ * Evidence: 02081a34 reports null/inactive inputs through 02081738. */
+void func_02081a34(Cri020815b0Object *object, u32 first, u32 second)
+{
+    if (object == 0) {
+        func_02081738(data_021468d0, data_021468dc);
+        return;
+    }
+    if (object->active != 0) {
+        object->word1c = first;
+        object->word20 = second;
+        return;
+    }
+    func_02081738(data_021468f8, data_02146904);
+}
+
+extern s32 data_02173ca8, data_02173d90;
+extern u32 data_02173cac[54], data_02173d94[144];
+
+/** Release one reference and clear the borrowed 216-byte table on final exit.
+ * Evidence: 02081804 decrements 02173ca8 and zeroes 02173cac only at zero. */
+void func_02081804(void)
+{
+    if (--data_02173ca8 != 0)
+        return;
+    __builtin__clear(data_02173cac, sizeof(data_02173cac));
+}
+
+/** Release one reference and clear the borrowed 576-byte table on final exit.
+ * Evidence: 0208208c decrements 02173d90 then zeroes 02173d94 at zero. */
+void func_0208208c(void)
+{
+    if (--data_02173d90 != 0)
+        return;
+    __builtin__clear(data_02173d94, sizeof(data_02173d94));
+}
+
+/** Split a borrowed descriptor at a signed maximum; outputs must be writable.
+ * Evidence: 020820d8 copies both words, clamps the first size, and advances
+ * the remaining pointer only when its size is nonzero. No storage is retained. */
+void func_020820d8(const Cri020815b0Buffer *input, s32 maximum,
+                   Cri020815b0Buffer *first, Cri020815b0Buffer *remaining)
+{
+    *first = *input;
+    remaining->size = input->size;
+    if (first->size > maximum)
+        first->size = maximum;
+    remaining->size -= first->size;
+    remaining->data = remaining->size == 0 ? 0 : (u8 *)first->data + first->size;
+}
+
+/** Borrowed callback/context pair; provider retains both across registrations. */
+typedef struct Cri020815b0Callback {
+    void (*callback)(void *context);
+    void *context;
+} Cri020815b0Callback;
+/** Provider-owned nesting state; entry records the first tag before increment. */
+typedef struct Cri020815b0Entry {
+    s32 tag;
+    u32 reserved;
+    u32 count;
+} Cri020815b0Entry;
+extern Cri020815b0Callback data_021742c4;
+extern Cri020815b0Entry data_02173fd4;
+
+/** Invoke the registered entry callback and track the outermost tag.
+ * Evidence: 0208211c does nothing without 021742c4's callback; otherwise it
+ * calls with +4 context and updates 02173fd4/+8 after the callback returns. */
+void func_0208211c(s32 tag)
+{
+    if (data_021742c4.callback == 0)
+        return;
+    data_021742c4.callback(data_021742c4.context);
+    if (data_02173fd4.count == 0)
+        data_02173fd4.tag = tag;
+    data_02173fd4.count++;
 }

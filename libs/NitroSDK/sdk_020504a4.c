@@ -17,7 +17,10 @@ typedef struct Unk020504a4Buffer {
     struct Unk020504a4Record *records;
     u32 unk_04;
     u16 size;
-    u8 pad_0a[14];
+    u16 alignment;
+    u32 capacity;
+    u32 unk_10;
+    void *packet;
     u32 enabled;
     void *unk_1c;
 } Unk020504a4Buffer;
@@ -198,5 +201,153 @@ int func_02050ce4(Unk020504a4Record *record, u32 *packet)
 {
     record->write(record->buffer, packet + 1, record->size);
     *packet = func_020505ac((const s8 *)(packet + 1), record->size);
+    return 1;
+}
+
+extern void func_02007e94(void);
+extern u32 func_0200fa70(void);
+extern int func_0200f2c0(void);
+extern int func_02005d6c(void);
+extern void func_02005dd4(u16 lock);
+extern void func_0200f3c8(u16 lock);
+extern void func_0200f3d8(void);
+extern void *func_02052fe0(u32 size);
+extern void func_02053000(void *buffer);
+extern int func_020508c4(u32 offset, void *packet, u32 size, int mode);
+extern int func_020509b4(u32 offset, void *packet, u32 size, int mode);
+u32 func_02050864(u32 index);
+int func_020506d4(u32 index, u32 offset, u32 size, void *buffer);
+
+/* Maps the six raw tags by the signed comparison tree at 02050518.
+ * The tag values alone do not establish a public SDK API identity. */
+int func_02050518(int tag)
+{
+    switch (tag) {
+    case 0x901: return 16;
+    case 0xd01: return 32;
+    case 0x1001: return 128;
+    case 0x1202: case 0x1302: case 0x1402: return 256;
+    default: return 1;
+    }
+}
+
+/* Computes the next aligned record offset; index zero uses the header size.
+ * The previous record loads at 0205088c establish offset + payload + prefix. */
+u32 func_02050864(u32 index)
+{
+    u32 offset;
+    u32 alignment;
+    if (index == 0) offset = func_020505f4();
+    else {
+        Unk020504a4Record *record = &data_0215f010.unk_04->records[index];
+        offset = record[-1].unk_00 + 4 + record[-1].size;
+    }
+    alignment = data_0215f010.unk_04->alignment;
+    return ((offset + alignment - 1) / alignment) * alignment;
+}
+
+/* Rejects invalid record ranges via 02007e94; LDRH +8/+10 and the two
+ * capacity queries at 02050728/02050740 establish the unsigned bounds. */
+int func_020506d4(u32 index, u32 offset, u32 size, void *buffer)
+{
+    u32 alignment;
+    u32 minimum;
+    if (index >= data_0215f010.unk_04->size) {
+        func_02007e94(); return 0;
+    }
+    alignment = data_0215f010.unk_04->alignment;
+    minimum = func_020505f4();
+    minimum = ((alignment + minimum - 1) / alignment) * alignment;
+    if (offset < minimum) { func_02007e94(); return 0; }
+    if (size > func_0200fa70()) { func_02007e94(); return 0; }
+    if (offset + size + 4 <= func_0200fa70()) return 1;
+    func_02007e94(); return 0;
+}
+
+/* Installs a borrowed record and default copy callbacks, grows packet capacity,
+ * then returns the next offset; stores at 020507cc..0205080c show ownership. */
+u32 func_02050770(u32 index, u32 offset, void *buffer, u32 size,
+                  Unk020504a4Copy read, Unk020504a4Copy write)
+{
+    Unk020504a4Record *record;
+    u32 result = func_0205135c();
+    if (!result) return result;
+    result = func_020506d4(index, offset, size, buffer);
+    if (!result) return result;
+    record = &data_0215f010.unk_04->records[index];
+    record->unk_00 = offset;
+    record->size = size;
+    record->buffer = buffer;
+    if (read) record->read = read;
+    else record->read = func_02008904;
+    if (write) record->write = write;
+    else record->write = func_02008904;
+    if (record->size + 4 > data_0215f010.unk_04->capacity)
+        data_0215f010.unk_04->capacity = record->size + 4;
+    return func_02050864(index + 1);
+}
+
+/* Requires an enabled record, reads its prefixed packet, and validates/copies
+ * it with 02050bfc; return guards and callback order follow 02050c40. */
+int func_02050c40(u32 index, int mode)
+{
+    Unk020504a4Record *record;
+    int result;
+    if (index >= data_0215f010.unk_04->size) return 8;
+    record = &data_0215f010.unk_04->records[index];
+    result = func_02050afc();
+    if (result == 4) return 4;
+    if (result == 3) return 3;
+    if (!func_02050628(index)) return 5;
+    result = func_020508c4(record->unk_00, data_0215f010.unk_04->packet,
+                         record->size + 4, mode);
+    if (result != 1) return result;
+    return func_02050bfc(record, data_0215f010.unk_04->packet);
+}
+
+/* Acquires the provider lock and optional packet storage; the -3 lock failure
+ * and halfword lock token are explicit at 02050e24..02050e50. */
+int func_02050df4(void)
+{
+    int lock;
+    if (!func_0200f2c0()) return 0;
+    if (data_0215f010.unk_00) return 0;
+    lock = func_02005d6c();
+    if (lock == -3) { data_0215f010.unk_00 = 0; return 0; }
+    data_0215f010.unk_00 = lock;
+    func_0200f3c8(data_0215f010.unk_00);
+    if (data_0215f010.unk_04 && data_0215f010.unk_04->capacity)
+        data_0215f010.unk_04->packet = func_02052fe0(data_0215f010.unk_04->capacity);
+    return 1;
+}
+
+/* Releases the halfword lock and optional packet allocation; the ordered
+ * provider calls and null store follow 02050e9c..02050edc. */
+int func_02050e80(void)
+{
+    if (!data_0215f010.unk_00) return 1;
+    func_0200f3d8();
+    func_02005dd4(data_0215f010.unk_00);
+    data_0215f010.unk_00 = 0;
+    if (data_0215f010.unk_04 && data_0215f010.unk_04->packet) {
+        func_02053000(data_0215f010.unk_04->packet);
+        data_0215f010.unk_04->packet = 0;
+    }
+    return 1;
+}
+
+/* Writes the header identity and signed-byte checksum before submission;
+ * the enable word is set only after status 1 at 020510dc..020510ec. */
+int func_0205105c(void)
+{
+    u32 size;
+    if (!func_0205135c()) return 8;
+    ((u32 *)data_0215f010.unk_04->unk_1c)[0] = data_0215f010.unk_04->unk_04;
+    size = func_020505f4();
+    ((u32 *)data_0215f010.unk_04->unk_1c)[1] =
+        func_020505ac((s8 *)data_0215f010.unk_04->unk_1c + 8, size - 8);
+    size = func_020505f4();
+    if (func_020509b4(0, data_0215f010.unk_04->unk_1c, size, 0) != 1) return 3;
+    data_0215f010.unk_04->enabled = 1;
     return 1;
 }

@@ -49,5 +49,28 @@ copy callbacks. Index-taking functions require caller-validated indices.
 
 ## Hard list
 
-None of the sixteen implemented functions remains unmatched. Other functions in the
+None of the twenty-four implemented functions remains unmatched. Other functions in the
 translation unit remain supplied by the delinked object, as required by the card.
+
+## M2-T672 additions
+
+The public-source search for NitroSDK backup/save record checksum code found no
+corresponding implementation. No public API identity is claimed. The private
+block now exposes alignment +10, packet capacity +12 and temporary packet +20.
+The provider lock owns the temporary allocation between acquisition and release;
+record buffers and callbacks remain borrowed.
+
+| Function | Contract and evidence | Result |
+| --- | --- | --- |
+| `func_02050864` | Index zero uses header size; other indices use previous record offset + size +4, rounded to block alignment. Caller provides a valid index and nonzero alignment. | 100% match. |
+| `func_02050e80` | Releases the halfword lock and optional packet allocation, clearing both slots; ordered calls at 02050e9c onward. | 100% match. |
+| `func_02050df4` | Acquires a lock if provider ready and unlocked; -3 means failure. Allocates packet capacity when present. Halfword stores and provider calls establish the contract. | 100% match. |
+| `func_02050518` | Signed switch maps raw tags 0901/0d01/1001 to 16/32/128 and 1202/1302/1402 to 256, otherwise 1. Literal pool and comparison tree establish values. | 100% match. |
+| `func_0205105c` | Writes block identity and payload checksum into the header, submits it, then sets enabled only on status 1. Missing state returns 8; failed submission returns 3. | 100% match. |
+| `func_020506d4` | Checks index, aligned minimum offset, size and end against provider capacity, reporting invalid ranges via 02007e94. Fourth forwarded buffer argument is unused by the original. | 100% match. |
+| `func_02050c40` | Checks record index and status, requires its flag, reads a packet, then validates/copies through 02050bfc. Caller holds valid provider state. | 100% match. |
+| `func_02050770` | Validates and installs a record, substitutes default copy callbacks, grows packet capacity and returns next aligned offset. Guard failures forward zero. | 100% match. |
+
+All eight additions passed direct instruction/relocation comparison against the
+original object. Tests are not required by this card; objdiff is the acceptance
+oracle. No added function remains on the hard list.
