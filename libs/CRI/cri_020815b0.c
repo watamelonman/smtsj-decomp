@@ -159,3 +159,104 @@ void func_02082074(void)
     func_02081ff8();
     func_02081fc4();
 }
+
+extern u32 func_020816c4(Cri020815b0Object *object);
+extern u32 func_020819b4(Cri020815b0Object *object);
+extern Cri020815b0Object *func_02081884(u32 first, u32 second);
+extern void func_02081a34(Cri020815b0Object *object, u32 first, u32 second);
+extern void func_020823d8(s32 first, s32 second);
+
+/** Borrowed shared state; volatile count preserves the observed post-store read.
+ * See DEC-541 for the access contract. */
+typedef struct Cri020815b0Nesting {
+    u32 unknown;
+    u32 pending;
+    volatile u32 count;
+} Cri020815b0Nesting;
+extern Cri020815b0Nesting data_02173d84;
+
+/** Provider-owned word pair; interpretation stays with the existing consumer. */
+typedef struct Cri020815b0Pair {
+    u32 first;
+    u32 second;
+} Cri020815b0Pair;
+extern Cri020815b0Pair data_02173ff4;
+
+/** Return the validated +0x24 query within paired entry/exit calls.
+ * Evidence: 020816a0 preserves the object and provider result across calls. */
+u32 func_020816a0(Cri020815b0Object *object)
+{
+    u32 result;
+    func_02081fec();
+    result = func_020816c4(object);
+    func_02081ff8();
+    return result;
+}
+
+/** Return the validated +8 query within paired entry/exit calls.
+ * Evidence: 02081990 forwards the borrowed object to 020819b4. */
+u32 func_02081990(Cri020815b0Object *object)
+{
+    u32 result;
+    func_02081fec();
+    result = func_020819b4(object);
+    func_02081ff8();
+    return result;
+}
+
+/** Forward two signed indices under tag-one protection; 020823d8 checks
+ * first in [0,8) and second in [0,6). No storage is transferred. */
+void func_020823b4(s32 first, s32 second)
+{
+    func_020821e0();
+    func_020823d8(first, second);
+    func_020821f0();
+}
+
+/** Enter outer nesting, clearing +4 on the first entry.
+ * Evidence: 02081f9c increments and rereads the shared +8 word. */
+void func_02081f9c(void)
+{
+    data_02173d84.count++;
+    if (data_02173d84.count == 1)
+        data_02173d84.pending = 0;
+}
+
+/** Leave outer nesting, clearing +4 on the final exit; requires a paired entry.
+ * Evidence: 02081fc4 decrements and rereads the shared +8 word. */
+void func_02081fc4(void)
+{
+    data_02173d84.count--;
+    if (data_02173d84.count == 0)
+        data_02173d84.pending = 0;
+}
+
+/** Store the provider-owned pair under tag-one protection.
+ * Evidence: 02082544 stores arguments at 02173ff4/+4 without retaining storage. */
+void func_02082544(u32 first, u32 second)
+{
+    func_020821e0();
+    data_02173ff4.first = first;
+    data_02173ff4.second = second;
+    func_020821f0();
+}
+
+/** Forward two setup words and return the borrowed slot from 02081884.
+ * Evidence: 02081858 preserves both arguments and result across entry/exit. */
+Cri020815b0Object *func_02081858(u32 first, u32 second)
+{
+    Cri020815b0Object *result;
+    func_02081fec();
+    result = func_02081884(first, second);
+    func_02081ff8();
+    return result;
+}
+
+/** Forward the borrowed object and its +0x1c/+0x20 replacement words.
+ * Evidence: 02081a34 validates the object before storing both words. */
+void func_02081a08(Cri020815b0Object *object, u32 first, u32 second)
+{
+    func_02081fec();
+    func_02081a34(object, first, second);
+    func_02081ff8();
+}

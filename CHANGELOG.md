@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T700: match eight CRI query, setup, nesting-counter and protected word-pair helpers in `cri_020815b0.c` at 100% objdiff.
 - M2-T699: match eight further CRI object-query and nested provider wrappers in `cri_020815b0.c` at 100% objdiff.
 - M2-T698: match eight CRI message-forwarding and numeric-tag entry/exit wrappers in `cri_020815b0.c`.
 - M2-T670: match eight SDK 020504a4 state queries, guarded provider wrappers, table membership, signed-byte checksum and buffer-clear helpers.

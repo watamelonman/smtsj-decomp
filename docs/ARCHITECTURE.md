@@ -321,3 +321,8 @@ with current/active frame pointers and the enable word at +12. Borrowed
 sequences expose the count and frame array; eight-byte frames expose only
 content and duration. The resource loaders, frame selection/reset and callback
 record setter retain no storage and depend on existing G2D and fill providers.
+
+`libs/CRI/cri_020815b0.c` keeps private borrowed views for the nesting state
+at 02173d84 (+4 pending word, volatile +8 count) and the word pair at 02173ff4.
+The wrappers depend only on existing CRI providers and base types; shared
+storage and returned object slots remain provider-owned.
