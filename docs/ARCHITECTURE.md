@@ -321,3 +321,8 @@ with current/active frame pointers and the enable word at +12. Borrowed
 sequences expose the count and frame array; eight-byte frames expose only
 content and duration. The resource loaders, frame selection/reset and callback
 record setter retain no storage and depend on existing G2D and fill providers.
+
+The private `sdk_020504a4.c` block view also exposes its borrowed 20-byte
+record array, size halfword +8 and enable word +24. Records borrow a buffer
+and synchronous copy callbacks; indexed flag and callback access requires valid
+caller-supplied indices. Packet storage remains caller-owned.

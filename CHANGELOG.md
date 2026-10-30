@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Matched eight additional sdk_020504a4 status, flag, callback and packet helpers.
 - M2-T670: match eight SDK 020504a4 state queries, guarded provider wrappers, table membership, signed-byte checksum and buffer-clear helpers.
 - M2-T646: match eight G2D cell/character bank, animation frame/reset and callback-record helpers at 100% objdiff.
 - M2-T660: match PM synchronous LED/backlight, callback completion, power-off, amplifier, FIFO and LCD-power helpers; verify sleep-list execution.
