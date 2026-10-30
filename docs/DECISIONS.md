@@ -1016,3 +1016,15 @@ of testing the arithmetic result directly. The +4 word needs no volatile
 qualification. This view matches both routines at 100% and introduces no
 synchronization or ownership guarantee. Revisit only if an evidenced shared
 CRI declaration preserves the same instruction sequence.
+
+## DEC-542 — Keep the read-poller dispatch snapshot separate
+
+The read poller at 02051134 loads the shared block pointer for its state
+switch. Its deferred-copy entry at 020511cc loads the pointer again, including
+when reached from the initial state dispatch. A volatile-qualified state view
+at the switch preserves this access boundary; subsequent accesses retain the
+ordinary private view. Qualifying every block access instead adds loads absent
+from the original. This local view reproduces the original instructions and
+relocations at 100%; it does not establish an interrupt, threading or memory
+ordering contract. The switch interprets the raw state word as signed because
+its -2/-1 comparison order and the write poller's -1..2 jump table require it.

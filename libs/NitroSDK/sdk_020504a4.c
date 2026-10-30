@@ -11,8 +11,8 @@ typedef struct Unk020504a4Record {
     Unk020504a4Copy write;
 } Unk020504a4Record;
 
-/* Borrowed provider state: only the halfword and pointer at +0/+4 are read.
- * No helper in this partial unit acquires ownership of the backing buffers. */
+/* Provider block layout established by the loads/stores in 02050ee8.
+ * Initialization allocates its records and header through existing providers. */
 typedef struct Unk020504a4Buffer {
     struct Unk020504a4Record *records;
     u32 unk_04;
@@ -349,5 +349,176 @@ int func_0205105c(void)
     size = func_020505f4();
     if (func_020509b4(0, data_0215f010.unk_04->unk_1c, size, 0) != 1) return 3;
     data_0215f010.unk_04->enabled = 1;
+    return 1;
+}
+
+extern u32 func_0200fa5c(void);
+extern void func_0200f974(const void *source, void *destination, u32 size,
+                         u32 callback, u32 argument, int async, int command,
+                         int retry, int mode);
+extern void func_0200fbd0(void);
+
+/* Reads a borrowed packet under the held lock; command 6 and the status
+ * polling order are established by 02050900..020509a8. Mode selects polling. */
+int func_020508c4(u32 offset, void *packet, u32 size, int mode)
+{
+    if (!func_020505d8()) return 8;
+    if ((func_0200fa5c() & 255) == 1)
+        func_0200f974((void *)offset, packet, size, 0, 0, 1, 6, 1, 0);
+    else if ((func_0200fa5c() & 255) == 2)
+        func_0200f974((void *)offset, packet, size, 0, 0, 1, 6, 1, 0);
+    else return 8;
+    if (mode) { if (!func_0200fbdc()) return 2; }
+    else func_0200fbd0();
+    return func_020504a4();
+}
+
+/* Probes one byte before writing caller packet storage; command 8/7 depends
+ * on the device byte, with ten retries and mode 2 (02050a1c..02050a9c). */
+int func_020509b4(u32 offset, void *packet, u32 size, int mode)
+{
+    u8 probe = 0;
+    if (!func_020505d8()) return 8;
+    if (func_020508c4(0, &probe, 1, 0) != 1) return 3;
+    if ((func_0200fa5c() & 255) == 1)
+        func_0200f974(packet, (void *)offset, size, 0, 0, 1, 8, 10, 2);
+    else if ((func_0200fa5c() & 255) == 2)
+        func_0200f974(packet, (void *)offset, size, 0, 0, 1, 7, 10, 2);
+    else return 8;
+    if (mode) { if (!func_0200fbdc()) return 2; }
+    else func_0200fbd0();
+    return func_020504a4();
+}
+
+/* Loads the shared header once, checking identity and signed-byte checksum;
+ * failure clears the header and returns 3 or 4 (02050b38..02050ba4). */
+int func_02050afc(void)
+{
+    u32 identity, checksum, size;
+    if (!data_0215f010.unk_04->enabled) {
+        size = func_020505f4();
+        if (func_020508c4(0, data_0215f010.unk_04->unk_1c, size, 0) != 1) {
+            func_020506ac(); return 3;
+        }
+        identity = ((u32 *)data_0215f010.unk_04->unk_1c)[0];
+        size = func_020505f4();
+        checksum = func_020505ac((s8 *)data_0215f010.unk_04->unk_1c + 8, size - 8);
+        if (identity == data_0215f010.unk_04->unk_04 &&
+            ((u32 *)data_0215f010.unk_04->unk_1c)[1] == checksum) {
+            data_0215f010.unk_04->enabled = 1; return 1;
+        }
+        func_020506ac(); return 4;
+    }
+    return 1;
+}
+
+/* Builds and submits one indexed record; async payloads above 32768 bytes
+ * return 9 before construction, as shown by 02050d78..02050d90. */
+int func_02050d1c(u32 index, int mode)
+{
+    Unk020504a4Record *record;
+    u8 probe;
+    int result;
+    if (index >= data_0215f010.unk_04->size) return 8;
+    record = &data_0215f010.unk_04->records[index];
+    if (func_020508c4(0, &probe, 1, 0) != 1) return 3;
+    if (mode && record->size > 32768) return 9;
+    func_02050ce4(record, data_0215f010.unk_04->packet);
+    result = func_020509b4(record->unk_00, data_0215f010.unk_04->packet, record->size + 4, mode);
+    if (result != 1) return result;
+    if (func_02050bb4(index) == 3) return 3;
+    return 1;
+}
+
+/* Polls an indexed read through states 0, -1 and -2; a large completed
+ * payload defers checksum/copy for one poll (0205119c..020511e8). */
+int func_0205111c(u32 index)
+{
+    int result;
+    if (!func_0205135c()) return 8;
+    /* Preserve the dispatch snapshot separately from the later block reload.
+     * See DEC-542; this access adds no synchronization guarantee. */
+    switch ((s32)((volatile Unk020504a4State *)&data_0215f010)->unk_04->unk_10) {
+    case 0:
+        result = func_02050c40(index, 1);
+        if (result == 2) data_0215f010.unk_04->unk_10 = -1;
+        goto done;
+    case -1:
+        result = func_02050ae0();
+        if (result != 1) goto done;
+        data_0215f010.unk_04->unk_10 = -2;
+        if (data_0215f010.unk_04->records[index].size > 32768) { result = 2; goto done; }
+        break;
+    case -2: break;
+    default: goto done;
+    }
+    result = func_02050bfc(&data_0215f010.unk_04->records[index], data_0215f010.unk_04->packet);
+done:
+    if (result != 2) data_0215f010.unk_04->unk_10 = 0;
+    return result;
+}
+
+/* Polls indexed writes through construction, submission and completion;
+ * state transitions and the status-9 split follow 02051254..02051334. */
+int func_02051210(u32 index)
+{
+    int result;
+    if (!func_0205135c()) return 8;
+    switch ((s32)data_0215f010.unk_04->unk_10) {
+    case 0:
+        result = func_02050d1c(index, 1);
+        if (result == 2) data_0215f010.unk_04->unk_10 = -1;
+        else if (result == 9) { data_0215f010.unk_04->unk_10++; result = 2; }
+        break;
+    case 1:
+        func_02050ce4(&data_0215f010.unk_04->records[index], data_0215f010.unk_04->packet);
+        data_0215f010.unk_04->unk_10++; result = 2; break;
+    case 2:
+        result = func_020509b4(data_0215f010.unk_04->records[index].unk_00,
+            data_0215f010.unk_04->packet, data_0215f010.unk_04->records[index].size + 4, 1);
+        if (result == 2) data_0215f010.unk_04->unk_10 = -1;
+        break;
+    case -1:
+        result = func_02050ae0();
+        if (result == 1) result = func_02050bb4(index);
+        break;
+    }
+    if (result != 2) data_0215f010.unk_04->unk_10 = 0;
+    return result;
+}
+
+extern int func_0200f360(void);
+extern void func_02010260(void);
+extern int func_0200fa98(u32 tag);
+extern void func_0200f2e8(int enabled);
+extern Unk020504a4Buffer data_0215f018;
+
+/* Initializes borrowed shared state after validating the device tag and lock.
+ * Tags 1202/1302/1402 select device alignment; stores at 02050f98 onward
+ * establish the allocated record array and header-buffer lifetime. */
+int func_02050ee8(u32 tag, u32 identity, u32 count)
+{
+    int aligned = 0;
+    if (data_0215f010.unk_04) return 8;
+    if (!func_0200f360()) func_02010260();
+    if (!func_020504e8(tag)) return 8;
+    if (tag == 0x1202 || tag == 0x1302 || tag == 0x1402) aligned = 1;
+    if (func_02050df4()) {
+        if (!func_0200fa98(tag)) return 3;
+        func_02050e80();
+    } else return 8;
+    func_0200f2e8(1);
+    data_0215f010.unk_04 = &data_0215f018;
+    data_0215f010.unk_04->records = func_02052fe0(count * 20);
+    data_0215f010.unk_04->unk_04 = identity;
+    data_0215f010.unk_04->size = count;
+    data_0215f010.unk_04->alignment = 1;
+    if (aligned) data_0215f010.unk_04->alignment = func_02050518(tag);
+    data_0215f010.unk_04->capacity = 0;
+    data_0215f010.unk_04->unk_10 = 0;
+    data_0215f010.unk_04->unk_1c = func_02052fe0(func_020505f4());
+    func_020506ac();
+    data_0215f010.unk_04->enabled = 0;
+    data_0215f010.unk_04->packet = 0;
     return 1;
 }
