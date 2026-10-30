@@ -306,7 +306,18 @@ handle. The private global view describes the count and setup words at
 02175c1c/+4/+8; the separate 02175c34 count remains provider-owned. Setup,
 release and range splitting depend only on existing CRI and memory providers.
 
+`libs/NitroSDK/sdk_020504a4.c` keeps private borrowed views for the state
+halfword at `data_0215f010` +0, its block pointer at +4 and that block's
+buffer pointer at +28. Its queries, checksum and guarded wrappers depend only
+on base types and existing SDK providers; buffer clearing borrows provider
+storage and transfers no ownership.
 `include/CampStatus.h` exposes the borrowed transform prefix used by handler 4
 of table 0213c1d8: translation/position vectors, the vector at +0x88, and the
 angle/radius pair. Rendering providers retain their shared state and resource
 ownership; handler matrices and vectors are caller-owned stack storage.
+
+`include/libs/unknown/lib_020207dc.h` extends its borrowed G2D controller view
+with current/active frame pointers and the enable word at +12. Borrowed
+sequences expose the count and frame array; eight-byte frames expose only
+content and duration. The resource loaders, frame selection/reset and callback
+record setter retain no storage and depend on existing G2D and fill providers.
