@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Match eight additional sdk_020519e8 state, display and update helpers (M2-T725).
 - M2-T724: match eight state, default-argument, color-update and brightness wrappers in `libs/NitroSDK/sdk_020519e8.c`.
 - M2-T713: match eight CRI 02084384 forwarding, no-op, state-query and field-store helpers.
 

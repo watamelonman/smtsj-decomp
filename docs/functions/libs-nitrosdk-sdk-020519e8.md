@@ -93,3 +93,31 @@ at 100% in `build/report.json`. Anticheat, all nine unit tests, and checksum pas
 all checked artifacts are byte-identical to the original. No new runtime tests
 are required by the card; objdiff verifies the exact compiled implementations.
 The hard list remains empty.
+
+
+## M2-T725 additions
+
+The public NitroSDK source search did not establish an identity for these
+state/display wrappers. Existing neutral linker names are retained. Contracts
+below follow the delinked ARM loads, stores and calls; no SDK identity is inferred.
+
+| Symbol | Size | Instruction evidence and behavior | Match |
+| --- | ---: | --- | ---: |
+| `func_02052afc` | 48 | LDRSB +12, signed divide by two, RSB; calls brightness provider with register 04000050 and plane one. | 100% |
+| `func_02052544` | 56 | Clears three words and six bytes separately, except byte +15 receives default three. | 100% |
+| `func_02051d4c` | 60 | Calls four providers, clears global +0, calls 02051bd0, then calls 02055058 only for zero mode. | 100% |
+| `func_02051eb4` | 60 | Zero mode clears mask 1f00 in DISPCNT and sub DISPCNT before three ordered providers. | 100% |
+| `func_02052590` | 60 | Idle (+4 zero) guard; sets operation +8 to one, mode +0, active +4 and byte +13 to one, resets +16/+17 and sets delay/step. | 100% |
+| `func_020528a8` | 60 | Signed byte +13 gates mode dispatch: three calls 02052afc; four calls 02052b2c. | 100% |
+| `func_02052158` | 64 | Calls two providers, stores 02007550's r0/r1 tick pair at global +16/+20, then calls eight ordered update providers. | 100% |
+| `func_020525e0` | 68 | Idle guard and signed byte +13 equal to one; operation +8 becomes two, mode/active are stored, counters reset and delay/step set. | 100% |
+
+The existing private views now expose global +0 and the tick pair +16/+20,
+and the secondary block's signed flag +13 and bytes +14..+17. All storage
+remains provider-owned. The reset's individual byte writes preserve the original
+access widths. There is no module boundary or ownership change.
+
+Validation: all eight additions and all existing definitions in this unit match
+100% under objdiff. Build, anticheat, unit tests and checksum pass. No new runtime
+tests are required by the card; object comparison checks the exact instructions
+and relocations. Hard list: none.
