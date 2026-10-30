@@ -120,3 +120,31 @@ These experiments were not retained in production. The handwritten assembly
 reference is evidence for behavior, not a permitted implementation under the
 card's C-only rules. The six hard-list entries above remain unresolved, and a
 passing retained-definition match gate must not be interpreted as eight matches.
+
+## Follow-up investigation for the missing-definition rejection
+
+Rechecked `pret/pokediamond`'s `FX_mtx33.c` and disassembled the local
+delinked object. The reference explicitly declares the identity and rotation
+helpers as `asm void`; it supplies behavioral evidence but no permitted matching
+C implementation.
+
+Compiled additional temporary C candidates using the configured build flags:
+
+- Returning two-word aggregates from an inline constructor for the three
+  identity helpers produced individual stores and 16-, 32-, and 48-byte stack
+  frames respectively, rather than the original paired writeback stores.
+- Returning an expanded four-word row from an inline helper for the 43-to-44
+  conversion produced a 112-byte stack frame and aggregate copies through stack
+  memory rather than direct source-to-destination register transfers.
+- Unsigned sine/cosine and unsigned negation for the Y rotation still reused
+  r2 for zero and negated sine in r1; the target uses r3 and r2 respectively.
+- Using the inline pair constructor for the Z rotation produced a 16-byte
+  stack frame and scalar stores rather than its three writeback instructions.
+
+None of these candidates was retained. The six hard-list entries remain
+unresolved; this follow-up does not satisfy the reviewer requirement.
+Local validation was rerun: the match gate's Ninja build succeeds, both retained
+target definitions report 100%, anticheat passes, all nine unit tests pass, and
+checksum reports all artifacts byte-identical. The report has no match percentage
+for each of the six missing target definitions, so those gate results do not
+establish task completion.
