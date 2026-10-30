@@ -33,11 +33,18 @@ typedef struct Unk02084384Channel {
     Unk02084384Child *unk_00c;
 } Unk02084384Channel;
 
+/** Provider-owned callback registration; dispatch at 02085360 establishes
+ * the argument order. The context remains borrowed until registration changes. */
+typedef struct Unk02084384Callback {
+    void (*callback)(void *context, const char *message);
+    void *context;
+} Unk02084384Callback;
+
 /* Existing CRI providers; the two argument-free targets supply constant 1
  * to their own providers. 02085350 stores the two supplied global words. */
 extern void func_020821e0(void);
 extern void func_020821f0(void);
-extern void func_02085350(u32 word0, u32 word1);
+extern void func_02085350(void (*callback)(void *, const char *), void *context);
 
 /** Tail-forwards to 020821e0 without arguments, as established by its target's
  * constant-r0 setup; the original wrapper retains no state. */
@@ -54,10 +61,10 @@ void func_02084390(void)
 }
 
 /** Forwards two words to 02085350, whose stm stores them at 02175238/+4.
- * Caller 0208396c forwards the same pair; their API meaning is unestablished. */
-void func_0208439c(u32 word0, u32 word1)
+ * Caller 0208396c forwards the same pair; 02085360 establishes their types. */
+void func_0208439c(void (*callback)(void *, const char *), void *context)
 {
-    func_02085350(word0, word1);
+    func_02085350(callback, context);
 }
 
 /** Verified no-op (020847cc is only bx lr). Caller 02083984 passes its borrowed
@@ -102,7 +109,7 @@ void func_020852e4(Unk02084384Channel *channel, s32 value)
 extern u32 func_02086b70(const struct Cri02086b70Object *object);
 extern u32 func_02086b84(const struct Cri02086b70Object *object);
 extern void *func_020119c0(void *destination, s32 value, u32 bytes);
-extern u32 data_02175238[2];
+extern Unk02084384Callback data_02175238;
 extern u8 data_02175240[256];
 
 /** Returns bit zero of player+1 as a boolean, or -1 for null.
@@ -161,16 +168,16 @@ s32 func_02085258(const Unk02084384Player *object)
 void func_020852f0(void)
 {
     func_020119c0(data_02175240, 0, 256);
-    data_02175238[0] = 0;
-    data_02175238[1] = 0;
+    data_02175238.callback = 0;
+    data_02175238.context = 0;
 }
 
 /** Stores the supplied pair in provider-owned global state at 02175238/+4.
- * The original stm at 02085354 establishes word order; API meaning is unknown. */
-void func_02085350(u32 word0, u32 word1)
+ * The original stm at 02085354 establishes word order; 02085360 establishes callback and borrowed context types. */
+void func_02085350(void (*callback)(void *, const char *), void *context)
 {
-    data_02175238[0] = word0;
-    data_02175238[1] = word1;
+    data_02175238.callback = callback;
+    data_02175238.context = context;
 }
 
 /** Provider-owned four-slot table; the trailing count is observed at +300. */
@@ -199,8 +206,8 @@ void func_02085320(void);
 void func_02085320(void)
 {
     func_020119c0(data_02175240, 0, 256);
-    data_02175238[0] = 0;
-    data_02175238[1] = 0;
+    data_02175238.callback = 0;
+    data_02175238.context = 0;
 }
 
 /** Polls each active 72-byte slot through 02084fa8; ldrsb at 02085020
@@ -220,9 +227,8 @@ void func_02085014(void)
 void func_02085360(const char *message)
 {
     func_020151fc(data_02175240, message, 255);
-    if (data_02175238[0] != 0)
-        ((void (*)(void *, const void *))data_02175238[0])(
-            (void *)data_02175238[1], data_02175240);
+    if (data_02175238.callback != 0)
+        data_02175238.callback(data_02175238.context, (const char *)data_02175240);
 }
 
 /** Stores counts up to eight at table+300 and copies positive byte counts
