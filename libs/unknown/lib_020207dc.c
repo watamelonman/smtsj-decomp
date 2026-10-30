@@ -13,8 +13,102 @@ extern int func_02020cf4(Unk02020f7cAnimation *animation, u32 delta);
 /** Refresh the controller's derived frame and callback state. */
 extern void func_020210e8(Unk02020f7cAnimation *animation);
 
+/** Find a tagged block in borrowed binary resource storage. */
+extern void *func_02020b0c(void *resource, u32 signature);
+/** Relocate the borrowed cell bank in place. */
+extern void func_020209d8(Unk0202092cBank *bank);
+/** Fill caller-owned word storage; length is in bytes. */
+extern void func_02008644(u32 value, void *destination, u32 length);
+
 /** Callback-record registry addressed by func_020215f0. */
 extern Unk02156d1c data_02156d1c;
+
+/** Unpack the CEBK bank at block+8, or clear the output on absence.
+ * Evidence: tag 0x4345424b and the relocation call at 02020974. */
+int func_02020974(void *resource, Unk0202092cBank **output)
+{
+    u8 *block = func_02020b0c(resource, 0x4345424b);
+    if (block == 0) {
+        *output = 0;
+        return 0;
+    }
+    func_020209d8((Unk0202092cBank *)(block + 8));
+    *output = (Unk0202092cBank *)(block + 8);
+    return 1;
+}
+
+/** Return a borrowed cell entry, choosing its stride from flag bit zero.
+ * Evidence: 020209b0 bounds by +0 and selects shifts four/three using +2. */
+void *func_020209b0(Unk0202092cBank *bank, u32 index)
+{
+    if (index >= bank->count) {
+        return 0;
+    }
+    if (bank->flags & 1) {
+        return (u8 *)bank->entries + index * 16;
+    }
+    return (u8 *)bank->entries + index * 8;
+}
+
+/** Unpack a borrowed CHAR bank, clearing output when the tag is absent.
+ * Public source: NNS_G2dGetUnpackedCharacterData in pret/pokediamond
+ * arm9/asm/NNS_G2D_g2d_ncg_load.s (same tag, +8 and unpack sequence). */
+int func_02020a74(void *resource, Unk02020ab0NCG **output)
+{
+    u8 *block = func_02020b0c(resource, 0x43484152);
+    if (block == 0) {
+        *output = 0;
+        return 0;
+    }
+    func_02020ab0((Unk02020ab0NCG *)(block + 8));
+    *output = (Unk02020ab0NCG *)(block + 8);
+    return 1;
+}
+
+/** Select a frame when in range; zero-duration frames leave active unchanged.
+ * Evidence: 02020cb0 reads sequence +0/+12 and tests frame halfword +4. */
+int func_02020cb0(Unk02020f7cAnimation *animation, u32 index)
+{
+    const Unk02020cb0Sequence *sequence = animation->resource;
+    if (index < sequence->count) {
+        Unk02020cb0Frame *frame = &sequence->frames[index];
+        animation->current = frame;
+        if (frame->duration != 0) {
+            animation->active = frame;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/** Store two caller-supplied halfwords only for state one.
+ * Evidence: 0202104c sets flag 8 at +18 before writing +12/+14. */
+void func_0202104c(Unk020210b0Bank *bank, u16 value0, u16 value1)
+{
+    if (bank->state == 1) {
+        bank->flags |= 8;
+        bank->field0c = value0;
+        bank->field0e = value1;
+    }
+}
+
+/** Reset the caller-owned frame fields and install Q12 identity limits.
+ * Evidence: 020210c0 fills +4..+27 then stores 4096 at +4/+8. */
+void func_020210c0(Unk020210b0Bank *bank)
+{
+    func_02008644(0, &bank->limit0, 24);
+    bank->limit0 = 4096;
+    bank->limit1 = 4096;
+}
+
+/** Restart and enable the controller before refreshing its derived state.
+ * Evidence: 0202126c calls the restart provider, writes one at +12, refreshes. */
+void func_0202126c(Unk02020f7cAnimation *animation)
+{
+    func_02020f1c(animation);
+    animation->enabled = 1;
+    func_020210e8(animation);
+}
 
 /** Return the entry at `index`, or null when `index` is outside the u16 limit.
  * Evidence: 0x0202092c compares the u16 at +0 with the index, then addresses
@@ -189,4 +283,14 @@ void *func_02020ce8(Unk02020ce8Holder *holder)
 Unk020215f0Record *func_020215f0(u32 index)
 {
     return &data_02156d1c.records[index];
+}
+
+/** Reset a borrowed callback record's slot and install its argument words.
+ * Evidence: 02021608 writes -1/+36 and caller arguments at +40/+44. */
+void func_02021608(u32 index, u32 argument0, u32 argument1)
+{
+    Unk020215f0Record *record = func_020215f0(index);
+    record->slot = -1;
+    record->argument0 = argument0;
+    record->argument1 = argument1;
 }
