@@ -35,6 +35,10 @@ and text-rectangle views for the list display callbacks. Offsets and descriptor
 strides follow the original loads and calls. External resource providers retain
 ownership; the work area owns display handles between allocation and teardown.
 
+`include/game/unit_0204bb9c.h` exposes partial borrowed context, packed-record,
+and grid-cell layouts plus provider declarations for the grid and slot helpers.
+Only instruction-observed fields are named. The singleton and resource providers
+retain ownership and their existing lifetime contracts.
 `include/game/unit_020cb32c.h` exposes borrowed work/display prefix views and
 provider declarations for the list teardown and paired drawing helpers.
 Offsets follow original loads and stores; resource providers retain ownership.
@@ -161,6 +165,14 @@ integer-distance check depend only on base types and the existing touch-panel,
 integer-distance and GX providers. The table and calibration storage remain
 provider-owned; this unit allocates and releases nothing.
 
+`include/libs/unknown/lib_020b8ac8.h` exposes borrowed provider and command
+prefixes for the script wrappers. Only the provider word and command fields
+observed in the original loads/stores are described; providers retain storage
+ownership. The unit depends on existing state, registration and script providers.
+`include/libs/unknown/lib_0204f064.h` defines the caller-owned 56-byte queue
+record used by the record-construction wrappers. The unit depends only on base
+types and existing fill, resource-lookup, queue and state providers; submission
+copies the record, and provider-owned state and table entries remain borrowed.
 `include/libs/unknown/lib_0205fb4c.h` exposes borrowed 204-byte text-work and
 caller-owned rectangle views. The four helpers depend only on existing
 allocation, slot initialization, fill, font metric, glyph sampling and surface
@@ -293,3 +305,8 @@ and +0x38..+0x40. Its caller-owned setup prefix is distinct from the player
 handle. The private global view describes the count and setup words at
 02175c1c/+4/+8; the separate 02175c34 count remains provider-owned. Setup,
 release and range splitting depend only on existing CRI and memory providers.
+
+`include/CampStatus.h` exposes the borrowed transform prefix used by handler 4
+of table 0213c1d8: translation/position vectors, the vector at +0x88, and the
+angle/radius pair. Rendering providers retain their shared state and resource
+ownership; handler matrices and vectors are caller-owned stack storage.
