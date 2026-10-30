@@ -53,3 +53,26 @@ wrapper returns, since its result pointer borrows stack storage.
 
 All eight requested functions match. Hard list: none. Other unimplemented
 functions in this TU continue linking from the original delinked object.
+
+## M2-T661
+
+Consulted the public NitroSDK `pm.c` linked above before implementation. The
+wait helpers in this SDK build differ from the public source: their initial
+lock read uses the shared state symbol, and subsequent volatile reads use the
+separate alias `data_021542e8` for the same word. The original interrupt tests
+and hook assignments establish the three polling policies below.
+
+| Original symbol | Evidence and contract | Result |
+| --- | --- | --- |
+| `func_0200d9e0` | `PMi_WaitBusy` variant: poll the receive FIFO in processor mode 0x12 until the command lock clears. | 100% |
+| `func_0200de04` | Synchronous wrapper around the command/data/work provider at `0200dd80`; forwards the dummy callback and a stack result, then waits through `data_0213cf88` on success. | 100% |
+| `func_0200dff0` | `PM_ForceToPowerOff`: calls the async helper, temporarily selects `0200da20` for completion, then restores the normal `0200d9e0` hook. | 100% |
+| `func_0200e6a8` | `PMi_AppendList`: existing implementation appends caller-owned nodes; reverified unchanged. | 100% |
+| `func_0200da20` | Wait variant that polls FIFO when CPSR disables IRQs or hardware IME is zero. The lock and IME reads remain volatile. | 100% |
+| `func_0200df9c` | `PM_ForceToPowerOffAsync`: temporarily selects the combined wait hook during preparation at `0200e7d4`, restores the previous hook and sends utility command 14 with the caller callback. | 100% |
+| `func_0200e6f4` | `PMi_DeleteList`: existing interrupt-protected unlink implementation; reverified unchanged. | 100% |
+| `func_0200da70` | Combined wait variant polls FIFO when IRQ delivery is disabled or the processor is already in IRQ mode. | 100% |
+
+All eight requested functions match. Hard list: none. These routines retain
+original linker names. No new tests are required by the card; objdiff checks
+instruction and relocation equivalence against the delinked original.

@@ -253,3 +253,95 @@ s32 func_0200e658(s32 sw)
     }
     return func_0200e440(sw, 0, 0, 1);
 }
+
+/* OS_GetCpsrIrq, OS_GetProcMode and PXIi_HandlerRecvFifoNotEmpty. */
+extern u32 func_02007ab0(void);
+extern u32 func_02007abc(void);
+extern void func_0200a528(void);
+extern volatile s32 data_021542e8;
+extern u32 func_0200dd80(u16 command, u16 data, void* work,
+                       void (*callback)(u32, u32*), u32* arg);
+extern void func_0200e7d4(void);
+
+/** PMi_WaitBusy variant: public pm.c identifies FIFO polling; this build
+ * polls only in IRQ processor mode (0x12). The lock alias must be reloaded. */
+void func_0200d9e0(void)
+{
+    volatile s32* lock = &data_021542e8;
+    if (data_021542cc.lock) {
+        do {
+            if (func_02007abc() == 0x12) {
+                func_0200a528();
+            }
+        } while (*lock);
+    }
+}
+
+/** Wait for PM completion while interrupts cannot deliver the FIFO callback.
+ * Evidence: original CPSR IRQ-mask test and volatile IME at 04000208. */
+void func_0200da20(void)
+{
+    volatile s32* lock = &data_021542e8;
+    if (data_021542cc.lock) {
+        do {
+            if (func_02007ab0() == 0x80 || *(volatile u16*)0x04000208 == 0) {
+                func_0200a528();
+            }
+        } while (*lock);
+    }
+}
+
+/** Combined PM wait variant: original code polls when IRQ delivery is
+ * disabled or while already in IRQ mode; caller keeps callback storage alive. */
+void func_0200da70(void)
+{
+    volatile s32* lock = &data_021542e8;
+    if (data_021542cc.lock) {
+        do {
+            if (func_02007ab0() == 0x80 || *(volatile u16*)0x04000208 == 0
+                || func_02007abc() == 0x12) {
+                func_0200a528();
+            }
+        } while (*lock);
+    }
+}
+
+/** Synchronous PM command wrapper, identified by the public pm.c callback/
+ * wait pattern; the command provider borrows the result until wait returns. */
+u32 func_0200de04(u16 command, u16 data, void* work)
+{
+    u32 result;
+    u32 sent = func_0200dd80(command, data, work, func_0200dacc, &result);
+    if (sent == 0) {
+        data_0213cf88();
+        return result;
+    }
+    return sent;
+}
+
+/** PM_ForceToPowerOffAsync: public pm.c identifies utility 14; this build
+ * temporarily uses the combined wait hook while running the preparation helper. */
+u32 func_0200df9c(void (*callback)(u32, u32*), u32* arg)
+{
+    void (*wait)(void) = data_0213cf88;
+    data_0213cf88 = func_0200da70;
+    func_0200e7d4();
+    data_0213cf88 = wait;
+    return func_0200dd80(14, 0, 0, callback, arg);
+}
+
+/** PM_ForceToPowerOff: public pm.c identifies the synchronous power-off
+ * contract; this build temporarily polls disabled IRQ delivery then restores
+ * the normal IRQ-mode wait hook. The result remains stack-owned. */
+u32 func_0200dff0(void)
+{
+    u32 result;
+    u32 sent = func_0200df9c(func_0200dacc, &result);
+    if (sent == 0) {
+        data_0213cf88 = func_0200da20;
+        data_0213cf88();
+        data_0213cf88 = func_0200d9e0;
+        return result;
+    }
+    return sent;
+}
