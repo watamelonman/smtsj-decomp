@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T910: match the coordinate-pair copy, three null-safe state accessors, the two inner-work forwarders and the two work initializers in `libs/unknown/lib_02049bac.c`.
 - M2-T909: match four entry and resource accessors and four forwarding functions in `libs/unknown/lib_02049bac.c`.
 - M2-T889: Match the VRAM selector, five null-safe accessors and two cleanup wrappers in `sdk_0208e1f0.c`.
 - M2-T888: Match five forwarding thunks, two release wrappers and the two-slot accessor in `sdk_0208e1f0.c`.
