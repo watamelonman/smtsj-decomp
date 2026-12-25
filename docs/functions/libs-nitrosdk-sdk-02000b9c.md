@@ -11,9 +11,12 @@ name for this game's no-op, so its existing neutral symbol is retained.
 
 ## func_02000b9c — 0x02000b9c, 4 bytes
 
-`void func_02000b9c(void)` has no inputs, return value, or side effects.
-The original body consists solely of ARM `bx lr`; the empty C body matches it
-at **100% objdiff**. The empty body is the complete observed behavior.
+`void func_02000b9c(const char *version)` has no return value or side effects.
+The original body consists solely of ARM `bx lr`; the parameter is the build
+identifier pointer every caller passes in r0 (for example 0x02000bdc at
+0208f050), and the empty C body matches the original at **100% objdiff**. The
+parameter is declared so callers and the provider share one function type; the
+no-op ignores it.
 
 ## BuildInfo — 0x02000ba0, 100 bytes
 

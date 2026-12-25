@@ -1080,7 +1080,9 @@ the original control flow is reproduced, and pass `(const char *)0x02000bdc`
 as a typed absolute pointer in `func_0208f050` rather than inventing a symbol
 for a string that is a field of `BuildInfo`. The local declaration of
 `func_02000b9c` takes the version-string pointer observed at all four call
-sites; the provider's empty body is unchanged.
+sites. The provider header and definition declare that parameter so the caller
+uses one compatible function type instead of a conflicting local declaration;
+the empty body still compiles to a single `bx lr`.
 **Cost accepted.** `func_0208f168` reads as a redundant guard and the wrapper
 contains one absolute data address until the human-owned symbol map changes.
 **What would make us revisit.** A configured symbol for 0x02000bdc, or a source

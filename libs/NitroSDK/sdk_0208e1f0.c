@@ -1,4 +1,5 @@
 #include "libs/NitroSDK/sdk_0208e1f0.h"
+#include "libs/NitroSDK/sdk_02000b9c.h"
 
 extern void *func_02052fe0(u32 size);
 extern void func_02053000(void *allocation);
@@ -15,7 +16,6 @@ extern u32 func_0208fc94(Sdk0208e1f0Work *work);
 extern u32 func_0208fe18(Sdk0208e1f0Work *work);
 extern u32 func_0208fe68(Sdk0208e1f0Work *work);
 extern u32 func_0208f328(void *object, void *source, u32 context);
-extern void func_02000b9c(const char *version);
 
 /** Returns the address of the module work area. Evidence: the literal pool
  *  word data_02175ce8 loaded into r0 at 0208e1f0..0208e1f8; every function in
