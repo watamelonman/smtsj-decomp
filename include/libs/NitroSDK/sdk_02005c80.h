@@ -24,6 +24,27 @@ typedef struct Unk05c80_ArenaInfo {
 
 #define OS_ARENA_INFO ((Unk05c80_ArenaInfo *)0x027ffda0)
 
+/** REG_EXMEMCNT (0x04000204): bit 7 hands the cartridge (GBA slot) bus and
+ *  bit 11 the DS card bus to ARM7 when set, ARM9 when clear. */
+#define REG_EXMEMCNT (*(volatile u16 *)0x04000204)
+#define EXMEMCNT_CARTRIDGE_ARM7 0x0080
+#define EXMEMCNT_CARD_ARM7 0x0800
+
+/** OSi_AllocateCartridgeBus equivalent: gives the cartridge bus to ARM9. */
+void func_02005ccc(void);
+
+/** OSi_FreeCartridgeBus equivalent: gives the cartridge bus back to ARM7. */
+void func_02005ce4(void);
+
+/** OSi_AllocateCardBus equivalent: gives the card bus to ARM9. */
+void func_02005d34(void);
+
+/** OSi_FreeCardBus equivalent: gives the card bus back to ARM7. */
+void func_02005d4c(void);
+
+/** OS_SetArenaLo equivalent: stores a new low bound for arena `id`. */
+void func_0200708c(u32 id, void *newLo);
+
 /** OS_ReadOwnerOfLockWord equivalent: returns the halfword owner tag at +4. */
 u16 func_02005d64(const OSLockWord *lockp);
 
