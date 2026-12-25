@@ -25,20 +25,74 @@ typedef struct {
  * 0x30 to get back to the record func_020610f0 releases. */
 #define UNK060014_PUBLIC_OFFSET 0x30
 
-/* Borrowed view of a record's sibling links and child pointer. The insert
- * helpers func_02060fa0/func_02060fc8 splice a record next to another through
- * +0x18 (previous) and +0x1c (next); func_020611a8 recurses through +0x2c
- * before releasing the record. Other fields belong to func_020610f0's view. */
+/* Slots iterated by func_02061404 and func_0206146c; both loops stop before 7. */
+#define UNK060014_SLOT_COUNT 7
+
+/* Borrowed view of a record. The fields below are the ones the original
+ * instructions in this unit touch: +0 is the u16 sort key used by the list
+ * insert, +2 is the release reference count (zero means live, func_020610f0
+ * skips a record whose count is already non-zero), +4 is the key matched by
+ * func_02061658, and +0x18/+0x1c are the sibling links spliced by
+ * func_02060fa0/func_02060fc8. +0x20 points at the parent, +0x24 at the first
+ * child, and +0x28/+0x2c at the child siblings; func_020610b8 prepends a
+ * child and func_020611a8 recurses through the child chain. Callback pointers
+ * at +8/+0xc/+0x10 and the public object at +0x30 belong to other functions in
+ * the unit, so only their extent is reserved here. The record remains owned by
+ * the allocator in this unit. */
 typedef struct Unk060014Record {
-    u8 pad_0000[0x18];
+    u16 unk_0000; /* 0x00: u16 sort key */
+    u8 unk_0002;  /* 0x02: release count, 0 = live */
+    u8 pad_0003;
+    u32 unk_0004; /* 0x04: lookup key */
+    u8 pad_0008[0x10];
     struct Unk060014Record *unk_0018; /* 0x18: previous sibling */
     struct Unk060014Record *unk_001c; /* 0x1c: next sibling */
-    u8 pad_0020[0x0c];
-    struct Unk060014Record *unk_002c; /* 0x2c: chained record */
+    struct Unk060014Record *unk_0020; /* 0x20: parent */
+    struct Unk060014Record *unk_0024; /* 0x24: first child */
+    struct Unk060014Record *unk_0028; /* 0x28: previous child sibling */
+    struct Unk060014Record *unk_002c; /* 0x2c: next child sibling */
 } Unk060014Record;
 
-/* Packed first word read by func_02061698: the low nibble and the remaining
- * 28 bits are passed as two arguments to func_02061658. */
+/* One 0x10-byte entry of the shared slot table data_0216b440. +0 holds the
+ * record chain head and +0xc is the state word set to 1 by func_02060f68;
+ * +4/+8 are cleared with the head. The table itself is owned by this unit. */
+typedef struct Unk060014Slot {
+    Unk060014Record *unk_0000;
+    u32 unk_0004;
+    u32 unk_0008;
+    u32 unk_000c;
+} Unk060014Slot;
+
+/* Shared slot table indexed by func_02061658/func_0206143c; seven live. */
+extern Unk060014Slot data_0216b440[UNK060014_SLOT_COUNT];
+
+/* Borrowed prefix of the record returned by func_0204f88c
+ * (libs/NitroSDK/sdk_0204f7d4.c): byte +2 is a count and word +4 is the value
+ * func_02060ea8 returns. Only these two fields are read here. */
+typedef struct Unk060014KeyedRecord {
+    u16 unk_0000;
+    u8 unk_0002;
+    u8 pad_0003;
+    u32 unk_0004;
+} Unk060014KeyedRecord;
+
+/* Caller-owned accumulator whose +4 word func_02060ea8 adds the keyed
+ * record's +2 count into. */
+typedef struct Unk060014Accumulator {
+    u32 unk_0000;
+    u32 unk_0004;
+} Unk060014Accumulator;
+
+/* Borrowed prefix of the render object func_02060a08 ticks: its signed +0x40
+ * byte is the outstanding-reference count inspected by the original. */
+typedef struct Unk060014TimerObject {
+    u8 pad_0000[0x40];
+    s8 unk_0040;
+} Unk060014TimerObject;
+
+/* Packed first word read by func_02061698 and func_020616c0: the low nibble
+ * is the slot index and the remaining 28 bits are the lookup key passed to
+ * func_02061658. */
 typedef struct {
     u32 unk_0000_lo : 4;
     u32 unk_0000_hi : 28;
@@ -49,8 +103,5 @@ typedef struct {
 typedef struct {
     void *unk_0000;
 } Unk060014HandleHolder;
-
-/* Slots iterated by func_02061404 and func_0206146c; both loops stop before 7. */
-#define UNK060014_SLOT_COUNT 7
 
 #endif

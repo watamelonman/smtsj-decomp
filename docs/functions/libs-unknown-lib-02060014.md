@@ -1,9 +1,9 @@
 # lib_02060014
 
-M2-T810 reconstructs eight small ARM helpers at the start of the object-collection
-translation unit (`0x02060014`–`0x02061798`). All eight report 100% in objdiff and
-the full image still matches its checksum. The remaining functions in the unit are
-owned by other cards; this file only covers this card's eight.
+M2-T810, M2-T811 and M2-T812 reconstruct twenty-four ARM helpers in the
+object-collection translation unit (`0x02060014`–`0x02061798`). Every function
+below reports 100% in objdiff and the full image still matches its checksum. The
+remaining functions in the unit are owned by other cards.
 
 ## Source and naming evidence
 
@@ -24,6 +24,13 @@ delinked instructions in the same unit:
   lives in `src/game/unit_02125d84.c` and frees the embedded Unit125d84 resource
   owner (records, buffer). So the +0xb0 member of `func_02060160`'s argument is an
   embedded Unit125d84, not a new type.
+- M2-T812's release/insert helpers fix the rest of the record prefix: a u16 sort
+  key at +0 (`func_02060ff0` reads `ldrh`), the +2 release count, the +4 lookup
+  key compared by `func_02061658`, the +0x20 parent and the +0x24/+0x28/+0x2c
+  child list used by `func_020610b8` and `func_020610f0`.
+- `func_0204f88c` (libs/NitroSDK/sdk_0204f7d4.c) returns a 16-byte record whose
+  +2 byte and +4 word are the two fields `func_02060ea8` reads; the source reuses
+  that established record layout instead of introducing a new one.
 
 Function names stay neutral (`func_0206XXXX`) because `config/arm9/symbols.txt` is
 human-owned and no string or caller names these routines.
@@ -115,6 +122,69 @@ pair in the original is mwcc's unsigned bitfield extract) and returns whether
 Returns 0 for a null public object pointer; otherwise passes the record behind
 it (`func_020611cc`) to `func_02061144` and returns 1.
 
+## M2-T812 additions
+
+### func_02060a08 (64 bytes)
+
+Ticks a render object: runs `func_02062948`, then drops the signed +0x40 reference
+count. The object is left alone when the count is already non-positive, and only a
+count that reaches exactly zero is followed by `func_02062a2c` (font data release)
+and `func_02062140` (shared render-state release). Evidence: the original's
+`ldrsb`/`pople` test (signed `<= 0`), the `strb` followed by a reload, and the two
+teardown calls.
+
+### func_02060ea8 (48 bytes)
+
+Looks up a keyed record through `func_0204f88c`, adds its +2 byte into the
+caller's accumulator at +4, and returns the record's +4 word. A missing key
+contributes nothing and returns 0. Evidence: the byte is loaded before the
+accumulator word in the original, and `func_0204f88c` defines the 16-byte record
+with byte +2 and word +4.
+
+### func_02060f68 (56 bytes)
+
+Initialises the seven shared slots (`data_0216b440`): clears the record head and
+the +4/+8 status words, then sets +0xc to 1. Evidence: the 0x10-byte stride, the
+loop bound 7 and the four stores per entry in the original.
+
+### func_020610b8 (56 bytes)
+
+Prepends `child` to the child list headed by `record`. It returns early when the
+child already has a parent (+0x20 non-zero), when the parent's +2 release count is
+non-zero, or when the child's +2 release count is non-zero. Otherwise it becomes
+the parent's +0x24 head and is linked to the old head through +0x2c/+0x28.
+Evidence: the three chained `ldrbeq`/`cmpeq` tests and the store order in the
+original.
+
+### func_0206135c (60 bytes)
+
+Ticks the shared slots: a zero selector covers slots 0..5, a non-zero selector
+ticks only slots 5 and 6 through `func_020612e8`. Evidence: the loop bound 5 and
+the two tail calls in the original; its caller in `src/game/unit_0202cad4.c`
+passes a state word.
+
+### func_0206143c (48 bytes)
+
+Releases every record in one shared slot through `func_020610f0`, following the
++0x1c next links until the chain ends; a null head does nothing. Evidence: the
+0x10-byte table stride, the +0x1c reload after the release call and the loop in
+the original.
+
+### func_02061658 (64 bytes)
+
+Returns the first record in `slot` whose +4 word equals `key`, or null when the
+key is zero, the slot is empty or the chain ends without a match. Evidence: the
+zero-key `moveq`/`bxeq` test and the +4 compare inside the +0x1c loop.
+
+### func_020616c0 (44 bytes)
+
+Resolves a public object pointer for the packed handle at `packed + 0`: the low
+four bits select the shared slot, the upper 28 bits are the lookup key passed to
+`func_02061658`, and a match is converted to the public pointer with
+`func_020611d4` (record + 0x30). Returns null when no record matches. Evidence:
+the `lsl #28`/`lsr #28` and `lsr #4` extraction plus the null and `func_020611d4`
+tail paths.
+
 ## Validation
 
 `python3 tools/checksum.py` reports all artifacts byte-identical to the original.
@@ -123,5 +193,5 @@ it (`func_020611cc`) to `func_02061144` and returns 1.
 
 ## Hard list
 
-None. All eight functions in this card match, and so do the eight added by
-M2-T811.
+None. All eight functions in this card match, and so do the sixteen added by
+M2-T810/M2-T811.
