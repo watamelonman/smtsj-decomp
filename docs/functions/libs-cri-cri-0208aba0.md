@@ -176,8 +176,9 @@ this delinked unit prove:
   +0x38/+0x3c/+0x40 that `func_0208cf68` dispatches. This is the same object
   that `func_0208c8ec` passes to `func_0208cf68`, so the record and the callback
   record are overlapping borrowed views of one provider-owned object.
-- `func_0208b31c` and `func_0208cf68` are still supplied by the delink; they
-  are declared with the entry/record views their instructions dereference.
+- `func_0208b31c` is still supplied by the delink; it is declared with the
+  entry view its instructions dereference. `func_0208cf68` is now matched in
+  this unit under M2-T951.
 
 The five setter wrappers repeat the `func_0208aba0` shape: save both incoming
 registers, take the empty lock, forward through the matching `func_0208acac`
@@ -194,6 +195,40 @@ shape and keeps the query result live across the unlock.
 | `func_0208ae00` | 36 | `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ae24; mov r4,r0; bl func_0208ae7c; mov r0,r4; pop {r4,pc}`: returns the provider query result across the unlock. Caller `func_02079670` uses it as the loop bound over the provider's entries. |
 | `func_0208c8c8` | 36 | `push {r4,lr}; mov r4,r0; ldr r1,[r4,#36]; bl func_0208c838; mov r1,#0; mov r0,r4; strb r1,[r4]; bl func_0208cf68; pop {r4,pc}`: re-samples the record from its +0x24 length, clears the status byte and dispatches the +0x38 callback. Callers `func_0208c260` and `func_0208c5f8`. |
 | `func_0208b46c` | 40 | `push {r4,lr}; movs r4,r0; moveq r0,#0; popeq {r4,pc}; bl func_0208ae78; mov r0,r4; bl func_0208b31c; bl func_0208ae7c; mov r0,#0; pop {r4,pc}`: null-checked per-frame restart between the lock pair, always returning 0. `func_0208ae80` installs it as the callback passed to `func_02082464`. |
+
+## M2-T951: provider lifecycle, dispatch, pause/count queries and slot removal
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these entry
+points; no matching public source names them, so the neutral `func_` symbols
+stay. Types follow only what the instructions and the call sites in this
+delinked unit prove:
+
+- `Cri0208aba0Entry` now exposes the four-slot pointer table at +0x00, the seven
+  words +0x74..+0x8c cleared by `func_0208b420`, and the pause state/value pair
+  +0x9c/+0xa8 read by `func_0208bcfc`. The old opaque prefix was split at the
+  same offsets; every previously matched accessor keeps its offset.
+- `Cri0208aba0Record` now also exposes the first callback triple at
+  +0x2c/+0x30/+0x34 that `func_0208cf3c` dispatches, matching the second triple
+  already used by `func_0208cf68`.
+- `Cri0208aba0Object`/`Cri0208aba0ObjectVtable` are borrowed views of the slot
+  object reached through entry +0x08 and its method table; only the call at
+  vtable +0x24 is observed.
+
+The four diagnostic strings (`data_02148f00`, `data_02148f34`,
+`data_02149114`, `data_02149298`) are the ROM's own `ACSSND_*` messages. The
+error paths reference those existing symbols so the original `R_ARM_ABS32`
+literals are reproduced without adding new `.rodata`.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208adc8` | 44 | `push {r3,r4,r5,lr}; mov r5,r0; mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208adf4; mov r4,r0; bl func_0208ae7c; mov r0,r4; pop {r3,r4,r5,pc}`: runs the index query between the empty lock pair and keeps the result across the unlock. Only caller 020798b0. |
+| `func_0208cf3c` | 44 | `push {r3,lr}; mov r1,r0; ldr r2,[r1,#44]; cmp r2,#0; moveq r0,#0; popeq; ldr r0,[r1,#48]; ldr r1,[r1,#52]; blx r2; mov r0,#1; pop`: dispatches the first callback triple and returns 1 when it ran, 0 when the handler is null. Caller 0208c92c. |
+| `func_0208cf68` | 44 | Same shape as `func_0208cf3c` but loads +0x38/+0x3c/+0x40: dispatches the second callback triple. Callers 0208c8e4 (`func_0208c8c8`) and 0208c9f4 (`func_0208c8ec`). |
+| `func_0208b420` | 56 | `mov r2,#0; mov r1,r2; str r1,[r0,r2,lsl #2]; add r2,r2,#1; cmp r2,#4; blt` then seven `str r1,[r0,#0x74..#0x8c]`: clears the four slot pointers and the seven state words. Caller 0208aea4 in `func_0208ae80`. |
+| `func_0208ba20` | 56 | Tests +0x58; a zero logs `data_02149114` and returns 4, otherwise loads the slot object at +0x08, its vtable at +0, and calls the method at vtable +0x24 with the object in r0. Caller 0208d3a4. |
+| `func_0208bcfc` | 56 | Tests +0x58; a zero logs `data_02149298` and returns 0, otherwise returns 0 when +0x9c equals 1 and the word at +0xa8 otherwise (`moveq r0,#0; ldrne r0,[r0,#0xa8]`). Caller is the `func_0208ae24` thunk. |
+| `func_0208b0c4` | 72 | `push {r4,r5,r6,lr}; movs r5,r1; mov r6,r0; popeq`: null-checked slot removal. It tears down the entry through `func_0208b868`, scans the owner's four slots, calls `func_0208b4e8` on the matching slot value and clears that slot. Callers 0208af8c, 0208b070 and 0208b0ac. |
+| `func_0208b4a0` | 72 | `push {r4,lr}; movs r4,r0; bne`; null logs `data_02148f00` and returns 0; `cmp r1,#224; bcs`; too-small logs `data_02148f34` and returns 0; otherwise `bl func_0208be60; mov r0,r4; pop`: initialises one 0xe0-byte work slice and returns it. Caller 0208b034 in `func_0208afe8`. |
 
 ## Validation
 
