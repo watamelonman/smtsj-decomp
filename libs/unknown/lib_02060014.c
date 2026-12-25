@@ -74,6 +74,65 @@ void func_02060160(Unk060014Owner *owner)
 
 /* Difference of the first word of two records. The subtraction is signed so
  * callers can use the result as an ordering key. */
+/* Callees outside this unit; argument use as seen at the call sites below.
+ * func_02061a04/func_0206190c/func_0206191c are lib_02061798.c font
+ * helpers, func_021261d8 draws into the embedded Unit125d84 owner, and
+ * func_02052fe0/func_02053000 allocate and free the record storage. */
+extern s32 func_02061a04(u32 font, u32 text, s32 mode);
+extern void func_021261d8(void *work, s32 x, s32 y, u32 a, u32 b);
+extern Unk060014FontData *func_0206190c(u32 id);
+extern u16 *func_0206191c(u32 id);
+extern Unk060014Handle *func_02059d5c(u32 a, u32 b, u32 c);
+extern void func_02059ec8(Unk060014Handle *handle, u16 value);
+extern void func_02007e94(void);
+extern void func_0205b9a0(void *object);
+extern void *func_02052fe0(u32 size);
+extern void func_02053000(void *allocation);
+extern void func_02060ff0(Unk060014Slot *slot, Unk060014Record *record);
+extern int func_020523a8(void);
+extern u32 func_020614d4(u32 slot);
+extern void func_02008848(void *dst, int value, u32 size);
+extern void func_02060e40(Unk060014Rect *out, const Unk060014Cell *cell);
+extern Unk060014Record *func_02061280(s32 slot, Unk060014Record *record);
+
+/* Measures the owner's +0x14 text in its font (func_02061a04) and draws it
+ * through the embedded +0xb0 owner at an x aligned by `align`: 0 = left edge
+ * at x, 1 = right edge at x, 2 = centred on x; other values draw at 0. */
+void func_02060170(Unk060014Owner *owner, s32 x, s32 y, s32 align)
+{
+    s32 width = func_02061a04(owner->unk_0028, owner->unk_0014, owner->unk_0035);
+    s32 left = 0;
+
+    switch (align) {
+    case 0:
+        left = x;
+        break;
+    case 1:
+        left = x - width;
+        break;
+    case 2:
+        left = x - width / 2;
+        break;
+    }
+    func_021261d8(owner->unk_00b0, left, y, 0, 0);
+}
+
+/* Creates the owner's +0 handle from (a, b) and the font's +0x10->+0xc word,
+ * passes it the font's first halfword, and returns 0 after calling
+ * func_02007e94 when creation failed, otherwise forwards the handle's +0x14
+ * pointer to func_0205b9a0 and returns 1. */
+s32 func_020601dc(Unk060014Owner *owner, u32 a, u32 b)
+{
+    owner->unk_0000 = func_02059d5c(a, b, func_0206190c(owner->unk_0028)->unk_0010->unk_000c);
+    func_02059ec8(owner->unk_0000, *func_0206191c(owner->unk_0028));
+    if (owner->unk_0000 == 0) {
+        func_02007e94();
+        return 0;
+    }
+    func_0205b9a0(owner->unk_0000->unk_0014);
+    return 1;
+}
+
 s32 func_020614c4(const Unk060014Word *lhs, const Unk060014Word *rhs)
 {
     return lhs->unk_0000 - rhs->unk_0000;
@@ -230,6 +289,23 @@ s32 func_02060b18(const Unk060014Versioned *object, const Unk060014Pair *pair)
 
 /* Fills `out` from a cell description: the two func_02061960/func_02061970
  * results plus the cell's signed byte offsets are scaled by its words. */
+/* Builds a one-row Unk060014Cell spanning [x, x + width - 1] at row y from
+ * the owner's font id and spacing bytes and converts it into `out` through
+ * func_02060e40. */
+void func_02060dd4(Unk060014Rect *out, const Unk060014Owner *owner, s32 x, s32 y, s32 width)
+{
+    Unk060014Cell cell = {0};
+
+    cell.unk_0000 = owner->unk_0028;
+    cell.unk_0004 = owner->unk_0035;
+    cell.unk_0005 = owner->unk_0036;
+    cell.unk_0008 = x;
+    cell.unk_000c = y;
+    cell.unk_0010 = x + width - 1;
+    cell.unk_0014 = y;
+    func_02060e40(out, &cell);
+}
+
 void func_02060e40(Unk060014Rect *out, const Unk060014Cell *cell)
 {
     s32 w = cell->unk_0004 + func_02061960(cell->unk_0000);
@@ -351,6 +427,89 @@ void func_02061144(Unk060014Record *record)
 /* Ticks the shared slots: a zero selector covers slots 0..5, otherwise only
  * the two extra slots 5 and 6 are ticked. Evidence: the loop bound 5 and the
  * two tail calls to func_020612e8. */
+/* Allocates a record with `size` bytes of public object behind its 0x30-byte
+ * header, fills key/slot/callbacks, links it into slot `slot` through
+ * func_02060ff0 and returns the public object (zero-filled when `clear`),
+ * or 0 when the allocation fails. */
+u8 *func_020611dc(Unk060014Callback tick, Unk060014Callback onIdle, Unk060014Callback onBusy,
+                  Unk060014Callback onRelease, u32 size, u32 slot, u16 key, s32 clear)
+{
+    Unk060014Slot *entry = &data_0216b440[slot];
+    Unk060014Record *record = func_02052fe0(size + UNK060014_PUBLIC_OFFSET);
+    u8 *publicObject;
+
+    if (record != 0) {
+        record->unk_0003 = slot;
+        record->unk_0000 = key;
+        record->unk_0004 = 0;
+        record->unk_0002 = 0;
+        record->unk_0008 = tick;
+        record->unk_000c = onIdle;
+        record->unk_0010 = onBusy;
+        record->unk_0014 = onRelease;
+        func_02060ff0(entry, record);
+        publicObject = func_020611d4((u8 *)record);
+        if (clear) {
+            func_02008848(publicObject, 0, size);
+        }
+        return publicObject;
+    }
+    return 0;
+}
+
+/* Runs the record's +0x14 release callback, unlinks it from the slot's
+ * head/tail list, decrements the slot count, frees it and returns the next
+ * record. */
+Unk060014Record *func_02061280(s32 slot, Unk060014Record *record)
+{
+    Unk060014Slot *entry;
+    Unk060014Record *prev;
+    Unk060014Record *next;
+
+    if (record->unk_0014 != 0) {
+        record->unk_0014((u8 *)record + UNK060014_PUBLIC_OFFSET);
+    }
+    entry = &data_0216b440[slot];
+    prev = record->unk_0018;
+    next = record->unk_001c;
+    if (prev != 0) {
+        prev->unk_001c = next;
+    } else {
+        entry->unk_0000 = next;
+    }
+    if (next != 0) {
+        next->unk_0018 = prev;
+    } else {
+        entry->unk_0004 = prev;
+    }
+    entry->unk_0008--;
+    func_02053000(record);
+    return next;
+}
+
+/* Ticks slot `slot`: live records get their +8 callback; records with a
+ * pending release count are counted down and freed through func_02061280
+ * when it reaches zero. */
+void func_020612e8(s32 slot)
+{
+    Unk060014Record *record = data_0216b440[slot].unk_0000;
+
+    while (record != 0) {
+        if (record->unk_0002 != 0) {
+            if (--record->unk_0002 != 0) {
+                record = record->unk_001c;
+            } else {
+                record = func_02061280(slot, record);
+            }
+        } else {
+            if (record->unk_0008 != 0) {
+                record->unk_0008((u8 *)record + UNK060014_PUBLIC_OFFSET);
+            }
+            record = record->unk_001c;
+        }
+    }
+}
+
 void func_0206135c(u32 selector)
 {
     s32 slot;
@@ -366,6 +525,28 @@ void func_0206135c(u32 selector)
 
 /* Releases every record in one shared slot, following the +0x1c next links
  * until the chain ends. A null head is ignored. */
+/* For each live record of slot `slot`, calls the +0xc callback when
+ * func_020523a8 returns 0, otherwise the +0x10 callback. */
+void func_02061398(u32 slot)
+{
+    Unk060014Record *record = data_0216b440[slot].unk_0000;
+
+    while (record != 0) {
+        if (record->unk_0002 == 0) {
+            if (func_020523a8() == 0) {
+                if (record->unk_000c != 0) {
+                    record->unk_000c((u8 *)record + UNK060014_PUBLIC_OFFSET);
+                }
+            } else {
+                if (record->unk_0010 != 0) {
+                    record->unk_0010((u8 *)record + UNK060014_PUBLIC_OFFSET);
+                }
+            }
+        }
+        record = record->unk_001c;
+    }
+}
+
 void func_0206143c(s32 slot)
 {
     Unk060014Record *record = data_0216b440[slot].unk_0000;
@@ -381,6 +562,24 @@ void func_0206143c(s32 slot)
 /* Finds the first record in `slot` whose +4 key equals `key` and returns it;
  * a zero key never matches and a null chain returns zero. Evidence: the table
  * stride and the +4 compare in the original loop. */
+/* Ensures the record behind `publicObject` has a lookup key (allocating one
+ * with func_020614d4 for its slot), then packs slot and key into `out` and
+ * returns 1; returns 0 when no key could be obtained. */
+s32 func_020615ec(Unk060014Packed *out, u8 *publicObject)
+{
+    Unk060014Record *record = func_020611cc(publicObject);
+
+    if (record->unk_0004 == 0) {
+        record->unk_0004 = func_020614d4(record->unk_0003);
+    }
+    if (record->unk_0004 == 0) {
+        return 0;
+    }
+    out->unk_0000_lo = record->unk_0003;
+    out->unk_0000_hi = record->unk_0004;
+    return 1;
+}
+
 Unk060014Record *func_02061658(u32 slot, u32 key)
 {
     Unk060014Record *record;

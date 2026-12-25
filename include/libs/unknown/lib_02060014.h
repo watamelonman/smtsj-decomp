@@ -11,11 +11,42 @@ typedef struct {
     u32 unk_0000;
 } Unk060014Word;
 
-/* Borrowed prefix of the owner passed to func_02060160: the embedded
- * Unit125d84 resource owner (src/game/unit_02125d84.c) begins at +0xb0. Only
- * the offset is observed here; the fields before it belong to other units. */
+/* Borrowed prefix of the handle func_02059d5c returns to func_020601dc: only
+ * the +0x14 pointer forwarded to func_0205b9a0 is read here. */
 typedef struct {
-    u8 pad_0000[0xb0];
+    u8 pad_0000[0x14];
+    void *unk_0014;
+} Unk060014Handle;
+
+/* Borrowed views of the font data func_0206190c returns: func_020601dc reads
+ * the +0xc word of the block that +0x10 points at. */
+typedef struct {
+    u8 pad_0000[0xc];
+    u32 unk_000c;
+} Unk060014FontInfo;
+
+typedef struct {
+    u8 pad_0000[0x10];
+    Unk060014FontInfo *unk_0010;
+} Unk060014FontData;
+
+/* Borrowed prefix of the owner passed to func_02060160/func_02060170/
+ * func_020601dc/func_02060dd4. +0 holds the handle func_020601dc creates,
+ * +0x14 the text passed to func_02061a04, +0x28 the font id, +0x35/+0x36 the
+ * two signed spacing bytes copied into an Unk060014Cell, and the embedded
+ * Unit125d84 resource owner (src/game/unit_02125d84.c) begins at +0xb0. The
+ * embedded owner's size is not observed here, so one byte stands for it. */
+typedef struct {
+    Unk060014Handle *unk_0000;
+    u8 pad_0004[0x10];
+    u32 unk_0014; /* text */
+    u8 pad_0018[0x10];
+    u32 unk_0028; /* font id */
+    u8 pad_002c[9];
+    s8 unk_0035;
+    s8 unk_0036;
+    u8 pad_0037[0x79];
+    u8 unk_00b0[1]; /* embedded Unit125d84 owner, size unknown */
 } Unk060014Owner;
 
 /* Records live in the slot table data_0216b440 (stride 0x10). Their public
@@ -39,12 +70,18 @@ typedef struct {
  * at +8/+0xc/+0x10 and the public object at +0x30 belong to other functions in
  * the unit, so only their extent is reserved here. The record remains owned by
  * the allocator in this unit. */
+/* Record callback, called with the record's public object (record + 0x30). */
+typedef void (*Unk060014Callback)(u8 *publicObject);
+
 typedef struct Unk060014Record {
     u16 unk_0000; /* 0x00: u16 sort key */
     u8 unk_0002;  /* 0x02: release count, 0 = live */
-    u8 pad_0003;
+    u8 unk_0003;  /* 0x03: slot index */
     u32 unk_0004; /* 0x04: lookup key */
-    u8 pad_0008[0x10];
+    Unk060014Callback unk_0008; /* 0x08: per-tick callback (func_020612e8) */
+    Unk060014Callback unk_000c; /* 0x0c: func_02061398, func_020523a8 == 0 */
+    Unk060014Callback unk_0010; /* 0x10: func_02061398, func_020523a8 != 0 */
+    Unk060014Callback unk_0014; /* 0x14: release callback (func_02061280) */
     struct Unk060014Record *unk_0018; /* 0x18: previous sibling */
     struct Unk060014Record *unk_001c; /* 0x1c: next sibling */
     struct Unk060014Record *unk_0020; /* 0x20: parent */
@@ -54,11 +91,12 @@ typedef struct Unk060014Record {
 } Unk060014Record;
 
 /* One 0x10-byte entry of the shared slot table data_0216b440. +0 holds the
- * record chain head and +0xc is the state word set to 1 by func_02060f68;
- * +4/+8 are cleared with the head. The table itself is owned by this unit. */
+ * record chain head, +4 the tail, +8 the record count (func_02061280
+ * decrements it on unlink) and +0xc is the state word set to 1 by
+ * func_02060f68. The table itself is owned by this unit. */
 typedef struct Unk060014Slot {
     Unk060014Record *unk_0000;
-    u32 unk_0004;
+    Unk060014Record *unk_0004;
     u32 unk_0008;
     u32 unk_000c;
 } Unk060014Slot;
