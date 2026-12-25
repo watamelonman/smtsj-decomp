@@ -151,6 +151,13 @@ u32 func_0204d678(s32 group);
 s32 func_0204d708(s32 group, s32 value,
                   s32 (*predicate)(Unk04d1bcObject *, s32), s32 invert);
 
+/** Two-argument slot predicate used by func_0204d7d8. */
+typedef s32 (*Unk04d1bcPredicate2)(Unk04d1bcObject *object, s32 first, s32 second);
+
+/** func_0204d708 with a two-argument predicate; invert arrives on the stack. */
+s32 func_0204d7d8(s32 group, s32 first, s32 second,
+                  Unk04d1bcPredicate2 predicate, s32 invert);
+
 /** Reports whether a matching slot has another id and the given group/field. */
 s32 func_0204d8b4(s32 group, s32 value, u32 id);
 

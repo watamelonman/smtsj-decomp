@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T834: match `func_0204d7d8` in `libs/unknown/lib_0204d1bc.c` (the two-argument-predicate slot scan); the 4256-byte condition evaluator `func_0204d938` is documented on the hard list (literal-pool placement differs).
 - M2-T833: match the final eight `libs/unknown/lib_0204d1bc.c` helpers: the ten-slot average/count/ratio scans, the state byte-table compare, the six-id entry flag and five-bit queries, and the filtered predicate/id-group slot scans.
 - M2-T832: match the last eight targeted `libs/unknown/lib_0204d1bc.c` helpers: the context state setter, the 20-entry argument-type map, the shared entry-type selector and its 0/2 and not-1/3/4 predicates, two bound comparisons and the CampStatus kind compare.
 - M2-T822: match six more NitroSDK `sdk_02005c80.c` helpers: `OS_TryLockCard`/`OS_UnlockCard`, `OSi_GetUnusedThreadId`, `OS_RescheduleThread`, the final-ROM `OS_GetConsoleType` and `OS_InitMutex`; document `DC_InvalidateRange`/`DC_StoreRange` on the hard list.
