@@ -1,4 +1,5 @@
 #include "types.h"
+#include "libs/NitroSDK/sdk_0200101c.h"
 
 #define DIV_CONTROL (*(volatile u16 *)0x04000280)
 #define DIV_NUMERATOR (*(volatile u64 *)0x04000290)
@@ -8,9 +9,40 @@
 #define SQRT_RESULT (*(volatile u32 *)0x040002b4)
 #define SQRT_PARAM (*(volatile u64 *)0x040002b8)
 
-extern s32 func_02002204(void);
+/* Arctangent table (s16, indexed by a Q12 ratio >> 5) owned by the data section. */
+extern const s16 data_0212a29c[];
+
 s32 func_0200226c(void);
 void func_02002298(s32 numerator, s32 denominator);
+
+/* MTX_LookAt (FX_mtx43.c): builds the view matrix from eye position, up vector and target. */
+void func_0200167c(const Vec3Fx *eye, const Vec3Fx *up, const Vec3Fx *target, Mtx43Fx *out)
+{
+    Vec3Fx zAxis;
+    Vec3Fx xAxis;
+    Vec3Fx yAxis;
+
+    zAxis.x = eye->x - target->x;
+    zAxis.y = eye->y - target->y;
+    zAxis.z = eye->z - target->z;
+    func_020023e0(&zAxis, &zAxis);
+    func_020022fc(up, &zAxis, &xAxis);
+    func_020023e0(&xAxis, &xAxis);
+    func_020022fc(&zAxis, &xAxis, &yAxis);
+
+    out->m[0][0] = xAxis.x;
+    out->m[0][1] = yAxis.x;
+    out->m[0][2] = zAxis.x;
+    out->m[1][0] = xAxis.y;
+    out->m[1][1] = yAxis.y;
+    out->m[1][2] = zAxis.y;
+    out->m[2][0] = xAxis.z;
+    out->m[2][1] = yAxis.z;
+    out->m[2][2] = zAxis.z;
+    out->m[3][0] = -func_020022c0(eye, &xAxis);
+    out->m[3][1] = -func_020022c0(eye, &yAxis);
+    out->m[3][2] = -func_020022c0(eye, &zAxis);
+}
 
 /* FX_Div in pret/pokediamond FX_cp.c pairs the async start with the
  * rounded Q12 result reader, as do the two calls at 0x0200219c. */
@@ -45,6 +77,16 @@ s64 func_020021e0(void)
 
 /* FX_InvAsync (FX_cp.c) divides Q12 unity by x in 64/32 mode.
  * The caller must consume the result before reusing the divider. */
+extern const s16 data_0212a29c[];
+
+/* FX_GetDivResult (FX_cp.c): waits for the divider and rounds the Q32 quotient to Q12. */
+s32 func_02002204(void)
+{
+    while (DIV_CONTROL & 0x8000) {
+    }
+    return (DIV_RESULT + 0x80000) >> 20;
+}
+
 void func_0200223c(s32 x)
 {
     DIV_CONTROL = 1;
@@ -69,4 +111,109 @@ void func_02002298(s32 numerator, s32 denominator)
     DIV_CONTROL = 1;
     DIV_NUMERATOR = (u64)numerator << 32;
     DIV_DENOMINATOR = (u32)denominator;
+}
+
+/* VEC_DotProduct (FX_vec.c): Q12 dot product with rounding. */
+s32 func_020022c0(const Vec3Fx *a, const Vec3Fx *b)
+{
+    s64 d = (s64)a->x * b->x + (s64)a->y * b->y + (s64)a->z * b->z;
+    return (d + 0x800) >> 12;
+}
+
+/* VEC_CrossProduct (FX_vec.c): out = a x b, Q12 with rounding. */
+void func_020022fc(const Vec3Fx *a, const Vec3Fx *b, Vec3Fx *out)
+{
+    s32 x = ((s64)a->y * b->z - (s64)a->z * b->y + 0x800) >> 12;
+    s32 y = ((s64)a->z * b->x - (s64)a->x * b->z + 0x800) >> 12;
+    s32 z = ((s64)a->x * b->y - (s64)a->y * b->x + 0x800) >> 12;
+    out->x = x;
+    out->y = y;
+    out->z = z;
+}
+
+/* FX_Atan2Idx (FX_atan.c): angle index (65536 per turn) of the vector (x, y) from the arctangent table. */
+u16 func_020024f8(s32 y, s32 x)
+{
+    s32 num;
+    s32 den;
+    s32 base;
+    s32 plus;
+
+    if (y > 0) {
+        if (x > 0) {
+            if (x > y) {
+                num = y;
+                den = x;
+                base = 0;
+                plus = 1;
+            } else if (x < y) {
+                num = x;
+                den = y;
+                base = 0x4000;
+                plus = 0;
+            } else {
+                return 0x2000;
+            }
+        } else if (x < 0) {
+            x = -x;
+            if (x < y) {
+                num = x;
+                den = y;
+                base = 0x4000;
+                plus = 1;
+            } else if (x > y) {
+                num = y;
+                den = x;
+                base = 0x8000;
+                plus = 0;
+            } else {
+                return 0x6000;
+            }
+        } else {
+            return 0x4000;
+        }
+    } else if (y < 0) {
+        y = -y;
+        if (x < 0) {
+            x = -x;
+            if (x > y) {
+                num = y;
+                den = x;
+                base = -0x8000;
+                plus = 1;
+            } else if (x < y) {
+                num = x;
+                den = y;
+                base = -0x4000;
+                plus = 0;
+            } else {
+                return 0xa000;
+            }
+        } else if (x > 0) {
+            if (x < y) {
+                num = x;
+                den = y;
+                base = -0x4000;
+                plus = 1;
+            } else if (x > y) {
+                num = y;
+                den = x;
+                base = 0;
+                plus = 0;
+            } else {
+                return 0xe000;
+            }
+        } else {
+            return 0xc000;
+        }
+    } else {
+        return x >= 0 ? (u16)0 : (u16)0x8000;
+    }
+    if (den == 0) {
+        return 0;
+    }
+    if (plus != 0) {
+        return base + data_0212a29c[func_0200219c(num, den) >> 5];
+    }
+    return base - data_0212a29c[func_0200219c(num, den) >> 5];
 }
