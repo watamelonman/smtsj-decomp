@@ -1,0 +1,99 @@
+# libs/NitroSDK/sdk_0200f064.c
+
+## Public source comparison
+
+The unit's providers look like NitroSDK's CARD library (`card_common.c` /
+`card_rom.c` / `card_backup.c` in pret/pokediamond): func_0200f0a0 takes a
+lock id plus a target and compares both against a shared state, and
+func_0200f2f8 sleeps while bit 2 of state +0x114 is set and returns
+`result == 0`, which matches `CARDi_LockResource` and `CARDi_WaitAsync`. That
+resemblance does not pin down which public name each wrapper carries in this
+build, so the existing `func_` symbols are kept and the comments say what
+each routine does. Other functions in the unit stay delinked.
+
+## func_0200f2c0 — 0x0200f2c0, 16 bytes
+`u32 func_0200f2c0(void)` returns the word at `data_02154340`. **100% objdiff.**
+
+## func_0200f2e8 — 0x0200f2e8, 16 bytes
+`void func_0200f2e8(u32 value)` stores `value` at `data_02154340`. It is the
+setter that pairs with func_0200f2c0. **100% objdiff.**
+
+## func_0200f3c8 — 0x0200f3c8, 16 bytes
+`void func_0200f3c8(u32 lockId)` tail-calls `func_0200f0a0(lockId, 2)`. The
+lock id is `u32` so the thunk does not gain a zero-extension. **100% objdiff.**
+
+## func_0200fbd0 — 0x0200fbd0, 12 bytes
+`int func_0200fbd0(void)` tail-calls func_0200f2f8 (the wait for the busy flag
+to clear) and returns its result. **100% objdiff.**
+
+## func_0200fbdc — 0x0200fbdc, 12 bytes
+`int func_0200fbdc(void)` tail-calls func_0200f344, which returns 1 when bit 2
+of the shared state at +0x114 is clear. **100% objdiff.**
+
+## func_020102c4 — 0x020102c4, 12 bytes
+`int func_020102c4(void)` is a second entry point that tail-calls
+func_0200f2f8. **100% objdiff.**
+
+## func_020102d0 — 0x020102d0, 12 bytes
+`Unk0200f064Accessor func_020102d0(void)` returns the address of
+func_0200ff84, a routine that reads a request record through its pointer
+argument. **100% objdiff.**
+
+## func_02010534 — 0x02010534, 16 bytes
+`u32 func_02010534(void)` returns the word at `data_02154c20`. **100% objdiff.**
+
+## func_0200f37c — 0x0200f37c, 20 bytes
+`u32 func_0200f37c(void)` returns the first word of the status record pointed
+to by `data_021543c0` (two dependent loads in the ROM). Callers use it as a
+provider status: `func_020504a4` maps 0 to 1 and everything else to 3.
+**100% objdiff.**
+
+## func_0200fa5c — 0x0200fa5c, 20 bytes
+`u32 func_0200fa5c(void)` returns the status word at +4 of the shared record.
+`func_020508c4`/`func_020509b4` test its low byte for device type 1 or 2.
+**100% objdiff.**
+
+## func_0200fa70 — 0x0200fa70, 20 bytes
+`u32 func_0200fa70(void)` returns the capacity word at +0x18 of the shared
+record; `func_020506d4` compares payload sizes against it. **100% objdiff.**
+
+## func_0200fa84 — 0x0200fa84, 20 bytes
+`u32 func_0200fa84(void)` returns the word at +0x1c of the shared record.
+**100% objdiff.**
+
+## func_0200f344 — 0x0200f344, 28 bytes
+`int func_0200f344(void)` returns 1 while bit 2 of the shared flags at +0x114
+is clear, i.e. the provider is not busy. `func_0200f2f8` tests the same bit.
+**100% objdiff.**
+
+## func_0200f360 — 0x0200f360, 28 bytes
+`int func_0200f360(void)` returns 1 when any shared flag bit at +0x114 is set.
+**100% objdiff.**
+
+## func_0200f2d0 — 0x0200f2d0, 24 bytes
+`void func_0200f2d0(void)` calls `func_0200f2c0` and, when the shared word is
+still zero, enters `func_02007e94` (the SDK termination loop). **100% objdiff.**
+
+## func_0200f390 — 0x0200f390, 28 bytes
+`int func_0200f390(u32 lockId)` takes the shared lock through
+`func_0200f0a0(lockId, 1)`, then forwards `lockId` to `func_02005cfc` and
+returns its result. **100% objdiff.**
+
+## CARD task and FIFO helpers
+
+Compared against pret/pokediamond's [NitroSDK source](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src).
+All eight entries match at 100% in objdiff.
+
+| Function | Bytes | Evidence and behavior |
+| --- | ---: | --- |
+| func_0200f064 | 60 | CARD_common.c CARDi_SetTask sets priority, publishes the worker and task, sets bit 3 and wakes the worker. |
+| func_0200f2f8 | 76 | CARDi_WaitAsync sleeps on the queue at +0x10c while busy and checks the command result after restoring interrupts. See DEC-543. |
+| func_0200f3ac | 28 | CARD_UnlockRom releases the bus and then target 1 for the same owner. |
+| func_0200f3d8 | 40 | CARD_UnlockBackup waits if the poll fails before releasing target 2. |
+| func_020102dc | 52 | CARD_request.c CARDi_OnFifoRecv clears bit 5 and wakes the current thread for tag 11 with the error bit set. |
+| func_02010310 | 80 | CARDi_TaskThread sleeps until bit 3 is set and calls the task with shared state. This version omits the reference's current-thread store before sleep. |
+| func_020104b4 | 44 | CARD_pullOut.c CARD_InitPulledOutCallback installs func_020104e0 on tag 14 and clears the user callback at +4. |
+| func_02010630 | 80 | CARDi_SendtoPxi delays by the supplied loop count between unsuccessful tag-14 sends. |
+
+## Hard list
+None.
