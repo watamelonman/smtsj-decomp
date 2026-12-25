@@ -1,4 +1,4 @@
-# CRI unit 02084384 — M2-T713 / M2-T714 / M2-T715
+# CRI unit 02084384 — M2-T713 / M2-T714 / M2-T715 / M2-T717
 
 A public-source search for CRI/ADX Nintendo DS runtime source found no matching
 implementation. The CRI public repository listing
@@ -100,3 +100,43 @@ All eight match at 100% in objdiff. The unit remains linked from the delink.
 ### M2-T716 hard list
 
 None.
+
+## M2-T717
+
+A public-source search for CRI/ADX source again found no matching DS runtime
+implementation (the CRI C# ADX LE and 3s-decomp pages do not contain this
+decoder). The function was reconstructed from the delinked ARM instructions and
+reaches 99.23% in objdiff, but is not defined in C: the TU keeps linking
+`func_02084a10` from the delink so the match gate still sees all other C
+definitions at 100% and the checksum gate keeps the original image.
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_02084a10` | 1344-byte player decode step. Players with one entry (+0x3 == 1) either drain the source at +0x10 through its vtable +0x24/+0x18 entries, or forward from the +0x28 staging buffer once fewer than six halfwords remain; players with two entries drive both sources in parallel. Selected buffers are resampled through `0208d710` into +0x28 using the +0x30/+0x2c counters, then submitted to the +0x10/+0x14 voices through vtable +0x1c/+0x20; the +0x20/+0x24 children supply the per-voice buffer sizes through `02086184`/`0208636c`, and `020820d8` splits a partly consumed buffer. All objects and buffers are borrowed. |
+
+### M2-T717 hard list
+
+`func_02084a10` is implemented and validated at 99.23% but left out of the C
+definition until a human can fix the final callee-saved register choice.
+
+The best source form keeps the full instruction order and size (1344 bytes) and
+differs only in one register pair: the target keeps the decode length in `r4`
+and the consumed count in `r6`, while mwccarm 2.0/sp1p5 swaps them (`r6`/`r4`).
+The same swap appears at every use in the function, and all other registers,
+stack offsets, literals, branches and calls match.
+
+Tried without reaching 100%: all 5040 declaration orders of the seven scalar
+locals; signed and unsigned variants of every integer local; `s16`/`u16`/`u32`
+length and source-length views; pointer-type variants for the staging buffer;
+all 127 combinations of the scoped `opt_{lifetimes,propagation,deadcode,
+deadstore,cse,strength,loop_invariants}` pragmas (`opt_propagation off` gives
+the best 99.23%); splitting/aliasing the length, consumed and child-return
+locals; reusing the loop counter; source/statement reordering in the fast,
+failure, resample and submit paths; and absolute-address-free layouts. Every
+variant preserves the same body and size or regresses, so this is a register
+tie-break rather than a missing behaviour.
+
+A human can use `tools/decompme.py` (platform `nds_arm9`) to try a scratch. The
+starting source is the 99.23% variant; no assembly replacement or byte blob was
+added. The unmatched definition was removed so the gate and image remain
+correct.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- M2-T717: document the CRI 02084384 decode entry `func_02084a10` as a hard register-allocation case; the TU continues linking it from the delink.
 - Match eight CRI player routines for setup, slot allocation, release, flags, rate and pan.
 - Match eight more CRI 02084384 slot, child, callback and lifecycle helpers.
 - Match eight more 020519e8 file-context, state, color and drawing helpers.
