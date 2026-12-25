@@ -35,6 +35,9 @@ typedef struct Cri0208aba0Entry {
     s32 unk_0b8;    /* third setter word, written by func_0208bb48 */
     s32 unk_0bc;    /* fourth setter word, written by func_0208bb50 */
     s32 unk_0c0;    /* fifth setter word, written by func_0208bb58 */
+    u8 pad_0c4[8];
+    s32 unk_0cc;    /* counter cleared by func_0208bdb0 */
+    s32 unk_0d0;    /* companion word cleared by func_0208bdb0 */
 } Cri0208aba0Entry;
 
 /** Borrowed argument block forwarded unchanged to the provider entry points by
@@ -57,6 +60,21 @@ typedef struct Cri0208aba0Record {
     u8 pad_001[0x1b];
     s32 unk_01c;    /* word returned by func_0208c830 */
 } Cri0208aba0Record;
+
+/** Borrowed view of the callback record filled in by func_0208ca00.
+ *
+ * Evidence: every call site (func_0208c1b4, func_0208c260, func_0208c39c)
+ * passes the address of func_0208c7b0 as the second argument, the provider
+ * entry as the third and a small mode word as the fourth, and the original
+ * stores them at +0x2c/+0x30/+0x34. The record is reached as field +8 of the
+ * 0xc-byte entry array record at entry +0x18. Only these three words are
+ * observed here, so the prefix stays opaque. */
+typedef struct Cri0208aba0Callback {
+    u8 pad_000[0x2c];
+    void (*handler)(void *context); /* +0x2c: func_0208c7b0 at every call site */
+    void *context;                  /* +0x30: provider entry supplied by callers */
+    s32 mode;                       /* +0x34: small command/mode word */
+} Cri0208aba0Callback;
 
 /* Empty lock/unlock brackets: the original instructions are only `bx lr`.
  * Wrappers in this and neighbouring CRI units call them around provider work. */
@@ -89,5 +107,17 @@ void func_0208ad0c(Cri0208aba0Entry *entry, s32 value);
 void func_0208ad3c(Cri0208aba0Entry *entry, s32 value);
 void func_0208ad6c(Cri0208aba0Entry *entry, s32 value);
 void func_0208ad94(Cri0208aba0Entry *entry);
+
+/* Provider-forwarding thunks and record setters; see
+ * libs/CRI/cri_0208aba0.c. */
+void func_0208adbc(Cri0208aba0Entry *entry);
+s32 func_0208adf4(Cri0208aba0Entry *entry, s32 index);
+s32 func_0208ae24(Cri0208aba0Entry *entry);
+void func_0208ae60(void);
+void func_0208ae6c(void);
+void func_0208b494(const char *message);
+void func_0208bdb0(Cri0208aba0Entry *entry);
+void func_0208ca00(Cri0208aba0Callback *callback, void (*handler)(void *context),
+    void *context, s32 mode);
 
 #endif

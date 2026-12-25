@@ -204,3 +204,84 @@ void func_0208ad94(Cri0208aba0Entry *entry)
 {
     func_0208bb60(entry);
 }
+
+/* Provider entry points that are still supplied by the delink. They are the
+ * tail-call targets of the thunks below. */
+extern void func_0208bc08(Cri0208aba0Entry *entry);
+extern s32 func_0208bc98(Cri0208aba0Entry *entry, s32 index);
+extern s32 func_0208bcfc(Cri0208aba0Entry *entry);
+extern void func_02082200(void);
+extern void func_02082210(void);
+extern void func_0207c1e0(const char *message);
+
+/** Interworking tail call into func_0208bc08 with the entry unchanged
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bc08). Wrapper func_0208ada0
+ * brackets it with func_0208ae78/func_0208ae7c. */
+void func_0208adbc(Cri0208aba0Entry *entry)
+{
+    func_0208bc08(entry);
+}
+
+/** Interworking tail call into func_0208bc98 with the entry and index
+ * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bc98). Wrapper
+ * func_0208adc8 forwards the result, so this thunk keeps the provider
+ * query's return value. */
+s32 func_0208adf4(Cri0208aba0Entry *entry, s32 index)
+{
+    return func_0208bc98(entry, index);
+}
+
+/** Interworking tail call into func_0208bcfc with the entry unchanged
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bcfc). Wrapper func_0208ae00
+ * forwards the result, so this thunk keeps the provider query's return
+ * value. */
+s32 func_0208ae24(Cri0208aba0Entry *entry)
+{
+    return func_0208bcfc(entry);
+}
+
+/** Interworking tail call into func_02082200 (`ldr ip,[pc,#0x0]; bx ip`,
+ * literal 02082200). The provider sets its own argument to 3, so the thunk
+ * takes none; callers use it as the lock half of a bracket pair. */
+void func_0208ae60(void)
+{
+    func_02082200();
+}
+
+/** Interworking tail call into func_02082210 (`ldr ip,[pc,#0x0]; bx ip`,
+ * literal 02082210). The provider sets its own argument to 3, so the thunk
+ * takes none; callers use it as the unlock half of a bracket pair. */
+void func_0208ae6c(void)
+{
+    func_02082210();
+}
+
+/** Interworking tail call into the CRI error logger func_0207c1e0
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0207c1e0). Callers pass a message
+ * literal; the logger treats null as its default message. */
+void func_0208b494(const char *message)
+{
+    func_0207c1e0(message);
+}
+
+/** Clears the two provider counters at +0xcc/+0xd0 (`mov r1,#0`;
+ * `str r1,[r0,#0xcc]; str r1,[r0,#0xd0]; bx lr`). Caller func_0208b46c runs
+ * it after the ready-flag and state-byte checks, before restarting the voice
+ * work area. */
+void func_0208bdb0(Cri0208aba0Entry *entry)
+{
+    entry->unk_0cc = 0;
+    entry->unk_0d0 = 0;
+}
+
+/** Stores a callback triple at +0x2c/+0x30/+0x34 (`str r1,[r0,#0x2c]`,
+ * `str r2,[r0,#0x30]`, `str r3,[r0,#0x34]`, `bx lr`). Every call site passes
+ * func_0208c7b0 as the handler, the provider entry as the context and a small
+ * mode word (0..5) as the last argument. */
+void func_0208ca00(Cri0208aba0Callback *callback, void (*handler)(void *context),
+    void *context, s32 mode)
+{
+    callback->handler = handler;
+    callback->context = context;
+    callback->mode = mode;
+}

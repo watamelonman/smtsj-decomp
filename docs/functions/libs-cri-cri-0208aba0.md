@@ -84,9 +84,31 @@ still supplied by the delink; the five setters are defined earlier in this unit.
 | `func_0208ad6c` | 12 | literal 0208bb58: forwards the entry and value to the fifth provider setter, `func_0208bb58`. Only caller is wrapper `func_0208ad48`. |
 | `func_0208ad94` | 12 | literal 0208bb60: forwards the entry to `func_0208bb60` and returns void. Only caller is wrapper `func_0208ad78`. |
 
+## M2-T947: provider query thunks, lock/unlock thunks and record setters
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these
+entry points; no matching public source names them, so the neutral `func_`
+symbols stay. The tail-call targets (`func_0208bc08`, `func_0208bc98`,
+`func_0208bcfc`, `func_02082200`, `func_02082210`, `func_0207c1e0`) are still
+supplied by the delink or by other units. `func_0207c1e0` is already declared
+as `void func_0207c1e0(const char *message)` in `cri_0207adc4.c`, and
+`func_0208b494` is declared with the same signature in `cri_0208cf94.c` and
+`cri_0208d1fc.c`.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208adbc` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208bc08: forwards the entry to the provider query and returns void. Only caller is wrapper `func_0208ada0`. |
+| `func_0208adf4` | 12 | literal 0208bc98: forwards the entry and an index and returns the provider query result. Only caller is wrapper `func_0208adc8`, which forwards r0 back to its caller. |
+| `func_0208ae24` | 12 | literal 0208bcfc: forwards the entry and returns the provider query result. Only caller is wrapper `func_0208ae00`. |
+| `func_0208ae60` | 12 | literal 02082200: no-argument lock thunk. The provider sets its own argument to 3 before tail-calling 0208211c, so the thunk takes none; callers bracket provider work with it. |
+| `func_0208ae6c` | 12 | literal 02082210: no-argument unlock counterpart of `func_0208ae60`; the provider sets its own argument to 3 before tail-calling 02082168. |
+| `func_0208b494` | 12 | literal 0207c1e0: forwards a message pointer to the CRI error logger. Callers load a message literal into r0 first; the logger treats null as its default message. |
+| `func_0208bdb0` | 16 | `mov r1,#0; str r1,[r0,#0xcc]; str r1,[r0,#0xd0]; bx lr`: clears the two provider counters. Caller `func_0208b46c` runs it after the ready-flag and state-byte checks, before restarting the voice work area. |
+| `func_0208ca00` | 16 | `str r1,[r0,#0x2c]; str r2,[r0,#0x30]; str r3,[r0,#0x34]; bx lr`: stores a callback triple. Every call site (0208c1b4, 0208c260, 0208c39c) passes `func_0208c7b0` as the handler, the provider entry as the context and a small mode word (0..5) as the last argument, so `Cri0208aba0Callback` names those three words. |
+
 ## Validation
 
-All twenty-four compiled functions in this unit report 100% in objdiff against
+All thirty-two compiled functions in this unit report 100% in objdiff against
 the delinked object. The full build produces the original image under the
 checksum gate, all repository tests pass, and the anticheat gate passes. The
 cards do not require new behavioral tests: exact instruction matching verifies
