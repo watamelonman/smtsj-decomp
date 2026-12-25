@@ -16,10 +16,26 @@ typedef struct {
 
 /** Sends the two fixed setup commands through the SDK hardware helpers. */
 void func_02009230(void);
+/** Pushes command 1 for playerNo through func_02009578. */
+void func_02009248(u32 playerNo);
+/** Pushes command 3 for playerNo through func_02009578. */
+void func_02009290(u32 playerNo);
+/** Pushes command 4 with two argument words through func_02009578. */
+void func_020092b0(u32 arg0, u32 arg1);
 /** Forwards playerNo and volume to func_02009550 with type 6 and mode 2. */
 void func_020092d0(u32 playerNo, s32 volume);
 /** Forwards playerNo and priority to func_02009550 with type 4 and mode 1. */
 void func_020092e8(u32 playerNo, s32 priority);
+/** Pushes command 26 with two argument words through func_02009578. */
+void func_020093f4(u32 arg0, u32 arg1);
+/** Pushes command 27 with two argument words through func_02009578. */
+void func_02009414(u32 arg0, u32 arg1);
+/** Pushes command 21 with two argument words through func_02009578. */
+void func_0200945c(u32 arg0, u32 arg1);
+/** Pushes command 30 with two argument words through func_02009578. */
+void func_020094c8(u32 arg0, u32 arg1);
+/** Pushes command 31 with two argument words through func_02009578. */
+void func_020094e8(u32 arg0, u32 arg1);
 /** Locks the shared object at data_02152628. */
 void func_020095f4(void);
 /** Unlocks the shared object at data_02152628. */

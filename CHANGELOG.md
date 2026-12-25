@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T754: match eight fixed-command wrappers around `func_02009578` (commands 1, 3, 4, 21, 26, 27, 30, 31) in `libs/NitroSDK/sdk_020090c4.c`.
 - M2-T753: match the NitroSDK sound-player volume/channel-priority command wrappers, queue lock/unlock helpers, list-count query, entry-count getter and PXI setup thunk in `libs/NitroSDK/sdk_020090c4.c`.
 - M2-T736: Match NitroSDK tick availability, timer-zero reads and alarm initialization in `sdk_02007444.c`.
 - M2-T734 matched eight CRI 0207f504 source-open, provider-callback and stream-feed routines in `cri_0207f504.c`.
