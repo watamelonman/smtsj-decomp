@@ -1065,3 +1065,23 @@ literal-pool `R_ARM_ABS32 data_02175ce8` relocation and matches the delink.
 gap-filled BSS storage; this mirrors the original unit's own dependency.
 **What would make us revisit.** Evidence that this TU owned the singleton in the
 original object, or a delink that assigns the symbol to this unit.
+
+## DEC-545 — Keep sdk_0208e1f0's duplicate pointer test and version literal
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_0208f168` compiles to `movs r4, r0`, a conditional
+`cmpne r4, #0` and `popeq` before its cleanup and release calls; a single
+`if (work == 0) return;` loses the second comparison. `func_0208f050` loads
+the literal `0x02000bdc` into `r0` before calling the empty provider
+`func_02000b9c`, and that word has no relocation or configured symbol. The
+address is BuildInfo + 0x3c, the Mobiclip identifier string.
+**Decision.** Keep an explicit second `work != 0` test in `func_0208f168` so
+the original control flow is reproduced, and pass `(const char *)0x02000bdc`
+as a typed absolute pointer in `func_0208f050` rather than inventing a symbol
+for a string that is a field of `BuildInfo`. The local declaration of
+`func_02000b9c` takes the version-string pointer observed at all four call
+sites; the provider's empty body is unchanged.
+**Cost accepted.** `func_0208f168` reads as a redundant guard and the wrapper
+contains one absolute data address until the human-owned symbol map changes.
+**What would make us revisit.** A configured symbol for 0x02000bdc, or a source
+form that reproduces the double test without the extra condition.
