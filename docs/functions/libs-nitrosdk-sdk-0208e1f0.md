@@ -1,6 +1,6 @@
-# sdk_0208e1f0 (M2-T887 and M2-T888)
+# sdk_0208e1f0 (M2-T887 through M2-T889)
 
-These cards reconstruct sixteen small functions of the delinked
+These cards reconstruct twenty-four small functions of the delinked
 `libs/NitroSDK/sdk_0208e1f0.c` range (`0x0208e1f0..0x02090068`). A search of
 this repository and the known public reconstructs (pret/pokeplatinum, zeldaret
 NitroSDK) found no matching source for this unit, so the bodies are written
@@ -10,7 +10,7 @@ linked from `config/arm9/delinks.txt` until a human marks it `complete`.
 The unit operates on the BSS singleton `data_02175ce8`, returned by
 `func_0208e1f0`. `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed
 prefix view with only the members read by the singleton accessors: the word at `+0x18`, the
-halfword count at `+0x1e` and the word at `+0x20`. The provider owns the
+halfword count at `+0x1e` the word at `+0x20` and the VRAM selector at `+0x54`. The provider owns the
 storage; the accessors add no lifetime guarantee. This delink owns only
 `.text`; the 0x80-byte BSS object is gap-filled by `_dsd_gap@main_3.o`, so the
 header declares it `extern` and the C file must not define it (See DEC-544).
@@ -33,10 +33,18 @@ header declares it `extern` and the C file must not define it (See DEC-544).
 | `func_02090018` | Request size bytes through the func_0208f008 tail target. |
 | `func_02090024` | Return the allocation to the func_0208f014 tail target. |
 | `func_0208fe58` | Read the word at +0x88 selected by the provider index at +0x90 (0 or 1). |
+| `func_0208e554` | Select VRAM bank B only when the singleton word at +0x54 equals one, otherwise bank A. |
+| `func_0208f020` | Set mode zero before CRI teardown and the final call to func_0208ef28. |
+| `func_0208f188` | Return zero for null, otherwise read the +0x20 word through func_0208fa3c. |
+| `func_0208f1a0` | Return zero for null, otherwise read the +0x1e count through func_0208fa44. |
+| `func_0208f1b8` | Return zero for null, otherwise read the +0x18 word through func_0208fa4c. |
+| `func_0208f1d0` | Return zero for null, otherwise read the value selected from +0x20 and +0x28 through func_0208fa54. |
+| `func_0208f278` | Return zero for null, otherwise read the indexed slot through func_0208fe58. |
+| `func_0208f314` | Return the original work address saved in r4 across cleanup by func_0208f8d4. |
 
 ## Validation
 
-All sixteen functions report 100% in objdiff against
+All twenty-four functions report 100% in objdiff against
 `build/delinks/libs/NitroSDK/sdk_0208e1f0.o`. The full checksum gate still
 reports every artifact byte-identical to the original, all repository unit
 tests pass, and no assembly, `INCLUDE_ASM`, pragma instruction selection,

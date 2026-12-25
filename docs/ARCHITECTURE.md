@@ -100,7 +100,7 @@ helpers; callers retain the lock storage and the OS boot state owns it.
 
 `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
 module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
-+0x1e and the word at +0x20, plus accessor and heap/teardown thunk prototypes.
++0x1e, the word at +0x20 and the VRAM selector at +0x54, plus accessor and heap/teardown thunk prototypes.
 The provider owns the work storage; the helpers depend only on base types and
 existing NitroSDK/CRI providers.
 The same header exposes a separate borrowed record with two words at +0x88 and

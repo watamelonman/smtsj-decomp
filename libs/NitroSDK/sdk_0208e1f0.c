@@ -4,6 +4,10 @@ extern void *func_02052fe0(u32 size);
 extern void func_02053000(void *allocation);
 extern void func_0208dcb0(void);
 extern void func_0208e9cc(u32 arg0, u32 arg1, u32 arg2);
+extern void func_02051d4c(u32 mode);
+extern void func_0208ef28(void);
+extern u32 func_0208fa54(Sdk0208e1f0Work *work);
+extern void func_0208f8d4(Sdk0208e1f0Work *work);
 extern void func_0201fb2c(void *block);
 
 /** Returns the address of the module work area. Evidence: the literal pool
@@ -120,4 +124,70 @@ void func_02090024(void *block)
 u32 func_0208fe58(const Sdk0208e1f0Slots *record)
 {
     return record->slots[record->index];
+}
+
+/** Select VRAM bank B only when the singleton word at +0x54 equals one, otherwise bank A. */
+void *func_0208e554(void)
+{
+    return func_0208e1f0()->unk_54 == 1 ? (void *)0x06820000 : (void *)0x06800000;
+}
+
+/** Set mode zero before CRI teardown and the final call to func_0208ef28. */
+void func_0208f020(void)
+{
+    func_02051d4c(0);
+    func_0208dcb0();
+    func_0208ef28();
+}
+
+/** Return zero for null, otherwise read the +0x20 word through func_0208fa3c. */
+u32 func_0208f188(Sdk0208e1f0Work *work)
+{
+    if (!work) {
+        return 0;
+    }
+    return func_0208fa3c(work);
+}
+
+/** Return zero for null, otherwise read the +0x1e count through func_0208fa44. */
+u16 func_0208f1a0(Sdk0208e1f0Work *work)
+{
+    if (!work) {
+        return 0;
+    }
+    return func_0208fa44(work);
+}
+
+/** Return zero for null, otherwise read the +0x18 word through func_0208fa4c. */
+u32 func_0208f1b8(Sdk0208e1f0Work *work)
+{
+    if (!work) {
+        return 0;
+    }
+    return func_0208fa4c(work);
+}
+
+/** Return zero for null, otherwise read the value selected from +0x20 and +0x28 through func_0208fa54. */
+u32 func_0208f1d0(Sdk0208e1f0Work *work)
+{
+    if (!work) {
+        return 0;
+    }
+    return func_0208fa54(work);
+}
+
+/** Return zero for null, otherwise read the indexed slot through func_0208fe58. */
+u32 func_0208f278(const Sdk0208e1f0Slots *record)
+{
+    if (!record) {
+        return 0;
+    }
+    return func_0208fe58(record);
+}
+
+/** Return the original work address saved in r4 across cleanup by func_0208f8d4. */
+Sdk0208e1f0Work *func_0208f314(Sdk0208e1f0Work *work)
+{
+    func_0208f8d4(work);
+    return work;
 }
