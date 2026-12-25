@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- libs/CRI/cri_020881d0: matched synthesis window phases 7-14 (func_02088ddc..func_02089664).
 - M2-T816: match the CRI synthesis step `func_020898d4` and synthesis-window phases 0-6 in `libs/CRI/cri_020881d0.c`.
 - M2-T814: match eight text-align draw, handle create, cell span, record allocate/unlink, slot tick/callback and packed-key helpers in `libs/unknown/lib_02060014.c`.
 - M2-T813: match eight template-create, pair-compare, rect-fill, clipped-text-draw, record release/unlink, child-attach and child-count helpers in `libs/unknown/lib_02060014.c`.

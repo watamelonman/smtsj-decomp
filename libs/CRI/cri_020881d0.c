@@ -208,6 +208,206 @@ void func_02088ca4(s16 *src, s16 *coef, s16 *dst)
     }
 }
 
+/** Window phase 7: the ring position is 448, so the last 7 taps wrap
+ * back by 1024 samples. See the unit comment. */
+void func_02088ddc(s16 *src, s16 *coef, s16 *dst)
+{
+    s32 i;
+    s32 acc;
+    s16 *p;
+
+    for (i = 32; i > 0; i--) {
+        p = src++;
+        acc = 0;
+        acc += *coef++ * p[0]; acc += *coef++ * p[96];
+        acc += *coef++ * p[128]; acc += *coef++ * p[224];
+        acc += *coef++ * p[256]; acc += *coef++ * p[352];
+        acc += *coef++ * p[384]; acc += *coef++ * p[480];
+        acc += *coef++ * p[512]; acc += *coef++ * p[-416];
+        acc += *coef++ * p[-384]; acc += *coef++ * p[-288];
+        acc += *coef++ * p[-256]; acc += *coef++ * p[-160];
+        acc += *coef++ * p[-128]; acc += *coef++ * p[-32];
+        if (acc > 0x3fff800) *dst++ = 0x7fff;
+        else if (acc < -0x4000000) *dst++ = -0x8000;
+        else *dst++ = acc >> 11;
+    }
+}
+
+/** Window phase 8: the ring position is 512, so the last 8 taps wrap
+ * back by 1024 samples. See the unit comment. */
+void func_02088f14(s16 *src, s16 *coef, s16 *dst)
+{
+    s32 i;
+    s32 acc;
+    s16 *p;
+
+    for (i = 32; i > 0; i--) {
+        p = src++;
+        acc = 0;
+        acc += *coef++ * p[0]; acc += *coef++ * p[96];
+        acc += *coef++ * p[128]; acc += *coef++ * p[224];
+        acc += *coef++ * p[256]; acc += *coef++ * p[352];
+        acc += *coef++ * p[384]; acc += *coef++ * p[480];
+        acc += *coef++ * p[-512]; acc += *coef++ * p[-416];
+        acc += *coef++ * p[-384]; acc += *coef++ * p[-288];
+        acc += *coef++ * p[-256]; acc += *coef++ * p[-160];
+        acc += *coef++ * p[-128]; acc += *coef++ * p[-32];
+        if (acc > 0x3fff800) *dst++ = 0x7fff;
+        else if (acc < -0x4000000) *dst++ = -0x8000;
+        else *dst++ = acc >> 11;
+    }
+}
+
+/** Window phase 9: the ring position is 576, so the last 9 taps wrap
+ * back by 1024 samples. See the unit comment. */
+void func_0208904c(s16 *src, s16 *coef, s16 *dst)
+{
+    s32 i;
+    s32 acc;
+    s16 *p;
+
+    for (i = 32; i > 0; i--) {
+        p = src++;
+        acc = 0;
+        acc += *coef++ * p[0]; acc += *coef++ * p[96];
+        acc += *coef++ * p[128]; acc += *coef++ * p[224];
+        acc += *coef++ * p[256]; acc += *coef++ * p[352];
+        acc += *coef++ * p[384]; acc += *coef++ * p[-544];
+        acc += *coef++ * p[-512]; acc += *coef++ * p[-416];
+        acc += *coef++ * p[-384]; acc += *coef++ * p[-288];
+        acc += *coef++ * p[-256]; acc += *coef++ * p[-160];
+        acc += *coef++ * p[-128]; acc += *coef++ * p[-32];
+        if (acc > 0x3fff800) *dst++ = 0x7fff;
+        else if (acc < -0x4000000) *dst++ = -0x8000;
+        else *dst++ = acc >> 11;
+    }
+}
+
+/** Window phase 10: the ring position is 640, so the last 10 taps wrap
+ * back by 1024 samples. See the unit comment. */
+void func_02089184(s16 *src, s16 *coef, s16 *dst)
+{
+    s32 i;
+    s32 acc;
+    s16 *p;
+
+    for (i = 32; i > 0; i--) {
+        p = src++;
+        acc = 0;
+        acc += *coef++ * p[0]; acc += *coef++ * p[96];
+        acc += *coef++ * p[128]; acc += *coef++ * p[224];
+        acc += *coef++ * p[256]; acc += *coef++ * p[352];
+        acc += *coef++ * p[-640]; acc += *coef++ * p[-544];
+        acc += *coef++ * p[-512]; acc += *coef++ * p[-416];
+        acc += *coef++ * p[-384]; acc += *coef++ * p[-288];
+        acc += *coef++ * p[-256]; acc += *coef++ * p[-160];
+        acc += *coef++ * p[-128]; acc += *coef++ * p[-32];
+        if (acc > 0x3fff800) *dst++ = 0x7fff;
+        else if (acc < -0x4000000) *dst++ = -0x8000;
+        else *dst++ = acc >> 11;
+    }
+}
+
+/** Window phase 11: the ring position is 704, so the last 11 taps wrap
+ * back by 1024 samples. See the unit comment. */
+void func_020892bc(s16 *src, s16 *coef, s16 *dst)
+{
+    s32 i;
+    s32 acc;
+    s16 *p;
+
+    for (i = 32; i > 0; i--) {
+        p = src++;
+        acc = 0;
+        acc += *coef++ * p[0]; acc += *coef++ * p[96];
+        acc += *coef++ * p[128]; acc += *coef++ * p[224];
+        acc += *coef++ * p[256]; acc += *coef++ * p[-672];
+        acc += *coef++ * p[-640]; acc += *coef++ * p[-544];
+        acc += *coef++ * p[-512]; acc += *coef++ * p[-416];
+        acc += *coef++ * p[-384]; acc += *coef++ * p[-288];
+        acc += *coef++ * p[-256]; acc += *coef++ * p[-160];
+        acc += *coef++ * p[-128]; acc += *coef++ * p[-32];
+        if (acc > 0x3fff800) *dst++ = 0x7fff;
+        else if (acc < -0x4000000) *dst++ = -0x8000;
+        else *dst++ = acc >> 11;
+    }
+}
+
+/** Window phase 12: the ring position is 768, so the last 12 taps wrap
+ * back by 1024 samples. See the unit comment. */
+void func_020893f4(s16 *src, s16 *coef, s16 *dst)
+{
+    s32 i;
+    s32 acc;
+    s16 *p;
+
+    for (i = 32; i > 0; i--) {
+        p = src++;
+        acc = 0;
+        acc += *coef++ * p[0]; acc += *coef++ * p[96];
+        acc += *coef++ * p[128]; acc += *coef++ * p[224];
+        acc += *coef++ * p[-768]; acc += *coef++ * p[-672];
+        acc += *coef++ * p[-640]; acc += *coef++ * p[-544];
+        acc += *coef++ * p[-512]; acc += *coef++ * p[-416];
+        acc += *coef++ * p[-384]; acc += *coef++ * p[-288];
+        acc += *coef++ * p[-256]; acc += *coef++ * p[-160];
+        acc += *coef++ * p[-128]; acc += *coef++ * p[-32];
+        if (acc > 0x3fff800) *dst++ = 0x7fff;
+        else if (acc < -0x4000000) *dst++ = -0x8000;
+        else *dst++ = acc >> 11;
+    }
+}
+
+/** Window phase 13: the ring position is 832, so the last 13 taps wrap
+ * back by 1024 samples. See the unit comment. */
+void func_0208952c(s16 *src, s16 *coef, s16 *dst)
+{
+    s32 i;
+    s32 acc;
+    s16 *p;
+
+    for (i = 32; i > 0; i--) {
+        p = src++;
+        acc = 0;
+        acc += *coef++ * p[0]; acc += *coef++ * p[96];
+        acc += *coef++ * p[128]; acc += *coef++ * p[-800];
+        acc += *coef++ * p[-768]; acc += *coef++ * p[-672];
+        acc += *coef++ * p[-640]; acc += *coef++ * p[-544];
+        acc += *coef++ * p[-512]; acc += *coef++ * p[-416];
+        acc += *coef++ * p[-384]; acc += *coef++ * p[-288];
+        acc += *coef++ * p[-256]; acc += *coef++ * p[-160];
+        acc += *coef++ * p[-128]; acc += *coef++ * p[-32];
+        if (acc > 0x3fff800) *dst++ = 0x7fff;
+        else if (acc < -0x4000000) *dst++ = -0x8000;
+        else *dst++ = acc >> 11;
+    }
+}
+
+/** Window phase 14: the ring position is 896, so the last 14 taps wrap
+ * back by 1024 samples. See the unit comment. */
+void func_02089664(s16 *src, s16 *coef, s16 *dst)
+{
+    s32 i;
+    s32 acc;
+    s16 *p;
+
+    for (i = 32; i > 0; i--) {
+        p = src++;
+        acc = 0;
+        acc += *coef++ * p[0]; acc += *coef++ * p[96];
+        acc += *coef++ * p[-896]; acc += *coef++ * p[-800];
+        acc += *coef++ * p[-768]; acc += *coef++ * p[-672];
+        acc += *coef++ * p[-640]; acc += *coef++ * p[-544];
+        acc += *coef++ * p[-512]; acc += *coef++ * p[-416];
+        acc += *coef++ * p[-384]; acc += *coef++ * p[-288];
+        acc += *coef++ * p[-256]; acc += *coef++ * p[-160];
+        acc += *coef++ * p[-128]; acc += *coef++ * p[-32];
+        if (acc > 0x3fff800) *dst++ = 0x7fff;
+        else if (acc < -0x4000000) *dst++ = -0x8000;
+        else *dst++ = acc >> 11;
+    }
+}
+
 /** Runs one synthesis step for channel `ch`: steps the ring position back by
  * 64 samples, has func_020881d0 fill those 64 history samples from `source`,
  * and writes 32 windowed s16 samples to `dest` through the phase table.

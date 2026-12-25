@@ -1,6 +1,6 @@
-# CRI unit 020881d0 — M2-T816
+# CRI unit 020881d0 — M2-T816, M2-T817
 
-All eight functions on the card match the delinked ARM originals at 100% (objdiff
+All functions on both cards match the delinked ARM originals at 100% (objdiff
 report) with the configured mwccarm 2.0/sp1p5 compiler. The unit is the
 polyphase synthesis-window stage of a subband audio decoder: a 1024-sample ring
 per channel, 16 rotated window functions selected through `data_021488ec`, and
@@ -25,6 +25,14 @@ Two positions sit before +0x0c, so the history array has two channels.
 | `func_02088a34` | Phase 4 (position 256): the last 4 taps wrap (-256 onward). |
 | `func_02088b6c` | Phase 5 (position 320): the last 5 taps wrap (-288 onward). |
 | `func_02088ca4` | Phase 6 (position 384): the last 6 taps wrap (-384 onward). |
+| `func_02088ddc` | Phase 7 (position 448): the last 7 taps wrap back by 1024 (-416 onward); body as phase 0 (M2-T817). |
+| `func_02088f14` | Phase 8 (position 512): the last 8 taps wrap back by 1024 (-512 onward); body as phase 0 (M2-T817). |
+| `func_0208904c` | Phase 9 (position 576): the last 9 taps wrap back by 1024 (-544 onward); body as phase 0 (M2-T817). |
+| `func_02089184` | Phase 10 (position 640): the last 10 taps wrap back by 1024 (-640 onward); body as phase 0 (M2-T817). |
+| `func_020892bc` | Phase 11 (position 704): the last 11 taps wrap back by 1024 (-672 onward); body as phase 0 (M2-T817). |
+| `func_020893f4` | Phase 12 (position 768): the last 12 taps wrap back by 1024 (-768 onward); body as phase 0 (M2-T817). |
+| `func_0208952c` | Phase 13 (position 832): the last 13 taps wrap back by 1024 (-800 onward); body as phase 0 (M2-T817). |
+| `func_02089664` | Phase 14 (position 896): the last 14 taps wrap back by 1024 (-896 onward); body as phase 0 (M2-T817). |
 | `func_020898d4` | One synthesis step for channel `ch`: `pos = (pos - 64) & 0x3ff` (literal 0x3ff), calls `func_020881d0(source, synth->unk_0c, history + pos)`, then calls `data_021488ec[pos >> 6](history + pos, synth->window, dest)` (`asr r2,r6,#6; ldr r3,[r0,r2,lsl #2]; blx r3`). If `source` or `unk_0c` is not 32-byte aligned it spins forever (`b .` at 0208991c). Caller `func_02087350` passes channel 0 (see DEC-043). |
 
 ## Matching notes
@@ -40,9 +48,9 @@ Two positions sit before +0x0c, so the history array has two channels.
 
 ## Not on this card
 
-`func_020881d0` (0x384 bytes, the 64-sample producer) and the phase 7..15
-window functions (`func_02088ddc` .. `func_0208979c`) are left as delinked
-code. The phase functions follow the same pattern as above.
+`func_020881d0` (0x384 bytes, the 64-sample producer) and the phase 15
+window function (`func_0208979c`) are left as delinked code. Phase 15 follows
+the same pattern as above.
 
 ## Hard list
 
