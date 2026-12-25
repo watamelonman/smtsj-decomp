@@ -116,6 +116,56 @@ Evidence: `mov r4,r2; bl func_0204d2d8; cmp r4,r0; moveq r0,#1; movne r0,#0`.
 The `cmp r4,r0` operand order (saved value first) requires the comparison to be
 written as `value == mapped`, which matches the original.
 
+## func_0204d1bc — 68 bytes — 100%
+
+Forwards its first argument to `Unk09e72c_Unk_09e920`, stores 2 at context
++0x08, calls `Unk04bb9c_SetCtxUnka14(6)` and stores the remaining two arguments
+as halfwords at context +0x0c/+0x0e. The context pointer is reloaded from
+`data_0215eea4` for each store, which the typed struct pointer reproduces. Its
+only caller (`src/game/unit_0203dbbc.c`) passes three words.
+
+## func_0204d228 — 36 bytes — 100%
+
+Maps an argument index 0..19 through a 20-byte table at 0x0212cc3c (read from
+the ROM: entries 0..18 are 0x08..0x1a, entry 19 is 0x00); any other index
+gives 8. The ROM pool word has
+no relocation and no symbol exists for the table, so it is addressed directly,
+the same way as the 0x0212cc24 rank table (DEC-022). The scoped
+`opt_propagation off` keeps the literal-pool load instead of immediate adds;
+the local is declared inside the range branch so the load is not hoisted, and
+the `(u32)index <= 19` test reproduces the `ls` predicate after `blt`.
+
+## func_0204d2f0 — 48 bytes — 100%
+
+Returns whether `func_02049f6c(object, func_0204d228(argument))` equals the
+given type; this is the shared selector the four type tail calls forward to.
+Written `type == ...` to keep `cmp r4,r0`.
+
+## func_0204d320 — 48 bytes — 100%
+
+Returns whether the mapped entry type is 0 or 2 (`cmp #0; cmpne #2`).
+
+## func_0204d390 — 60 bytes — 100%
+
+Returns 1 unless the mapped entry type is 1, 3 or 4. The ROM keeps the chain as
+`cmp; cmpne; cmpne; bne` with separate `mov r0,#0`/`mov r0,#1` returns, so it
+is written as a fallthrough `switch` returning 0, then `return 1`.
+
+## func_0204d46c — 32 bytes — 100%
+
+Returns whether `func_02049ce8(object, 1)` is at most the bound (`movle`).
+
+## func_0204d48c — 32 bytes — 100%
+
+Returns whether `func_02049d80(object, 2)` is at least the bound (`movge`).
+
+## func_0204d4f0 — 40 bytes — 100%
+
+Looks up the `CampStatusEntry` for the object's +0x1d8 halfword via
+`func_020a1428` and returns whether its +0x05 `kind` byte equals the value.
+The entry is bound to a local and compared as `entry->kind == (u32)value` to
+get `cmp r0,r4`; the direct `value == ...->kind` form gave `cmp r4,r0`.
+
 ## Hard list
 
 None from this card.
