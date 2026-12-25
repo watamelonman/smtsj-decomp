@@ -14,6 +14,26 @@ typedef struct Unk05c80_Thread {
     void (*destructor)(void *);   /* +0xb4 */
 } Unk05c80_Thread;
 
+/** Borrowed prefix of the OS thread-system block at data_02152260. The word at
+ *  +0x20 is the next thread id: func_02005e1c increments and returns it, and
+ *  its only caller (OS_CreateThread, func_0200621c) stores the result into the
+ *  new thread's id field at +0x6c. The rest of the block is owned by the OS
+ *  thread subsystem. */
+typedef struct Unk05c80_ThreadState {
+    u8 pad_0000[0x20];
+    u32 nextThreadId;             /* +0x20 */
+} Unk05c80_ThreadState;
+
+/** Borrowed OSMutex prefix: head and tail of the wait queue at +0/+4, the
+ *  owning thread at +8 and the recursion count at +0xc, as cleared by
+ *  func_02006a74 and used by the sound mutex at data_02152628. */
+typedef struct Unk05c80_Mutex {
+    void *queueHead;              /* +0x00 */
+    void *queueTail;              /* +0x04 */
+    void *thread;                 /* +0x08 */
+    s32 count;                    /* +0x0c */
+} Unk05c80_Mutex;
+
 /** OSArenaInfo at HW_ARENA_INFO_BUF (0x027ffda0): low then high bounds for the
  *  nine NitroSDK arenas (OS_ARENA_MAX), as addressed by the original loads at
  *  +0x00 (lo) and +0x24 (hi). Owned by the OS; callers only borrow it. */
@@ -29,6 +49,10 @@ typedef struct Unk05c80_ArenaInfo {
 #define REG_EXMEMCNT (*(volatile u16 *)0x04000204)
 #define EXMEMCNT_CARTRIDGE_ARM7 0x0080
 #define EXMEMCNT_CARD_ARM7 0x0800
+
+/** HW_CARD_LOCK_BUF: shared lock word used by OS_LockCard/OS_UnlockCard. Its
+ *  address is the literal the delink uses for both card-lock wrappers. */
+#define HW_CARD_LOCK_BUF ((OSLockWord *)0x027fffe0)
 
 /** OSi_AllocateCartridgeBus equivalent: gives the cartridge bus to ARM9. */
 void func_02005ccc(void);
@@ -47,6 +71,30 @@ void func_0200708c(u32 id, void *newLo);
 
 /** OS_ReadOwnerOfLockWord equivalent: returns the halfword owner tag at +4. */
 u16 func_02005d64(const OSLockWord *lockp);
+
+/** OS_TryLockCard equivalent: forwards lockID to OS_TryLockByWord with the
+ *  card lock word and the card-bus allocator. */
+s32 func_02005cfc(u16 lockID);
+
+/** OS_UnlockCard equivalent: forwards lockID to OS_UnlockByWord with the card
+ *  lock word and the card-bus free helper. */
+s32 func_02005d18(u16 lockID);
+
+/** OSi_GetUnusedThreadId equivalent: increments and returns the next thread
+ *  id from the shared thread-system block at data_02152260. */
+s32 func_02005e1c(void);
+
+/** OS_RescheduleThread equivalent: runs OSi_RescheduleThread with interrupts
+ *  disabled and restores the incoming interrupt mode. */
+void func_02006530(void);
+
+/** OS_GetConsoleType equivalent for the final-ROM build: caches and returns
+ *  OS_CONSOLE_NITRO | OS_CONSOLE_DEV_CARD | OS_CONSOLE_SIZE_4MB. */
+u32 func_02006888(void);
+
+/** OS_InitMutex equivalent: clears the wait queue, owner and recursion count
+ *  of a caller-owned mutex. */
+void func_02006a74(Unk05c80_Mutex *mutex);
 
 /** OS_GetThreadPriority equivalent: returns the thread priority field. */
 u32 func_020065f4(const Unk05c80_Thread *thread);
