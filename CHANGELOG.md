@@ -4,6 +4,7 @@
 - M2-T780 matches eight NitroSDK CARD routines for task dispatch, waiting, unlocking and FIFO communication.
 - M2-T779: match eight CARD-provider status, flag and lock wrappers in `libs/NitroSDK/sdk_0200f064.c`: four shared-record field getters, two flag queries, a null-check termination and a lock-plus-forward routine.
 - M2-T787 matches six NitroSDK fixed-point division, reciprocal and square-root helpers in `sdk_0200101c.c`.
+- M2-T788 matches eight NitroSDK vector, matrix, perspective and arctangent routines in `sdk_0200101c.c` (`VEC_DotProduct`, `VEC_Mag`, `VEC_CrossProduct`, `VEC_Normalize`, `MTX_LookAt`, perspective builder, `FX_GetDivResult` and `FX_Atan2Idx`).
 - M2-T778: match eight CARD-style wrappers in `libs/NitroSDK/sdk_0200f064.c`: two word getters, a setter, a lock-target thunk, three wait/poll tail calls and an accessor-address getter.
 - M2-T758 matches eight NitroSDK helpers for PCM setup, sound commands, alarms, wave archive teardown and PXI callback registration.
 - M2-T757: Match NitroSDK SND_Init, command-list push/count, wave-data address and alarm setup/handler helpers in `sdk_020090c4.c`.

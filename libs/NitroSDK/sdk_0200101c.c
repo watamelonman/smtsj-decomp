@@ -2,12 +2,14 @@
 #include "libs/NitroSDK/sdk_0200101c.h"
 
 #define DIV_CONTROL (*(volatile u16 *)0x04000280)
-#define DIV_NUMERATOR (*(volatile u64 *)0x04000290)
-#define DIV_DENOMINATOR (*(volatile u64 *)0x04000298)
+/* Plain 64-bit operand views reproduce the original coalesced divider stores
+ * and instruction order; the busy flags and results stay volatile. See DEC-544. */
+#define DIV_NUMERATOR (*(u64 *)0x04000290)
+#define DIV_DENOMINATOR (*(u64 *)0x04000298)
 #define DIV_RESULT (*(const s64 *)0x040002a0)
 #define SQRT_CONTROL (*(volatile u16 *)0x040002b0)
 #define SQRT_RESULT (*(volatile u32 *)0x040002b4)
-#define SQRT_PARAM (*(volatile u64 *)0x040002b8)
+#define SQRT_PARAM (*(u64 *)0x040002b8)
 
 /* Arctangent table (s16, indexed by a Q12 ratio >> 5) owned by the data section. */
 extern const s16 data_0212a29c[];
@@ -15,7 +17,8 @@ extern const s16 data_0212a29c[];
 s32 func_0200226c(void);
 void func_02002298(s32 numerator, s32 denominator);
 
-/* MTX_LookAt (FX_mtx43.c): builds the view matrix from eye position, up vector and target. */
+/* MTX_LookAt (the load-free G3i_LookAt_ body in pret/pokediamond GX_g3_util.c):
+ * builds the Q12 view matrix from eye position, up vector and target. */
 void func_0200167c(const Vec3Fx *eye, const Vec3Fx *up, const Vec3Fx *target, Mtx43Fx *out)
 {
     Vec3Fx zAxis;
@@ -75,10 +78,6 @@ s64 func_020021e0(void)
     return DIV_RESULT;
 }
 
-/* FX_InvAsync (FX_cp.c) divides Q12 unity by x in 64/32 mode.
- * The caller must consume the result before reusing the divider. */
-extern const s16 data_0212a29c[];
-
 /* FX_GetDivResult (FX_cp.c): waits for the divider and rounds the Q32 quotient to Q12. */
 s32 func_02002204(void)
 {
@@ -87,6 +86,8 @@ s32 func_02002204(void)
     return (DIV_RESULT + 0x80000) >> 20;
 }
 
+/* FX_InvAsync (FX_cp.c) divides Q12 unity by x in 64/32 mode.
+ * The caller must consume the result before reusing the divider. */
 void func_0200223c(s32 x)
 {
     DIV_CONTROL = 1;
@@ -118,6 +119,97 @@ s32 func_020022c0(const Vec3Fx *a, const Vec3Fx *b)
 {
     s64 d = (s64)a->x * b->x + (s64)a->y * b->y + (s64)a->z * b->z;
     return (d + 0x800) >> 12;
+}
+
+/* VEC_Mag (pret/pokediamond FX_vec.c): Q12 magnitude via the hardware square
+ * root. The squared length is scaled by four before the root and the extra
+ * bit is rounded back off so the result is the rounded Q12 length. */
+s32 func_02002380(const Vec3Fx *v)
+{
+    s64 l2 = (s64)v->x * v->x;
+    l2 += (s64)v->y * v->y;
+    l2 += (s64)v->z * v->z;
+    SQRT_CONTROL = 1;
+    SQRT_PARAM = (u64)(l2 * 4);
+    while (SQRT_CONTROL & 0x8000) {
+        /* Wait for the pending square root. */
+    }
+    return ((s32)SQRT_RESULT + 1) >> 1;
+}
+
+/* VEC_Normalize (pret/pokediamond FX_vec.c): normalizes src into dst by
+ * computing 1/sqrt(l2) as sqrt(l2) * (1/l2) with the hardware divider and
+ * square root, then scaling the vector in Q45 fixed point. src and dst may
+ * alias. */
+void func_020023e0(const Vec3Fx *src, Vec3Fx *dst)
+{
+    s64 l2 = (s64)src->x * src->x;
+    l2 += (s64)src->y * src->y;
+    l2 += (s64)src->z * src->z;
+    DIV_CONTROL = 2;
+    DIV_NUMERATOR = 0x0100000000000000ULL;
+    DIV_DENOMINATOR = (u64)l2;
+    SQRT_CONTROL = 1;
+    SQRT_PARAM = (u64)(l2 * 4);
+    while (SQRT_CONTROL & 0x8000) {
+        /* Wait for the pending square root. */
+    }
+    s32 sqrtResult = (s32)SQRT_RESULT;
+    while (DIV_CONTROL & 0x8000) {
+        /* Wait for the pending division. */
+    }
+    l2 = DIV_RESULT;
+    l2 = (s64)sqrtResult * l2;
+    dst->x = (s32)((l2 * src->x + (1LL << 44)) >> 45);
+    dst->y = (s32)((l2 * src->y + (1LL << 44)) >> 45);
+    dst->z = (s32)((l2 * src->z + (1LL << 44)) >> 45);
+}
+
+/* MTX_PerspectiveW (NitroSDK perspective builder; G3i_PerspectiveW_ in
+ * pret/pokediamond GX_g3_util.c without the GX load side effect): builds a
+ * Q12 4x4 projection matrix from the Q12 sine/cosine of the field of view,
+ * aspect ratio, near/far clip planes and extra Q12 W scale. The hardware
+ * divider builds the X scale (fovcot / aspect) and the far-plane terms. */
+void func_02001e48(s32 fovSin, s32 fovCos, s32 aspect, s32 nearPlane, s32 farPlane, s32 scale, Mtx44Fx *out)
+{
+    s32 fovcot = func_0200219c(fovCos, fovSin);
+    s64 temp0;
+    s32 temp1;
+    s32 temp2;
+
+    DIV_NUMERATOR = (s64)0x1000 << 32;
+    DIV_DENOMINATOR = (u32)(nearPlane - farPlane);
+
+    if (scale != 0x1000)
+        fovcot = (fovcot * scale) / 0x1000;
+
+    out->m[0][1] = 0;
+    out->m[0][2] = 0;
+    out->m[0][3] = 0;
+    out->m[1][0] = 0;
+    out->m[1][1] = fovcot;
+    out->m[1][2] = 0;
+    out->m[1][3] = 0;
+    out->m[2][0] = 0;
+    out->m[2][1] = 0;
+    out->m[2][3] = -scale;
+    out->m[3][0] = 0;
+    out->m[3][1] = 0;
+    out->m[3][3] = 0;
+
+    temp0 = func_020021e0();
+    DIV_NUMERATOR = (s64)fovcot << 32;
+    DIV_DENOMINATOR = (u32)aspect;
+    if (scale != 0x1000)
+        temp0 = (temp0 * scale) / 0x1000;
+
+    temp1 = (s32)(((s64)(farPlane + nearPlane) * temp0 + (1LL << 31)) >> 32);
+    temp2 = (s32)((((s32)(((s64)(nearPlane << 1) * farPlane + (1 << 11)) >> 12)) *
+                   temp0 + (1LL << 31)) >> 32);
+
+    out->m[2][2] = temp1;
+    out->m[3][2] = temp2;
+    out->m[0][0] = func_02002204();
 }
 
 /* VEC_CrossProduct (FX_vec.c): out = a x b, Q12 with rounding. */
