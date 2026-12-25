@@ -35,6 +35,10 @@ and text-rectangle views for the list display callbacks. Offsets and descriptor
 strides follow the original loads and calls. External resource providers retain
 ownership; the work area owns display handles between allocation and teardown.
 
+`include/game/unit_0204bb9c.h` exposes partial borrowed context, packed-record,
+and grid-cell layouts plus provider declarations for the grid and slot helpers.
+Only instruction-observed fields are named. The singleton and resource providers
+retain ownership and their existing lifetime contracts.
 `include/game/unit_020cb32c.h` exposes borrowed work/display prefix views and
 provider declarations for the list teardown and paired drawing helpers.
 Offsets follow original loads and stores; resource providers retain ownership.
@@ -78,6 +82,11 @@ regions and manager remain owned by the GFD VRAM manager.
 wrapper's flag distinguishes a borrowed resource from one released at teardown;
 the independent 320-byte buffer is caller-owned. These helpers depend only on
 base types and existing copy, fill, allocation, and resource-release providers.
+`include/libs/NitroSDK/sdk_0205c3fc.h` defines a borrowed work view and a
+40-byte record view. The record's +0x24 bitfield holds kind:3, mask:8 and
+flag:1. The record-stepping helpers only read the table that the work's +0x04
+prefix and +0x08 pointer reference, and they cache record pointers at
++0x58/+0x90. The provider owns the work area and the table.
 
 `include/libs/unknown/lib_0205f1d8.h` defines borrowed FBIN resource header,
 size-table and 12-byte file-locator views for the resource container helpers.
@@ -94,6 +103,14 @@ module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
 +0x1e and the word at +0x20, plus accessor and heap/teardown thunk prototypes.
 The provider owns the work storage; the helpers depend only on base types and
 existing NitroSDK/CRI providers.
+`include/libs/NitroSDK/sdk_02005c80.h` adds a borrowed OSThread prefix whose
+priority field is at +0x70, held-mutex queue at +0x88/+0x8c, sleep alarm at
++0xb0 and optional destructor at +0xb4; the mutex view adds its held-queue
+links at +0x10/+0x14 and the thread-state view the running thread at +0x28. The thread and lock
+storage remain owned by the OS subsystem; the view exposes only the fields the
+priority and destructor helpers read or write. It also exposes the borrowed
+arena-info block at HW_ARENA_INFO_BUF (0x027ffda0): nine low bounds followed by
+nine high bounds, read and written by the arena accessors; the OS owns it.
 
 `include/libs/unknown/lib_0204915c.h` exposes borrowed singleton resource slots
 +0x7990/+0x7994/+0x7998 and a callback input flag at +0x40. The lookup helpers
@@ -167,6 +184,14 @@ integer-distance check depend only on base types and the existing touch-panel,
 integer-distance and GX providers. The table and calibration storage remain
 provider-owned; this unit allocates and releases nothing.
 
+`include/libs/unknown/lib_020b8ac8.h` exposes borrowed provider and command
+prefixes for the script wrappers. Only the provider word and command fields
+observed in the original loads/stores are described; providers retain storage
+ownership. The unit depends on existing state, registration and script providers.
+`include/libs/unknown/lib_0204f064.h` defines the caller-owned 56-byte queue
+record used by the record-construction wrappers. The unit depends only on base
+types and existing fill, resource-lookup, queue and state providers; submission
+copies the record, and provider-owned state and table entries remain borrowed.
 `include/libs/unknown/lib_0205fb4c.h` exposes borrowed 204-byte text-work and
 caller-owned rectangle views. The four helpers depend only on existing
 allocation, slot initialization, fill, font metric, glyph sampling and surface
@@ -299,3 +324,105 @@ and +0x38..+0x40. Its caller-owned setup prefix is distinct from the player
 handle. The private global view describes the count and setup words at
 02175c1c/+4/+8; the separate 02175c34 count remains provider-owned. Setup,
 release and range splitting depend only on existing CRI and memory providers.
+
+`libs/NitroSDK/sdk_020504a4.c` keeps private borrowed views for the state
+halfword at `data_0215f010` +0, its block pointer at +4 and that block's
+buffer pointer at +28. Its queries, checksum and guarded wrappers depend only
+on base types and existing SDK providers; buffer clearing borrows provider
+storage and transfers no ownership.
+`include/CampStatus.h` exposes the borrowed transform prefix used by handler 4
+of table 0213c1d8: translation/position vectors, the vector at +0x88, and the
+angle/radius pair. Rendering providers retain their shared state and resource
+ownership; handler matrices and vectors are caller-owned stack storage.
+
+`include/libs/NitroSDK/sdk_0200d9c0.h` also declares the three PM wait policies,
+the synchronous command wrapper and power-off requests. Result storage stays
+caller-owned until completion, and asynchronous arguments must outlive their
+callback. The unit uses the existing SDK FIFO/processor-state providers and
+volatile IME/command-lock reads; its wait-hook changes introduce no ownership
+transfer or game-layer dependency.
+`include/libs/unknown/lib_020207dc.h` extends its borrowed G2D controller view
+with current/active frame pointers and the enable word at +12. Borrowed
+sequences expose the count and frame array; eight-byte frames expose only
+content and duration. The resource loaders, frame selection/reset and callback
+record setter retain no storage and depend on existing G2D and fill providers.
+
+`libs/CRI/cri_020815b0.c` keeps private borrowed views for the nesting state
+at 02173d84 (+4 pending word, volatile +8 count) and the word pair at 02173ff4.
+The wrappers depend only on existing CRI providers and base types; shared
+storage and returned object slots remain provider-owned.
+The G2D `lib_020207dc.h` views also expose direction/speed, sequence start,
+optional cell-bank extension pointers and the caller-owned cell-animation prefix.
+Controller initialization requires inline callback storage at +32. The cache
+reset borrows SDK-owned arrays; relocation mutates provider storage exactly once.
+The private `sdk_020504a4.c` block view also exposes its borrowed 20-byte
+record array, size halfword +8 and enable word +24. Records borrow a buffer
+and synchronous copy callbacks; indexed flag and callback access requires valid
+caller-supplied indices. Packet storage remains caller-owned.
+
+The CRI `cri_020815b0.c` private views also describe borrowed two-word buffer
+descriptors (pointer +0, signed size +4). Protected forwarding uses existing
+CRI providers; descriptor/output storage remains caller-owned. Registration
+providers retain supplied labels, whose storage must outlive registration.
+Message composition owns a temporary 64-byte stack buffer during synchronous
+forwarding and depends only on existing CRI copy/append and message providers.
+The private `sdk_020504a4.c` block view additionally exposes alignment +10,
+packet capacity +12 and temporary packet +20. Lock acquisition allocates this
+packet through existing providers; release frees it and clears the slot. Record
+buffers and callbacks remain borrowed, with no new module dependency.
+
+The private `sdk_020504a4.c` view also exposes the polling state at block +16.
+Initialization installs the existing block at `data_0215f018`, allocates its
+record array and header through SDK providers, and leaves packet allocation to
+lock acquisition. Packet read/write wrappers retain no caller storage; asynchronous
+polling requires the index and provider state to remain valid until completion.
+The read poller's dispatch uses a volatile state view to preserve the original
+pointer reread (DEC-542), without introducing a synchronization guarantee.
+The CRI `cri_020815b0.c` private object view exposes the active word +4 and
+query/replacement words +0x1c/+0x20/+0x24. Lifecycle clears borrow the word-aligned
+216-byte and 576-byte provider tables; entry borrows the callback/context at
+021742c4 and tag/count state at 02173fd4. Buffer splitting writes caller-owned
+descriptors and retains no storage. No game-layer dependency is introduced.
+
+The CRI 020815b0 callback paths also borrow the exit callback at 021742bc and
+shared 128-byte message storage at 021742cc. The 02173ff4 pair supplies the
+message callback and context. Object reset uses words +0x0c/+0x10/+0x18;
+formatting and notification depend only on existing CRI and fill providers.
+No callback, context, table or object ownership changes.
+
+The CRI `cri_02084384.c` private borrowed player view now exposes signed
+state/count bytes, the halfword at +24, child pointers at +32/+36 and the
+halfword at +44 within a 72-byte slot. Four provider-owned slots at 021750f4
+precede the signed count at +300. Shared callback/context words at 02175238
+and the 256-byte message buffer at 02175240 remain provider-owned; synchronous
+callback dispatch and child updates introduce no ownership transfer.
+
+The CRI player layouts in `include/libs/CRI/cri_02084384.h` describe the
+provider-owned 324-byte table, including eight channel IDs, their use flags
+and an optional synchronous ID selector. The selector borrows its output
+byte only for the call. Each slot holds up to two entries and child pointers.
+
+`include/libs/NitroSDK/sdk_020090c4.h` exposes the sound bank instrument cursor
+by value. The caller owns the cursor and retains the bank. Alarm callback storage
+and PXI readiness bits remain private to the SDK.
+
+The sound SDK header `include/libs/NitroSDK/sdk_020090c4.h` also exposes an
+opaque SDK command pool record and the PXI receiver signature. The borrowed
+wave archive view includes its bank link head at +0x18. The SDK clears and
+flushes the links under its mutex while the bank retains their storage.
+
+`include/libs/unknown/lib_0202b124.h` exposes the sound archive's FAT with
+16-byte file entries and a caller-owned four-word fader. Cached file addresses
+are borrowed. Wave table disposal uses the existing NitroSDK counted archive
+view to disconnect bank links after clearing the cached address.
+It also exposes the archive info block with its six offset tables at
++0x08..+0x1c, a borrowed archive-stream player view with signed state bits at
++0x110, channel users at +0x120, an optional handle at +0x14c and a dispose
+callback at +0x168, plus the command-list work selector at `data_0215d0b0 + 4`
+and global command list `data_0215d740`. The smaller stream-user and flag-owner
+prefix views name only the offsets those release/reset helpers touch. The 32-byte
+sound heap block header (link, size, dispose callback, two user words), the
+stream command view (player at +0x08) and the by-value FSFileID pair are
+borrowed too; the frame heap and command pool own that storage. Owners keep
+the storage; the helpers depend only on existing NitroSDK/NitroSystem stream,
+list, interrupt and driver-command providers.
