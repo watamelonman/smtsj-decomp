@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Match eight more CRI 02084384 slot, child, callback and lifecycle helpers.
+- Match eight more 020519e8 file-context, state, color and drawing helpers.
+
 - Match eight additional sdk_020519e8 state, display and update helpers (M2-T725).
 - M2-T714: match eight CRI 02084384 flag, provider-query and global-state helpers at 100% objdiff.
 - M2-T703: type CRI message callback registration and calls without function-pointer casts.
