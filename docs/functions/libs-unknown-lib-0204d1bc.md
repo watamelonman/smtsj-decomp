@@ -252,8 +252,26 @@ a result variable with `break`s, `(a << 10) / 100`, reading the record fields
 inside each case, `default: return 0`, `case 0: break`, and `?:`/`if` forms
 for the comparison cases.
 
+Second attempt (about 40 more variants, generator kept outside the repo) narrowed the
+cause down:
+- The split point does not depend on the pool's size or on how many literal references
+  there are. Adding or removing entries and references before the split does not move it.
+  It does not depend on where the code starts in the function either.
+- It depends only on where the first `ldr ip, =data_02143470` sits. With that load at
+  +0x38 or earlier (for example `a = arg_a; data_02143470 = -1; b = ...; c = ...;`), mwcc
+  dumps the pool inside case 108 at +0xfec, as the ROM does. With it at +0x3c or +0x40 the
+  pool moves to case 111. The ROM nevertheless has the load at +0x40, after all three field
+  loads.
+- So the original source must make the compiler count that address load two or more slots
+  earlier than it ends up after scheduling, while still storing after the field loads.
+  None of these did that: a pointer local to the global (before `a`, `b` or `c`), comma
+  expressions in the store, `restrict` on the record, another declared type for the
+  global, a local definition of the global, inline set/scale helpers, a separate `kind`
+  local, reordered field reads, `goto`/nested early exits, a separate default block.
+
 ## Hard list
 
-- `func_0204d938`: literal-pool placement only (see above); a decomp.me scratch
-  could search for the source shape that makes mwcc dump the pool one block
-  earlier.
+- `func_0204d938`: only the literal-pool placement differs (see above). Every
+  instruction matches when the `data_02143470` address load sits at +0x38, so a
+  decomp.me scratch or permuter should look for a source shape that puts that load
+  before the `arg_b`/`arg_c` reads before scheduling.
