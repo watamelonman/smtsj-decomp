@@ -1,7 +1,7 @@
 # CRI unit 0207dc1c
 
 The local public-source check found no matching unit. The delinked ARM
-instructions and relocations establish the following contracts. All forty-eight
+instructions and relocations establish the following contracts. All fifty-six
 entries match at 100% in objdiff. The partial unit remains linked from the delink.
 
 | Entry | Evidence and behavior |
@@ -54,3 +54,11 @@ entries match at 100% in objdiff. The partial unit remains linked from the delin
 | `func_0207e7ec` | Forwards `(count, buffer, bytes)` to `func_0207e820` inside the direct lock pair `func_0207ae2c`/`func_0207ae30` and returns its pointer. |
 | `func_0207eb44` | Forwards `(buffer, bytes)` to `func_0207eb70` inside the direct lock pair and returns its pointer. |
 | `func_0207f0c8` | Forwards three arguments to `func_0207f0f4` inside the direct lock pair, with no return value (r0 is not preserved). |
+| `func_0207dc68` | Locks around `func_0207dcb4`. The two stack words form a 64-bit byte count that the callee rounds up to blocks of 2048. |
+| `func_0207dd88` | Calls `func_0207df3c` and `func_0207dd20`, then services work through `func_0207c3cc` until bytes +0x4d and +0x4a both clear. A nonzero `data_02172a58` enables a delay of 1 per iteration. |
+| `func_0207de4c` | Clears progress words and byte +2, sets +1 to 3 for zero blocks or 2 otherwise, and sets +0x4b to 1. |
+| `func_0207def4` | Inside the guard, state bytes (2, 1) cause +0x4c to be set and +0x4b to clear if equal to 1. Other states set +1 to 1. |
+| `func_0207df58` | Calls `func_0207ded8` and uses the same service and delay loop as `func_0207dd88` until +1 equals 1 and the word at +0x28 is zero. |
+| `func_0207ed6c` | Walks four 0xc4-byte records at `data_02172a78`, calling `func_0207ebcc` for each whose first byte equals 1. |
+| `func_0207f08c` | Reports a null object and returns -1. Returns zero for signed states below 2 and otherwise queries the provider at +4 via `func_0207d7a0`. |
+| `func_0207f238` | Reports a null object. Otherwise stores the halfword at +0x40 and passes its signed value to `func_020839fc` on the object at +0xc, adding the provider adjustment only when +0xa9 equals 1. |

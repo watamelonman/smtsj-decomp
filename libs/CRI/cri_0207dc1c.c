@@ -448,3 +448,114 @@ void func_0207f404(void *self, s32 value)
     func_0207f428(self, value);
     func_0207ae30();
 }
+
+extern void func_0207dcb4(void *slot, u32 first, u32 second, u32 third, u64 bytes);
+extern void func_0207c3cc(void);
+extern void func_020065fc(u32 delay);
+extern u32 data_02172a58;
+extern u8 data_02172a78[];
+extern const char data_02146040[];
+extern const char data_021460f8[];
+extern s32 func_0207d7a0(void *provider);
+extern s32 func_0207d83c(const void *provider);
+extern void func_020839fc(void *object, s32 value);
+
+/** Hold the slot lock while func_0207dcb4 rounds the byte count to 2048-byte blocks. */
+void func_0207dc68(void *slot, u32 first, u32 second, u32 third, u64 bytes)
+{
+    func_0207e7d4();
+    func_0207dcb4(slot, first, second, third, bytes);
+    func_0207e7e0();
+}
+
+/** After both slot operations, service pending work until both flags clear. */
+void func_0207dd88(void *slot)
+{
+    func_0207df3c(slot);
+    func_0207dd20(slot);
+    for (;;) {
+        if (FIELD(s8, slot, 0x4d) == 0 && FIELD(s8, slot, 0x4a) == 0)
+            break;
+        func_0207c3cc();
+        if (data_02172a58)
+            func_020065fc(1);
+    }
+}
+
+/** Reset slot progress and select state 2 for a nonzero block count, 3 otherwise. */
+void func_0207de4c(void *slot)
+{
+    FIELD(u32, slot, 0x38) = 0;
+    FIELD(u32, slot, 0x50) = 0;
+    FIELD(u8, slot, 1) = FIELD(u32, slot, 0x18) == 0 ? 3 : 2;
+    FIELD(u8, slot, 2) = 0;
+    FIELD(u32, slot, 0x28) = 0;
+    FIELD(u32, slot, 0x2c) = 0;
+    FIELD(u8, slot, 0x4b) = 1;
+}
+
+/** Under the guard, update flags for state (2, 1) or switch to state 1. */
+void func_0207def4(void *slot)
+{
+    func_0207e7b0();
+    if (FIELD(s8, slot, 1) == 2 && FIELD(s8, slot, 2) == 1) {
+        FIELD(u8, slot, 0x4c) = 1;
+        if (FIELD(s8, slot, 0x4b) == 1)
+            FIELD(u8, slot, 0x4b) = 0;
+    } else {
+        FIELD(u8, slot, 1) = 1;
+    }
+    func_0207e7bc();
+}
+
+/** Service the slot until it reaches state 1 with the word at +0x28 cleared. */
+void func_0207df58(void *slot)
+{
+    func_0207ded8(slot);
+    for (;;) {
+        if (FIELD(s8, slot, 1) == 1 && FIELD(u32, slot, 0x28) == 0)
+            break;
+        func_0207c3cc();
+        if (data_02172a58)
+            func_020065fc(1);
+    }
+}
+
+/** Dispatch only active entries in the four-record work table. */
+void func_0207ed6c(void)
+{
+    int i;
+    u8 *work;
+
+    work = data_02172a78;
+    for (i = 0; i < 4; work += 0xc4, i++) {
+        if (FIELD(s8, work, 0) == 1)
+            func_0207ebcc(work);
+    }
+}
+
+/** Query the provider from state 2 onward, returning -1 for a missing object. */
+s32 func_0207f08c(void *self)
+{
+    if (!self) {
+        func_0207c1e0(data_02146040);
+        return -1;
+    }
+    if (FIELD(s8, self, 1) < 2)
+        return 0;
+    return func_0207d7a0(FIELD(void *, self, 4));
+}
+
+/** Store the signed halfword and apply it with the optional provider adjustment. */
+void func_0207f238(void *self, s32 value)
+{
+    s32 adjustment;
+
+    if (!self) {
+        func_0207c1e0(data_021460f8);
+        return;
+    }
+    FIELD(s16, self, 0x40) = (s16)value;
+    adjustment = FIELD(s8, self, 0xa9) == 1 ? func_0207d83c(FIELD(void *, self, 4)) : 0;
+    func_020839fc(FIELD(void *, self, 0xc), FIELD(s16, self, 0x40) + adjustment);
+}
