@@ -42,5 +42,42 @@ argument. **100% objdiff.**
 ## func_02010534 — 0x02010534, 16 bytes
 `u32 func_02010534(void)` returns the word at `data_02154c20`. **100% objdiff.**
 
+## func_0200f37c — 0x0200f37c, 20 bytes
+`u32 func_0200f37c(void)` returns the first word of the status record pointed
+to by `data_021543c0` (two dependent loads in the ROM). Callers use it as a
+provider status: `func_020504a4` maps 0 to 1 and everything else to 3.
+**100% objdiff.**
+
+## func_0200fa5c — 0x0200fa5c, 20 bytes
+`u32 func_0200fa5c(void)` returns the status word at +4 of the shared record.
+`func_020508c4`/`func_020509b4` test its low byte for device type 1 or 2.
+**100% objdiff.**
+
+## func_0200fa70 — 0x0200fa70, 20 bytes
+`u32 func_0200fa70(void)` returns the capacity word at +0x18 of the shared
+record; `func_020506d4` compares payload sizes against it. **100% objdiff.**
+
+## func_0200fa84 — 0x0200fa84, 20 bytes
+`u32 func_0200fa84(void)` returns the word at +0x1c of the shared record.
+**100% objdiff.**
+
+## func_0200f344 — 0x0200f344, 28 bytes
+`int func_0200f344(void)` returns 1 while bit 2 of the shared flags at +0x114
+is clear, i.e. the provider is not busy. `func_0200f2f8` tests the same bit.
+**100% objdiff.**
+
+## func_0200f360 — 0x0200f360, 28 bytes
+`int func_0200f360(void)` returns 1 when any shared flag bit at +0x114 is set.
+**100% objdiff.**
+
+## func_0200f2d0 — 0x0200f2d0, 24 bytes
+`void func_0200f2d0(void)` calls `func_0200f2c0` and, when the shared word is
+still zero, enters `func_02007e94` (the SDK termination loop). **100% objdiff.**
+
+## func_0200f390 — 0x0200f390, 28 bytes
+`int func_0200f390(u32 lockId)` takes the shared lock through
+`func_0200f0a0(lockId, 1)`, then forwards `lockId` to `func_02005cfc` and
+returns its result. **100% objdiff.**
+
 ## Hard list
 None.
