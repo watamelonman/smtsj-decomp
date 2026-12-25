@@ -12,6 +12,58 @@
  * the one used by include/game/unit_020a163c.h: source, destination, size. */
 extern void func_02008904(const void *source, void *destination, u32 size);
 
+/* Bit split of the +0x1c word: func_0200c1d8 tests bit 24 and returns the
+ * low 24 bits. Evidence: the `lsr #24; tst #1` and `lsl #8; lsr #8` pair in
+ * the delinked body. */
+typedef struct Unk0200a528Flags {
+    u32 low : 24;
+    u32 flag : 8;
+} Unk0200a528Flags;
+
+/* Borrowed word view of the buffers handled by the small transfer wrappers.
+ * Every member is addressed by offset only; the owners retain the storage.
+ * Evidence: the +0x08/+0x1c/+0x20/+0x24/+0x28/+0x2c/+0x30/+0x34/+0x38 and
+ * +0x54/+0x58 members observed in the delinked bodies below. */
+typedef struct Unk0200a528Work {
+    u32 field_00;
+    u32 field_04;
+    u32 field_08;
+    u32 field_0c;
+    u32 field_10;
+    u32 field_14;
+    u32 field_18;
+    union {
+        u32 field_1c;
+        Unk0200a528Flags flags_1c;
+    } u1c;
+    u32 field_20;
+    u32 field_24;
+    u8 *data_28;
+    u32 field_2c;
+    u32 field_30;
+    u32 field_34;
+    u32 field_38;
+    u32 field_3c;
+    u32 field_40;
+    u32 field_44;
+    u32 field_48;
+    u32 field_4c;
+    u32 field_50;
+    u32 field_54;
+    u32 field_58;
+} Unk0200a528Work;
+
+/* Same-unit providers still supplied by the delink. */
+extern void func_0200b9dc(Unk0200a528Work *work, u32 mode);
+extern void func_0200c070(u32 mode);
+extern u32 func_02010534(void);
+extern int func_0200b898(Unk0200a528Work *work, void *buffer, u32 size);
+
+/* Guard word for the one-shot filesystem initializer at 0x02154218. */
+extern u32 data_02154218;
+/* Shared initializer state passed by func_0200c1b8 to func_0200b898. */
+extern Unk0200a528Work data_02154234;
+
 /* Block transfer over the caller's work area. It clamps the requested size to
  * the space between the +44 and +40 cursors, stores the destination at +48,
  * the requested size at +52 and the clamped size at +56, and returns the
@@ -90,4 +142,90 @@ int func_0200c754(void *block)
 {
     func_0200c664(block);
     return 1;
+}
+
+/* Resets four cursor words from the saved values at +0x30/+0x34/+0x38.
+ * Evidence: the delinked body copies +0x30 to +0x24 and +0x2c, +0x34 to
+ * +0x28 and +0x38 to +0x20, then returns 0. */
+int func_0200b19c(Unk0200a528Work *work)
+{
+    work->field_24 = work->field_30;
+    work->field_2c = work->field_30;
+    work->data_28 = (u8 *)work->field_34;
+    work->field_20 = work->field_38;
+    return 0;
+}
+
+/* Copies size bytes from work->data_28 + offset into destination; the block
+ * base comes from the caller's work area. Evidence: `ldr r0,[r0,#0x28];
+ * add r0,r0,r2; mov r2,r3; bl func_02008904` at 0x0200b224. */
+int func_0200b224(Unk0200a528Work *work, void *destination, u32 offset, u32 size)
+{
+    func_02008904(work->data_28 + offset, destination, size);
+    return 0;
+}
+
+/* Copies size bytes from source into work->data_28 + offset; the reverse of
+ * func_0200b224. Evidence: `ldr ip,[r0,#0x28]; mov r0,r1; add r1,ip,r2;
+ * mov r2,r3; bl func_02008904` at 0x0200b240. */
+int func_0200b240(Unk0200a528Work *work, const void *source, u32 offset, u32 size)
+{
+    func_02008904(source, work->data_28 + offset, size);
+    return 0;
+}
+
+/* Stores two words at +0x54/+0x58, clearing the first when the second is zero
+ * and clearing the second when the first is zero, so the pair is either both
+ * nonzero or both zero. Evidence: the paired `cmp/moveq` sequence at
+ * 0x0200b9bc. */
+void func_0200b9bc(Unk0200a528Work *work, u32 first, u32 second)
+{
+    if (second == 0) {
+        first = 0;
+    } else if (first == 0) {
+        second = 0;
+    }
+    work->field_54 = first;
+    work->field_58 = second;
+}
+
+/* Runs the one-shot filesystem initializer once, guarded by data_02154218,
+ * and forwards the mode to func_0200c070. Evidence: the `ldr`/`cmp`/`popne`
+ * guard in the delinked body at 0x0200ba60 and its caller in sdk_02051378.c. */
+void func_0200ba60(u32 mode)
+{
+    if (data_02154218) {
+        return;
+    }
+    data_02154218 = 1;
+    func_0200c070(mode);
+}
+
+/* Selects mode 5 when the card/provider query func_02010534 succeeds and mode
+ * 0 otherwise, then hands the work area to func_0200b9dc. Evidence: the
+ * `bl func_02010534; cmp; movne r1,#5; moveq r1,#0` sequence at
+ * 0x0200bf80. */
+void func_0200bf80(Unk0200a528Work *work)
+{
+    func_0200b9dc(work, func_02010534() ? 5 : 0);
+}
+
+/* Forwards the shared state and the caller's buffer/size to func_0200b898.
+ * Evidence: the tail call at 0x0200c1b8 loads data_02154234 into r0 and moves
+ * the original r0/r1 into r1/r2; sdk_02051378.c uses the return value as the
+ * required buffer size. */
+int func_0200c1b8(void *buffer, u32 size)
+{
+    return func_0200b898(&data_02154234, buffer, size);
+}
+
+/* Returns the low 24 bits of the flag word at +0x1c when its high byte has bit
+ * 0 set, otherwise the word at +0x08. Evidence: the `lsr #24; tst #1` test and
+ * the `lsl #8; lsr #8` masking at 0x0200c1d8. */
+u32 func_0200c1d8(Unk0200a528Work *work)
+{
+    if (work->u1c.flags_1c.flag & 1) {
+        return work->u1c.flags_1c.low;
+    }
+    return work->field_08;
 }
