@@ -2,6 +2,9 @@
 
 ## Unreleased
 - M2-T796: match six more NitroSDK 0205c3fc helpers (state switches, configuration rerun, record stepping by bound and kind) and extend the borrowed work/record layout. `func_0205cadc` and `func_0205cb38` are on the hard list.
+- M2-T812: match eight slot-table reset/lookup, child-insert, record-release and packed-handle resolution helpers in `libs/unknown/lib_02060014.c`.
+- M2-T811: match eight handle-release, sibling-list insert, chained-release, slot reset and packed-word helpers in `libs/unknown/lib_02060014.c`.
+- M2-T810: match eight object-record header/public-pointer offset, slot-table callback/destroy loop and word-difference helpers in `libs/unknown/lib_02060014.c`.
 - M2-T795: match eight small NitroSDK 0205c3fc work-configuration, state-word and indexed-record accessors, with the borrowed work layout documented.
 - M2-T780 matches eight NitroSDK CARD routines for task dispatch, waiting, unlocking and FIFO communication.
 - M2-T779: match eight CARD-provider status, flag and lock wrappers in `libs/NitroSDK/sdk_0200f064.c`: four shared-record field getters, two flag queries, a null-check termination and a lock-plus-forward routine.

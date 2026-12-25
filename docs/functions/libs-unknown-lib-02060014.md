@@ -1,0 +1,197 @@
+# lib_02060014
+
+M2-T810, M2-T811 and M2-T812 reconstruct twenty-four ARM helpers in the
+object-collection translation unit (`0x02060014`–`0x02061798`). Every function
+below reports 100% in objdiff and the full image still matches its checksum. The
+remaining functions in the unit are owned by other cards.
+
+## Source and naming evidence
+
+No public NitroSDK, MSL or pret/zeldaret source implements these routines; they are
+game-side helpers over a shared slot table. The layout used below comes from the
+delinked instructions in the same unit:
+
+- `data_0216b440` is a table of 0x10-byte slots; `func_02061404`/`func_0206146c`
+  only iterate indices 0..6, and `func_02061398`/`func_0206143c` load the slot's
+  record pointer with `ldr [table + index*16]`.
+- Records are chained through +0x1c and carry a "destroyed" flag byte at +2
+  (`func_020610f0`, `func_02061398`, `func_0206143c`).
+- The per-record callback is invoked with `record + 0x30` (`mov`/`add r0, r4, #48`
+  before `blx` in `func_02061398`), and `func_02061424` subtracts 0x30 before
+  forwarding to `func_020610f0`. That fixes the 0x30 public-object offset used by
+  `func_020611cc`/`func_020611d4`.
+- `func_02060160` tail-calls `Unk125d84_Unk_125f0c` with `owner + 0xb0`; that callee
+  lives in `src/game/unit_02125d84.c` and frees the embedded Unit125d84 resource
+  owner (records, buffer). So the +0xb0 member of `func_02060160`'s argument is an
+  embedded Unit125d84, not a new type.
+- M2-T812's release/insert helpers fix the rest of the record prefix: a u16 sort
+  key at +0 (`func_02060ff0` reads `ldrh`), the +2 release count, the +4 lookup
+  key compared by `func_02061658`, the +0x20 parent and the +0x24/+0x28/+0x2c
+  child list used by `func_020610b8` and `func_020610f0`.
+- `func_0204f88c` (libs/NitroSDK/sdk_0204f7d4.c) returns a 16-byte record whose
+  +2 byte and +4 word are the two fields `func_02060ea8` reads; the source reuses
+  that established record layout instead of introducing a new one.
+
+Function names stay neutral (`func_0206XXXX`) because `config/arm9/symbols.txt` is
+human-owned and no string or caller names these routines.
+
+## func_020611cc (8 bytes)
+
+Recovers the record behind a public object pointer: returns `publicObject - 0x30`.
+Evidence: `func_02061398` calls record callbacks with `record + 0x30`, and
+`func_02061424` uses this helper before releasing the record through `func_020610f0`.
+
+## func_020611d4 (8 bytes)
+
+Inverse of `func_020611cc`: returns `record + 0x30`, the public object pointer.
+Used where an inner helper needs the handle the callbacks receive.
+
+## func_02060160 (16 bytes)
+
+Releases the Unit125d84 resource owner embedded at +0xb0 of the argument. The
+original is a tail call (`add r0, r0, #176; bx ip`), so the C forwards directly to
+`Unk125d84_Unk_125f0c` (see `src/game/unit_02125d84.c`).
+
+## func_020614c4 (16 bytes)
+
+Returns the difference of the first word of two records. The ROM loads both words and
+issues a single `sub`, so the source is `lhs->unk_0000 - rhs->unk_0000`.
+
+## func_020614b0 (20 bytes)
+
+Clears the low nibble of the record's first word. The original emits `bic #15`
+followed by `and #15`; keeping the two masks as separate compound assignments
+reproduces that dependent pair instead of letting the compiler fold them into a
+constant store.
+
+## func_02061424 (24 bytes)
+
+Releases the record behind a public object pointer: a null pointer is ignored,
+otherwise it subtracts the 0x30 header (`func_020611cc`) and forwards the record to
+`func_020610f0`. Many units call it while tearing down optional objects.
+
+## func_02061404 (32 bytes)
+
+Runs the per-slot callback walker `func_02061398` for slots 0..6 of the shared slot
+table `data_0216b440` (the same index range `func_0206146c` uses).
+
+## func_0206146c (32 bytes)
+
+Releases every record in every slot by calling `func_0206143c` for slots 0..6. The
+callee walks each slot's +0x1c chain and releases every record through
+`func_020610f0`.
+
+## func_02060248 (44 bytes)
+
+Releases the handle in a holder's first word through `func_02059e7c` and clears
+the word. Returns 0 when the handle was already null, 1 otherwise. Called from
+the object teardown in `libs/unknown/lib_02061798.c`.
+
+## func_02060f40 (40 bytes)
+
+Returns `func_0205b36c(holder->unk_0000)`, or 0 when the holder or its handle is
+null (`src/game/unit_020fb634.c` tests the result).
+
+## func_02060fa0 (40 bytes)
+
+Links a record into a sibling list directly before `next`: copies `next`'s +0x18
+previous link, sets +0x1c to `next`, then patches whichever neighbours exist.
+
+## func_02060fc8 (40 bytes)
+
+Mirror of `func_02060fa0`: links a record directly after `prev`.
+
+## func_020611a8 (36 bytes)
+
+Recurses into the +0x2c chained record first, then releases `record` through
+`func_020610f0`, so a chain is released tail first.
+
+## func_0206148c (36 bytes)
+
+Calls `func_0206146c` (release every record), then `func_020612e8` for slots
+0..6. Reached from `Unk02cad4_Thunk_0206148c`.
+
+## func_02061698 (40 bytes)
+
+Reads the first word as a bitfield (low 4 bits, upper 28 bits; the `lsl/lsr`
+pair in the original is mwcc's unsigned bitfield extract) and returns whether
+`func_02061658(lo, hi)` is non-zero.
+
+## func_02061730 (32 bytes)
+
+Returns 0 for a null public object pointer; otherwise passes the record behind
+it (`func_020611cc`) to `func_02061144` and returns 1.
+
+## M2-T812 additions
+
+### func_02060a08 (64 bytes)
+
+Ticks a render object: runs `func_02062948`, then drops the signed +0x40 reference
+count. The object is left alone when the count is already non-positive, and only a
+count that reaches exactly zero is followed by `func_02062a2c` (font data release)
+and `func_02062140` (shared render-state release). Evidence: the original's
+`ldrsb`/`pople` test (signed `<= 0`), the `strb` followed by a reload, and the two
+teardown calls.
+
+### func_02060ea8 (48 bytes)
+
+Looks up a keyed record through `func_0204f88c`, adds its +2 byte into the
+caller's accumulator at +4, and returns the record's +4 word. A missing key
+contributes nothing and returns 0. Evidence: the byte is loaded before the
+accumulator word in the original, and `func_0204f88c` defines the 16-byte record
+with byte +2 and word +4.
+
+### func_02060f68 (56 bytes)
+
+Initialises the seven shared slots (`data_0216b440`): clears the record head and
+the +4/+8 status words, then sets +0xc to 1. Evidence: the 0x10-byte stride, the
+loop bound 7 and the four stores per entry in the original.
+
+### func_020610b8 (56 bytes)
+
+Prepends `child` to the child list headed by `record`. It returns early when the
+child already has a parent (+0x20 non-zero), when the parent's +2 release count is
+non-zero, or when the child's +2 release count is non-zero. Otherwise it becomes
+the parent's +0x24 head and is linked to the old head through +0x2c/+0x28.
+Evidence: the three chained `ldrbeq`/`cmpeq` tests and the store order in the
+original.
+
+### func_0206135c (60 bytes)
+
+Ticks the shared slots: a zero selector covers slots 0..5, a non-zero selector
+ticks only slots 5 and 6 through `func_020612e8`. Evidence: the loop bound 5 and
+the two tail calls in the original; its caller in `src/game/unit_0202cad4.c`
+passes a state word.
+
+### func_0206143c (48 bytes)
+
+Releases every record in one shared slot through `func_020610f0`, following the
++0x1c next links until the chain ends; a null head does nothing. Evidence: the
+0x10-byte table stride, the +0x1c reload after the release call and the loop in
+the original.
+
+### func_02061658 (64 bytes)
+
+Returns the first record in `slot` whose +4 word equals `key`, or null when the
+key is zero, the slot is empty or the chain ends without a match. Evidence: the
+zero-key `moveq`/`bxeq` test and the +4 compare inside the +0x1c loop.
+
+### func_020616c0 (44 bytes)
+
+Resolves a public object pointer for the packed handle at `packed + 0`: the low
+four bits select the shared slot, the upper 28 bits are the lookup key passed to
+`func_02061658`, and a match is converted to the public pointer with
+`func_020611d4` (record + 0x30). Returns null when no record matches. Evidence:
+the `lsl #28`/`lsr #28` and `lsr #4` extraction plus the null and `func_020611d4`
+tail paths.
+
+## Validation
+
+`python3 tools/checksum.py` reports all artifacts byte-identical to the original.
+`python3 tools/match_gate.py` reports all C functions in the changed file at 100%.
+`python3 tools/anticheat.py` and the unit tests pass.
+
+## Hard list
+
+None. All eight functions in this card match, and so do the sixteen added by
+M2-T810/M2-T811.

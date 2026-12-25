@@ -1,0 +1,308 @@
+#include "libs/unknown/lib_02060014.h"
+
+/* Releases a record: skips it when its +2 byte marks it destroyed, otherwise
+ * walks its +0x24 child, unlinks it from the +0x20/+0x24/+0x2c lists and sets
+ * the destroyed byte. Defined in this unit; func_02061424 forwards to it. */
+extern void func_020610f0(void *record);
+/* Walks the slot's +0x1c record chain and invokes each live record's callback
+ * with `record + 0x30` (see func_02061398 in this unit). */
+extern void func_02061398(u32 slot);
+/* Walks the slot's +0x1c record chain and releases every record through
+ * func_020610f0 (see func_0206143c in this unit). */
+extern void func_0206143c(s32 slot);
+/* Frees the Unit125d84 resource owner's records and buffers; the owner is
+ * embedded at +0xb0 of func_02060160's argument (src/game/unit_02125d84.c). */
+extern void Unk125d84_Unk_125f0c(void *owner);
+/* Callees in neighbouring units; only the argument use seen at the call sites
+ * here is encoded in these prototypes. */
+extern void func_02061144(void *record);
+extern void func_020612e8(s32 slot);
+extern s32 func_0205b36c(void *handle);
+extern Unk060014Record *func_02061658(u32 slot, u32 key);
+extern void func_02059e7c(void *handle);
+extern void func_02062948(void *object);
+extern void *func_02062a2c(void *object);
+extern void func_02062140(void *object);
+extern Unk060014KeyedRecord *func_0204f88c(u32 key);
+
+/* Recovers the record behind a public object pointer. Callbacks are invoked
+ * with `record + 0x30` (func_02061398), so subtracting the header yields the
+ * record that func_020610f0 releases. */
+u8 *func_020611cc(u8 *publicObject)
+{
+    return publicObject - UNK060014_PUBLIC_OFFSET;
+}
+
+/* Returns the public object pointer of a record; inverse of func_020611cc and
+ * used where an inner helper needs the handle passed to the callbacks. */
+u8 *func_020611d4(u8 *record)
+{
+    return record + UNK060014_PUBLIC_OFFSET;
+}
+
+/* Releases the Unit125d84 resource owner embedded at +0xb0 of `owner`; the
+ * tail call keeps func_02060160 at the original 16 bytes. */
+void func_02060160(Unk060014Owner *owner)
+{
+    Unk125d84_Unk_125f0c((u8 *)owner + 0xb0);
+}
+
+/* Difference of the first word of two records. The subtraction is signed so
+ * callers can use the result as an ordering key. */
+s32 func_020614c4(const Unk060014Word *lhs, const Unk060014Word *rhs)
+{
+    return lhs->unk_0000 - rhs->unk_0000;
+}
+
+/* Clears the low nibble of the record's first word. The original keeps the
+ * two masks as separate compound assignments (bic then and) instead of folding
+ * them into one constant store, so the source keeps the same split. */
+void func_020614b0(Unk060014Word *word)
+{
+    word->unk_0000 &= ~0x0f;
+    word->unk_0000 &= 0x0f;
+}
+
+/* Releases the record behind a public object pointer; a null pointer is
+ * ignored (many units call this while tearing down optional objects). */
+void func_02061424(u8 *publicObject)
+{
+    if (publicObject == 0)
+        return;
+    func_020610f0(func_020611cc(publicObject));
+}
+
+/* Runs the per-slot callback walker over all slots of the shared slot table. */
+void func_02061404(void)
+{
+    s32 slot;
+
+    for (slot = 0; slot < UNK060014_SLOT_COUNT; slot++)
+        func_02061398(slot);
+}
+
+/* Releases every record in every slot of the shared slot table. */
+void func_0206146c(void)
+{
+    s32 slot;
+
+    for (slot = 0; slot < UNK060014_SLOT_COUNT; slot++)
+        func_0206143c(slot);
+}
+
+/* Releases a holder's handle through func_02059e7c and clears it. Returns 0
+ * when the handle was already null, 1 when it was released
+ * (func_02061798's teardown in lib_02061798.c calls this on its object). */
+s32 func_02060248(Unk060014HandleHolder *holder)
+{
+    if (holder->unk_0000 == 0)
+        return 0;
+    func_02059e7c(holder->unk_0000);
+    holder->unk_0000 = 0;
+    return 1;
+}
+
+/* Forwards a holder's handle to func_0205b36c; a null holder or a null handle
+ * yields 0 instead. */
+s32 func_02060f40(Unk060014HandleHolder *holder)
+{
+    if (holder == 0)
+        return 0;
+    if (holder->unk_0000 == 0)
+        return 0;
+    return func_0205b36c(holder->unk_0000);
+}
+
+/* Links `record` into a sibling list directly before `next`, patching the
+ * neighbours' +0x18/+0x1c links that exist. */
+void func_02060fa0(Unk060014Record *record, Unk060014Record *next)
+{
+    record->unk_0018 = next->unk_0018;
+    record->unk_001c = next;
+    if (record->unk_0018 != 0)
+        record->unk_0018->unk_001c = record;
+    if (record->unk_001c != 0)
+        record->unk_001c->unk_0018 = record;
+}
+
+/* Links `record` into a sibling list directly after `prev`; mirror of
+ * func_02060fa0. */
+void func_02060fc8(Unk060014Record *record, Unk060014Record *prev)
+{
+    record->unk_0018 = prev;
+    record->unk_001c = prev->unk_001c;
+    if (record->unk_0018 != 0)
+        record->unk_0018->unk_001c = record;
+    if (record->unk_001c != 0)
+        record->unk_001c->unk_0018 = record;
+}
+
+/* Releases a record after first recursing into its +0x2c chained record, so
+ * the chain is released from its tail back to `record`. */
+void func_020611a8(Unk060014Record *record)
+{
+    if (record->unk_002c != 0)
+        func_020611a8(record->unk_002c);
+    func_020610f0(record);
+}
+
+/* Releases every record (func_0206146c), then runs func_020612e8 on each slot
+ * of the shared slot table. */
+void func_0206148c(void)
+{
+    s32 slot;
+
+    func_0206146c();
+    for (slot = 0; slot < UNK060014_SLOT_COUNT; slot++)
+        func_020612e8(slot);
+}
+
+/* Splits the packed first word into its low nibble and upper 28 bits and
+ * reports whether func_02061658 returns non-zero for them. */
+s32 func_02061698(const Unk060014Packed *packed)
+{
+    return func_02061658(packed->unk_0000_lo, packed->unk_0000_hi) != 0;
+}
+
+/* Passes the record behind a public object pointer to func_02061144. Returns
+ * 0 for a null pointer, otherwise 1. */
+s32 func_02061730(u8 *publicObject)
+{
+    if (publicObject == 0)
+        return 0;
+    func_02061144(func_020611cc(publicObject));
+    return 1;
+}
+
+/* Ticks a render object: runs the frame update, then drops the signed +0x40
+ * reference count. When the count reaches zero the object's font data and
+ * shared render state are released. Evidence: the ldrsb/strb pair at +0x40 and
+ * the func_02062a2c/func_02062140 teardown calls. */
+void func_02060a08(Unk060014TimerObject *object)
+{
+    func_02062948(object);
+    if (object->unk_0040 <= 0)
+        return;
+    object->unk_0040--;
+    if (object->unk_0040 != 0)
+        return;
+    func_02062a2c(object);
+    func_02062140(object);
+}
+
+/* Adds the selected keyed record's +2 byte to the caller's +4 accumulator and
+ * returns the record's +4 word. A missing key contributes nothing and returns
+ * zero. Evidence: func_0204f88c returns 16-byte records with that layout
+ * (libs/NitroSDK/sdk_0204f7d4.c), and the original loads the byte before the
+ * accumulator word. */
+u32 func_02060ea8(u32 key, Unk060014Accumulator *accumulator)
+{
+    Unk060014KeyedRecord *record = func_0204f88c(key);
+    u32 value;
+
+    if (record == 0)
+        return 0;
+    value = record->unk_0002;
+    accumulator->unk_0004 += value;
+    return record->unk_0004;
+}
+
+/* Initialises the seven shared slots: the record head and the two status words
+ * are cleared and +0xc is set to 1. Evidence: the original loop stops at 7 and
+ * stores 0,0,0,1 to each 0x10-byte entry. */
+void func_02060f68(void)
+{
+    s32 slot;
+
+    for (slot = 0; slot < UNK060014_SLOT_COUNT; slot++) {
+        data_0216b440[slot].unk_0000 = 0;
+        data_0216b440[slot].unk_0004 = 0;
+        data_0216b440[slot].unk_0008 = 0;
+        data_0216b440[slot].unk_000c = 1;
+    }
+}
+
+/* Prepends `child` to the child list headed by `record`. The insert is skipped
+ * when either record is already released (+2 non-zero) or when `child` still
+ * has a parent. Evidence: the three early tests and the +0x20/+0x24/+0x28/
+ * +0x2c updates in the original. */
+void func_020610b8(Unk060014Record *record, Unk060014Record *child)
+{
+    Unk060014Record *old;
+
+    if (child->unk_0020 != 0)
+        return;
+    if (record->unk_0002 != 0)
+        return;
+    if (child->unk_0002 != 0)
+        return;
+    child->unk_0020 = record;
+    old = record->unk_0024;
+    record->unk_0024 = child;
+    if (old != 0) {
+        child->unk_002c = old;
+        old->unk_0028 = child;
+    }
+}
+
+/* Ticks the shared slots: a zero selector covers slots 0..5, otherwise only
+ * the two extra slots 5 and 6 are ticked. Evidence: the loop bound 5 and the
+ * two tail calls to func_020612e8. */
+void func_0206135c(u32 selector)
+{
+    s32 slot;
+
+    if (selector == 0) {
+        for (slot = 0; slot <= 5; slot++)
+            func_020612e8(slot);
+        return;
+    }
+    func_020612e8(5);
+    func_020612e8(6);
+}
+
+/* Releases every record in one shared slot, following the +0x1c next links
+ * until the chain ends. A null head is ignored. */
+void func_0206143c(s32 slot)
+{
+    Unk060014Record *record = data_0216b440[slot].unk_0000;
+
+    if (record == 0)
+        return;
+    do {
+        func_020610f0(record);
+        record = record->unk_001c;
+    } while (record != 0);
+}
+
+/* Finds the first record in `slot` whose +4 key equals `key` and returns it;
+ * a zero key never matches and a null chain returns zero. Evidence: the table
+ * stride and the +4 compare in the original loop. */
+Unk060014Record *func_02061658(u32 slot, u32 key)
+{
+    Unk060014Record *record;
+
+    if (key == 0)
+        return 0;
+    record = data_0216b440[slot].unk_0000;
+    if (record != 0) {
+        do {
+            if (record->unk_0004 == key)
+                return record;
+            record = record->unk_001c;
+        } while (record != 0);
+    }
+    return 0;
+}
+
+/* Resolves the public object pointer for the handle packed in `packed`: the
+ * low nibble selects a slot, the upper 28 bits are the key, and the result is
+ * the record's +0x30 public pointer or null when no record matches. */
+u8 *func_020616c0(const Unk060014Packed *packed)
+{
+    Unk060014Record *record = func_02061658(packed->unk_0000_lo, packed->unk_0000_hi);
+
+    if (record == 0)
+        return 0;
+    return func_020611d4((u8 *)record);
+}
