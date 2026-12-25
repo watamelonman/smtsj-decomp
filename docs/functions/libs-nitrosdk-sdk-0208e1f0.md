@@ -11,7 +11,9 @@ The unit operates on the BSS singleton `data_02175ce8`, returned by
 `func_0208e1f0`. `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed
 prefix view with only the members read by this card: the word at `+0x18`, the
 halfword count at `+0x1e` and the word at `+0x20`. The provider owns the
-storage; the accessors add no lifetime guarantee.
+storage; the accessors add no lifetime guarantee. This delink owns only
+`.text`; the 0x80-byte BSS object is gap-filled by `_dsd_gap@main_3.o`, so the
+header declares it `extern` and the C file must not define it (See DEC-544).
 
 | Function | Contract and instruction evidence |
 | --- | --- |

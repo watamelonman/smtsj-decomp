@@ -4,11 +4,12 @@ extern void *func_02052fe0(u32 size);
 extern void func_02053000(void *allocation);
 extern void func_0208dcb0(void);
 
-Sdk0208e1f0Work data_02175ce8;
-
 /** Returns the address of the module work area. Evidence: the literal pool
  *  word data_02175ce8 loaded into r0 at 0208e1f0..0208e1f8; every function in
- *  the unit obtains the shared state through this accessor. */
+ *  the unit obtains the shared state through this accessor. The BSS singleton
+ *  itself is owned by the original image's gap filler (`_dsd_gap@main_3.o`),
+ *  so this unit references it through the extern declaration in the header
+ *  instead of allocating storage here (See DEC-544). */
 Sdk0208e1f0Work *func_0208e1f0(void)
 {
     return &data_02175ce8;
