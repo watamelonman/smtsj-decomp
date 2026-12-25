@@ -11,6 +11,9 @@
 extern void func_0208b8f4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
 extern void func_0208b944(Cri0208aba0Entry *entry);
 extern void func_0208b9ac(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+extern s32 func_0208ba58(Cri0208aba0Entry *entry);
+extern void func_0208bac8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+extern void func_0208bb60(Cri0208aba0Entry *entry);
 
 /** Lock bracket: the original is exactly `bx lr`, so it has no state effect in
  * this build. Every provider wrapper calls it before touching the entry. */
@@ -136,4 +139,68 @@ void func_0208abec(Cri0208aba0Entry *entry)
 void func_0208ac1c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
 {
     func_0208b9ac(entry, argument);
+}
+
+/** Interworking tail call into func_0208ba58 with the entry unchanged
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0208ba58). Wrapper func_0208ac28 forwards
+ * the result, so this thunk keeps the provider status query's return value. */
+s32 func_0208ac4c(Cri0208aba0Entry *entry)
+{
+    return func_0208ba58(entry);
+}
+
+/** Interworking tail call into func_0208bac8 with both incoming registers
+ * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bac8). Wrapper func_0208ac58
+ * supplies the entry and the argument block. */
+void func_0208ac7c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+{
+    func_0208bac8(entry, argument);
+}
+
+/** Interworking tail call into setter func_0208bb38 with both incoming
+ * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb38). Wrapper
+ * func_0208ac88 supplies the entry and the field value. */
+void func_0208acac(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208bb38(entry, value);
+}
+
+/** Interworking tail call into setter func_0208bb40 with both incoming
+ * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb40). Wrapper
+ * func_0208acb8 supplies the entry and the field value. */
+void func_0208acdc(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208bb40(entry, value);
+}
+
+/** Interworking tail call into setter func_0208bb48 with both incoming
+ * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb48). Wrapper
+ * func_0208ace8 supplies the entry and the field value. */
+void func_0208ad0c(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208bb48(entry, value);
+}
+
+/** Interworking tail call into setter func_0208bb50 with both incoming
+ * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb50). Wrapper
+ * func_0208ad18 supplies the entry and the field value. */
+void func_0208ad3c(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208bb50(entry, value);
+}
+
+/** Interworking tail call into setter func_0208bb58 with both incoming
+ * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb58). Wrapper
+ * func_0208ad48 supplies the entry and the field value. */
+void func_0208ad6c(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208bb58(entry, value);
+}
+
+/** Interworking tail call into func_0208bb60 with the entry unchanged
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb60). Wrapper func_0208ad78 passes
+ * only the entry and returns void. */
+void func_0208ad94(Cri0208aba0Entry *entry)
+{
+    func_0208bb60(entry);
 }

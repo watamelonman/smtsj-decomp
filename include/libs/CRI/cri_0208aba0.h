@@ -81,5 +81,13 @@ s32 func_0208c830(Cri0208aba0Record *record);
 void func_0208abc4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
 void func_0208abec(Cri0208aba0Entry *entry);
 void func_0208ac1c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+s32 func_0208ac4c(Cri0208aba0Entry *entry);
+void func_0208ac7c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208acac(Cri0208aba0Entry *entry, s32 value);
+void func_0208acdc(Cri0208aba0Entry *entry, s32 value);
+void func_0208ad0c(Cri0208aba0Entry *entry, s32 value);
+void func_0208ad3c(Cri0208aba0Entry *entry, s32 value);
+void func_0208ad6c(Cri0208aba0Entry *entry, s32 value);
+void func_0208ad94(Cri0208aba0Entry *entry);
 
 #endif

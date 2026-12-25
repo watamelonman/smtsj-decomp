@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T946: match the eight provider-forwarding interworking tail-call thunks (`func_0208ac4c` through `func_0208ad94`) in `libs/CRI/cri_0208aba0.c`.
 - M2-T945: match the two remaining provider word setters, the provider byte-flag setter, the record status-byte/word accessors and the three interworking tail-call thunks in `libs/CRI/cri_0208aba0.c`.
 - M2-T964: match the NitroSDK 02058a1c state word copy/store helpers, 24-byte entry indexers, three-word state fill, 12-byte record selector and the two bulk copy/fill tail-calls in `libs/NitroSDK/sdk_02058a1c.c`.
 - M2-T963: match the NitroSDK 02058a1c pool header/record accessors, three-word result setter, path-buffer getter and state word stores in `libs/NitroSDK/sdk_02058a1c.c`.

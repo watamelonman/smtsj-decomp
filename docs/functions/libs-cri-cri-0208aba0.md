@@ -64,13 +64,33 @@ are still supplied by the delink.
 | `func_0208abec` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208b944: tail call forwarding r0. Only caller is the wrapper `func_0208abd0`, which passes the entry alone. |
 | `func_0208ac1c` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208b9ac: tail call forwarding r0/r1. Only caller is the wrapper `func_0208abf8`. |
 
+## M2-T946: eight provider-forwarding thunks
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these entry
+points; no matching public source names them, so the neutral `func_` symbols
+stay. Each function is an `-interworking` tail call, which mwccarm emits as
+`ldr ip,[pc]; bx ip` with the callee address as the literal, exactly like the
+original. The callees `func_0208ba58`, `func_0208bac8` and `func_0208bb60` are
+still supplied by the delink; the five setters are defined earlier in this unit.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208ac4c` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208ba58: forwards the entry to the provider status query and returns its result. Only caller is wrapper `func_0208ac28`, which forwards r0 back to its caller. |
+| `func_0208ac7c` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208bac8: forwards the entry and the argument block unchanged. Only caller is wrapper `func_0208ac58`. |
+| `func_0208acac` | 12 | literal 0208bb38: forwards the entry and value to the first provider setter, `func_0208bb38`. Only caller is wrapper `func_0208ac88`. |
+| `func_0208acdc` | 12 | literal 0208bb40: forwards the entry and value to the second provider setter, `func_0208bb40`. Only caller is wrapper `func_0208acb8`. |
+| `func_0208ad0c` | 12 | literal 0208bb48: forwards the entry and value to the third provider setter, `func_0208bb48`. Only caller is wrapper `func_0208ace8`. |
+| `func_0208ad3c` | 12 | literal 0208bb50: forwards the entry and value to the fourth provider setter, `func_0208bb50`. Only caller is wrapper `func_0208ad18`. |
+| `func_0208ad6c` | 12 | literal 0208bb58: forwards the entry and value to the fifth provider setter, `func_0208bb58`. Only caller is wrapper `func_0208ad48`. |
+| `func_0208ad94` | 12 | literal 0208bb60: forwards the entry to `func_0208bb60` and returns void. Only caller is wrapper `func_0208ad78`. |
+
 ## Validation
 
-All sixteen compiled functions in this unit report 100% in objdiff against the
-delinked object. The full build produces the original image under the checksum
-gate, all repository tests pass, and the anticheat gate passes. The cards do not
-require new behavioral tests: exact instruction matching verifies each
-implementation.
+All twenty-four compiled functions in this unit report 100% in objdiff against
+the delinked object. The full build produces the original image under the
+checksum gate, all repository tests pass, and the anticheat gate passes. The
+cards do not require new behavioral tests: exact instruction matching verifies
+each implementation.
 
 ## Hard list
 
