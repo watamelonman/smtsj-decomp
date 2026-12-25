@@ -99,7 +99,9 @@ view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
 helpers; callers retain the lock storage and the OS boot state owns it.
 
 `include/libs/NitroSDK/sdk_02005c80.h` adds a borrowed OSThread prefix whose
-priority field is at +0x70 and optional destructor at +0xb4. The thread and lock
+priority field is at +0x70, held-mutex queue at +0x88/+0x8c, sleep alarm at
++0xb0 and optional destructor at +0xb4; the mutex view adds its held-queue
+links at +0x10/+0x14 and the thread-state view the running thread at +0x28. The thread and lock
 storage remain owned by the OS subsystem; the view exposes only the fields the
 priority and destructor helpers read or write. It also exposes the borrowed
 arena-info block at HW_ARENA_INFO_BUF (0x027ffda0): nine low bounds followed by

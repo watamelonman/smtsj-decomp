@@ -3,14 +3,21 @@
 
 #include "libs/NitroSDK/sdk_02005a08.h"
 
-/** Borrowed OSThread prefix: priority is at +0x70 and the optional destructor
- *  at +0xb4, as established by the original loads/stores and by the matching
- *  OS_SetThreadPriority body immediately before priority in this unit. The
- *  thread storage itself remains owned by the OS thread subsystem. */
+struct Unk05c80_Mutex;
+
+/** Borrowed OSThread prefix: priority is at +0x70, the held-mutex queue head
+ *  and tail at +0x88/+0x8c, the sleep alarm at +0xb0 and the optional
+ *  destructor at +0xb4, as established by the original loads/stores and by
+ *  the matching OS_SetThreadPriority body immediately before priority in this
+ *  unit. The thread storage itself remains owned by the OS thread subsystem. */
 typedef struct Unk05c80_Thread {
     u8 pad_0000[0x70];
     u32 priority;                 /* +0x70 */
-    u8 pad_0074[0x40];
+    u8 pad_0074[0x14];
+    struct Unk05c80_Mutex *mutexHead; /* +0x88 */
+    struct Unk05c80_Mutex *mutexTail; /* +0x8c */
+    u8 pad_0090[0x20];
+    void *alarmForSleep;          /* +0xb0 */
     void (*destructor)(void *);   /* +0xb4 */
 } Unk05c80_Thread;
 
@@ -22,16 +29,21 @@ typedef struct Unk05c80_Thread {
 typedef struct Unk05c80_ThreadState {
     u8 pad_0000[0x20];
     u32 nextThreadId;             /* +0x20 */
+    u8 pad_0024[0x4];
+    Unk05c80_Thread *current;     /* +0x28: running thread (OS_ExitThread) */
 } Unk05c80_ThreadState;
 
-/** Borrowed OSMutex prefix: head and tail of the wait queue at +0/+4, the
- *  owning thread at +8 and the recursion count at +0xc, as cleared by
- *  func_02006a74 and used by the sound mutex at data_02152628. */
+/** Borrowed OSMutex: head and tail of the wait queue at +0/+4, the owning
+ *  thread at +8 and the recursion count at +0xc, as cleared by func_02006a74
+ *  and used by the sound mutex at data_02152628. The links at +0x10/+0x14
+ *  chain the mutexes a thread holds (func_02006ba8/func_02006bcc). */
 typedef struct Unk05c80_Mutex {
     void *queueHead;              /* +0x00 */
     void *queueTail;              /* +0x04 */
     void *thread;                 /* +0x08 */
     s32 count;                    /* +0x0c */
+    struct Unk05c80_Mutex *next;  /* +0x10 */
+    struct Unk05c80_Mutex *prev;  /* +0x14 */
 } Unk05c80_Mutex;
 
 /** OSArenaInfo at HW_ARENA_INFO_BUF (0x027ffda0): low then high bounds for the
@@ -53,6 +65,11 @@ typedef struct Unk05c80_ArenaInfo {
 /** HW_CARD_LOCK_BUF: shared lock word used by OS_LockCard/OS_UnlockCard. Its
  *  address is the literal the delink uses for both card-lock wrappers. */
 #define HW_CARD_LOCK_BUF ((OSLockWord *)0x027fffe0)
+
+/** HW_CTRDG_LOCK_BUF: shared lock word used by the cartridge-lock wrappers
+ *  (literal 0x027fffe8 in both func_02005c80 and func_02005cac). */
+#define HW_CTRDG_LOCK_BUF ((OSLockWord *)0x027fffe8)
+
 
 /** OSi_AllocateCartridgeBus equivalent: gives the cartridge bus to ARM9. */
 void func_02005ccc(void);
@@ -116,5 +133,23 @@ void *func_02006ed8(u32 id);
 
 /** OS_SetArenaHi equivalent: stores a new high bound for arena `id`. */
 void func_02007078(u32 id, void *newHi);
+
+/** OS_UnlockCartridge equivalent: releases the cartridge lock word. */
+s32 func_02005c80(u16 lockID);
+
+/** OS_TryLockCartridge equivalent: tries to take the cartridge lock word. */
+s32 func_02005cac(u16 lockID);
+
+/** OS_ExitThread equivalent: exits the running thread with a NULL argument. */
+void func_02006318(void);
+
+/** OSi_SleepAlarmCallback equivalent: wakes the thread a sleep alarm holds. */
+void func_020066a4(Unk05c80_Thread **threadSlot);
+
+/** OSi_EnqueueTail equivalent: appends a mutex to a thread's held queue. */
+void func_02006ba8(Unk05c80_Thread *thread, Unk05c80_Mutex *mutex);
+
+/** OSi_DequeueItem equivalent: unlinks a mutex from a thread's held queue. */
+void func_02006bcc(Unk05c80_Thread *thread, Unk05c80_Mutex *mutex);
 
 #endif

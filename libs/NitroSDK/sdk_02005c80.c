@@ -13,6 +13,9 @@
  * - OSi_IdleThreadProc in libraries/os/src/os_thread.c:1163
  * - OS_GetArenaHi, OS_GetArenaLo and OS_SetArenaHi in
  *   libraries/os/src/os_arena.c
+ * - OS_UnlockCartridge and OS_TryLockCartridge in libraries/os/src/os_spinLock.c
+ * - OS_ExitThread and OSi_SleepAlarmCallback in libraries/os/src/os_thread.c
+ * - OSi_EnqueueTail and OSi_DequeueItem in libraries/os/src/os_mutex.c
  * The remaining card functions are CP15 or hand-written tail-call assembly
  * and stay on the hard list; see docs/functions/libs-nitrosdk-sdk-02005c80.md. */
 
@@ -28,11 +31,33 @@ extern u32 func_02007a58(void);
 extern void func_0200600c(void);
 extern void func_02007a6c(u32 state);
 
+/** OSi_ExitThread_ArgSpecified and OS_WakeupThreadDirect live in this unit but
+ * are not part of this card; they still link from the delink. */
+extern void func_02006338(Unk05c80_Thread *thread, void *arg);
+extern void func_020064e0(Unk05c80_Thread *thread);
+
 /** OSi_ConsoleTypeCache in the public NitroSDK emulator source. */
 extern u32 data_0213ce58;
 
 /** Shared OS thread-system block (see Unk05c80_ThreadState). */
 extern Unk05c80_ThreadState data_02152260;
+
+/** OS_UnlockCartridge in the public NitroSDK spin-lock source: releases the
+ * cartridge lock word at HW_CTRDG_LOCK_BUF through OSi_DoUnlockByWord
+ * (func_02005b90), handing the bus back with OSi_FreeCartridgeBus
+ * (func_02005ce4) while FIQs are also disabled (disableFiq = TRUE). */
+s32 func_02005c80(u16 lockID)
+{
+    return func_02005b90(lockID, HW_CTRDG_LOCK_BUF, func_02005ce4, 1);
+}
+
+/** OS_TryLockCartridge in the public NitroSDK spin-lock source: tries the
+ * cartridge lock word through OSi_DoTryLockByWord (func_02005c14) with
+ * OSi_AllocateCartridgeBus (func_02005ccc) and FIQs disabled. */
+s32 func_02005cac(u16 lockID)
+{
+    return func_02005c14(lockID, HW_CTRDG_LOCK_BUF, func_02005ccc, 1);
+}
 
 /** OSi_AllocateCartridgeBus in the public NitroSDK spin-lock source: clears
  * EXMEMCNT bit 7 so ARM9 owns the cartridge bus. Called with the lock held. */
@@ -95,6 +120,15 @@ s32 func_02005e1c(void)
     return (s32)++data_02152260.nextThreadId;
 }
 
+/** OS_ExitThread in the public NitroSDK thread source: disables interrupts for
+ * good and hands the running thread (thread-system block +0x28) to
+ * OSi_ExitThread_ArgSpecified (func_02006338) with a NULL exit argument. */
+void func_02006318(void)
+{
+    (void)func_02007a58();
+    func_02006338(data_02152260.current, 0);
+}
+
 /** OS_RescheduleThread in the public NitroSDK thread source: masks interrupts,
  * runs OSi_RescheduleThread (func_0200600c) and restores the previous mode.
  * The interrupt state is carried in r4 across the inner call as in the
@@ -113,6 +147,19 @@ void func_02006530(void)
 u32 func_020065f4(const Unk05c80_Thread *thread)
 {
     return thread->priority;
+}
+
+/** OSi_SleepAlarmCallback in the public NitroSDK thread source: the sleep
+ * alarm's argument is a slot holding the sleeping thread. The slot and the
+ * thread's alarm pointer (+0xb0) are cleared before OS_WakeupThreadDirect
+ * (func_020064e0) makes the thread runnable again. */
+void func_020066a4(Unk05c80_Thread **threadSlot)
+{
+    Unk05c80_Thread *thread = *threadSlot;
+
+    *threadSlot = 0;
+    thread->alarmForSleep = 0;
+    func_020064e0(thread);
 }
 
 /** OSi_IdleThreadProc in the public NitroSDK thread source
@@ -159,6 +206,42 @@ void func_02006a74(Unk05c80_Mutex *mutex)
     mutex->queueHead = mutex->queueTail = 0;
     mutex->thread = 0;
     mutex->count = 0;
+}
+
+/** OSi_EnqueueTail in the public NitroSDK mutex source: appends `mutex` to the
+ * list of mutexes `thread` holds (head +0x88, tail +0x8c), linked through the
+ * mutex's next/prev fields. Both objects stay owned by their callers. */
+void func_02006ba8(Unk05c80_Thread *thread, Unk05c80_Mutex *mutex)
+{
+    Unk05c80_Mutex *prev = thread->mutexTail;
+
+    if (prev == 0) {
+        thread->mutexHead = mutex;
+    } else {
+        prev->next = mutex;
+    }
+    mutex->prev = prev;
+    mutex->next = 0;
+    thread->mutexTail = mutex;
+}
+
+/** OSi_DequeueItem in the public NitroSDK mutex source: unlinks `mutex` from
+ * the list of mutexes `thread` holds, fixing up the head or tail at the ends. */
+void func_02006bcc(Unk05c80_Thread *thread, Unk05c80_Mutex *mutex)
+{
+    Unk05c80_Mutex *next = mutex->next;
+    Unk05c80_Mutex *prev = mutex->prev;
+
+    if (next == 0) {
+        thread->mutexTail = prev;
+    } else {
+        next->prev = prev;
+    }
+    if (prev == 0) {
+        thread->mutexHead = next;
+    } else {
+        prev->next = next;
+    }
 }
 
 /** OS_GetArenaHi in the public NitroSDK arena source: reads the high bound of
