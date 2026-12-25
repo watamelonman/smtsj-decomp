@@ -215,11 +215,6 @@ void func_02060a08(Unk060014TimerObject *object)
     func_02062140(object);
 }
 
-/* Adds the selected keyed record's +2 byte to the caller's +4 accumulator and
- * returns the record's +4 word. A missing key contributes nothing and returns
- * zero. Evidence: func_0204f88c returns 16-byte records with that layout
- * (libs/NitroSDK/sdk_0204f7d4.c), and the original loads the byte before the
- * accumulator word. */
 /* Returns 1 when `pair` is ordered before the object's (major, minor) pair,
  * else 0; an object whose pair is (0, 0) never compares greater. */
 s32 func_02060b18(const Unk060014Versioned *object, const Unk060014Pair *pair)
@@ -246,6 +241,11 @@ void func_02060e40(Unk060014Rect *out, const Unk060014Cell *cell)
     out->unk_000c = (cell->unk_0010 + 1) * w;
 }
 
+/* Adds the selected keyed record's +2 byte to the caller's +4 accumulator and
+ * returns the record's +4 word. A missing key contributes nothing and returns
+ * zero. Evidence: func_0204f88c returns 16-byte records with that layout
+ * (libs/NitroSDK/sdk_0204f7d4.c), and the original loads the byte before the
+ * accumulator word. */
 u32 func_02060ea8(u32 key, Unk060014Accumulator *accumulator)
 {
     Unk060014KeyedRecord *record = func_0204f88c(key);
@@ -258,21 +258,21 @@ u32 func_02060ea8(u32 key, Unk060014Accumulator *accumulator)
     return record->unk_0004;
 }
 
-/* Initialises the seven shared slots: the record head and the two status words
- * are cleared and +0xc is set to 1. Evidence: the original loop stops at 7 and
- * stores 0,0,0,1 to each 0x10-byte entry. */
 /* Draws text through func_02059f70 clipped to `rect`; nothing is drawn when
- * either of the rect's ranges is empty. The y offset comes from `dy`, the x
- * offset from the rect's third word. */
-void func_02060ed8(u32 text, u32 arg1, s32 x, s32 y, s32 dy, u32 arg5, u32 arg6, Unk060014Rect *rect)
+ * either of the rect's ranges is empty. The y offset comes from `yOffset`, the
+ * x offset from the rect's third word. */
+void func_02060ed8(u32 text, u32 arg1, s32 x, s32 y, s32 yOffset, u32 arg6, u32 arg7, Unk060014Rect *rect)
 {
     if (rect->unk_0004 - rect->unk_0000 <= 0)
         return;
     if (rect->unk_000c - rect->unk_0008 <= 0)
         return;
-    func_02059f70(text, arg1, x + rect->unk_0008, y + dy, rect, arg5, arg6 + 1);
+    func_02059f70(text, arg1, x + rect->unk_0008, y + yOffset, rect, arg6, arg7 + 1);
 }
 
+/* Initialises the seven shared slots: the record head and the two status words
+ * are cleared and +0xc is set to 1. Evidence: the original loop stops at 7 and
+ * stores 0,0,0,1 to each 0x10-byte entry. */
 void func_02060f68(void)
 {
     s32 slot;
@@ -308,9 +308,6 @@ void func_020610b8(Unk060014Record *record, Unk060014Record *child)
     }
 }
 
-/* Ticks the shared slots: a zero selector covers slots 0..5, otherwise only
- * the two extra slots 5 and 6 are ticked. Evidence: the loop bound 5 and the
- * two tail calls to func_020612e8. */
 /* Releases a record once: its child chain is released first (tail to head
  * through func_020611a8), then it is unlinked from its parent and marked
  * released in +2. A record already marked is left alone. */
@@ -351,6 +348,9 @@ void func_02061144(Unk060014Record *record)
     record->unk_0020 = 0;
 }
 
+/* Ticks the shared slots: a zero selector covers slots 0..5, otherwise only
+ * the two extra slots 5 and 6 are ticked. Evidence: the loop bound 5 and the
+ * two tail calls to func_020612e8. */
 void func_0206135c(u32 selector)
 {
     s32 slot;
