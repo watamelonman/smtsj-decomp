@@ -185,13 +185,132 @@ four bits select the shared slot, the upper 28 bits are the lookup key passed to
 the `lsl #28`/`lsr #28` and `lsr #4` extraction plus the null and `func_020611d4`
 tail paths.
 
+## M2-T813 additions
+
+No public source was found for this unit (it is not NitroSDK/NitroSystem code
+reconstructed in pret projects), so the C below was written from the original
+instructions. All names stay neutral. `func_020611cc` now returns
+`Unk060014Record *` and the `func_020610f0`/`func_02061144` prototypes take the
+record type; the generated code is unchanged.
+
+### func_02060014 (92 bytes)
+
+Copies the 24-byte constant template `data_0212e3a4` to the stack, creates an
+object with `func_02060070(1, arg, &template, 3, 1)` and stores 1/20 into its
+signed bytes +0x38/+0x37. Evidence: the `ldm`/`stm` 16+8 byte copy and the two
+`strb` after the call.
+
+### func_02060b18 (72 bytes)
+
+Compares a caller (major, minor) word pair with the object's signed bytes
++0x38/+0x37: returns 1 when the pair is smaller, 0 otherwise; an object whose
+two bytes are both zero always returns 0. Evidence: the `ldrsb`/`cmpeq` early
+exit and the `movlt`/`movgt` lexicographic compare.
+
+### func_02060e40 (104 bytes)
+
+Fills a four-word rect: two metrics (`func_02061960`, `func_02061970` on the
+cell's +0 handle) plus the cell's signed bytes +4/+5 are multiplied by the
+cell's +0xc/+8 words and by (+0x14 + 1)/(+0x10 + 1).
+
+### func_02060ed8 (104 bytes)
+
+Forwards to the text draw `func_02059f70` (prototype as in
+src/BattleShowingTask.c) with x offset by the rect's +8 word, y offset by the
+fifth argument and the last argument incremented; skips the call when either
+rect range (+4 - +0, +0xc - +8) is empty.
+
+### func_020610f0 (84 bytes)
+
+Releases a record once: returns if +2 is already set, otherwise releases the
+first child's sibling chain (`func_020611a8`), the first child itself
+(recursively), clears +0x24, unlinks the record from its parent
+(`func_02061144`) and sets +2 to 1.
+
+### func_02061144 (100 bytes)
+
+Unlinks a record from its parent's child list: if it is the parent's first
+child the head moves to +0x2c (whose +0x28 is cleared), otherwise the +0x28 and
++0x2c neighbours are joined. Then clears +0x20/+0x28/+0x2c.
+
+### func_020616ec (68 bytes)
+
+Public-pointer wrapper of `func_020610b8`: converts both pointers with
+`func_020611cc` and returns 1, or 0 when either is null.
+
+### func_02061750 (72 bytes)
+
+Counts the children of the record behind a public pointer (+0x24 first child,
+then +0x2c siblings); null pointer or no children yields 0.
+
+## M2-T814 additions
+
+Again no public source; written from the original instructions with neutral
+names. The record view now names the +3 slot byte (stored by `func_020611dc`,
+read by `func_020615ec`) and the four callbacks at +8/+0xc/+0x10/+0x14 (each
+called with `record + 0x30`). The slot's +4 word is the list tail (written by
+`func_02061280` when the last record is unlinked) and +8 the record count. The
+owner view gains +0 handle, +0x14 text, +0x28 font id and +0x35/+0x36 spacing
+bytes, all seen as loads in `func_02060170`/`func_020601dc`/`func_02060dd4`.
+
+### func_02060170 (108 bytes)
+
+Measures the owner's text with `func_02061a04(font, text, +0x35)` and draws it
+through `func_021261d8(owner + 0xb0, x', y, 0, 0)`, where x' is x (align 0),
+x - width (1), x - width / 2 (2) or 0 otherwise. Evidence: the `cmp r4,#0/1/2`
+chain and the `addeq`/`asr #1` signed halving.
+
+### func_020601dc (108 bytes)
+
+Creates the owner's +0 handle with `func_02059d5c(a, b, font->+0x10->+0xc)`,
+passes it the font's first halfword (`func_0206191c`, `ldrh`), then returns 0
+after `func_02007e94` if the handle is null, else forwards handle +0x14 to
+`func_0205b9a0` and returns 1.
+
+### func_02060dd4 (108 bytes)
+
+Zero-initialises a stack `Unk060014Cell`, fills it with the owner's font id and
+spacing bytes and the span x..x+width-1 at row y (both row words = y), and
+converts it with `func_02060e40`.
+
+### func_020611dc (164 bytes)
+
+Allocates `size + 0x30` bytes (`func_02052fe0`), stores key (u16, +0), slot
+(+3), cleared +2/+4 and four callbacks, links the record into
+`data_0216b440[slot]` via `func_02060ff0`, and returns the public object,
+zero-filled with `func_02008848` when the last argument is set; null on
+allocation failure. Needed the `if (record != 0) { ... }` shape so the failure
+return sits at the end like the original.
+
+### func_02061280 (104 bytes)
+
+Calls the +0x14 callback, unlinks the record from its slot's doubly linked
+list (+0x18/+0x1c, updating head +0 or tail +4), decrements slot +8, frees the
+record with `func_02053000` and returns the next record.
+
+### func_020612e8 (116 bytes)
+
+Per-slot tick: records whose +2 count is non-zero are counted down and freed
+through `func_02061280` when it hits zero; live records get their +8 callback.
+
+### func_02061398 (108 bytes)
+
+For each live record (+2 == 0) of the slot, calls +0xc when `func_020523a8()`
+is 0, otherwise +0x10.
+
+### func_020615ec (108 bytes)
+
+Lazily assigns the record's +4 key with `func_020614d4(slot)`; returns 0 if it
+stays zero, otherwise writes slot (low nibble) and key (upper 28 bits) into the
+packed word and returns 1.
+
 ## Validation
 
 `python3 tools/checksum.py` reports all artifacts byte-identical to the original.
-`python3 tools/match_gate.py` reports all C functions in the changed file at 100%.
-`python3 tools/anticheat.py` and the unit tests pass.
+`python3 tools/match_gate.py` reports all 39 C functions in the changed file at
+100%. `python3 tools/anticheat.py` and the unit tests pass.
 
 ## Hard list
 
-None. All eight functions in this card match, and so do the sixteen added by
-M2-T810/M2-T811.
+None. All eight functions in M2-T814 match, and so do the thirty-two added by
+M2-T810 through M2-T813.
