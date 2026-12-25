@@ -89,6 +89,12 @@ stack-owned only while one open/read/close sequence runs.
 view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
 helpers; callers retain the lock storage and the OS boot state owns it.
 
+`include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
+module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
++0x1e and the word at +0x20, plus accessor and heap/teardown thunk prototypes.
+The provider owns the work storage; the helpers depend only on base types and
+existing NitroSDK/CRI providers.
+
 `include/libs/unknown/lib_0204915c.h` exposes borrowed singleton resource slots
 +0x7990/+0x7994/+0x7998 and a callback input flag at +0x40. The lookup helpers
 depend only on base types and existing resource/setup providers; they neither

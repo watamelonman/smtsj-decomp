@@ -1,0 +1,37 @@
+# sdk_0208e1f0 (M2-T887)
+
+This card reconstructs eight small functions of the delinked
+`libs/NitroSDK/sdk_0208e1f0.c` range (`0x0208e1f0..0x02090068`). A search of
+this repository and the known public reconstructs (pret/pokeplatinum, zeldaret
+NitroSDK) found no matching source for this unit, so the bodies are written
+from the delinked ARM instructions and relocations. The translation unit stays
+linked from `config/arm9/delinks.txt` until a human marks it `complete`.
+
+The unit operates on the BSS singleton `data_02175ce8`, returned by
+`func_0208e1f0`. `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed
+prefix view with only the members read by this card: the word at `+0x18`, the
+halfword count at `+0x1e` and the word at `+0x20`. The provider owns the
+storage; the accessors add no lifetime guarantee.
+
+| Function | Contract and instruction evidence |
+| --- | --- |
+| `func_0208e1f0` | Returns the address of the work singleton. Evidence: the literal pool word `data_02175ce8` loaded into `r0` at `0208e1f0..0208e1f8`; every unit member obtains the shared state through it. |
+| `func_0208f008` | Forwards a byte count to the NitroSDK heap allocator `func_02052fe0` and returns its pointer. Evidence: the `ldr ip`/`bx ip` tail branch through the literal `func_02052fe0` at `0208f008..0208f010`; callers pass a size in `r0` (for example `lsl r0, r0, #2` at `0208f580`). |
+| `func_0208f014` | Forwards a pointer to the NitroSDK heap release `func_02053000`. Evidence: the tail branch through the literal `func_02053000` at `0208f014..0208f01c`; the pointer comes from the work's `+0x34` allocation at `0208f910`. |
+| `func_0208f038` | Forwards to the CRI sound subsystem teardown `func_0208dcb0`. Evidence: the tail branch through the literal `func_0208dcb0` at `0208f038..0208f040`; its caller in `unit_02111400` passes no arguments. |
+| `func_0208f2b4` | Empty function. Evidence: the only instruction is `bx lr` at `0208f2b4..0208f2b8`. |
+| `func_0208fa3c` | Returns the word at `+0x20` of the work area. Evidence: `ldr r0, [r0, #0x20]` at `0208fa3c`; `func_0208fa54` tests it against zero and `func_0208e1fc` uses it as the unsigned divisor of `0x00ffb0ff`. |
+| `func_0208fa44` | Returns the halfword at `+0x1e` of the work area. Evidence: `ldrh r0, [r0, #0x1e]` at `0208fa44`; `func_0208f328` uses the same halfword as a loop bound and entry-count multiplier. |
+| `func_0208fa4c` | Returns the word at `+0x18` of the work area. Evidence: `ldr r0, [r0, #0x18]` at `0208fa4c`; `func_0208f1b8` forwards it unchanged to callers that treat the result as a state word. |
+
+## Validation
+
+All eight functions report 100% in objdiff against
+`build/delinks/libs/NitroSDK/sdk_0208e1f0.o`. The full checksum gate still
+reports every artifact byte-identical to the original, all repository unit
+tests pass, and no assembly, `INCLUDE_ASM`, pragma instruction selection,
+volatile escape or byte blob was used.
+
+## Hard list
+
+None for this card.
