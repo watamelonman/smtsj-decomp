@@ -1,4 +1,4 @@
-# CRI unit 02084384 — M2-T713 / M2-T714
+# CRI unit 02084384 — M2-T713 / M2-T714 / M2-T715
 
 A public-source search for CRI/ADX Nintendo DS runtime source found no matching
 implementation. The CRI public repository listing
@@ -11,7 +11,7 @@ This partial unit continues linking from the delink until a human marks it compl
 | --- | --- |
 | `func_02084384` | 12-byte `ldr ip; bx ip` thunk to `020821e0`. That target sets r0 to 1 itself and requires no arguments. |
 | `func_02084390` | Same thunk to `020821f0`; its target also supplies constant r0 = 1. |
-| `func_0208439c` | Same thunk to `02085350`, which stores r0/r1 at `02175238`/+4. The preceding unit's `0208396c` forwards the two words unchanged. Their semantic types remain unknown. |
+| `func_0208439c` | Same thunk to `02085350`, which stores r0/r1 at `02175238`/+4. The preceding unit's `0208396c` forwards the two words unchanged. Dispatch at `02085360` identifies the pair as a callback and its borrowed context. |
 | `func_020847cc` | Sole `bx lr`; caller `02083984` passes its player before calling `02084720`. The borrowed pointer is unused and no side effect occurs. |
 | `func_02084a00` | `cmp r0,#0; mvneq r0,#0; ldrbne r0,[r0,#6]; bx lr`: returns -1 for null, otherwise the unsigned state byte. Caller `020805bc` compares the result with 2. |
 | `func_0208504c` | Null-guarded `strb r1,[r0,#3]`; stores the low byte only. Caller `02080284` reaches it through `020839e4`. |
@@ -52,5 +52,51 @@ instructions, and the checksum gate checks the complete original image.
 The TU continues linking from its delink pending human completion.
 
 ### M2-T714 hard list
+
+None.
+
+## M2-T715
+
+The public CRI/ADX source search again found no matching DS runtime. The
+[official CRI product page](https://game.criware.jp/) lists modern ADX SDKs;
+none supplied matching source for these eight entries. Original ARM instructions
+provide the contracts below, and the configured neutral symbols are preserved.
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_02085320` | Fills the shared 256-byte buffer at `02175240` with zero and clears the words at `02175238`/+4; identical behavior to `020852f0`. |
+| `func_02085014` | Walks four 72-byte slots at `021750f4`, calling `02084fa8` only when signed byte +0 is 1. |
+| `func_02085360` | Calls copy provider `020151fc` with a 255-byte bound and shared buffer, then invokes the non-null callback at `02175238` with context +4 and the buffer. Callback and context stay provider-owned. |
+| `func_0208449c` | Rejects counts above eight; otherwise stores the signed count at table +300. Positive counts with non-null input copy that many bytes into `02175224` through `020119a0`. Non-positive counts are stored without copying. |
+| `func_02084444` | Decrements `021750f0`; only zero triggers release through `02084720` for active slots, followed by `02085bd4` and `02085320`. |
+| `func_02084f50` | Selects two children when signed +4 >= 1, +3 == 1 and +2 == 2; otherwise uses signed +3. Calls `02086acc` for each selected child starting at +32. Caller must supply valid child slots. |
+| `func_02085144` | Null is ignored. Caps input at zero, converts to signed halfword, then clamps to -999 (literal `fffffc19`); stores at +24 and calls `02086b98` for each child counted by signed byte +2. |
+| `func_02084fa8` | Flag-zero query equal to 1 forwards to `02084a10`. Otherwise flag-one query equal to 1 selects `02084a10` for nonzero halfword +44, or `02084f50`; a zero `02086b70` result for child +32 clears state byte +6 and calls `020848d8`. |
+
+All eight entries match 100% in objdiff, alongside the inherited entries.
+The private layouts expose only observed offsets, including two child slots and
+the 72-byte stride. No allocation or ownership transfer is introduced. The TU
+continues linking from its delink pending human completion.
+
+### M2-T715 hard list
+
+None.
+
+## M2-T716
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_020843a8` | Writes `0212ecc0` to `021473e0` on every call. The first reference clears 324 bytes at `021750f4`, initializes providers and installs IDs 4 and 5. |
+| `func_020844dc` | Validates nonzero entries, finds a free 72-byte slot, obtains IDs through +320 or the pool, and initializes children. Callers must limit the count to two. ID 255 or a failed child request invokes the original release path. |
+| `func_02084720` | Disables both flags, matches each signed child ID at +2 against the table at +304, clears its use byte at +312, releases the child and frees the slot. |
+| `func_020847d0` | Bit zero activation resets child +20, sets state 2 and clears counters and the optional halfword buffer. Deactivation toggles the active bit off. |
+| `func_020848d8` | Bit three blocks bit one activation. Enabling calls `02086058` and clears bit two. Disabling calls `02086070` and clears bit one. |
+| `func_02085058` | Maps rates to +7 using the 4091 divisor and special cases 32728 and 21818. Reports unsupported rates via `021473bc`, then forwards the rate to each child. |
+| `func_020851a8` | For a nonnegative index below the child count, caps at 15, narrows to signed halfword and floors at -15. Paired mode sends opposite extremes to `02086bc8`. |
+| `func_02085270` | Updates bit three between `0207ae14` and `0207ae20`. If the saved state was 2, requests the inverse bit one setting. |
+
+All eight match at 100% in objdiff. The unit remains linked from the delink.
+
+### M2-T716 hard list
 
 None.
