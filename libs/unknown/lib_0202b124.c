@@ -31,6 +31,30 @@ Unk02b124SndArc *func_0202b394(void)
     return data_0215d070;
 }
 
+/** snd_arc.c NNS_SndArcGetFileSize: size of a FAT entry in the current
+ * archive, or 0 for an out-of-range file ID. */
+u32 func_0202b5fc(u32 fileId)
+{
+    Unk02b124Fat *fat = data_0215d070->fat;
+
+    if (fileId >= fat->fileCount) {
+        return 0;
+    }
+    return fat->files[fileId].size;
+}
+
+/** snd_arc.c NNS_SndArcGetFileAddress: cached address of a FAT entry in the
+ * current archive, or null for an out-of-range file ID. */
+const void *func_0202b6ec(u32 fileId)
+{
+    Unk02b124Fat *fat = data_0215d070->fat;
+
+    if (fileId >= fat->fileCount) {
+        return 0;
+    }
+    return fat->files[fileId].mem;
+}
+
 /** NNS_SndArcSetLoadBlockSize: set the read chunk size used by
  * NNS_SndArcReadFile; 0 reads a whole file at once. Evidence: snd_arc.c
  * NNS_SndArcReadFile reads arc->loadBlockSize, and the callers in
@@ -103,6 +127,20 @@ extern void func_02009a7c(u32 tag);
 extern int func_0202bb10(int groupNo, Unk02b124SndHeap *heap);
 /** Clear the archive file address if it still refers to this block. */
 extern void func_0202c21c(void *block, Unk02b124SndArc *arc, u32 fileId);
+/** SND_DestroyBank: disconnect a bank from its wave archives. */
+extern void func_02009ffc(void *bank);
+/** NNS_SndStrmFreeChannel: release a stream's hardware channels. */
+extern void func_0202a968(void *stream);
+/** OS_DisableInterrupts: mask IRQs and return the previous state. */
+extern u32 func_02007a58(void);
+/** OS_RestoreInterrupts: restore a state returned by func_02007a58. */
+extern void func_02007a6c(u32 state);
+/** NNS_FndAppendListObject: append object to the tail of list. */
+extern void func_0201fc70(Unk02b124FndList *list, void *object);
+/** NNSi_SndFaderGet: current interpolated fader value. */
+extern s32 func_0202ca70(Unk02b124Fader *fader);
+/** Foundation list that func_0202c9c4 appends to under interrupt lock. */
+extern Unk02b124FndList data_0215d0bc;
 
 /** snd_arc.c NNS_SndArcSetFileAddress caches a borrowed address for a valid
  * file ID in the current archive's FAT. */
@@ -139,6 +177,23 @@ int func_0202baf8(int groupNo, Unk02b124SndHeap *heap)
     return func_0202bb10(groupNo, heap) == 0;
 }
 
+/** snd_arc_loader.c SeqDisposeCallback: drop the cached file address, then
+ * invalidate the driver's copy of the freed sequence data range. */
+void func_0202c274(void *mem, u32 size, Unk02b124SndArc *arc, u32 fileId)
+{
+    func_0202c21c(mem, arc, fileId);
+    func_020094c8((u32)mem, (u32)((u8 *)mem + size));
+}
+
+/** snd_arc_loader.c BankDisposeCallback: drop the cached file address,
+ * invalidate the freed bank range and disconnect the bank's wave links. */
+void func_0202c29c(void *mem, u32 size, Unk02b124SndArc *arc, u32 fileId)
+{
+    func_0202c21c(mem, arc, fileId);
+    func_020094e8((u32)mem, (u32)((u8 *)mem + size));
+    func_02009ffc(mem);
+}
+
 /** The callback pointer at 0202c218 and SDK unlink call identify the wave
  * archive table disposal path. Drop its cached address before bank links. */
 void func_0202c2fc(Unk020090c4_Counted *table, u32 size, Unk02b124SndArc *arc, u32 fileId)
@@ -148,12 +203,57 @@ void func_0202c2fc(Unk020090c4_Counted *table, u32 size, Unk02b124SndArc *arc, u
     func_0200a094(table);
 }
 
+/** Clear the optional word at +0x14c and its pointer, then clear the three
+ * state flags at +0x110. */
+void func_0202c808(Unk02b124FlagOwner *owner)
+{
+    if (owner->unk_014c != 0) {
+        *owner->unk_014c = 0;
+        owner->unk_014c = 0;
+    }
+    owner->unk_0110 &= ~1u;
+    owner->unk_0110 &= ~4u;
+    owner->unk_0110 &= ~2u;
+}
+
+/** Drop one channel user; the last one releases the embedded stream's
+ * channels through NNS_SndStrmFreeChannel. */
+void func_0202c930(Unk02b124StrmUser *user)
+{
+    if (user->unk_0120 == 0) {
+        return;
+    }
+    if (--user->unk_0120 != 0) {
+        return;
+    }
+    func_0202a968(user);
+}
+
+/** Append object to the list at data_0215d0bc with interrupts disabled. */
+void func_0202c9c4(void *object)
+{
+    u32 state = func_02007a58();
+
+    func_0201fc70(&data_0215d0bc, object);
+    func_02007a6c(state);
+}
+
 /** snd_fader.c NNSi_SndFaderInit starts at zero with no pending fade. */
 void func_0202ca30(Unk02b124Fader *fader)
 {
     fader->target = 0;
     fader->origin = 0;
     fader->frames = 0;
+    fader->counter = 0;
+}
+
+/** snd_fader.c NNSi_SndFaderSet: start a fade from the current value to
+ * target over frames updates. */
+void func_0202ca48(Unk02b124Fader *fader, s32 target, s32 frames)
+{
+    fader->origin = func_0202ca70(fader);
+    fader->target = target;
+    fader->frames = frames;
     fader->counter = 0;
 }
 

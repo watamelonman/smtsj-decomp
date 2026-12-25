@@ -65,6 +65,23 @@ typedef struct Unk02b124SndHeapSection {
     void *linkNext;             /* +0x10: sectionList link */
 } Unk02b124SndHeapSection;
 
+/* Borrowed view of an object that embeds a sound stream at +0x00 and counts
+ * its channel users at +0x120. The size of the leading stream area is only
+ * known from that offset; the owner keeps the storage. */
+typedef struct Unk02b124StrmUser {
+    u8 pad_0000[0x120];    /* +0x00: stream passed to the channel release */
+    u32 unk_0120;          /* +0x120: outstanding channel users */
+} Unk02b124StrmUser;
+
+/* Borrowed view with three state flags at +0x110 and an optional pointer to a
+ * caller-owned word at +0x14c. Only these two fields are accessed here. */
+typedef struct Unk02b124FlagOwner {
+    u8 pad_0000[0x110];
+    u32 unk_0110;          /* +0x110: bits 0..2 are state flags */
+    u8 pad_0114[0x38];
+    u32 *unk_014c;         /* +0x14c: optional word cleared on reset */
+} Unk02b124FlagOwner;
+
 /* Current sound archive singleton. The original stores a single pointer here;
  * every helper in this unit reads or writes that pointer. */
 extern Unk02b124SndArc *data_0215d070;

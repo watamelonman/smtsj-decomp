@@ -1,6 +1,6 @@
 # libs/unknown/lib_0202b124
 
-The sixteen matched functions below reach 100% with the configured mwccarm
+The twenty-four matched functions below reach 100% with the configured mwccarm
 2.0/sp1p5. They are NitroSystem sound archive, heap and fade helpers from
 `snd_arc.c`, `snd_heap.c`, `snd_arc_loader.c` and `snd_fader.c`. Linker names remain neutral because
 `config/arm9/symbols.txt` is human-owned; the descriptive NitroSystem names are
@@ -58,3 +58,15 @@ the "0 reads the whole file at once" contract.
 | `func_0202ca30` | 24 | `NNSi_SndFaderInit` zeros the target, origin, duration and elapsed frames. |
 | `func_0202caa4` | 24 | `NNSi_SndFaderUpdate` increments elapsed frames only below the signed duration. |
 | `func_0202cabc` | 24 | `NNSi_SndFaderIsFinished` returns true once elapsed frames reach or exceed the duration. |
+| `func_0202b5fc` | 40 | `NNS_SndArcGetFileSize` returns FAT +0x10 + 16 × file ID, or 0 when the ID is not below the FAT file count. |
+| `func_0202b6ec` | 40 | `NNS_SndArcGetFileAddress` returns the cached address at FAT +0x14 + 16 × file ID, or null for an out-of-range ID. |
+| `func_0202c274` | 40 | `SeqDisposeCallback` clears the cached address via 0x0202c21c, then sends driver command 30 for `[mem, mem + size)`. |
+| `func_0202c29c` | 48 | `BankDisposeCallback` clears the cached address, sends driver command 31 for the freed range and calls 0x02009ffc (`SND_DestroyBank`) on the bank. |
+| `func_0202c808` | 44 | Neutral: clears the word that the +0x14c pointer refers to (if set) and the pointer itself, then clears bits 0, 2 and 1 of the +0x110 flags. No caller or string evidence for a name. |
+| `func_0202c930` | 36 | Neutral: when the +0x120 user count is non-zero, decrements it; on reaching zero calls `NNS_SndStrmFreeChannel` (0x0202a968) on the same object. |
+| `func_0202c9c4` | 44 | Neutral: appends an object to the foundation list at `data_0215d0bc` between `OS_DisableInterrupts` and `OS_RestoreInterrupts`. |
+| `func_0202ca48` | 40 | `NNSi_SndFaderSet` sets origin to the current value (0x0202ca70, `NNSi_SndFaderGet`), stores the target and duration, and resets elapsed frames. |
+
+All twenty-four functions are at 100%; there is no hard list for this unit.
+The two neutral struct views (`Unk02b124StrmUser`, `Unk02b124FlagOwner`) in
+the header only name the offsets these instructions access.
