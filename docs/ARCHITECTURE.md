@@ -405,3 +405,8 @@ The sound SDK header `include/libs/NitroSDK/sdk_020090c4.h` also exposes an
 opaque SDK command pool record and the PXI receiver signature. The borrowed
 wave archive view includes its bank link head at +0x18. The SDK clears and
 flushes the links under its mutex while the bank retains their storage.
+
+`include/libs/unknown/lib_0202b124.h` exposes the sound archive's FAT with
+16-byte file entries and a caller-owned four-word fader. Cached file addresses
+are borrowed. Wave table disposal uses the existing NitroSDK counted archive
+view to disconnect bank links after clearing the cached address.

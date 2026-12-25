@@ -1,9 +1,10 @@
 /* NitroSystem sound archive and sound heap helpers. The implementations follow
  * the public reconstruction in ctrl-cheeb-del/pokeheartgold
- * lib/NitroSystem/src/{snd_arc,snd_heap}.c. The delinked object keeps the
+ * lib/NitroSystem/src/{snd_arc,snd_heap,snd_arc_loader,snd_fader}.c. The delinked object keeps the
  * original linker names because config/arm9/symbols.txt is human-owned, so the
  * descriptive names live in the comments. */
 #include "libs/unknown/lib_0202b124.h"
+#include "libs/NitroSDK/sdk_020090c4.h"
 
 /** NNS_SndHeapClear: free every allocation in a sound heap. */
 extern void func_0202b7f0(Unk02b124SndHeap *heap);
@@ -90,4 +91,82 @@ void func_0202b7d8(Unk02b124SndHeap *heap)
 void func_0202ba58(Unk02b124SndHeapSection *section)
 {
     func_0201fc2c(&section->blockList, 0);
+}
+
+/** Query available frame heap bytes at the requested alignment. */
+extern u32 func_020206bc(void *frmHeap, int alignment);
+/** Submit queued driver commands with the given blocking flags. */
+extern void func_020098c0(u32 flags);
+/** Wait for the driver to finish commands through tag. */
+extern void func_02009a7c(u32 tag);
+/** Load a group into heap, returning zero on success. */
+extern int func_0202bb10(int groupNo, Unk02b124SndHeap *heap);
+/** Clear the archive file address if it still refers to this block. */
+extern void func_0202c21c(void *block, Unk02b124SndArc *arc, u32 fileId);
+
+/** snd_arc.c NNS_SndArcSetFileAddress caches a borrowed address for a valid
+ * file ID in the current archive's FAT. */
+void func_0202b714(u32 fileId, const void *address)
+{
+    data_0215d070->fat->files[fileId].mem = address;
+}
+
+/** snd_heap.c NNS_SndHeapGetFreeSize reserves a 32-byte block header and
+ * rounds the remaining payload down to a whole number of cache lines. */
+u32 func_0202ba34(Unk02b124SndHeap *heap)
+{
+    u32 available = func_020206bc(heap->frmHeap, 32);
+
+    if (available < 32) {
+        return 0;
+    }
+    return (available - 32) & ~31u;
+}
+
+/** snd_heap.c EraseSync waits until the driver is done with released data. */
+void func_0202bad8(void)
+{
+    u32 tag = func_02009ae8();
+
+    func_020098c0(1);
+    func_02009a7c(tag);
+}
+
+/** snd_arc_loader.c NNS_SndArcLoadGroup converts the loader status to a
+ * success flag for callers that do not need individual error codes. */
+int func_0202baf8(int groupNo, Unk02b124SndHeap *heap)
+{
+    return func_0202bb10(groupNo, heap) == 0;
+}
+
+/** The callback pointer at 0202c218 and SDK unlink call identify the wave
+ * archive table disposal path. Drop its cached address before bank links. */
+void func_0202c2fc(Unk020090c4_Counted *table, u32 size, Unk02b124SndArc *arc, u32 fileId)
+{
+    (void)size;
+    func_0202c21c(table, arc, fileId);
+    func_0200a094(table);
+}
+
+/** snd_fader.c NNSi_SndFaderInit starts at zero with no pending fade. */
+void func_0202ca30(Unk02b124Fader *fader)
+{
+    fader->target = 0;
+    fader->origin = 0;
+    fader->frames = 0;
+    fader->counter = 0;
+}
+
+/** snd_fader.c NNSi_SndFaderUpdate advances one frame while a fade is active. */
+void func_0202caa4(Unk02b124Fader *fader)
+{
+    if (fader->counter < fader->frames) {
+        fader->counter++;
+    }
+}
+
+/** snd_fader.c NNSi_SndFaderIsFinished includes zero-duration fades. */
+int func_0202cabc(Unk02b124Fader *fader)
+{
+    return fader->counter >= fader->frames;
 }

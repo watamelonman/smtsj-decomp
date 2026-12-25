@@ -11,6 +11,30 @@ typedef struct Unk02b124FndList {
     u16 offset;
 } Unk02b124FndList;
 
+/** Each FAT entry caches a borrowed file address after its offset and size. */
+typedef struct Unk02b124File {
+    u32 offset;
+    u32 size;
+    const void *mem;
+    u32 reserved;
+} Unk02b124File;
+
+/** The archive owns this variable-length table of fileCount entries. */
+typedef struct Unk02b124Fat {
+    u32 blockType;
+    u32 blockSize;
+    u32 fileCount;
+    Unk02b124File files[];
+} Unk02b124Fat;
+
+/** Caller-owned linear fade state, with progress measured in update frames. */
+typedef struct Unk02b124Fader {
+    s32 origin;
+    s32 target;
+    s32 counter;
+    s32 frames;
+} Unk02b124Fader;
+
 /* Borrowed sound archive view (nnsys/snd/sndarc.h NNSSndArc). The header is
  * 0x30 bytes, followed by the open flag, the 0x48-byte FSFile, the 64-bit file
  * id and the three loaded blocks. Only the fields touched by this unit are
@@ -20,7 +44,7 @@ typedef struct Unk02b124SndArc {
     int fileOpen;          /* +0x30: set once FS_OpenFileFast succeeds */
     u8 file[0x48];         /* +0x34: FSFile */
     u32 fileId[2];         /* +0x7c: 64-bit FSFileID */
-    void *fat;             /* +0x84: loaded FAT block */
+    Unk02b124Fat *fat;             /* +0x84: loaded FAT block */
     void *symbol;          /* +0x88: loaded symbol block */
     void *info;            /* +0x8c: loaded info block */
     s32 loadBlockSize;     /* +0x90: read chunk size, 0 reads at once */

@@ -1,8 +1,8 @@
 # libs/unknown/lib_0202b124
 
-The eight matched functions below reach 100% with the configured mwccarm
-2.0/sp1p5. They are NitroSystem sound-archive and sound-heap helpers from
-`snd_arc.c` and `snd_heap.c`. Linker names remain neutral because
+The sixteen matched functions below reach 100% with the configured mwccarm
+2.0/sp1p5. They are NitroSystem sound archive, heap and fade helpers from
+`snd_arc.c`, `snd_heap.c`, `snd_arc_loader.c` and `snd_fader.c`. Linker names remain neutral because
 `config/arm9/symbols.txt` is human-owned; the descriptive NitroSystem names are
 used in the source and below.
 
@@ -50,3 +50,11 @@ the "0 reads the whole file at once" contract.
 | `func_0202b75c` | 12 | `SymbolDisposeCallback` — clear the archive's symbol pointer at +0x88 when its block is freed; returns 0. |
 | `func_0202b7d8` | 24 | `NNS_SndHeapDestroy` — clear the heap's allocations, then destroy the foundation frame heap at +0x00. |
 | `func_0202ba58` | 16 | `InitHeapSection` — initialize the section's block list with link offset zero. |
+| `func_0202b714` | 28 | `NNS_SndArcSetFileAddress` stores a borrowed address at FAT +0x14 + 16 × file ID. |
+| `func_0202ba34` | 36 | `NNS_SndHeapGetFreeSize` returns zero below 32 bytes, otherwise subtracts the header and rounds down to 32-byte alignment. |
+| `func_0202bad8` | 32 | `EraseSync` takes the current sound command tag, flushes in blocking mode and waits for that tag. |
+| `func_0202baf8` | 24 | `NNS_SndArcLoadGroup` reports success when the internal loader returns zero. |
+| `func_0202c2fc` | 32 | `WaveArcTableDisposeCallback` (loader reference at 0x0202c218) clears the matching cached address through 0x0202c21c and disconnects bank links through 0x0200a094. |
+| `func_0202ca30` | 24 | `NNSi_SndFaderInit` zeros the target, origin, duration and elapsed frames. |
+| `func_0202caa4` | 24 | `NNSi_SndFaderUpdate` increments elapsed frames only below the signed duration. |
+| `func_0202cabc` | 24 | `NNSi_SndFaderIsFinished` returns true once elapsed frames reach or exceed the duration. |

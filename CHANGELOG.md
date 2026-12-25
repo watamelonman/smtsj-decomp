@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T849: Match eight NitroSystem sound archive, heap, wave table disposal and fade helpers in `libs/unknown/lib_0202b124.c`.
 - M2-T848: match eight NitroSystem sound-archive current/load-block-size, dispose-callback and sound-heap destroy/section-init helpers in `libs/unknown/lib_0202b124.c`.
 - M2-T845: Match eight CRI routines for slot setup, state transitions, polling, work dispatch and provider access in `cri_0207dc1c.c`.
 - M2-T844: Match eight CRI slot reset/update routines and three-argument lock wrappers in `cri_0207dc1c.c`.
