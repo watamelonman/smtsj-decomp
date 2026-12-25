@@ -1065,3 +1065,32 @@ literal-pool `R_ARM_ABS32 data_02175ce8` relocation and matches the delink.
 gap-filled BSS storage; this mirrors the original unit's own dependency.
 **What would make us revisit.** Evidence that this TU owned the singleton in the
 original object, or a delink that assigns the symbol to this unit.
+
+## DEC-545 — One entry word serves both the ACSVHL work pointer and the play index
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** In `libs/CRI/cri_0208aba0.c` the word at entry +0x10 is the
+play-slot index in the playback code: `func_0208c4c4` increments it, wraps it at
+the count in +0xa8, and indexes the +0x18 slot array with it; `func_0208b4fc`
+initialises it to 0, and `func_0208b944`, `func_0208ba58` and `func_0208bf54`
+scale it by 12 to reach a slot. In the same translation unit `func_0208ae80`
+stores the `AcsvhlWork` pointer returned by `func_0208d1fc(entry+0x14, 96)` at
+entry +0x10, and `func_0208b31c` loads +0x10 and passes it to
+`func_0208d308`/`func_0208d330`, which take an `AcsvhlWork *`. Both instruction
+sequences are part of the original image, so the original word genuinely carries
+two meanings.
+**Decision.** Model the field as the neutral `s32 unk_010` index in
+`Cri0208aba0Entry` and comment the overlapping work-pointer use, instead of
+splitting it into two fields or an anonymous union. Every matched function keeps
+its observed offset, and the two access paths read the same word exactly as the
+instructions do.
+**Why.** A separate field would change +0x14 and the rest of the entry layout
+and break the 100% matches. An anonymous union would still need the same two
+names and would not explain which use is live; the plain word plus this note
+keeps the instruction-level contract explicit.
+**Cost accepted.** The type does not prevent a caller from mixing the two uses;
+readers must follow this note. It also means the work pointer is lost when the
+playback paths overwrite +0x10, which is what the original instructions do.
+**What would make us revisit.** A public CRI/ADX source or a second overlay that
+shows two distinct offsets (for example +0x10 work and another word for the
+index) would replace this overlap with the real layout.
