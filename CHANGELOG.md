@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T811: match eight handle-release, sibling-list insert, chained-release, slot reset and packed-word helpers in `libs/unknown/lib_02060014.c`.
 - M2-T810: match eight object-record header/public-pointer offset, slot-table callback/destroy loop and word-difference helpers in `libs/unknown/lib_02060014.c`.
 - M2-T795: match eight small NitroSDK 0205c3fc work-configuration, state-word and indexed-record accessors, with the borrowed work layout documented.
 - M2-T780 matches eight NitroSDK CARD routines for task dispatch, waiting, unlocking and FIFO communication.

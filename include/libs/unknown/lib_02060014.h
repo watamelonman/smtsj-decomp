@@ -25,6 +25,31 @@ typedef struct {
  * 0x30 to get back to the record func_020610f0 releases. */
 #define UNK060014_PUBLIC_OFFSET 0x30
 
+/* Borrowed view of a record's sibling links and child pointer. The insert
+ * helpers func_02060fa0/func_02060fc8 splice a record next to another through
+ * +0x18 (previous) and +0x1c (next); func_020611a8 recurses through +0x2c
+ * before releasing the record. Other fields belong to func_020610f0's view. */
+typedef struct Unk060014Record {
+    u8 pad_0000[0x18];
+    struct Unk060014Record *unk_0018; /* 0x18: previous sibling */
+    struct Unk060014Record *unk_001c; /* 0x1c: next sibling */
+    u8 pad_0020[0x0c];
+    struct Unk060014Record *unk_002c; /* 0x2c: chained record */
+} Unk060014Record;
+
+/* Packed first word read by func_02061698: the low nibble and the remaining
+ * 28 bits are passed as two arguments to func_02061658. */
+typedef struct {
+    u32 unk_0000_lo : 4;
+    u32 unk_0000_hi : 28;
+} Unk060014Packed;
+
+/* Object whose first word is an optional handle (func_02060f40 and
+ * func_02060248 test it for null before forwarding it). */
+typedef struct {
+    void *unk_0000;
+} Unk060014HandleHolder;
+
 /* Slots iterated by func_02061404 and func_0206146c; both loops stop before 7. */
 #define UNK060014_SLOT_COUNT 7
 

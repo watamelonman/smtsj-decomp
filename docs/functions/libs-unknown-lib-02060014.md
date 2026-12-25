@@ -74,6 +74,47 @@ Releases every record in every slot by calling `func_0206143c` for slots 0..6. T
 callee walks each slot's +0x1c chain and releases every record through
 `func_020610f0`.
 
+## func_02060248 (44 bytes)
+
+Releases the handle in a holder's first word through `func_02059e7c` and clears
+the word. Returns 0 when the handle was already null, 1 otherwise. Called from
+the object teardown in `libs/unknown/lib_02061798.c`.
+
+## func_02060f40 (40 bytes)
+
+Returns `func_0205b36c(holder->unk_0000)`, or 0 when the holder or its handle is
+null (`src/game/unit_020fb634.c` tests the result).
+
+## func_02060fa0 (40 bytes)
+
+Links a record into a sibling list directly before `next`: copies `next`'s +0x18
+previous link, sets +0x1c to `next`, then patches whichever neighbours exist.
+
+## func_02060fc8 (40 bytes)
+
+Mirror of `func_02060fa0`: links a record directly after `prev`.
+
+## func_020611a8 (36 bytes)
+
+Recurses into the +0x2c chained record first, then releases `record` through
+`func_020610f0`, so a chain is released tail first.
+
+## func_0206148c (36 bytes)
+
+Calls `func_0206146c` (release every record), then `func_020612e8` for slots
+0..6. Reached from `Unk02cad4_Thunk_0206148c`.
+
+## func_02061698 (40 bytes)
+
+Reads the first word as a bitfield (low 4 bits, upper 28 bits; the `lsl/lsr`
+pair in the original is mwcc's unsigned bitfield extract) and returns whether
+`func_02061658(lo, hi)` is non-zero.
+
+## func_02061730 (32 bytes)
+
+Returns 0 for a null public object pointer; otherwise passes the record behind
+it (`func_020611cc`) to `func_02061144` and returns 1.
+
 ## Validation
 
 `python3 tools/checksum.py` reports all artifacts byte-identical to the original.
@@ -82,4 +123,5 @@ callee walks each slot's +0x1c chain and releases every record through
 
 ## Hard list
 
-None. All eight functions in this card match.
+None. All eight functions in this card match, and so do the eight added by
+M2-T811.
