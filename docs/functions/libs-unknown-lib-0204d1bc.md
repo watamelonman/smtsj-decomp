@@ -166,6 +166,66 @@ Looks up the `CampStatusEntry` for the object's +0x1d8 halfword via
 The entry is bound to a local and compared as `entry->kind == (u32)value` to
 get `cmp r0,r4`; the direct `value == ...->kind` form gave `cmp r4,r0`.
 
+## func_0204d24c — 140 bytes — 100%
+
+Walks the ten borrowed slot pointers at work +0x64 returned by
+`Unk044904_Get_data_0215ee98`, keeps those whose bits 16..23 of the slot id
+equal the group argument and which `func_0204a9ec` rejects, sums
+`func_02049d80(entry, 2)` and returns the signed average through `_s32_div_f`
+(`ldr [r0,#100]`, `lsr/and` group test, `bl _s32_div_f`).
+
+## func_0204d4ac — 68 bytes — 100%
+
+Returns the state `func_0204a244` reports for the object, rejected as zero;
+index 12 is accepted directly, otherwise the state is compared with the byte
+table at 0x0212cc30 (`cmp r4,#12; ldrb r1,[r1,r4]`). The pool word has no
+symbol, so the table is addressed directly and the scoped
+`opt_propagation off` keeps the literal-pool load, like `func_0204d228`
+(DEC-022). The `switch` on index 12 reproduces the ROM's branch layout instead
+of a predicated return.
+
+## func_0204d518 — 120 bytes — 100%
+
+Walks the six referenced entry ids at object +0x1b8; each nonzero id is
+resolved by `func_020cb1a0`, and the helper accepts when `func_020cb274`
+reports a kind, or the record's +0x32 low twelve / high four bits are set, or
+its +0x3d byte is nonzero (`ldrh [r4,#50]` shifts and `ldrb [r4,#61]`). The
+combined `||` condition gives the ROM's `bne` for the low field and the
+predicated `ldrbeq` for the paired tests.
+
+## func_0204d590 — 80 bytes — 100%
+
+Walks the six ids at +0x1b8 and reports whether any resolved record's five-bit
+field at bits 12..16 of +0x24 equals the value
+(`ldr r0,[r0,#36]; lsl r0,r0,#15; cmp r5,r0,lsr #27`).
+
+## func_0204d614 — 100 bytes — 100%
+
+Counts the ten slot pointers whose id group matches and which `func_0204a9ec`
+rejects (`ldr [r0,#100]`, group shift/and, `addeq` on the test result).
+
+## func_0204d678 — 144 bytes — 100%
+
+Over the same matching slots, returns `100 * func_02049d80(entry, 0)` divided
+by the `func_02049f24(entry, 0)` total; the ROM uses `mov r0,#100; mul` and the
+unsigned `_u32_div_f` relocation.
+
+## func_0204d708 — 208 bytes — 100%
+
+Scans the ten slots for a matching accepted entry, filters on +0x1d8 only when
+`data_02143470` is nonnegative (`ldr [fp]; cmp; blt`), then calls the supplied
+predicate with `(entry, value)`. The fourth argument selects the two arms: when
+nonzero a true predicate continues the scan and a false one returns 0, otherwise
+a true one returns 1; with no match the helper returns whether that argument was
+nonzero (`cmp r7,#0; movne/moveq`).
+
+## func_0204d8b4 — 132 bytes — 100%
+
+Scans the ten slots for a matching accepted entry whose full id word differs
+from the supplied id, whose bits 16..23 equal the group, and whose +0x1d8
+halfword equals the value (`ldr r0,[r6]` compared before the group shift, then
+the predicated `ldrh [r0,#216]` compare).
+
 ## Hard list
 
 None from this card.
