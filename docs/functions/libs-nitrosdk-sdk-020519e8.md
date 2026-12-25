@@ -162,7 +162,7 @@ the hardware register literals they use.
 | `func_020528e4` | 140 | Operation 1 adds step +15 to intensity +12 and saturates at 32; operation 2 subtracts it, saturates at 0 and sets latch +13 to -1. Returns 1 once saturated. | 100% |
 | `func_020529dc` | 180 | Same draw sequence as 02052970, but the rectangle is 256 wide and 7*intensity high, from y=0 (null context) or upward from y=192. | 100% |
 | `func_020520a0` | 184 | Clears POWCNT bit 15 and remaps VRAM banks. When global +0x2c is set it starts DISPCAPCNT 0x80320010, sets the BG modes and BG0/BG1 priority, then calls 02002910(5) and sets sub DISPCNT bit 12. | 100% |
-| `func_02051a44` | 200 | Load state machine on context +0x74. 0: start. 1: read size bytes into buffer +4 at offset +0x78 through file +0x2c, closing it on a short read. 2: wait while file status +0x38 bit 0 is set. 3: finish. Returns 0 only in the done state (4). | 100% |
+| `func_02051a44` | 200 | Load state machine on context +0x74. 0: start. 1: read size bytes into buffer +4 at offset +0x78 through file +0x2c, closing it when the read returns zero or a negative value. 2: wait while file status +0x38 bit 0 is set. 3: finish. Returns 0 only in the done state (4). | 100% |
 | `func_02051ef0` | 200 | Sets sub DISPCNT OBJ bitmap mapping bits, clears the 128-entry OAM shadow `data_0215f08c`, lays out a 4x3 grid of 64x64 bitmap OBJs, then flushes and loads the 1024 bytes. | 100% |
 | `func_0205264c` | 220 | Stores operation/mode/value/delay/step. Derives active +4 and latch +13 from the value (operation 1: value >= 31; operation 2: value == 0; operation 0 resets). Clears +16/+17 and applies brightness modes 3 or 4. | 100% |
 | `func_02051dd0` | 228 | Display modes 0..3: applies the named VRAM resource (0-2), sets the `data_021437dc` selector and POWCNT bit 15 per mode, stores the mode at global +0x24 and refreshes both engines. | 100% |
@@ -185,3 +185,17 @@ Validation: objdiff reports all seven defined additions at 100% in
   toggle before/after the clear; `!x`, `x == 0`, `x ? 0 : 1`, `& 1` and `if/else`
   forms; u32/s32/u8 temporaries; a volatile declaration; an inline helper; and
   nested conditions. This needs a decomp.me scratch.
+
+  Attempt 2 (about 60 more variants) narrowed the cause. mwcc never schedules a
+  load above an earlier store in this block: the order held even when the
+  cleared field was a u32 or u16, so char aliasing is not the reason. In the ROM
+  source the selector must therefore be read and compared before the +0x33
+  clear, and the zero for the `strb` must share a register with the boolean's
+  initial value. The forms that read first (a volatile declaration, if/else
+  arms that store both fields, a `u32 ok` flag local, a switch, inline
+  argument helpers) either differ by register choice (r0/r1 swapped and `cmp`
+  after the `strb`) or materialize a second zero or branch (+4 to +24 bytes).
+  Changing the selector to s32, making it TU-defined, typing the flag as s8,
+  making it volatile, a bitfield or an array element, and pointer locals did not
+  change the order. VCOUNT is signed in the ROM, so the bounds need `(s32)`
+  casts.
