@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Match seven sdk_020519e8 display, fade, OAM and file-load helpers (func_020523b8 on the hard list).
 - Match eight CRI player routines for setup, slot allocation, release, flags, rate and pan.
 - Match eight more CRI 02084384 slot, child, callback and lifecycle helpers.
 - Match eight more 020519e8 file-context, state, color and drawing helpers.

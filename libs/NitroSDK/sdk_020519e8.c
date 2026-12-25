@@ -4,8 +4,12 @@
 /* Private layout for the opaque context declared in the header. The +0x48
  * member holds the pointer returned by func_020519e8. */
 struct Unk0519e8Context {
-    u8 pad_00[0x2c];
-    u8 file_prefix[0x1c];
+    u32 unk_00;
+    u8 *unk_04;          /* destination buffer, read through by func_02051a44 */
+    u8 pad_08[0x24];
+    u8 file_prefix[0x0c];
+    u32 unk_38;          /* file status word; bit 0 tested by func_02051a44 */
+    u8 pad_3c[0x0c];
     void *unk_48;
     u8 pad_4c[0x28];
     u32 unk_74;
@@ -466,4 +470,219 @@ int func_02051b18(s32 *value, s32 step, s32 lower, s32 upper, u32 mode)
         return 1;
     }
     return 0;
+}
+
+/* Steps the signed intensity at +0x0c by the step byte at +0x0f. Operation
+ * one rises and saturates at 32, operation two falls and saturates at zero
+ * (also setting the +0x0d latch to -1); returns one once saturated. Evidence:
+ * LDRSB/LDRB/ADD and SUB sequences and both clamps at 020528e4. */
+int func_020528e4(u32 operation)
+{
+    if (operation == 1) {
+        data_0215f48c.unk_0c += data_0215f48c.unk_0f;
+        if (data_0215f48c.unk_0c <= 32) return 0;
+        data_0215f48c.unk_0c = 32;
+        return 1;
+    } else if (operation == 2) {
+        data_0215f48c.unk_0c -= data_0215f48c.unk_0f;
+        if (data_0215f48c.unk_0c > 0) return 0;
+        data_0215f48c.unk_0c = 0;
+        data_0215f48c.unk_0d = -1;
+        return 1;
+    }
+    return 0;
+}
+
+/* Draws a 256-wide rectangle whose height is seven times the signed
+ * intensity, growing down from the top (zero context) or up from y=192
+ * (nonzero context). Evidence: the RSB-by-seven and the two func_02057b50
+ * argument sets at 020529dc. */
+void func_020529dc(void *context)
+{
+    if (data_0215f48c.unk_0c == 0) return;
+    func_02057e18((u8)data_0215f48c.unk_0c);
+    func_02057fd8();
+    func_02057dcc(255, 255, 255, 255);
+    if (context == 0)
+        func_02057b50(0, 0, 256, data_0215f48c.unk_0c * 7, 22);
+    else
+        func_02057b50(0, 192, 256, -data_0215f48c.unk_0c * 7, 22);
+    func_02057df8();
+    func_02057e30(0);
+    func_02057e18(31);
+}
+
+extern void func_020035d8(void);
+extern void func_020032fc(s32 lcdc);
+extern void func_020033c4(s32 subobj);
+
+/* Clears POWCNT bit 15, remaps VRAM banks, optionally starts display capture
+ * (DISPCAPCNT 0x80320010) when global +0x2c is set, then configures the BG
+ * modes and BG0/BG1 priorities. Evidence: the register literals 04000304,
+ * 04000064, 04000000/08/0a and 04001000 at 020520a0. */
+void func_020520a0(void)
+{
+    *(volatile u16 *)0x04000304 &= ~0x8000;
+    func_020035d8();
+    func_020033c4(8);
+    func_020032fc(4);
+    if (data_0215f03c.unk_2c != 0) {
+        *(volatile u32 *)0x04000064 = 0x80320010;
+        func_020028a8(10, 0, 1);
+        *(volatile u32 *)0x04000000 = (*(volatile u32 *)0x04000000 & ~0x1f00) | 0x300;
+        *(volatile u16 *)0x04000008 = (*(volatile u16 *)0x04000008 & ~3) | 1;
+        *(volatile u16 *)0x0400000a &= ~3;
+    }
+    func_02002910(5);
+    *(volatile u32 *)0x04001000 = (*(volatile u32 *)0x04001000 & ~0x1f00) | 0x1000;
+}
+
+extern void func_0200c1f4(Unk0519e8Context *context);
+extern s32 func_0200bef4(void *file, void *buffer, s32 size);
+extern s32 func_0200bdb0(void *file);
+extern void func_0200c570(Unk0519e8Context *context);
+
+/* Advances the context's load state machine at +0x74 by one step: start (0),
+ * read `size` bytes at buffer+offset (1), wait while the file is busy (2),
+ * finish (3); returns zero only in the done state (4). Evidence: the five-way
+ * jump table and the func_0200bef4/func_0200bdb0 calls on +0x2c at 02051a44. */
+int func_02051a44(Unk0519e8Context *context, s32 size)
+{
+    s32 read;
+    switch (context->unk_74) {
+    case 0:
+        func_0200c1f4(context);
+        context->unk_74 = 1;
+        break;
+    case 1:
+        read = func_0200bef4(context->file_prefix, context->unk_04 + context->unk_78, size);
+        if (read > 0) {
+            context->unk_74 = 2;
+        } else {
+            context->unk_74 = 3;
+            func_0200bdb0(context->file_prefix);
+        }
+        context->unk_78 += read;
+        break;
+    case 2:
+        if (((context->unk_38 & 1) ? 1 : 0) == 0) context->unk_74 = 1;
+        break;
+    case 3:
+        func_0200c570(context);
+        context->unk_74 = 4;
+        break;
+    case 4:
+        return 0;
+    }
+    return 1;
+}
+
+/* One 8-byte OAM shadow entry; the second word is also written as halfwords. */
+typedef struct Unk0519e8Oam {
+    u32 unk_00;
+    union {
+        u32 word;
+        u16 half[2];
+    } unk_04;
+} Unk0519e8Oam;
+
+/* 128 entries: the clear loop bound and the 1024-byte flush/load size. */
+extern Unk0519e8Oam data_0215f08c[128];
+
+extern void func_02006c94(const void *source, u32 size);
+extern void func_02004864(const void *source, u32 offset, u32 size);
+
+/* Enables sub-engine 2D bitmap OBJ mapping, clears the 128-entry OAM shadow
+ * and tiles it with a 4x3 grid of 64x64 bitmap OBJs covering 256x192, then
+ * flushes and loads it. Evidence: DISPCNT 04001000 bits 5/6, the 0xc0000c00
+ * attribute literal, and the 1024-byte func_02006c94/func_02004864 calls. */
+void func_02051ef0(void)
+{
+    s32 x;
+    s32 y;
+    s32 i = 0;
+    s32 j;
+    *(volatile u32 *)0x04001000 = (*(volatile u32 *)0x04001000 & ~0x60) | 0x20;
+    for (j = 0; j < 128; j++) {
+        data_0215f08c[j].unk_00 = 0;
+        data_0215f08c[j].unk_04.word = 0;
+    }
+    for (y = 0; y < 192; y += 64) {
+        for (x = 0; x < 256; x += 64, i++) {
+            data_0215f08c[i].unk_00 = ((y & 0xff) | 0xc0000c00) | ((x & 0x1ff) << 16);
+            data_0215f08c[i].unk_04.half[0] = ((x >> 3) + ((y >> 3) << 5)) | 0xf000;
+        }
+    }
+    func_02006c94(data_0215f08c, 1024);
+    func_02004864(data_0215f08c, 0, 1024);
+}
+
+/* Starts a fade-style operation: stores operation, mode, value, delay and
+ * step, derives the running flag (+4) and latch (+0x0d) from whether value is
+ * already at its target, then applies the brightness mode immediately.
+ * Evidence: stores and the 31/zero comparisons at 0205264c. */
+void func_0205264c(u32 operation, u32 mode, u8 value, u8 delay, u8 step)
+{
+    data_0215f48c.unk_08 = operation;
+    data_0215f48c.unk_00 = mode;
+    data_0215f48c.unk_0c = value;
+    data_0215f48c.unk_0f = step;
+    data_0215f48c.unk_0e = delay;
+    if (operation == 1) {
+        if (value >= 31) {
+            data_0215f48c.unk_04 = 0;
+            data_0215f48c.unk_0d = 1;
+        } else {
+            data_0215f48c.unk_04 = 1;
+            data_0215f48c.unk_0d = 1;
+        }
+    } else if (operation == 2) {
+        if (value == 0) {
+            data_0215f48c.unk_04 = 0;
+            data_0215f48c.unk_0d = -1;
+        } else {
+            data_0215f48c.unk_04 = 1;
+            data_0215f48c.unk_0d = 1;
+        }
+    } else if (operation == 0) {
+        data_0215f48c.unk_04 = 0;
+        data_0215f48c.unk_0d = -1;
+        data_0215f48c.unk_0c = 0;
+    }
+    data_0215f48c.unk_10 = 0;
+    data_0215f48c.unk_11 = 0;
+    if (data_0215f48c.unk_00 == 3) func_02052afc();
+    else if (data_0215f48c.unk_00 == 4) func_02052b2c();
+}
+
+extern void func_02058258(const char *name);
+extern void func_02054a80(void);
+
+/* Selects display mode 0..3: applies the named VRAM resource (modes 0-2),
+ * sets the data_021437dc selector and POWCNT bit 15 per mode, records the
+ * mode at global +0x24 and refreshes both engines via func_02051d88.
+ * Evidence: branches, POWCNT 04000304 accesses and the str to +0x24 at 02051dd0. */
+void func_02051dd0(u32 mode, const char *name)
+{
+    if (mode == 0) {
+        func_02058258(name);
+        func_02051ef0();
+        data_021437dc = 1;
+    } else if (mode == 1) {
+        func_02058258(name);
+        data_021437dc = 0;
+        *(volatile u16 *)0x04000304 |= 0x8000;
+        func_02054a80();
+    } else if (mode == 2) {
+        func_02058258(name);
+        data_021437dc = 0;
+        *(volatile u16 *)0x04000304 &= ~0x8000;
+        func_02054a80();
+    } else if (mode == 3) {
+        data_021437dc = 0;
+        *(volatile u16 *)0x04000304 &= ~0x8000;
+    }
+    data_0215f03c.unk_24 = mode;
+    func_02051d88(0, 0);
+    func_02051d88(1, 0);
 }

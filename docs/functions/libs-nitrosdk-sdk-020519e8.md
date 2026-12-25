@@ -149,3 +149,39 @@ Validation: objdiff reports all eight functions at 100%. The full build,
 anticheat, Python unit tests and image checksum pass. No new runtime tests are
 required by this card; exact object comparison covers instructions and relocations.
 Hard list: none.
+
+
+## M2-T727 additions
+
+No public NitroSDK source was found for these display/file helpers, so the
+neutral linker names stay. The contracts come from the delinked instructions and
+the hardware register literals they use.
+
+| Symbol | Size | Instruction evidence and behavior | Match |
+| --- | ---: | --- | ---: |
+| `func_020528e4` | 140 | Operation 1 adds step +15 to intensity +12 and saturates at 32; operation 2 subtracts it, saturates at 0 and sets latch +13 to -1. Returns 1 once saturated. | 100% |
+| `func_020529dc` | 180 | Same draw sequence as 02052970, but the rectangle is 256 wide and 7*intensity high, from y=0 (null context) or upward from y=192. | 100% |
+| `func_020520a0` | 184 | Clears POWCNT bit 15 and remaps VRAM banks. When global +0x2c is set it starts DISPCAPCNT 0x80320010, sets the BG modes and BG0/BG1 priority, then calls 02002910(5) and sets sub DISPCNT bit 12. | 100% |
+| `func_02051a44` | 200 | Load state machine on context +0x74. 0: start. 1: read size bytes into buffer +4 at offset +0x78 through file +0x2c, closing it on a short read. 2: wait while file status +0x38 bit 0 is set. 3: finish. Returns 0 only in the done state (4). | 100% |
+| `func_02051ef0` | 200 | Sets sub DISPCNT OBJ bitmap mapping bits, clears the 128-entry OAM shadow `data_0215f08c`, lays out a 4x3 grid of 64x64 bitmap OBJs, then flushes and loads the 1024 bytes. | 100% |
+| `func_0205264c` | 220 | Stores operation/mode/value/delay/step. Derives active +4 and latch +13 from the value (operation 1: value >= 31; operation 2: value == 0; operation 0 resets). Clears +16/+17 and applies brightness modes 3 or 4. | 100% |
+| `func_02051dd0` | 228 | Display modes 0..3: applies the named VRAM resource (0-2), sets the `data_021437dc` selector and POWCNT bit 15 per mode, stores the mode at global +0x24 and refreshes both engines. | 100% |
+| `func_020523b8` | 220 | Not matched; see the hard list. | 0% |
+
+The private context view now names buffer pointer +4 and file status +0x38. The
+file region at +0x2c is shortened to the 12 bytes before that status word. All
+storage stays provider-owned and no module boundary changes.
+
+Validation: objdiff reports all seven defined additions at 100% in
+`build/report.json`. match_gate, anticheat, unit tests and checksum all pass.
+
+### Hard list
+
+- `func_020523b8` (per-frame display update): the structure, branches and
+  literals all match, including signed VCOUNT compares via `(s32)` casts. One
+  6-instruction window stays different: the ROM loads `data_021437dc` and
+  compares it before the `strb #0` to global +0x33, while mwcc puts the `strb`
+  first or materializes the boolean (+4 bytes). Variants tried without a match:
+  toggle before/after the clear; `!x`, `x == 0`, `x ? 0 : 1`, `& 1` and `if/else`
+  forms; u32/s32/u8 temporaries; a volatile declaration; an inline helper; and
+  nested conditions. This needs a decomp.me scratch.
