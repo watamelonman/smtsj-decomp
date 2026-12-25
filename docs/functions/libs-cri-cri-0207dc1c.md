@@ -1,16 +1,24 @@
 # CRI unit 0207dc1c
 
 The local public-source check found no matching unit. The delinked ARM
-instructions and relocations establish the following contracts. All eight
+instructions and relocations establish the following contracts. All sixteen
 entries match at 100% in objdiff. The partial unit remains linked from the delink.
 
 | Entry | Evidence and behavior |
 | --- | --- |
 | `func_0207de00` | Loads the signed byte at slot offset 1 with LDRSB and returns the sign-extended value. |
 | `func_0207dfd0` | Stores the two words passed through the guarded caller `func_0207dfa4` at +0x3c and +0x40 in order. |
+| `func_0207e000` | Called with `(slot, value)` from `func_0207dfdc`: when `value` is negative it substitutes the word at +0x18, then writes the result to +0x34. |
+| `func_0207e6d8` | Pushes one register for alignment, then calls the lock thunk `func_0207e7d4`, the ten-slot scan `func_0207e6ec`, and the unlock thunk `func_0207e7e0`. |
+| `func_0207e748` | Same alignment push; calls the lock thunk, the callback-table walker `func_0207e75c`, and the unlock thunk. |
 | `func_0207e75c` | Tail-calls `func_02082f08`, which walks the callback table. |
 | `func_0207e768` | The entire routine is BX LR. An explicit return preserves the no-op called at 0x0207c480. |
+| `func_0207e7a0` | Called with `(slot, first, second)` from `func_0207e76c`: stores `first` at +0x20 and `second` at +0x1c, then returns 1. |
 | `func_0207e7b0` | Forwards to `func_0207ae14` before the slot writes in `func_0207d9ac`. |
 | `func_0207e7bc` | Forwards to `func_0207ae20` after the same caller sets the active byte. |
 | `func_0207e7c8` | Forwards a state pointer to `func_02082788`. A zero result makes `func_0207e6ec` bypass its ten-slot scan. |
+| `func_0207e7d4` | Thunk at 0x0207e7d4 that tail-calls the lock stub `func_0207ae2c`. |
+| `func_0207e7e0` | Thunk at 0x0207e7e0 that tail-calls the unlock stub `func_0207ae30`. |
+| `func_0207ed58` | Same lock/scan/unlock shape as `func_0207e6d8`, but the guarded scan is the four-slot `func_0207ed6c`. |
 | `func_0207f2d0` | STRB writes the low eight bits of the argument at work offset +0xa9. |
+| `func_0207f2f4` | Loads the address of `data_0217347c` and publishes the argument word to +0x28 and +0x2c. |
