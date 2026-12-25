@@ -143,6 +143,18 @@ void func_0208c41c(Cri0208aba0Entry *entry, s32 flag)
     entry->unk_0ac = (u8)flag;
 }
 
+/** Dispatches through the handler stored at entry +0xdc. Evidence: the
+ * original is `push {r3,lr}; cmp r0,#0; ldrne r2,[r0,#220]; cmpne r2,#0;
+ * popeq {r3,pc}; blx r2; pop {r3,pc}`, so the handler is loaded only when the
+ * entry is non-null and is not called when zero; the incoming r1 (the callback
+ * mode word at the func_0208ca00/func_0208ca10 call sites) is forwarded
+ * untouched. func_0208be60 zeroes the field when it initialises the entry. */
+void func_0208c7b0(Cri0208aba0Entry *entry, s32 argument)
+{
+    if (entry != 0 && entry->unk_0dc != 0)
+        entry->unk_0dc(entry, argument);
+}
+
 /** Resets a caller-owned record to its empty state. Evidence: the original is
  * `push {r3,lr}; cmp r0,#0; popeq {r3,pc}; bl func_0208ca20; pop {r3,pc}`, and
  * func_0208ca20 writes byte 0 and the words at +0x04..+0x28 of the same
@@ -194,6 +206,30 @@ void func_0208abd0(Cri0208aba0Entry *entry)
     func_0208ae7c();
 }
 
+/** Starts provider playback with the caller's argument block between the empty
+ * lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov
+ * r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208abc4; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Only caller 02079ae0 forwards the
+ * caller's entry and argument block unchanged. */
+void func_0208aba0(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+{
+    func_0208ae78();
+    func_0208abc4(entry, argument);
+    func_0208ae7c();
+}
+
+/** Forwards the entry and argument block to func_0208ac1c between the empty
+ * lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov
+ * r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ac1c; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Only caller 02079ba0 forwards both
+ * registers unchanged. */
+void func_0208abf8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+{
+    func_0208ae78();
+    func_0208ac1c(entry, argument);
+    func_0208ae7c();
+}
+
 /** Interworking tail call into func_0208b8f4 with both incoming registers
  * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208b8f4). Wrapper func_0208aba0
  * brackets it with func_0208ae78/func_0208ae7c. */
@@ -216,6 +252,33 @@ void func_0208abec(Cri0208aba0Entry *entry)
 void func_0208ac1c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
 {
     func_0208b9ac(entry, argument);
+}
+
+/** Runs the provider status query func_0208ac4c on the entry between the empty
+ * lock pair and returns its result. Evidence: the original is `push {r4,lr};
+ * mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ac4c; mov r4,r0; bl
+ * func_0208ae7c; mov r0,r4; pop {r4,pc}`, so the result stays live across the
+ * unlock. Only caller 02079a28 forwards the result to its own caller. */
+s32 func_0208ac28(Cri0208aba0Entry *entry)
+{
+    s32 result;
+
+    func_0208ae78();
+    result = func_0208ac4c(entry);
+    func_0208ae7c();
+    return result;
+}
+
+/** Forwards the entry and argument block to func_0208ac7c between the empty
+ * lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov
+ * r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ac7c; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Only caller 02079c60 forwards both
+ * registers unchanged. */
+void func_0208ac58(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+{
+    func_0208ae78();
+    func_0208ac7c(entry, argument);
+    func_0208ae7c();
 }
 
 /** Interworking tail call into func_0208ba58 with the entry unchanged
@@ -272,6 +335,28 @@ void func_0208ad3c(Cri0208aba0Entry *entry, s32 value)
 void func_0208ad6c(Cri0208aba0Entry *entry, s32 value)
 {
     func_0208bb58(entry, value);
+}
+
+/** Runs the provider release func_0208ad94 on the entry between the empty lock
+ * pair. Evidence: the original is `push {r4,lr}; mov r4,r0; bl func_0208ae78;
+ * mov r0,r4; bl func_0208ad94; bl func_0208ae7c; pop {r4,pc}`. Only caller
+ * 0207985c forwards the caller's entry unchanged. */
+void func_0208ad78(Cri0208aba0Entry *entry)
+{
+    func_0208ae78();
+    func_0208ad94(entry);
+    func_0208ae7c();
+}
+
+/** Runs the provider query func_0208adbc on the entry between the empty lock
+ * pair. Evidence: the original is `push {r4,lr}; mov r4,r0; bl func_0208ae78;
+ * mov r0,r4; bl func_0208adbc; bl func_0208ae7c; pop {r4,pc}`. Only caller
+ * 02079980 forwards the caller's entry unchanged. */
+void func_0208ada0(Cri0208aba0Entry *entry)
+{
+    func_0208ae78();
+    func_0208adbc(entry);
+    func_0208ae7c();
 }
 
 /** Interworking tail call into func_0208bb60 with the entry unchanged

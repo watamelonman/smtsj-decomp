@@ -141,6 +141,28 @@ ldr r0,[r0]; bl func_0208b418; bl func_0208d2fc`, i.e. it clears the voice work
 area's +0x4c word. Matching it in the same unit removes the argument mismatch
 and leaves `func_0208ae30` at 100%.
 
+## M2-T949: provider wrappers, a null-checked dispatch and the shared release
+## helper
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these
+entry points; no matching public source names them, so the neutral `func_`
+symbols stay. Three wrappers forward a provider entry point between the empty
+`func_0208ae78`/`func_0208ae7c` lock pair, exactly like the wrappers matched in
+the earlier sections. The entry gains its handler pointer at +0xdc, typed as
+`Cri0208aba0Handler` (context plus second argument) because `func_0208c7b0`
+loads it and calls it with r0/r1 unchanged.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208aba0` | 36 | `push {r3,r4,r5,lr}; mov r5,r0; mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208abc4; bl func_0208ae7c; pop {r3,r4,r5,pc}`: starts playback with the caller's argument block inside the lock pair. Only caller 02079ae0. |
+| `func_0208abf8` | 36 | Same shape as `func_0208aba0` but tail-calls `func_0208ac1c`; only caller 02079ba0. |
+| `func_0208ac28` | 36 | `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ac4c; mov r4,r0; bl func_0208ae7c; mov r0,r4; pop {r4,pc}`: returns the provider query result, which stays in r4 across the unlock. Only caller 02079a28. |
+| `func_0208ac58` | 36 | Same shape as `func_0208aba0` but tail-calls `func_0208ac7c` with the argument block; only caller 02079c60. |
+| `func_0208ad78` | 28 | `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ad94; bl func_0208ae7c; pop {r4,pc}`: runs the provider release on the entry; only caller 0207985c. |
+| `func_0208ada0` | 28 | Same shape as `func_0208ad78` but tail-calls the query `func_0208adbc`; only caller 02079980. |
+| `func_0208c7b0` | 28 | `push {r3,lr}; cmp r0,#0; ldrne r2,[r0,#220]; cmpne r2,#0; popeq {r3,pc}; blx r2; pop {r3,pc}`: invokes the entry's +0xdc handler only when both the entry and the handler are non-null, forwarding r0/r1 unchanged. Every `func_0208ca00`/`func_0208ca10` call site stores this address as the handler. |
+| `func_0208ae44` | 28 | Already implemented under M2-T948 because `func_0208ae30` calls it: `push {r3,lr}; ldr r0,[pc,#12] (data_02148da8); ldr r0,[r0]; bl func_0208b418; bl func_0208d2fc; pop {r3,pc}` releases the voice work area held by the process-wide state. |
+
 ## Validation
 
 Every function defined in this unit reports 100% in objdiff against the

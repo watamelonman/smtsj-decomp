@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M2-T1000: match the NitroSDK `sdk_0200a528.c` cursor reset, two buffer copy wrappers, paired word setter, one-shot filesystem initializer guard, card-mode dispatch wrapper and the two shared-state accessors.
+- M2-T949: match the six provider lock-pair wrappers, the null-checked +0xdc handler dispatch and the voice work-area release helper in `libs/CRI/cri_0208aba0.c`.
 - M2-T999: match the NitroSDK copy/release wrappers, blocking and non-blocking read forwarders, and dispatch-table constant entries in `libs/NitroSDK/sdk_0200a528.c`.
 - M2-T948: match the provider queue predicate, the entry/record reset wrappers, the playback wrapper, the running-total adder, the record length/sample setter and the second callback-triple setter in `libs/CRI/cri_0208aba0.c`.
 - M2-T947: match the provider query thunks, the no-argument lock/unlock thunks, the error-logger thunk, the two-counter clear and the callback-triple setter in `libs/CRI/cri_0208aba0.c`.
