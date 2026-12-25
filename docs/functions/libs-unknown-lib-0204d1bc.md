@@ -126,8 +126,9 @@ only caller (`src/game/unit_0203dbbc.c`) passes three words.
 
 ## func_0204d228 — 36 bytes — 100%
 
-Maps an argument index 0..19 through a 20-byte table at 0x0212cc3c (bytes
-0x08..0x1a, read from the ROM); any other index gives 8. The ROM pool word has
+Maps an argument index 0..19 through a 20-byte table at 0x0212cc3c (read from
+the ROM: entries 0..18 are 0x08..0x1a, entry 19 is 0x00); any other index
+gives 8. The ROM pool word has
 no relocation and no symbol exists for the table, so it is addressed directly,
 the same way as the 0x0212cc24 rank table (DEC-022). The scoped
 `opt_propagation off` keeps the literal-pool load instead of immediate adds;

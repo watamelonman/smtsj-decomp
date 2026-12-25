@@ -30,7 +30,7 @@ extern Unk04d1bcCtx *data_0215eea4;
 
 /** Forwards the value to the 0209e72c provider, then records state 2 and the
  *  two halfword arguments in the selection context. */
-void func_0204d1bc(u32 value, u32 a, u32 b);
+void func_0204d1bc(u32 value, u32 halfword_a, u32 halfword_b);
 
 /** Maps an argument index 0..19 through a byte table; out-of-range gives 8. */
 s32 func_0204d228(s32 index);
@@ -41,7 +41,7 @@ s32 func_0204d2f0(Unk04d1bcObject *object, s32 argument, s32 type);
 /** Reports whether the object's mapped entry type is 0 or 2. */
 s32 func_0204d320(Unk04d1bcObject *object, s32 argument);
 
-/** Reports whether the object's mapped entry type is 1, 3 or 4. */
+/** Reports whether the object's mapped entry type is none of 1, 3 or 4. */
 s32 func_0204d390(Unk04d1bcObject *object, s32 argument);
 
 /** Reports whether the object's scaled value for selector 1 is at most the bound. */
