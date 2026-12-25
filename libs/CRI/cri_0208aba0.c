@@ -1,4 +1,5 @@
 #include "libs/CRI/cri_0208aba0.h"
+#include "libs/CRI/cri_0208d1fc.h"
 
 /* CRI/ADX provider unit 0208aba0. The four-byte entries are the lock/unlock
  * brackets used by every neighbouring CRI wrapper; the accessors expose fields
@@ -14,6 +15,37 @@ extern void func_0208b9ac(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument
 extern s32 func_0208ba58(Cri0208aba0Entry *entry);
 extern void func_0208bac8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
 extern void func_0208bb60(Cri0208aba0Entry *entry);
+
+/* Neighbouring entries of the same delinked unit that the wrappers below call;
+ * they are still supplied by the delink. */
+extern Cri0208aba0State *data_02148da8;
+extern void func_0208ae44(void);
+extern void func_0208d2fc(AcsvhlWork *self);
+extern void func_0208be60(Cri0208aba0Entry *entry);
+extern void func_0208ca20(Cri0208aba0Record *record);
+extern s32 func_0208cd30(Cri0208aba0Record *record, s32 value);
+
+/** Releases the voice work area between the empty lock pair. Evidence: the
+ * original is `push {r3,lr}; bl func_0208ae78; bl func_0208ae44; bl
+ * func_0208ae7c; pop {r3,pc}`, and func_0208ae44 loads data_02148da8 and hands
+ * its +0x10 work area to func_0208d2fc. Only caller 020794dc in func_02079388
+ * runs it during CRI shutdown. */
+void func_0208ae30(void)
+{
+    func_0208ae78();
+    func_0208ae44();
+    func_0208ae7c();
+}
+
+/** Releases the voice work area held by the process-wide CRI state. Evidence:
+ * the original is `push {r3,lr}; ldr r0,[pc,#0xc] (data_02148da8); ldr r0,[r0];
+ * bl func_0208b418; bl func_0208d2fc; pop {r3,pc}`. It is defined here because
+ * func_0208ae30 calls it and the branch only resolves when the callee lives in
+ * the same unit; func_0208d2fc only clears AcsvhlWork::unk_04c. */
+void func_0208ae44(void)
+{
+    func_0208d2fc((AcsvhlWork *)func_0208b418(data_02148da8));
+}
 
 /** Lock bracket: the original is exactly `bx lr`, so it has no state effect in
  * this build. Every provider wrapper calls it before touching the entry. */
@@ -34,6 +66,17 @@ void func_0208ae7c(void)
 void *func_0208b418(Cri0208aba0State *state)
 {
     return state->unk_010;
+}
+
+/** Reports whether the provider entry still holds queued voices. Evidence:
+ * the original is `ldr r0,[r0,#0x74]; cmp r0,#0; movgt r0,#1; movle r0,#0`,
+ * so the predicate is `count > 0` rather than `count != 0`. Callers
+ * func_0208ae80, func_0208afe8, func_0208b31c and func_0208b398 bail out when
+ * it is false, and func_0208be60 zeroes the same word when it initialises the
+ * entry. */
+s32 func_0208b458(Cri0208aba0Entry *entry)
+{
+    return entry->unk_074 > 0;
 }
 
 /** Returns the provider state flag at offset 0x58 (`ldr r0,[r0,#0x58]`).
@@ -100,6 +143,17 @@ void func_0208c41c(Cri0208aba0Entry *entry, s32 flag)
     entry->unk_0ac = (u8)flag;
 }
 
+/** Resets a caller-owned record to its empty state. Evidence: the original is
+ * `push {r3,lr}; cmp r0,#0; popeq {r3,pc}; bl func_0208ca20; pop {r3,pc}`, and
+ * func_0208ca20 writes byte 0 and the words at +0x04..+0x28 of the same
+ * Cri0208aba0Record that func_0208c838 fills in. Caller func_0208d2d8 resets
+ * the record it has just detached; func_0208b868 resets one in the entry. */
+void func_0208c814(Cri0208aba0Record *record)
+{
+    if (record != 0)
+        func_0208ca20(record);
+}
+
 /** Returns the signed status byte at offset 0 of the record (`ldrsb r0,[r0]`).
  * Callers 0208baa8, 0208c578, 0208c64c, 0208c77c, 0208c8f4, 0208d44c and
  * 0208d4d8 compare the result against 0, 1 or 2 (0208c8f4 tests it with
@@ -115,6 +169,29 @@ s8 func_0208c828(Cri0208aba0Record *record)
 s32 func_0208c830(Cri0208aba0Record *record)
 {
     return record->unk_01c;
+}
+
+/** Stores a record length and the sample count derived from it. Evidence: the
+ * original is `push {r4,lr}; mov r4,r0; str r1,[r4,#0x1c]; bl func_0208cd30;
+ * str r0,[r4,#0x20]`, and func_0208cd30 takes the same record in r0 and the
+ * word in r1, reading the record's mode byte at +0x18. Callers pass -960 and
+ * the record's previous +0x24 word, then read the sampled length through
+ * func_0208c830. */
+void func_0208c838(Cri0208aba0Record *record, s32 value)
+{
+    record->unk_01c = value;
+    record->unk_020 = func_0208cd30(record, value);
+}
+
+/** Starts provider playback for an entry between the empty lock pair. Evidence:
+ * the original is `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl
+ * func_0208abec; bl func_0208ae7c; pop {r4,pc}`, and its only caller 02079b3c
+ * in func_02079af0 loads the entry from [data_021490bc] first. */
+void func_0208abd0(Cri0208aba0Entry *entry)
+{
+    func_0208ae78();
+    func_0208abec(entry);
+    func_0208ae7c();
 }
 
 /** Interworking tail call into func_0208b8f4 with both incoming registers
@@ -264,6 +341,27 @@ void func_0208b494(const char *message)
     func_0207c1e0(message);
 }
 
+/** Returns the provider entry to its initial empty state. Evidence: the
+ * original is `push {r3,lr}; cmp r0,#0; popeq {r3,pc}; bl func_0208be60; pop
+ * {r3,pc}`, so it is a null-checked destructor. Caller func_0208b0c4 runs it on
+ * a slot pointer it clears, and func_0208be60 writes +0x08..+0xdc. */
+void func_0208b4e8(Cri0208aba0Entry *entry)
+{
+    if (entry != 0)
+        func_0208be60(entry);
+}
+
+/** Adds a record length to the provider's running total and marks it dirty.
+ * Evidence: the original is `ldr r3,[r0,#0xcc]; mov r2,#1; add r1,r3,r1;
+ * str r1,[r0,#0xcc]; str r2,[r0,#0xd0]`. Caller func_0208b398 passes the word
+ * returned by func_0208d318 (the record length from func_0208c830) right before
+ * func_0208bdc0 consumes the total, and func_0208bdb0 clears both words. */
+void func_0208bd98(Cri0208aba0Entry *entry, s32 delta)
+{
+    entry->unk_0cc += delta;
+    entry->unk_0d0 = 1;
+}
+
 /** Clears the two provider counters at +0xcc/+0xd0 (`mov r1,#0`;
  * `str r1,[r0,#0xcc]; str r1,[r0,#0xd0]; bx lr`). Caller func_0208b46c runs
  * it after the ready-flag and state-byte checks, before restarting the voice
@@ -284,4 +382,18 @@ void func_0208ca00(Cri0208aba0Callback *callback, void (*handler)(void *context)
     callback->handler = handler;
     callback->context = context;
     callback->mode = mode;
+}
+
+/** Fills the callback record's second triple at +0x38/+0x3c/+0x40. Evidence:
+ * the original is `str r1,[r0,#0x38]; str r2,[r0,#0x3c]; str r3,[r0,#0x40];
+ * bx lr`. All four call sites of func_0208ca00 (two in func_0208c260, one each
+ * in func_0208c1b4 and func_0208c39c) call this one right afterwards with
+ * func_0208c7b0 as the handler, the same context in r2 and a second small mode
+ * word (3, 4 or 5). */
+void func_0208ca10(Cri0208aba0Callback *callback, void (*handler)(void *context),
+    void *context, s32 mode)
+{
+    callback->handler2 = handler;
+    callback->context2 = context;
+    callback->mode2 = mode;
 }

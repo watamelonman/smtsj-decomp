@@ -25,7 +25,9 @@ typedef struct Cri0208aba0State {
 typedef struct Cri0208aba0Entry {
     u8 pad_000[0x58];
     s32 unk_058;    /* state flag: 0 before setup, 1 after func_0208b4fc */
-    u8 pad_05c[0x38];
+    u8 pad_05c[0x18];
+    s32 unk_074;    /* positive count tested by func_0208b458 (+0x78 is a pointer) */
+    u8 pad_078[0x1c];
     s8 unk_094;     /* signed state byte returned by func_0208bac0 */
     u8 pad_095[0x17];
     u8 unk_0ac;     /* byte flag written by func_0208c41c (callers pass 0/1) */
@@ -58,7 +60,8 @@ typedef struct Cri0208aba0Argument Cri0208aba0Argument;
 typedef struct Cri0208aba0Record {
     s8 unk_000;     /* signed status byte returned by func_0208c828 */
     u8 pad_001[0x1b];
-    s32 unk_01c;    /* word returned by func_0208c830 */
+    s32 unk_01c;    /* word returned by func_0208c830; length set by func_0208c838 */
+    s32 unk_020;    /* word produced by func_0208c838 from func_0208cd30 */
 } Cri0208aba0Record;
 
 /** Borrowed view of the callback record filled in by func_0208ca00.
@@ -74,7 +77,13 @@ typedef struct Cri0208aba0Callback {
     void (*handler)(void *context); /* +0x2c: func_0208c7b0 at every call site */
     void *context;                  /* +0x30: provider entry supplied by callers */
     s32 mode;                       /* +0x34: small command/mode word */
+    void (*handler2)(void *context); /* +0x38: second triple, func_0208c7b0 too */
+    void *context2;                  /* +0x3c: same context as the first triple */
+    s32 mode2;                       /* +0x40: small command/mode word */
 } Cri0208aba0Callback;
+
+/* Wrapper that brackets the voice work-area release with the lock pair. */
+void func_0208ae30(void);
 
 /* Empty lock/unlock brackets: the original instructions are only `bx lr`.
  * Wrappers in this and neighbouring CRI units call them around provider work. */
@@ -83,6 +92,8 @@ void func_0208ae7c(void);
 
 /* Provider accessors and setters; see libs/CRI/cri_0208aba0.c. */
 void *func_0208b418(Cri0208aba0State *state);
+s32 func_0208b458(Cri0208aba0Entry *entry);
+void func_0208b4e8(Cri0208aba0Entry *entry);
 s32 func_0208b8ec(Cri0208aba0Entry *entry);
 s8 func_0208bac0(Cri0208aba0Entry *entry);
 void func_0208bb38(Cri0208aba0Entry *entry, s32 value);
@@ -90,12 +101,16 @@ void func_0208bb40(Cri0208aba0Entry *entry, s32 value);
 void func_0208bb48(Cri0208aba0Entry *entry, s32 value);
 void func_0208bb50(Cri0208aba0Entry *entry, s32 value);
 void func_0208bb58(Cri0208aba0Entry *entry, s32 value);
+void func_0208bd98(Cri0208aba0Entry *entry, s32 delta);
 void func_0208c41c(Cri0208aba0Entry *entry, s32 flag);
+void func_0208c814(Cri0208aba0Record *record);
 s8 func_0208c828(Cri0208aba0Record *record);
 s32 func_0208c830(Cri0208aba0Record *record);
+void func_0208c838(Cri0208aba0Record *record, s32 value);
 
 /* Interworking tail-call thunks onto the provider entry points; the argument
  * block is forwarded untouched. See libs/CRI/cri_0208aba0.c. */
+void func_0208abd0(Cri0208aba0Entry *entry);
 void func_0208abc4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
 void func_0208abec(Cri0208aba0Entry *entry);
 void func_0208ac1c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
@@ -118,6 +133,8 @@ void func_0208ae6c(void);
 void func_0208b494(const char *message);
 void func_0208bdb0(Cri0208aba0Entry *entry);
 void func_0208ca00(Cri0208aba0Callback *callback, void (*handler)(void *context),
+    void *context, s32 mode);
+void func_0208ca10(Cri0208aba0Callback *callback, void (*handler)(void *context),
     void *context, s32 mode);
 
 #endif

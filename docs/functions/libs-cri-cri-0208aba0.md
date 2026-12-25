@@ -106,13 +106,48 @@ as `void func_0207c1e0(const char *message)` in `cri_0207adc4.c`, and
 | `func_0208bdb0` | 16 | `mov r1,#0; str r1,[r0,#0xcc]; str r1,[r0,#0xd0]; bx lr`: clears the two provider counters. Caller `func_0208b46c` runs it after the ready-flag and state-byte checks, before restarting the voice work area. |
 | `func_0208ca00` | 16 | `str r1,[r0,#0x2c]; str r2,[r0,#0x30]; str r3,[r0,#0x34]; bx lr`: stores a callback triple. Every call site (0208c1b4, 0208c260, 0208c39c) passes `func_0208c7b0` as the handler, the provider entry as the context and a small mode word (0..5) as the last argument, so `Cri0208aba0Callback` names those three words. |
 
+## M2-T948: provider predicates, wrappers, total/record setters and a second
+## callback triple
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these
+entry points; no matching public source names them, so the neutral `func_`
+symbols stay. Types follow only what the instructions and the call sites in
+this delinked unit prove:
+
+- `Cri0208aba0Entry` gained the word at +0x74 (read by `func_0208b458`).
+  `func_0208be60`, which initialises the whole entry, zeroes it.
+- `Cri0208aba0Record` gained the word at +0x20 (the sampled length derived by
+  `func_0208c838` from the caller's word at +0x1c).
+- `Cri0208aba0Callback` gained the second callback triple at +0x38/+0x3c/+0x40,
+  which is exactly 12 bytes after the first triple at +0x2c.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208ca10` | 16 | `str r1,[r0,#0x38]; str r2,[r0,#0x3c]; str r3,[r0,#0x40]; bx lr`: stores the second callback triple. All four call sites of `func_0208ca00` (0208c230, 0208c310, 0208c354, 0208c3ec in `func_0208c1b4`/`func_0208c260`/`func_0208c39c`) call this one right after with `func_0208c7b0` in r1, the same context in r2 and a second mode word (3, 4 or 5) in r3. |
+| `func_0208ae30` | 20 | `push {r3,lr}; bl func_0208ae78; bl func_0208ae44; bl func_0208ae7c; pop {r3,pc}`: releases the voice work area between the empty lock pair. Only caller 020794dc in `func_02079388` runs it while shutting CRI down. |
+| `func_0208b458` | 20 | `ldr r0,[r0,#0x74]; cmp r0,#0; movgt r0,#1; movle r0,#0; bx lr`: returns `field > 0`. Callers `func_0208ae80`, `func_0208afe8`, `func_0208b31c` and `func_0208b398` bail out when it is false. |
+| `func_0208b4e8` | 20 | `push {r3,lr}; cmp r0,#0; popeq {r3,pc}; bl func_0208be60; pop {r3,pc}`: null-checked `func_0208be60`, i.e. returns the entry to its initial empty state. Caller `func_0208b0c4` runs it on a slot pointer it then clears. |
+| `func_0208c814` | 20 | `push {r3,lr}; cmp r0,#0; popeq {r3,pc}; bl func_0208ca20; pop {r3,pc}`: null-checked record reset through `func_0208ca20`, which clears byte 0 and the words at +0x04..+0x28 of the same `Cri0208aba0Record`. Callers 0208b8a4 (`func_0208b868`) and 0208d2ec (`func_0208d2d8`) reset a detached record. |
+| `func_0208bd98` | 24 | `ldr r3,[r0,#0xcc]; mov r2,#1; add r1,r3,r1; str r1,[r0,#0xcc]; str r2,[r0,#0xd0]`: adds the caller's word to the running total and marks it updated. Caller `func_0208b398` passes the record length from `func_0208d318`; `func_0208bdb0` clears both words. |
+| `func_0208c838` | 24 | `push {r4,lr}; mov r4,r0; str r1,[r4,#0x1c]; bl func_0208cd30; str r0,[r4,#0x20]; pop {r4,pc}`: stores the caller's length, then the sampled count that `func_0208cd30(record, value)` derives from it (it reads the record mode byte at +0x18). Callers pass -960 (`func_0208c1b4`) or the record's +0x24 word (`func_0208c850`, `func_0208c8c8`, `func_0208c8ec`). |
+| `func_0208abd0` | 28 | `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208abec; bl func_0208ae7c; pop {r4,pc}`: starts provider playback inside the empty lock pair. Only caller 02079b3c in `func_02079af0` loads the entry from `[data_021490bc]` first. |
+
+`func_0208ae44` (28 bytes) is not one of the card's entry points, but it is now
+also implemented in this unit: `func_0208ae30` calls it, and objdiff reports a
+`DIFF_ARG_MISMATCH` on that `bl` while the callee is still an undefined asm
+symbol of the same target unit (the blind spot noted in
+`tools/hand/README.md`). The C form is `ldr r0,[pc] (data_02148da8);
+ldr r0,[r0]; bl func_0208b418; bl func_0208d2fc`, i.e. it clears the voice work
+area's +0x4c word. Matching it in the same unit removes the argument mismatch
+and leaves `func_0208ae30` at 100%.
+
 ## Validation
 
-All thirty-two compiled functions in this unit report 100% in objdiff against
-the delinked object. The full build produces the original image under the
-checksum gate, all repository tests pass, and the anticheat gate passes. The
-cards do not require new behavioral tests: exact instruction matching verifies
-each implementation.
+Every function defined in this unit reports 100% in objdiff against the
+delinked object. The full build produces the original image under the checksum
+gate, all repository tests pass, and the anticheat gate passes. The cards do not
+require new behavioral tests: exact instruction matching verifies each
+implementation.
 
 ## Hard list
 
