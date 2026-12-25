@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T847: Match five CRI work-record and slot routines (record creation/teardown, slot update/opening and channel value setter) in `cri_0207dc1c.c`.
 - M2-T846: Match eight CRI handle routines (block-count setup, slot scan, restart/stop, service pass, resume position) in `cri_0207dc1c.c`.
 - M2-T848: match eight NitroSystem sound-archive current/load-block-size, dispose-callback and sound-heap destroy/section-init helpers in `libs/unknown/lib_0202b124.c`.
 - M2-T845: Match eight CRI routines for slot setup, state transitions, polling, work dispatch and provider access in `cri_0207dc1c.c`.
