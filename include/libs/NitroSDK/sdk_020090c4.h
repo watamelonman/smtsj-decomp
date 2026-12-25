@@ -8,10 +8,13 @@
 typedef struct Unk020090c4_Object Unk020090c4_Object;
 
 /** Borrowed entry table prefix; the word at +0x38 is the entry count that
- *  func_0200a2ac returns and the caller at 0202c364 uses as a bound. */
+ *  func_0200a2ac returns and the caller at 0202c364 uses as a bound. The
+ *  per-entry words follow at +0x3c (SNDWaveArc.waveOffsets in the public
+ *  SND_bank.c); a value below 0x02000000 is an offset from the table. */
 typedef struct {
     u8 pad_0000[0x38];
     u32 count;
+    u32 offsets[1]; /* really `count` entries */
 } Unk020090c4_Counted;
 
 /** Caller-owned cursor for enumerating instruments in a borrowed sound bank. */
@@ -92,5 +95,20 @@ SdkInstrumentPosition func_0200a0dc(const Unk020090c4_Counted *bank);
 
 /** Test the shared PXI callback bit for tag 0..31 on processor 0 or 1. */
 s32 func_0200a47c(u32 tag, u32 processor);
+
+/** Initialises the sound library once (SND_Init). */
+void func_020095bc(void);
+/** Returns the number of commands on the free list. */
+s32 func_02009b64(void);
+/** Returns the number of commands on the reserve list. */
+s32 func_02009ba0(void);
+/** Stores a wave-data address in the table entry and flushes it from cache. */
+void func_0200a2b4(Unk020090c4_Counted *table, s32 index, const void *data);
+/** Returns the table entry's absolute address, or 0 when unset. */
+const void *func_0200a2e8(const Unk020090c4_Counted *table, s32 index);
+/** Sets up an alarm callback and sends the alarm setup command. */
+void func_020093b4(u32 alarm, u32 tick, u32 period, void (*callback)(void *), void *argument);
+/** Installs an alarm callback; returns the new 8-bit alarm ID. */
+u32 func_02009d7c(u32 alarm, void (*callback)(void *), void *argument);
 
 #endif

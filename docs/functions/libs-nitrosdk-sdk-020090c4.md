@@ -1,4 +1,4 @@
-# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755, M2-T756
+# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755, M2-T756, M2-T757
 
 Public-source lookup: the sound-command helpers in this range line up with the NitroSDK
 `SND_` driver interface already reconstructed in `libs/unknown/lib_02029de4.c` (the
@@ -60,6 +60,14 @@ The M2-T756 helpers map directly to the public NitroSDK sound sources:
 | `func_02009d2c` | `SND_AlarmInit` in SND_alarm.c: clears the callback, argument and id of all eight twelve-byte records at `data_02154120`. | 100% |
 | `func_02009df0` | `SND_GetChannelStatus` in SND_work.c: invalidates the shared channel status before reading it; this build reads the word at +4. | 100% |
 | `func_02009e1c` | `SND_GetPlayerStatus` in SND_work.c: invalidates the shared player status before reading it; this build reads the word at +0. | 100% |
+| `func_020095bc` | `SND_Init` in SND_main.c: guarded by the flag at `data_02152624`, initialises the mutex at `data_02152628` (`func_02006a74`), the command queue (`func_0200961c`) and the alarm table (`func_02009d2c`). | 100% |
+| `func_02009888` | `SND_PushCommand` step in SND_command.c: appends a command to the reserve list (head +8, tail +0xc of `data_02152640`) with IRQs masked and clears its link. | 100% |
+| `func_02009b64` | `SND_CountFreeCommand` in SND_command.c: counts the free list at `data_02152640` +0 with IRQs masked. | 100% |
+| `func_02009ba0` | `SND_CountReservedCommand` in SND_command.c: counts the reserve list at `data_02152640` +8 with IRQs masked. | 100% |
+| `func_0200a2b4` | `SND_SetWaveDataAddress` in SND_bank.c: stores the word at table +0x3c + index*4 under the sound mutex and flushes it (`func_02006c78`). | 100% |
+| `func_0200a2e8` | `SND_GetWaveDataAddress` in SND_bank.c: reads the same word under the mutex; values below 0x02000000 are offsets from the table, 0 stays 0. The `(const u8 *)table + address` form gives the ROM's operand order. | 100% |
+| `func_020093b4` | `SND_SetupAlarm` in SND_alarm.c: registers the handler via `func_02009d7c`, then sends command 18 with alarm, tick, period and the returned ID. Defined after `func_02009d7c` so objdiff scores the call at 100%. | 100% |
+| `func_02009d7c` | `SNDi_SetAlarmHandler` in SND_alarm.c: stores callback and argument in the twelve-byte record and returns its incremented ID byte. | 100% |
 
 The [pret/pokediamond NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
 provide the M2-T755 and M2-T756 references. The four M2-T755 command layouts follow
@@ -70,13 +78,14 @@ PXI_fifo.c tests pxiHandleChecker, at system work offset 0x388 here. For M2-T756
 SND_interface.c supplies the channel-volume, output-selector and player-parameter
 wrappers, SND_command.c supplies the current-tag getter and FIFO request retry,
 SND_alarm.c supplies the alarm-table clear, and SND_work.c supplies the two shared-work
-status getters.
+status getters. For M2-T757, SND_main.c, SND_command.c, SND_bank.c and SND_alarm.c
+supply SND_Init, the command list helpers, the wave-data address accessors and the alarm setup.
 
-The build compares 32 C functions. The ROM still links the original unit until a human marks it complete.
+The build compares 40 C functions. The ROM still links the original unit until a human marks it complete.
 
 ## Validation
 
-- `python3 tools/match_gate.py`: all 32 functions are 100% in objdiff.
+- `python3 tools/match_gate.py`: all 40 functions are 100% in objdiff.
 - `python3 tools/checksum.py`: all artifacts byte-identical to the original.
 - `python3 tools/anticheat.py`: passed.
 - `python3 -m unittest discover -s tests -t . -q`: nine tests passed.
@@ -86,4 +95,4 @@ provide the acceptance oracle.
 
 ## Hard list
 
-None. All functions from all three cards are implemented and match.
+None. All functions from all cards are implemented and match.

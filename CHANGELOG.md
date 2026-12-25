@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T757: Match NitroSDK SND_Init, command-list push/count, wave-data address and alarm setup/handler helpers in `sdk_020090c4.c`.
 - M2-T756: Match eight NitroSDK sound channel-volume, output-selector, player-parameter, current-tag, FIFO-retry, alarm-init and shared-work status helpers in `sdk_020090c4.c`.
 - M2-T755: Match eight NitroSDK sound command, alarm, instrument cursor and PXI helpers in `sdk_020090c4.c`.
 - M2-T754: match eight fixed-command wrappers around `func_02009578` (commands 1, 3, 4, 21, 26, 27, 30, 31) in `libs/NitroSDK/sdk_020090c4.c`.

@@ -7,8 +7,6 @@ extern void func_02006b10(Unk020090c4_Object *object);
 extern void func_02007eb0(u32 value);
 extern void func_020081e0(u32 channel);
 extern void func_02009578(u32 command, u32 arg0, u32 arg1, u32 arg2, u32 arg3);
-extern s32 func_02009b64(void);
-extern s32 func_02009ba0(void);
 extern void func_0200a330(void);
 
 extern u32 func_02007a58(void);
@@ -28,17 +26,31 @@ typedef struct {
 extern AlarmCallback data_02154120[];
 extern Unk020090c4_Object data_02152628;
 
+extern void func_02006a74(Unk020090c4_Object *object);
+extern void func_0200961c(void);
+extern void func_02006c78(void *start, u32 size);
+
+/* Sound command record; only the list link at +0 is touched in this unit. */
+typedef struct SndCommand {
+    struct SndCommand *next;
+} SndCommand;
+
 /* Command-state block at data_02152640. The free-list head is at +0 and the
  * reserve-list head at +8 (func_02009b64/func_02009ba0 count them), the
- * finished tag at +4 and the current tag at +0x20; func_02009ca4 links
- * through +0 and clears the free-list end at +0x10. */
+ * reserve-list tail at +0xc (func_02009888 appends there), the finished tag
+ * at +4 and the current tag at +0x20; func_02009ca4 links through +0 and
+ * clears the free-list end at +0x10. */
 typedef struct {
-    void *freeList;
+    SndCommand *freeList;
     u32 finishedTag;
-    void *reserveList;
-    u8 pad_000c[0x14];
+    SndCommand *reserveList;
+    SndCommand *reserveListEnd;
+    u8 pad_0010[0x10];
     u32 currentTag;
 } CommandState;
+
+/* Set once by func_020095bc so the sound library initialises only once. */
+extern u32 data_02152624;
 
 /* Shared sound work at data_02154180: player status at +0 and channel status
  * at +4, the two words SND_GetPlayerStatus/SND_GetChannelStatus read in the
@@ -297,4 +309,111 @@ s32 func_0200a47c(u32 tag, u32 processor)
     volatile u32 *systemWork = (volatile u32 *)0x027ffc00;
 
     return (systemWork[0x388 / sizeof(u32) + processor] & (1u << tag)) ? 1 : 0;
+}
+
+/* SND_Init: public SND_main.c initialises the mutex, command queue and alarm
+ * table once, guarded by the flag at data_02152624. lib_02029de4 calls it
+ * during sound-system startup. */
+void func_020095bc(void)
+{
+    if (data_02152624 == 0) {
+        data_02152624 = 1;
+        func_02006a74(&data_02152628);
+        func_0200961c();
+        func_02009d2c();
+    }
+}
+
+/* SND_PushCommand step of public SND_command.c: appends command to the
+ * reserve list with IRQs masked and terminates the list at it. */
+void func_02009888(SndCommand *command)
+{
+    u32 state = func_02007a58();
+
+    SndCommand *end = data_02152640.reserveListEnd;
+
+    if (end == 0) {
+        data_02152640.reserveList = command;
+        data_02152640.reserveListEnd = command;
+    } else {
+        end->next = command;
+        data_02152640.reserveListEnd = command;
+    }
+    command->next = 0;
+    func_02007a6c(state);
+}
+
+/* SND_CountFreeCommand: counts the free command list with IRQs masked. */
+s32 func_02009b64(void)
+{
+    u32 state = func_02007a58();
+    s32 count = 0;
+    SndCommand *command;
+
+    for (command = data_02152640.freeList; command != 0; command = command->next)
+        count++;
+    func_02007a6c(state);
+    return count;
+}
+
+/* SND_CountReservedCommand: counts the reserved command list with IRQs masked. */
+s32 func_02009ba0(void)
+{
+    u32 state = func_02007a58();
+    s32 count = 0;
+    SndCommand *command;
+
+    for (command = data_02152640.reserveList; command != 0; command = command->next)
+        count++;
+    func_02007a6c(state);
+    return count;
+}
+
+/* SND_SetWaveDataAddress: public SND_bank.c stores the entry under the sound
+ * mutex and writes the updated word back from the data cache. */
+void func_0200a2b4(Unk020090c4_Counted *table, s32 index, const void *data)
+{
+    func_020095f4();
+    table->offsets[index] = (u32)data;
+    func_02006c78(&table->offsets[index], sizeof(u32));
+    func_02009608();
+}
+
+/* SND_GetWaveDataAddress: public SND_bank.c returns the entry under the sound
+ * mutex, resolving values below 0x02000000 as offsets from the table. */
+const void *func_0200a2e8(const Unk020090c4_Counted *table, s32 index)
+{
+    u32 address;
+
+    func_020095f4();
+    address = table->offsets[index];
+    if (address != 0) {
+        if (address < 0x02000000)
+            address = (u32)((const u8 *)table + address);
+    } else {
+        address = 0;
+    }
+    func_02009608();
+    return (const void *)address;
+}
+
+
+/* SNDi_SetAlarmHandler: public SND_alarm.c stores the callback and argument
+ * and returns the alarm record's incremented ID byte. */
+u32 func_02009d7c(u32 alarm, void (*callback)(void *), void *argument)
+{
+    AlarmCallback *entry = &data_02154120[alarm];
+
+    entry->callback = callback;
+    entry->argument = argument;
+    entry->id++;
+    return entry->id;
+}
+
+/* SND_SetupAlarm: public SND_alarm.c registers the callback, then sends
+ * command 18 with the alarm, tick, period and the new alarm ID. The stream
+ * code in lib_0202a890 uses it for its periodic callback. */
+void func_020093b4(u32 alarm, u32 tick, u32 period, void (*callback)(void *), void *argument)
+{
+    func_02009578(18, alarm, tick, period, func_02009d7c(alarm, callback, argument));
 }
