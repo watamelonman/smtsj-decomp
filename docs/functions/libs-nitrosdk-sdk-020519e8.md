@@ -121,3 +121,31 @@ Validation: all eight additions and all existing definitions in this unit match
 100% under objdiff. Build, anticheat, unit tests and checksum pass. No new runtime
 tests are required by the card; object comparison checks the exact instructions
 and relocations. Hard list: none.
+
+
+## M2-T726 additions
+
+The public source search (including the ntrtwl/NitroSDK repository listing)
+did not establish a matching source identity. Neutral linker names remain;
+contracts come from the original ARM instructions, not inferred SDK names.
+
+| Symbol | Size | Instruction evidence and behavior | Match |
+| --- | ---: | --- | ---: |
+| `func_020519fc` | 72 | Initializes file +44, obtains an eight-byte locator on stack, forwards it by value, clears words +116/+120. | 100% |
+| `func_02051d88` | 72 | Zero engine calls 020028a8 with mode zero for global +36 equal to three, otherwise mode one; other engines call 02002910. | 100% |
+| `func_02051bd0` | 92 | Resets global words +32/+44, halfwords +40/+42, bytes +51/+52 and words +56/+76/+72 around ordered provider calls. | 100% |
+| `func_02052494` | 92 | Extracts upper three color bytes, shifts unsigned to RGB555 and calls 02004284 with 1,32767,63,1. | 100% |
+| `func_02052970` | 108 | Nonzero signed intensity +12 gates drawing with four 255 values, rectangle 0,0,256,192 and mode 22; restores intensity 31. | 100% |
+| `func_02052a90` | 108 | Same drawing sequence using four signed minus-one values. | 100% |
+| `func_02052828` | 128 | Signed latch +13 gates mode 0/1/2 dispatch; calls setup 7 and finalizer, then clears negative latch. | 100% |
+| `func_02051b18` | 140 | Advances signed caller-owned value; signed bounds select clamp, opposite edge or overflow carry; reports bound crossing. | 100% |
+
+The private context exposes the embedded file prefix and progress words; the
+private shared-state view exposes only the reset fields. Provider ownership and
+module boundaries remain unchanged. The file locator is a two-word structure
+passed by value, as established by the original LDM into r1/r2.
+
+Validation: objdiff reports all eight functions at 100%. The full build,
+anticheat, Python unit tests and image checksum pass. No new runtime tests are
+required by this card; exact object comparison covers instructions and relocations.
+Hard list: none.

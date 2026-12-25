@@ -4,8 +4,12 @@
 /* Private layout for the opaque context declared in the header. The +0x48
  * member holds the pointer returned by func_020519e8. */
 struct Unk0519e8Context {
-    u8 pad_00[0x48];
+    u8 pad_00[0x2c];
+    u8 file_prefix[0x1c];
     void *unk_48;
+    u8 pad_4c[0x28];
+    u32 unk_74;
+    u32 unk_78;
 };
 
 /* Private view of the FS global state block. Only the fields touched by this
@@ -18,13 +22,23 @@ typedef struct Unk0519e8State {
     u32 unk_00;
     u8 pad_04[0x0c];
     u64 unk_10;
-    u8 pad_18[0x0c];
+    u8 pad_18[8];
+    u32 unk_20;
     u32 unk_24;
-    u8 pad_28[0x0c];
+    u16 unk_28;
+    u16 unk_2a;
+    u32 unk_2c;
+    u8 pad_30[3];
+    u8 unk_33;
     u8 unk_34;
-    u8 pad_35[0x0b];
+    u8 pad_35[3];
+    u32 unk_38;
+    u32 unk_3c;
     u32 unk_40;
     u8 unk_44;
+    u8 pad_45[3];
+    u32 unk_48;
+    u32 unk_4c;
 } Unk0519e8State;
 
 extern Unk0519e8State data_0215f03c;
@@ -314,4 +328,142 @@ void func_02052158(void)
     func_020572d8();
     func_02056688();
     func_020528a8();
+}
+
+/* Provider contracts follow the original register arguments; all storage is borrowed. */
+typedef struct Unk0519e8Pair { u32 first, second; } Unk0519e8Pair;
+extern void func_0200c350(Unk0519e8Context *context);
+extern void func_0200ba88(void *file);
+extern void func_0200c230(Unk0519e8Pair *pair, Unk0519e8Context *context);
+extern void func_0200bcf8(void *file, Unk0519e8Pair pair);
+extern void func_020028a8(u32 engine, u32 value, u32 mode);
+extern void func_02002910(u32 value);
+extern void func_0205bb80(void);
+extern void func_02057d94(void);
+extern void func_02052bd4(u32 value);
+extern void func_02004284(u16 color, u32 enable, u32 depth, u32 mask, u32 mode);
+extern void func_02057e18(u8 value);
+extern void func_02057fd8(void);
+extern void func_02057dcc(s32 a, s32 b, s32 c, s32 d);
+extern void func_02057b50(s32 x, s32 y, s32 width, s32 height, u32 mode);
+extern void func_02057df8(void);
+extern void func_02057e30(u32 value);
+extern void func_02057524(u32 mode);
+extern void func_02057534(void);
+extern void func_020529dc(void *context);
+
+/* Initializes the embedded file at +44 from the context's two-word locator;
+ * evidence: provider calls and clears of +116/+120 at 020519fc. */
+void func_020519fc(Unk0519e8Context *context)
+{
+    Unk0519e8Pair pair;
+    func_0200c350(context);
+    func_0200ba88(context->file_prefix);
+    func_0200c230(&pair, context);
+    func_0200bcf8(context->file_prefix, pair);
+    context->unk_74 = 0;
+    context->unk_78 = 0;
+}
+
+/* Chooses the display provider using engine and global +36; evidence:
+ * conditional calls at 02051d88. Providers retain display state. */
+void func_02051d88(u32 engine, u32 value)
+{
+    if (engine == 0) {
+        if (data_0215f03c.unk_24 == 3) func_020028a8(1, value, 0);
+        else func_020028a8(1, value, 1);
+    } else func_02002910(value);
+}
+
+/* Resets shared words, halfwords and byte latches around ordered provider
+ * calls; evidence: stores at 02051bd0. No storage is transferred. */
+void func_02051bd0(void)
+{
+    data_0215f03c.unk_20 = 1;
+    func_020572d8();
+    data_0215f03c.unk_28 = 0;
+    data_0215f03c.unk_2a = 0;
+    data_0215f03c.unk_2c = 1;
+    data_0215f03c.unk_33 = 0;
+    data_0215f03c.unk_34 = 0;
+    data_0215f03c.unk_38 = 0;
+    data_0215f03c.unk_4c = 0;
+    data_0215f03c.unk_48 = 0;
+    func_0205bb80();
+    func_02057d94();
+    func_02052bac();
+    func_02052bd4(0);
+}
+
+/* Packs the upper three color bytes into RGB555 for the existing provider;
+ * evidence: shifts/masks and five call arguments at 02052494. */
+void func_02052494(void)
+{
+    u32 color = data_0215f03c.unk_40;
+    u8 green = color >> 16;
+    u8 blue = color >> 8;
+    u8 red = color >> 24;
+    func_02004284((u16)(((u32)red >> 3) | (((u32)green >> 3) << 5) | (((u32)blue >> 3) << 10)), 1, 32767, 63, 1);
+}
+
+/* Draws the full 256x192 rectangle while signed intensity is nonzero;
+ * evidence: dimensions and provider order at 02052970. */
+void func_02052970(void *context)
+{
+    if (data_0215f48c.unk_0c == 0) return;
+    func_02057e18((u8)data_0215f48c.unk_0c);
+    func_02057fd8();
+    func_02057dcc(255, 255, 255, 255);
+    func_02057b50(0, 0, 256, 192, 22);
+    func_02057df8();
+    func_02057e30(0);
+    func_02057e18(31);
+}
+
+/* Uses the alternate all-minus-one rectangle color; evidence: MVN and
+ * otherwise identical provider sequence at 02052a90. Context is unused. */
+void func_02052a90(void *context)
+{
+    if (data_0215f48c.unk_0c == 0) return;
+    func_02057e18((u8)data_0215f48c.unk_0c);
+    func_02057fd8();
+    func_02057dcc(-1, -1, -1, -1);
+    func_02057b50(0, 0, 256, 192, 22);
+    func_02057df8();
+    func_02057e30(0);
+    func_02057e18(31);
+}
+
+/* Dispatches modes zero through two while the signed latch is nonzero,
+ * then clears a negative latch; evidence: branches at 02052828. */
+void func_02052828(void *context)
+{
+    if (data_0215f48c.unk_0d == 0) return;
+    func_02057524(7);
+    if (data_0215f48c.unk_00 == 0) func_02052970(context);
+    else if (data_0215f48c.unk_00 == 1) func_020529dc(context);
+    else if (data_0215f48c.unk_00 == 2) func_02052a90(context);
+    func_02057534();
+    if (data_0215f48c.unk_0d < 0) data_0215f48c.unk_0d = 0;
+}
+
+/* Advances a caller-owned signed value in [lower, upper), handling a crossed
+ * bound by clamp (default), wrap-to-edge (1), or carry (2). Evidence: signed
+ * comparisons and mode branches at 02051b18; returns one on crossing. */
+int func_02051b18(s32 *value, s32 step, s32 lower, s32 upper, u32 mode)
+{
+    *value += step;
+    if (*value < lower) {
+        if (mode == 1) *value = upper - 1;
+        else if (mode == 2) *value = upper - (lower - *value);
+        else *value = lower;
+        return 1;
+    }
+    if (*value >= upper) {
+        if (mode == 1) *value = lower;
+        else if (mode == 2) *value = lower + (*value - upper);
+        else *value = upper - 1;
+        return 1;
+    }
+    return 0;
 }
