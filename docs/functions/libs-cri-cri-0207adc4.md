@@ -1,8 +1,10 @@
 # CRI unit 0207adc4
 
-No matching public source was located. The entries keep their linker names
-because the ARM instructions show what each one does but give no API names.
-All sixteen match at 100% in objdiff. The unit is still linked from the delink.
+The [3s-decomp ADX error routines](https://github.com/crowded-street/3s-decomp/blob/be9b9bc69dc19822a8eca9ce3e72ba560d5a3835/src/anniversary/cri/libadxe/adx_errs.c)
+provide a parallel for the callbacks and decimal formatter. The DS reporters
+also check for null inputs and pass explicit buffer capacities. Linker names
+are retained. All 24 functions match at 100% in objdiff. The unit still links
+from the delink.
 
 | Function | Evidence and contract |
 | --- | --- |
@@ -22,6 +24,14 @@ All sixteen match at 100% in objdiff. The unit is still linked from the delink.
 | `func_0207c4ec` | Calls 0207c3cc and returns zero, the same shape as 0207c4cc. |
 | `func_0207c720` | Calls 0207c734 between the empty hooks 0207ae2c and 0207ae30. |
 | `func_0207c734` | Reads data_02172d88. If the hook at +0x08 is set, it calls it with +0x04. Then it calls 0208d670. If the hook at +0x00 is set, it calls it with +0x0c. |
+| `func_0207af80` | Scans complete halfwords at even byte offsets for 0x0080. Stores the first byte offset as a halfword and returns zero, or stores zero and returns -1. |
+| `func_0207b160` | Requires 20 bytes, big-endian marker 0x8000 and signed length at least 16. Copies bytes 18 and 19 for the caller in cri_02079ea0. |
+| `func_0207b70c` | Requires 16 bytes and big-endian marker 0x8001. Stores the swapped signed length and adds four for the prefix. Both readers return -2 for a wrong marker and -1 for short input. |
+| `func_0207c1e0` | Copies up to 255 bytes into data_02172948, calls the optional callback with its context, then reports the copy. Null goes straight to the reporter with data_02145d78. |
+| `func_0207c23c` | Appends a second part before dispatching the shared message. Either null argument reports data_02145d80 directly. |
+| `func_0207c360` | Formats two decimal values around data_02145d88. As in ADXERR_ItoA2, the second conversion receives four minus the current length. |
+| `func_0207c774` | At count zero calls 0207a0dc and clears four 180-byte records at data_02172dac (see cri_0207c82c). Then increments the count at data_02172d98+12. |
+| `func_0207c7d4` | Decrements and reloads the count, clearing the same 720 bytes only on transition to zero. |
 
 The message type comes from calls in `libs/CRI/cri_02087ef8.c` that pass
 string data to 0207c1e0. The unused first argument is modeled as an opaque
