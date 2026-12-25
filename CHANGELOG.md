@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T758 matches eight NitroSDK helpers for PCM setup, sound commands, alarms, wave archive teardown and PXI callback registration.
 - M2-T757: Match NitroSDK SND_Init, command-list push/count, wave-data address and alarm setup/handler helpers in `sdk_020090c4.c`.
 - M2-T756: Match eight NitroSDK sound channel-volume, output-selector, player-parameter, current-tag, FIFO-retry, alarm-init and shared-work status helpers in `sdk_020090c4.c`.
 - M2-T755: Match eight NitroSDK sound command, alarm, instrument cursor and PXI helpers in `sdk_020090c4.c`.

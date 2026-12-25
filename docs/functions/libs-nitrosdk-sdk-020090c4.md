@@ -1,4 +1,4 @@
-# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755, M2-T756, M2-T757
+# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755, M2-T756, M2-T757, M2-T758
 
 Public-source lookup: the sound-command helpers in this range line up with the NitroSDK
 `SND_` driver interface already reconstructed in `libs/unknown/lib_02029de4.c` (the
@@ -96,3 +96,19 @@ provide the acceptance oracle.
 ## Hard list
 
 None. All functions from all cards are implemented and match.
+
+## M2-T758
+
+The [pret/pokediamond NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
+provide the following identifications, checked against the delinked ARM code.
+
+| Symbol | Source and evidence | Match |
+| --- | --- | --- |
+| `func_0200947c` | SND_interface.c SetupChannelPcm packs command 14 with the sample address and timer, gain and loop fields. | 100% |
+| `func_02009578` | SND_interface.c PushCmd4 allocates with flag 1 and writes the opcode and four words before enqueueing. | 100% |
+| `func_02009b14` | SND_command.c IsFinishedCommandTag compares unsigned distances against half the tag range under IRQ masking. | 100% |
+| `func_02009ca4` | SND_command.c AllocCommand pops the free head and clears the tail at +0x10 when empty. | 100% |
+| `func_02009cec` | SND_command.c IsCommandAvailable writes 16 to the emulator probe at 0x04fff200 and tests the response. | 100% |
+| `func_02009dac` | SND_alarm.c checks the second payload byte against the selected alarm ID before invoking its callback. | 100% |
+| `func_0200a094` | SND_bank.c DestroyWaveArc follows the head at +0x18 and clears and flushes each eight-byte link under the mutex. | 100% |
+| `func_0200a430` | PXI_fifo.c SetFifoRecvCallback updates the callback table and ARM9 readiness bit at system work +0x388. | 100% |

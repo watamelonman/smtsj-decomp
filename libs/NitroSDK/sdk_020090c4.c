@@ -6,12 +6,10 @@ extern void func_02006a8c(Unk020090c4_Object *object);
 extern void func_02006b10(Unk020090c4_Object *object);
 extern void func_02007eb0(u32 value);
 extern void func_020081e0(u32 channel);
-extern void func_02009578(u32 command, u32 arg0, u32 arg1, u32 arg2, u32 arg3);
 extern void func_0200a330(void);
 
 extern u32 func_02007a58(void);
 extern u32 func_02007a6c(u32 state);
-extern void func_02009dac(s32 message);
 extern void func_02006c5c(const void *memory, u32 size);
 extern s32 func_0200a4a0(u32 tag, u32 data, u32 error);
 
@@ -30,10 +28,16 @@ extern void func_02006a74(Unk020090c4_Object *object);
 extern void func_0200961c(void);
 extern void func_02006c78(void *start, u32 size);
 
-/* Sound command record; only the list link at +0 is touched in this unit. */
-typedef struct SndCommand {
+/* SND_command.c links records ahead of the opcode and four payload words. */
+struct SndCommand {
     struct SndCommand *next;
-} SndCommand;
+    u32 opcode;
+    u32 args[4];
+};
+
+extern SndCommand *func_02009800(u32 flags);
+extern s32 func_02006880(void);
+extern SdkFifoCallback data_02154188[];
 
 /* Command-state block at data_02152640. The free-list head is at +0 and the
  * reserve-list head at +8 (func_02009b64/func_02009ba0 count them), the
@@ -45,7 +49,8 @@ typedef struct {
     u32 finishedTag;
     SndCommand *reserveList;
     SndCommand *reserveListEnd;
-    u8 pad_0010[0x10];
+    SndCommand *freeListEnd;
+    u8 pad_0014[0xc];
     u32 currentTag;
 } CommandState;
 
@@ -416,4 +421,127 @@ u32 func_02009d7c(u32 alarm, void (*callback)(void *), void *argument)
 void func_020093b4(u32 alarm, u32 tick, u32 period, void (*callback)(void *), void *argument)
 {
     func_02009578(18, alarm, tick, period, func_02009d7c(alarm, callback, argument));
+}
+
+/* SND_SetupChannelPcm in SND_interface.c packs timer, gain and loop fields
+ * into the three non-address words of command 14. */
+void func_0200947c(u32 channel, u32 format, const void *samples, u32 loopMode,
+                   u32 loopStart, u32 length, u32 volume, u32 shift, u32 timer, u32 pan)
+{
+    func_02009578(14, channel | (timer << 16), (u32)samples,
+                  (volume << 24) | (shift << 22) | length,
+                  (loopMode << 26) | (format << 24) | (pan << 16) | loopStart);
+}
+
+/* PushCmd4 in SND_interface.c fills the record before publishing it. */
+void func_02009578(u32 opcode, u32 a, u32 b, u32 c, u32 d)
+{
+    SndCommand *command = func_02009800(1);
+    if (!command)
+        return;
+    command->opcode = opcode;
+    command->args[0] = a;
+    command->args[1] = b;
+    command->args[2] = c;
+    command->args[3] = d;
+    func_02009888(command);
+}
+
+/* SND_IsFinishedCommandTag in SND_command.c uses half the counter range
+ * to distinguish an upcoming tag from one preceding a wrap. */
+s32 func_02009b14(u32 tag)
+{
+    u32 state = func_02007a58();
+    u32 finished = data_02152640.finishedTag;
+    s32 result;
+
+    if (tag > finished) {
+        if (tag - finished < 0x80000000u)
+            result = 0;
+        else
+            result = 1;
+    } else {
+        result = finished - tag < 0x80000000u;
+    }
+    func_02007a6c(state);
+    return result;
+}
+
+/* AllocCommand in SND_command.c removes the head and clears the tail
+ * when claiming the last free record. */
+SndCommand *func_02009ca4(void)
+{
+    u32 state = func_02007a58();
+    SndCommand *command = data_02152640.freeList;
+    if (!command) {
+        func_02007a6c(state);
+        return 0;
+    }
+    data_02152640.freeList = command->next;
+    if (!data_02152640.freeList)
+        data_02152640.freeListEnd = 0;
+    func_02007a6c(state);
+    return command;
+}
+
+/* IsCommandAvailable in SND_command.c probes the emulator register with
+ * interrupts masked so the reply belongs to this request. */
+s32 func_02009cec(void)
+{
+    volatile u32 *probe = (volatile u32 *)0x04fff200;
+    u32 state, response;
+    if (!func_02006880())
+        return 1;
+    state = func_02007a58();
+    *probe = 16;
+    response = *probe;
+    func_02007a6c(state);
+    return response != 0;
+}
+
+/* SND_alarm.c uses the second message byte to reject stale alarm events. */
+void func_02009dac(s32 message)
+{
+    AlarmCallback *entry = &data_02154120[message & 0xff];
+    if (((message >> 8) & 0xff) != entry->id)
+        return;
+    if (entry->callback)
+        entry->callback(entry->argument);
+}
+
+/* Bank-owned links flushed as eight-byte records by SND_DestroyWaveArc. */
+struct SdkWaveLink {
+    Unk020090c4_Counted *archive;
+    struct SdkWaveLink *next;
+};
+
+/* SND_DestroyWaveArc in SND_bank.c clears both pointers under the mutex
+ * and publishes each disconnected link to shared memory. */
+void func_0200a094(Unk020090c4_Counted *archive)
+{
+    struct SdkWaveLink *link;
+    func_020095f4();
+    link = archive->head;
+    while (link) {
+        struct SdkWaveLink *next = link->next;
+        link->archive = 0;
+        link->next = 0;
+        func_02006c78(link, sizeof(*link));
+        link = next;
+    }
+    func_02009608();
+}
+
+/* PXI_SetFifoRecvCallback in PXI_fifo.c updates the local receiver and
+ * shared readiness bit in the same interrupt-disabled interval. */
+void func_0200a430(u32 tag, SdkFifoCallback callback)
+{
+    u32 *systemWork = (u32 *)0x027ffc00;
+    u32 state = func_02007a58();
+    data_02154188[tag] = callback;
+    if (callback)
+        systemWork[0x388 / sizeof(u32)] |= 1u << tag;
+    else
+        systemWork[0x388 / sizeof(u32)] &= ~(1u << tag);
+    func_02007a6c(state);
 }

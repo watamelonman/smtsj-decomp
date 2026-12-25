@@ -12,7 +12,9 @@ typedef struct Unk020090c4_Object Unk020090c4_Object;
  *  per-entry words follow at +0x3c (SNDWaveArc.waveOffsets in the public
  *  SND_bank.c); a value below 0x02000000 is an offset from the table. */
 typedef struct {
-    u8 pad_0000[0x38];
+    u8 pad_0000[0x18];
+    struct SdkWaveLink *head;
+    u8 pad_001c[0x1c];
     u32 count;
     u32 offsets[1]; /* really `count` entries */
 } Unk020090c4_Counted;
@@ -110,5 +112,28 @@ const void *func_0200a2e8(const Unk020090c4_Counted *table, s32 index);
 void func_020093b4(u32 alarm, u32 tick, u32 period, void (*callback)(void *), void *argument);
 /** Installs an alarm callback; returns the new 8-bit alarm ID. */
 u32 func_02009d7c(u32 alarm, void (*callback)(void *), void *argument);
+
+/** SDK pool record transferred from the free list to the command producer. */
+typedef struct SndCommand SndCommand;
+/** PXI dispatch passes the FIFO tag, payload and error bit to the receiver. */
+typedef void (*SdkFifoCallback)(u32 tag, u32 data, s32 error);
+
+/** Queue PCM playback with hardware field widths and a borrowed sample address. */
+void func_0200947c(u32 channel, u32 format, const void *samples, u32 loopMode,
+                   u32 loopStart, u32 length, u32 volume, u32 shift, u32 timer, u32 pan);
+/** Reserve a command with four payload words if allocation succeeds. */
+void func_02009578(u32 opcode, u32 a, u32 b, u32 c, u32 d);
+/** Compare a tag to the finished counter across unsigned wraparound. */
+s32 func_02009b14(u32 tag);
+/** Claim one SDK command record or return null if the pool is empty. */
+SndCommand *func_02009ca4(void);
+/** Probe command support on emulators, assuming support on hardware. */
+s32 func_02009cec(void);
+/** Dispatch an alarm message only if its ID still matches the slot. */
+void func_02009dac(s32 message);
+/** Disconnect all bank links before releasing a borrowed wave archive. */
+void func_0200a094(Unk020090c4_Counted *archive);
+/** Install or clear the receiver for a PXI tag in the range 0..31. */
+void func_0200a430(u32 tag, SdkFifoCallback callback);
 
 #endif

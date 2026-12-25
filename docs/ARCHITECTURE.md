@@ -386,3 +386,8 @@ byte only for the call. Each slot holds up to two entries and child pointers.
 `include/libs/NitroSDK/sdk_020090c4.h` exposes the sound bank instrument cursor
 by value. The caller owns the cursor and retains the bank. Alarm callback storage
 and PXI readiness bits remain private to the SDK.
+
+The sound SDK header `include/libs/NitroSDK/sdk_020090c4.h` also exposes an
+opaque SDK command pool record and the PXI receiver signature. The borrowed
+wave archive view includes its bank link head at +0x18. The SDK clears and
+flushes the links under its mutex while the bank retains their storage.
