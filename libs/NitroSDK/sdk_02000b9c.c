@@ -6,11 +6,9 @@ extern u8 data_021527c0[];
 extern u8 data_021527d8[];
 extern u8 data_021521a0[];
 
-/* No-op entry: the entire original body at 0x02000b9c is bx lr. Every caller
- * passes the build identifier pointer in r0, but the no-op ignores it. */
-void func_02000b9c(const char *version)
+/* No-op entry: the entire original body at 0x02000b9c is bx lr. */
+void func_02000b9c(void)
 {
-    (void)version;
 }
 
 /* Evidence: BuildInfo's relocation quartet and SDK signatures at 0x02000ba0.

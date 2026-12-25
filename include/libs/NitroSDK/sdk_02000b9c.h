@@ -18,9 +18,8 @@ typedef struct SdkBuildInfo {
     char mobiclipIdentifier[40];
 } SdkBuildInfo;
 
-/* Original ARM body is only bx lr; it still receives the build identifier
- * pointer in r0 from every caller (for example 0x02000bdc at 0208f050). */
-void func_02000b9c(const char *version);
+/* Original ARM body is only bx lr; no inputs, result, or side effects. */
+void func_02000b9c(void);
 
 /* The boot loader locates this fixed-layout module record independently of C callers. */
 extern const SdkBuildInfo BuildInfo;
