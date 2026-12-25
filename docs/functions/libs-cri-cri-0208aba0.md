@@ -1,0 +1,119 @@
+# CRI unit 0208aba0
+
+This translation unit reconstructs eight tiny CRI helper entry points from the
+delinked ARM instructions in `libs/CRI/cri_0208aba0.c`. The repository and the
+known public CRI/ADX Nintendo DS middleware reconstructions were searched first;
+no matching public source was established, so the implementations follow the
+original instruction evidence and keep the neutral `func_` symbols. The unit
+stays linked from the delink until a human marks it `complete` in
+`config/arm9/delinks.txt`.
+
+The functions touch two borrowed views, both declared in
+`include/libs/CRI/cri_0208aba0.h`:
+
+- `Cri0208aba0State` is the process-wide CRI state at `data_02148da8`. Only the
+  pointer at +0x10 is observed here; caller `func_0208ae44` forwards it to the
+  voice work-area routines in `cri_0208d1fc.c`.
+- `Cri0208aba0Entry` is the 0xe0-byte provider entry allocated by
+  `func_0208b4a0`. This unit reads its state flag at +0x58 and signed state byte
+  at +0x94, and writes the three words at +0xb0/+0xb4/+0xb8.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208ae78` | 4 | `bx lr`: empty lock bracket called before provider work by every wrapper in this unit. It has no state effect in this build. |
+| `func_0208ae7c` | 4 | `bx lr`: empty unlock counterpart of `func_0208ae78`, called after the wrapped provider work. |
+| `func_0208b418` | 8 | `ldr r0,[r0,#0x10]; bx lr`: returns the voice work-area pointer from the process-wide state. Caller `func_0208ae44` passes the result to `func_0208d2fc`; `func_0208af40` tests the same field before releasing it through `func_0208d2d8`/`func_0208d244`. |
+| `func_0208b8ec` | 8 | `ldr r0,[r0,#0x58]; bx lr`: returns the provider ready flag. `func_0208b4fc` sets it to 1 after setup and `func_0208b868` clears it; caller `func_0208d330` treats zero as inactive. |
+| `func_0208bac0` | 8 | `ldrsb r0,[r0,#0x94]; bx lr`: returns the signed provider state byte; caller `func_0208d330` compares it with 2. |
+| `func_0208bb38` | 8 | `str r1,[r0,#0xb0]; bx lr`: stores the caller's word in the first provider setter field. Wrapper `func_0208ac88` supplies an integer converted from a float. |
+| `func_0208bb40` | 8 | `str r1,[r0,#0xb4]; bx lr`: stores the caller's word in the second provider setter field; wrapper `func_0208acb8` supplies the same float-derived integer form. |
+| `func_0208bb48` | 8 | `str r1,[r0,#0xb8]; bx lr`: stores the caller's word in the third provider setter field; wrapper `func_0208ace8` supplies the third float-derived integer of the block. |
+
+Every function only reads or writes caller/provider-owned storage; none
+allocates memory or takes ownership.
+
+## M2-T945: five setters/getters and three tail-call thunks
+
+The public CRI/ADX Nintendo DS reconstructions (the CRI progress inventories
+linked from `libs-cri-cri-0208a978.md`) were searched again for these entry
+points; no matching public source was found, so the neutral `func_` symbols
+stay. Types follow only what the instructions and the call sites in this
+delinked unit prove:
+
+- `Cri0208aba0Entry` gained the byte flag at +0xac and the two words at
+  +0xbc/+0xc0.
+- `Cri0208aba0Record` is a new borrowed prefix view for the two record
+  accessors. Only its signed byte at +0 and its word at +0x1c are observed, and
+  whether every caller passes the same record type is not established.
+- `Cri0208aba0Argument` is an opaque type: the three thunks forward their second
+  register untouched.
+
+The thunks are `-interworking` tail calls, which mwccarm emits as
+`ldr ip,[pc]; bx ip` with the callee address as the literal, exactly as the
+original does. All callees (`func_0208b8f4`, `func_0208b944`, `func_0208b9ac`)
+are still supplied by the delink.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208bb50` | 8 | `str r1,[r0,#0xbc]; bx lr`: stores the caller's word in the fourth provider setter field. No `bl` to this address exists in ARM9 `.text`, so it is only reachable indirectly; it is typed like `func_0208bb38`. |
+| `func_0208bb58` | 8 | `str r1,[r0,#0xc0]; bx lr`: stores the caller's word in the fifth provider setter field, also without a direct call site. |
+| `func_0208c41c` | 8 | `strb r1,[r0,#0xac]; bx lr`: stores the low byte of the caller's flag. Callers `func_0208c1b4`, `func_0208c268`, `func_0208c39c` and `func_0208c6c0` load 1 or 0 into r1 first (`mov r1,#1` at 0208c270/0208c3ac, `mov r1,#0` at 0208c6b4), so the parameter stays a full word and only the store is narrow. |
+| `func_0208c828` | 8 | `ldrsb r0,[r0]; bx lr`: returns the signed record byte. Callers compare it with 0 (0208baa8, 0208c77c, 0208c8f4, 0208d44c, 0208d4d8), with 1 (0208c578) and use `movs` on it, so the load is signed. |
+| `func_0208c830` | 8 | `ldr r0,[r0,#0x1c]; bx lr`: returns the record word. The callers at 0208c6f0/0208c734 multiply it by a count and add it to a base offset, and 0208d560/0208d588 scale it the same way, so it is a plain signed word. |
+| `func_0208abc4` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208b8f4: interworking tail call forwarding r0/r1 unchanged. Only caller is the wrapper `func_0208aba0`, which brackets it with `func_0208ae78`/`func_0208ae7c`. |
+| `func_0208abec` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208b944: tail call forwarding r0. Only caller is the wrapper `func_0208abd0`, which passes the entry alone. |
+| `func_0208ac1c` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208b9ac: tail call forwarding r0/r1. Only caller is the wrapper `func_0208abf8`. |
+
+## M2-T946: eight provider-forwarding thunks
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these entry
+points; no matching public source names them, so the neutral `func_` symbols
+stay. Each function is an `-interworking` tail call, which mwccarm emits as
+`ldr ip,[pc]; bx ip` with the callee address as the literal, exactly like the
+original. The callees `func_0208ba58`, `func_0208bac8` and `func_0208bb60` are
+still supplied by the delink; the five setters are defined earlier in this unit.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208ac4c` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208ba58: forwards the entry to the provider status query and returns its result. Only caller is wrapper `func_0208ac28`, which forwards r0 back to its caller. |
+| `func_0208ac7c` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208bac8: forwards the entry and the argument block unchanged. Only caller is wrapper `func_0208ac58`. |
+| `func_0208acac` | 12 | literal 0208bb38: forwards the entry and value to the first provider setter, `func_0208bb38`. Only caller is wrapper `func_0208ac88`. |
+| `func_0208acdc` | 12 | literal 0208bb40: forwards the entry and value to the second provider setter, `func_0208bb40`. Only caller is wrapper `func_0208acb8`. |
+| `func_0208ad0c` | 12 | literal 0208bb48: forwards the entry and value to the third provider setter, `func_0208bb48`. Only caller is wrapper `func_0208ace8`. |
+| `func_0208ad3c` | 12 | literal 0208bb50: forwards the entry and value to the fourth provider setter, `func_0208bb50`. Only caller is wrapper `func_0208ad18`. |
+| `func_0208ad6c` | 12 | literal 0208bb58: forwards the entry and value to the fifth provider setter, `func_0208bb58`. Only caller is wrapper `func_0208ad48`. |
+| `func_0208ad94` | 12 | literal 0208bb60: forwards the entry to `func_0208bb60` and returns void. Only caller is wrapper `func_0208ad78`. |
+
+## M2-T947: provider query thunks, lock/unlock thunks and record setters
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these
+entry points; no matching public source names them, so the neutral `func_`
+symbols stay. The tail-call targets (`func_0208bc08`, `func_0208bc98`,
+`func_0208bcfc`, `func_02082200`, `func_02082210`, `func_0207c1e0`) are still
+supplied by the delink or by other units. `func_0207c1e0` is already declared
+as `void func_0207c1e0(const char *message)` in `cri_0207adc4.c`, and
+`func_0208b494` is declared with the same signature in `cri_0208cf94.c` and
+`cri_0208d1fc.c`.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208adbc` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208bc08: forwards the entry to the provider query and returns void. Only caller is wrapper `func_0208ada0`. |
+| `func_0208adf4` | 12 | literal 0208bc98: forwards the entry and an index and returns the provider query result. Only caller is wrapper `func_0208adc8`, which forwards r0 back to its caller. |
+| `func_0208ae24` | 12 | literal 0208bcfc: forwards the entry and returns the provider query result. Only caller is wrapper `func_0208ae00`. |
+| `func_0208ae60` | 12 | literal 02082200: no-argument lock thunk. The provider sets its own argument to 3 before tail-calling 0208211c, so the thunk takes none; callers bracket provider work with it. |
+| `func_0208ae6c` | 12 | literal 02082210: no-argument unlock counterpart of `func_0208ae60`; the provider sets its own argument to 3 before tail-calling 02082168. |
+| `func_0208b494` | 12 | literal 0207c1e0: forwards a message pointer to the CRI error logger. Callers load a message literal into r0 first; the logger treats null as its default message. |
+| `func_0208bdb0` | 16 | `mov r1,#0; str r1,[r0,#0xcc]; str r1,[r0,#0xd0]; bx lr`: clears the two provider counters. Caller `func_0208b46c` runs it after the ready-flag and state-byte checks, before restarting the voice work area. |
+| `func_0208ca00` | 16 | `str r1,[r0,#0x2c]; str r2,[r0,#0x30]; str r3,[r0,#0x34]; bx lr`: stores a callback triple. Every call site (0208c1b4, 0208c260, 0208c39c) passes `func_0208c7b0` as the handler, the provider entry as the context and a small mode word (0..5) as the last argument, so `Cri0208aba0Callback` names those three words. |
+
+## Validation
+
+All thirty-two compiled functions in this unit report 100% in objdiff against
+the delinked object. The full build produces the original image under the
+checksum gate, all repository tests pass, and the anticheat gate passes. The
+cards do not require new behavioral tests: exact instruction matching verifies
+each implementation.
+
+## Hard list
+
+None of the requested functions remain unmatched.

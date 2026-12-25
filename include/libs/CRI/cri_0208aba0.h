@@ -1,0 +1,123 @@
+#ifndef LIBS_CRI_CRI_0208ABA0_H
+#define LIBS_CRI_CRI_0208ABA0_H
+
+#include "types.h"
+
+/** Borrowed view of the process-wide CRI state at data_02148da8.
+ *
+ * Only offset 0x10 is observed by this unit: func_0208ae44 loads it and passes
+ * the result to func_0208d2fc, and func_0208af40 treats it as the same voice
+ * work area through func_0208d2d8/func_0208d244. The remaining bytes stay
+ * opaque because another unit owns the complete layout. */
+typedef struct Cri0208aba0State {
+    u8 pad_000[0x10];
+    void *unk_010;  /* voice work area pointer, see cri_0208d1fc.h */
+} Cri0208aba0State;
+
+/** Borrowed view of the 0xe0-byte CRI provider entry allocated by
+ * func_0208b4a0.
+ *
+ * Offsets come from the instructions in this translation unit: +0x58 is the
+ * state flag tested by func_0208b8ec, +0x94 is the signed state byte returned
+ * by func_0208bac0, +0xac is the byte flag written by func_0208c41c, and the
+ * words at +0xb0..+0xc0 are the five provider setter fields. The entry is
+ * caller/provider owned; this unit only reads or writes the listed fields. */
+typedef struct Cri0208aba0Entry {
+    u8 pad_000[0x58];
+    s32 unk_058;    /* state flag: 0 before setup, 1 after func_0208b4fc */
+    u8 pad_05c[0x38];
+    s8 unk_094;     /* signed state byte returned by func_0208bac0 */
+    u8 pad_095[0x17];
+    u8 unk_0ac;     /* byte flag written by func_0208c41c (callers pass 0/1) */
+    u8 pad_0ad[3];
+    s32 unk_0b0;    /* first setter word, written by func_0208bb38 */
+    s32 unk_0b4;    /* second setter word, written by func_0208bb40 */
+    s32 unk_0b8;    /* third setter word, written by func_0208bb48 */
+    s32 unk_0bc;    /* fourth setter word, written by func_0208bb50 */
+    s32 unk_0c0;    /* fifth setter word, written by func_0208bb58 */
+    u8 pad_0c4[8];
+    s32 unk_0cc;    /* counter cleared by func_0208bdb0 */
+    s32 unk_0d0;    /* companion word cleared by func_0208bdb0 */
+} Cri0208aba0Entry;
+
+/** Borrowed argument block forwarded unchanged to the provider entry points by
+ * the thunks func_0208abc4/func_0208abec/func_0208ac1c.
+ *
+ * The thunks never dereference or size it, and no caller in this unit exposes
+ * its layout, so it stays an opaque type. */
+typedef struct Cri0208aba0Argument Cri0208aba0Argument;
+
+/** Borrowed prefix view of the caller-owned CRI record read by the accessors
+ * func_0208c828 and func_0208c830.
+ *
+ * Only two fields are observed in this unit: the signed byte at +0 (compared
+ * against 0 and 1, and cleared with a byte store by other code in the unit)
+ * and the word at +0x1c (used arithmetically as a length/offset multiplier).
+ * Whether every caller passes the same record type is not established, so the
+ * fields are not given descriptive names. */
+typedef struct Cri0208aba0Record {
+    s8 unk_000;     /* signed status byte returned by func_0208c828 */
+    u8 pad_001[0x1b];
+    s32 unk_01c;    /* word returned by func_0208c830 */
+} Cri0208aba0Record;
+
+/** Borrowed view of the callback record filled in by func_0208ca00.
+ *
+ * Evidence: every call site (func_0208c1b4, func_0208c260, func_0208c39c)
+ * passes the address of func_0208c7b0 as the second argument, the provider
+ * entry as the third and a small mode word as the fourth, and the original
+ * stores them at +0x2c/+0x30/+0x34. The record is reached as field +8 of the
+ * 0xc-byte entry array record at entry +0x18. Only these three words are
+ * observed here, so the prefix stays opaque. */
+typedef struct Cri0208aba0Callback {
+    u8 pad_000[0x2c];
+    void (*handler)(void *context); /* +0x2c: func_0208c7b0 at every call site */
+    void *context;                  /* +0x30: provider entry supplied by callers */
+    s32 mode;                       /* +0x34: small command/mode word */
+} Cri0208aba0Callback;
+
+/* Empty lock/unlock brackets: the original instructions are only `bx lr`.
+ * Wrappers in this and neighbouring CRI units call them around provider work. */
+void func_0208ae78(void);
+void func_0208ae7c(void);
+
+/* Provider accessors and setters; see libs/CRI/cri_0208aba0.c. */
+void *func_0208b418(Cri0208aba0State *state);
+s32 func_0208b8ec(Cri0208aba0Entry *entry);
+s8 func_0208bac0(Cri0208aba0Entry *entry);
+void func_0208bb38(Cri0208aba0Entry *entry, s32 value);
+void func_0208bb40(Cri0208aba0Entry *entry, s32 value);
+void func_0208bb48(Cri0208aba0Entry *entry, s32 value);
+void func_0208bb50(Cri0208aba0Entry *entry, s32 value);
+void func_0208bb58(Cri0208aba0Entry *entry, s32 value);
+void func_0208c41c(Cri0208aba0Entry *entry, s32 flag);
+s8 func_0208c828(Cri0208aba0Record *record);
+s32 func_0208c830(Cri0208aba0Record *record);
+
+/* Interworking tail-call thunks onto the provider entry points; the argument
+ * block is forwarded untouched. See libs/CRI/cri_0208aba0.c. */
+void func_0208abc4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208abec(Cri0208aba0Entry *entry);
+void func_0208ac1c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+s32 func_0208ac4c(Cri0208aba0Entry *entry);
+void func_0208ac7c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208acac(Cri0208aba0Entry *entry, s32 value);
+void func_0208acdc(Cri0208aba0Entry *entry, s32 value);
+void func_0208ad0c(Cri0208aba0Entry *entry, s32 value);
+void func_0208ad3c(Cri0208aba0Entry *entry, s32 value);
+void func_0208ad6c(Cri0208aba0Entry *entry, s32 value);
+void func_0208ad94(Cri0208aba0Entry *entry);
+
+/* Provider-forwarding thunks and record setters; see
+ * libs/CRI/cri_0208aba0.c. */
+void func_0208adbc(Cri0208aba0Entry *entry);
+s32 func_0208adf4(Cri0208aba0Entry *entry, s32 index);
+s32 func_0208ae24(Cri0208aba0Entry *entry);
+void func_0208ae60(void);
+void func_0208ae6c(void);
+void func_0208b494(const char *message);
+void func_0208bdb0(Cri0208aba0Entry *entry);
+void func_0208ca00(Cri0208aba0Callback *callback, void (*handler)(void *context),
+    void *context, s32 mode);
+
+#endif
