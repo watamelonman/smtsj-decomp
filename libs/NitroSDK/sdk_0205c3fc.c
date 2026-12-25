@@ -32,6 +32,34 @@ void func_0205c6f8(Unk05c3fc_Work *work)
     work->unk_34 = 1;
 }
 
+/** Maps the +0x34 state set by the helpers above: 0 gives 1, 1 gives 0, 2 asks func_0205d0fc. */
+s32 func_0205c704(Unk05c3fc_Work *work)
+{
+    switch (work->unk_34) {
+    case 0:
+        return 1;
+    case 1:
+        return 0;
+    case 2:
+        return func_0205d0fc(work);
+    }
+    return 0;
+}
+
+/** Maps the +0x34 state to a boolean: states 0 and 2 give 1, state 1 and others give 0. */
+s32 func_0205ca48(Unk05c3fc_Work *work)
+{
+    switch (work->unk_34) {
+    case 0:
+        return 1;
+    case 1:
+        return 0;
+    case 2:
+        return 1;
+    }
+    return 0;
+}
+
 /** The original computes the previous 40-byte record (index * 40 - 36) and reads its +4 field. */
 u32 func_0205ca88(Unk05c3fc_Work *work)
 {
@@ -49,4 +77,110 @@ void func_0205caa8(Unk05c3fc_Work *work, u32 value)
 {
     func_0205c408(work, value);
     func_0205c6e0(work);
+}
+
+/** Reruns the configuration with zero (like func_0205c408 without storing +0x0c), then sets state 2. */
+void func_0205cac0(Unk05c3fc_Work *work)
+{
+    func_0205c41c(work, 0);
+    func_0205c6e0(work);
+}
+
+/**
+ * Moves the +0x58 record forward (mask 1) until the +0x3c position lies within
+ * [previous +4, current +4]; caches both bounds and payloads at +0x40..+0x4c.
+ * Status +0x54: 1 if the position precedes the current record, 5 if the table ran out, else 0.
+ */
+void func_0205ce88(Unk05c3fc_Work *work)
+{
+    Unk05c3fc_Entry *cur = work->unk_58;
+    Unk05c3fc_Entry *prev;
+
+    if (work->unk_3c < cur->unk_04) {
+        work->unk_54 = 1;
+        return;
+    }
+    for (;;) {
+        prev = cur;
+        cur = work->unk_58 = func_0205cb38(work, 1, prev);
+        if (cur == 0) {
+            break;
+        }
+        if (prev->unk_04 <= work->unk_3c && work->unk_3c <= cur->unk_04) {
+            work->unk_40 = prev->unk_04;
+            work->unk_44 = work->unk_58->unk_04;
+            work->unk_48 = prev->unk_00;
+            work->unk_4c = work->unk_58->unk_00;
+            work->unk_54 = 0;
+            work->unk_50 = 0;
+            if (work->unk_58->unk_24_flag) {
+                work->unk_50 = 1;
+            }
+            return;
+        }
+    }
+    work->unk_54 = 5;
+}
+
+/**
+ * Once the +0x3c position reaches the +0x44 bound, shifts the cached bounds and
+ * steps +0x58 to the next mask-1 record (status 4 if none, which becomes 5 next call).
+ * Unless finished (status 5), publishes the +0x48 payload at +0x10.
+ */
+void func_0205d218(Unk05c3fc_Work *work)
+{
+    Unk05c3fc_Entry *next;
+
+    if (work->unk_54 == 4) {
+        work->unk_54 = 5;
+    }
+    if (work->unk_54 == 5) {
+        return;
+    }
+    if (work->unk_44 <= work->unk_3c) {
+        work->unk_48 = work->unk_4c;
+        work->unk_40 = work->unk_44;
+        next = func_0205cb38(work, 1, work->unk_58);
+        work->unk_58 = next;
+        if (next == 0) {
+            work->unk_54 = 4;
+        } else {
+            work->unk_4c = next->unk_00;
+            work->unk_44 = work->unk_58->unk_04;
+            work->unk_54 = 0;
+        }
+    }
+    if (work->unk_54 != 5) {
+        work->unk_10 = work->unk_48;
+    }
+}
+
+/** For +0x90 records of kind 0 or 3, steps to the next mask-4 record and caches it; status 5 at +0x8c if none. */
+s32 func_0205d5c0(Unk05c3fc_Work *work)
+{
+    Unk05c3fc_Entry *next;
+
+    switch (work->unk_90->unk_24_kind) {
+    case 0:
+    case 3:
+        next = func_0205cb38(work, 4, work->unk_90);
+        work->unk_90 = next;
+        if (next != 0) {
+            work->unk_84 = next->unk_0c;
+            work->unk_7c = work->unk_90->unk_04;
+            work->unk_8c = 0;
+            work->unk_88 = 0;
+            if (work->unk_90->unk_24_flag) {
+                work->unk_88 = 1;
+            }
+        } else {
+            work->unk_8c = 5;
+        }
+        break;
+    case 1:
+        break;
+    case 2:
+        break;
+    }
+    return 1;
 }

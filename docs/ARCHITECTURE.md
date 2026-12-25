@@ -82,6 +82,11 @@ regions and manager remain owned by the GFD VRAM manager.
 wrapper's flag distinguishes a borrowed resource from one released at teardown;
 the independent 320-byte buffer is caller-owned. These helpers depend only on
 base types and existing copy, fill, allocation, and resource-release providers.
+`include/libs/NitroSDK/sdk_0205c3fc.h` defines a borrowed work view and a
+40-byte record view. The record's +0x24 bitfield holds kind:3, mask:8 and
+flag:1. The record-stepping helpers only read the table that the work's +0x04
+prefix and +0x08 pointer reference, and they cache record pointers at
++0x58/+0x90. The provider owns the work area and the table.
 
 `include/libs/unknown/lib_0205f1d8.h` defines borrowed FBIN resource header,
 size-table and 12-byte file-locator views for the resource container helpers.
