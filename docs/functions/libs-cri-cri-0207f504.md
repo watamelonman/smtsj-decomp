@@ -89,3 +89,56 @@ string or caller establishes an API name.
 | `func_0207fbd0` | 140 | Needs both +0x04 provider and +0x08 object. Stage 4, or a clear +0x6c flag, sends 0x7fffffff to the object through 0207dfdc (with the flag clear, first stopping the provider once 0207d730 reaches +0xc0); with the flag set sends the 0207d800 position divided by 2048 via 0207de08. |
 | `func_02080378` | 340 | Dispatch state 2. When the player's 020839b4 count reaches min(+0x48, 2048), its 020839c0 count is not above 0207d7c0, or the provider is in state 3: unless +0x70, (unless +0x72: 020839a8(player,1), clear +0x9c, copy data_02172a64 to +0xa0) and set state 3; always set +0x71. While the provider is in state 3, zero-fills a (+0x48 * count * 2)-byte chunk of each of the 0207f068 channel streams. |
 | `func_020804cc` | 212 | Dispatch state 3. Without +0x6c and with a non-zero +0xc0 limit, stops the provider once 0207d730 reaches it. If the provider is in state 3, stores its 0207d7a0 channel count in data_021734ec, calls 02083a20, polls each channel stream's +0x24 method into data_021734e8 and stops at the first value >= 64; if none, calls 0208399c(player,0) and sets state 4. |
+
+## M2-T735
+
+The two remaining trap/dec-info routines were investigated against the public
+CRI source rather than guessed from the disassembly alone. The strings used by
+this unit identify them: `func_0207fca0` reports
+`E8101201 adxt_trap_entry: not enough data` (data_021462e0) and
+`func_0207ffb4` reports
+`E9081001 adxt_stat_decinfo: can't play this number of channels`
+(data_0214630c). The matching ADX source is therefore `adxt_trap_entry` and
+`adxt_stat_decinfo`.
+
+The [3s-decomp CRI reconstruction](https://github.com/crowded-street/3s-decomp)
+contains a working `adxt_stat_decinfo` in
+`src/anniversary/cri/libadxe/adx_tsvr.c` (the PS2 ADX variant). Adapting that
+source to the DS record layout reproduced 98.94% of `func_0207ffb4`; the only
+remaining difference is a two-instruction register tie in the
+`lp_skiplen %= div` sequence (objdump word 108: the original uses r1 for the
+sign of `div - lp_end_ofst % div` and r2 for the division temporary, while
+mwccarm 2.0/sp1p5 emits the same instructions with r1/r2 swapped). Declaration
+order, local intermediates, the single-expression form, all 2.0 service packs
+and the 1.2 toolchain were tried; none changes the tie. The source remains in
+the delink so the image and all previously matched functions stay intact.
+
+`adxt_trap_entry` is still `INCLUDE_ASM` in the 3s-decomp, and no public
+Nintendo DS implementation was found. Its best local reconstruction is 784
+bytes against the original 788: the whole body matches except that the
+original keeps a zero second-chunk offset in `fp` (`mov fp,#0`, then
+`add r1,fp,r4` and `mov r1,fp`), while mwcc folds the zero and emits one fewer
+instruction. Zero-initialised locals, pointer arithmetic, array/struct
+spellings, explicit dead uses and the same toolchain variants were tried; mwcc
+constant-propagates them all.
+
+| Function | Original bytes | Best result | Remaining difference |
+| --- | ---: | --- | --- |
+| `func_0207fca0` (`adxt_trap_entry`) | 788 | 784 bytes, 94.2% | Missing the `mov fp,#0` zero offset; the rest of the body matches. |
+| `func_0207ffb4` (`adxt_stat_decinfo`) | 964 | 964 bytes, 98.94% | Word 108 register tie (r1/r2) in the `lp_skiplen %= div` sequence. |
+
+## Hard list (M2-T735)
+
+Both functions stay in the delink. A human can open a decomp.me scratch with
+`python3 tools/decompme.py` using the notes above:
+
+- `func_0207fca0` (`adxt_trap_entry`): needs a source spelling that keeps the
+  second-chunk offset (zero) live in `fp` across the B-chunk trim.
+- `func_0207ffb4` (`adxt_stat_decinfo`): needs the exact `adxt_stat_decinfo`
+  source from the Nintendo DS ADX build (or a register-allocation-equivalent
+  spelling of `lp_skiplen %= div`). The 3s-decomp PS2 source is the closest
+  published form.
+
+No tests are added: the card exempts them and instruction matching is the
+acceptance check. The rest of the unit still reports 100% and the checksum
+gate reports every artifact byte-identical.

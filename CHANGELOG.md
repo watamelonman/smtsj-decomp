@@ -1108,3 +1108,4 @@
 - `src/game/unit_021250a8.c`: `func_021250a8`, `func_02125104`, `func_0212528c` (ImageBgDual3D task setup, message handler, activation) in matching C.
 - `src/game/unit_02000c04.c`: `main` (ARM9 entry point and frame loop) in matching C.
 - Matched `func_02126178` and `func_021261d8` in `src/game/unit_02126178.c` (100% in objdiff).
+- Documented the two unmatched CRI `adxt_trap_entry`/`adxt_stat_decinfo` candidates and their hard-list status in `docs/functions/libs-cri-cri-0207f504.md`; both remain in the delink.

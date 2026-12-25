@@ -4,6 +4,11 @@
  * module boundary is unchanged. See docs/functions/libs-cri-cri-0207f504.md. */
 #include "types.h"
 
+/* func_0207fca0 (adxt_trap_entry) and func_0207ffb4 (adxt_stat_decinfo) are
+ * not reconstructed here yet; both still link from the delink. The API names
+ * come from data_021462e0/data_0214630c, and the remaining objdiff differences
+ * are recorded in docs/functions/libs-cri-cri-0207f504.md (M2-T735). */
+
 /* Partial CRI player-record view. Offsets come from the loads/stores in this
  * translation unit; the remaining bytes stay opaque. */
 struct Unk0207f504Stream;
