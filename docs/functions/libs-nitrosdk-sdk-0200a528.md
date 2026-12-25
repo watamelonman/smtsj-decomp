@@ -17,10 +17,10 @@ their existing prototypes.
 
 | Function | Contract and instruction evidence |
 | --- | --- |
-| `func_0200b1c4` | Returns 0 without reading any argument (`mov r0, #0; bx lr`). Loaded as a dispatch-table entry from `0x0212af04`, so the neutral no-argument form is kept. |
-| `func_0200b260` | Calls the SDK copy helper `func_02008904` and returns 0. The delinked body is `mov r0, r2; mov r2, r3; bl func_02008904`: the third argument becomes the copy source, the second the destination and the fourth the size. |
-| `func_0200bef4` | Tail-call forwarder to `func_0200bbf4` with the fourth argument set to the blocking flag 1 (`ldr ip, [pc]; mov r3, #1; bx ip`). Arguments 0..2 are forwarded unchanged. |
-| `func_0200bf04` | Tail-call forwarder to `func_0200bbf4` with the fourth argument set to 0 (`ldr ip, [pc]; mov r3, #0; bx ip`). |
+| `func_0200b1c4` | Returns 0 without reading any argument (`mov r0, #0; bx lr`). Loaded as a dispatch-table entry from `0x0212af04` (relocation in `src/game/unit_02126178`), so the neutral no-argument form is kept. |
+| `func_0200b260` | Ignores the incoming r0, calls the SDK copy helper `func_02008904` and returns 0. The delinked body is `mov r0, r2; mov r2, r3; bl func_02008904`: the third argument becomes the copy source, the second the destination and the fourth the size. |
+| `func_0200bef4` | Tail-call forwarder to `func_0200bbf4` with the fourth argument set to 1 (`ldr ip, [pc]; mov r3, #1; bx ip`). Nonzero makes `func_0200bbf4` skip `func_0200bdec` at `0x1720-0x1724`, so flag 1 is non-blocking and the call returns without waiting. Arguments 0..2 are forwarded unchanged. |
+| `func_0200bf04` | Tail-call forwarder to `func_0200bbf4` with the fourth argument set to 0 (`ldr ip, [pc]; mov r3, #0; bx ip`). With flag 0 `func_0200bbf4` calls `func_0200bdec` and waits for completion. |
 | `func_0200bfec` | Returns 1 (`mov r0, #1; bx lr`). Loaded as a dispatch-table entry from `0x0200c1a8`. |
 | `func_0200c060` | Returns 1 (`mov r0, #1; bx lr`). Loaded as a dispatch-table entry from `0x0200c1a4`. |
 | `func_0200c068` | Returns 4 (`mov r0, #4; bx lr`). Loaded as a dispatch-table entry from `0x0200c1a0`. |
