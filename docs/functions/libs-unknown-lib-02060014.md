@@ -185,6 +185,64 @@ four bits select the shared slot, the upper 28 bits are the lookup key passed to
 the `lsl #28`/`lsr #28` and `lsr #4` extraction plus the null and `func_020611d4`
 tail paths.
 
+## M2-T813 additions
+
+No public source was found for this unit (it is not NitroSDK/NitroSystem code
+reconstructed in pret projects), so the C below was written from the original
+instructions. All names stay neutral. `func_020611cc` now returns
+`Unk060014Record *` and the `func_020610f0`/`func_02061144` prototypes take the
+record type; the generated code is unchanged.
+
+### func_02060014 (92 bytes)
+
+Copies the 24-byte constant template `data_0212e3a4` to the stack, creates an
+object with `func_02060070(1, arg, &template, 3, 1)` and stores 1/20 into its
+signed bytes +0x38/+0x37. Evidence: the `ldm`/`stm` 16+8 byte copy and the two
+`strb` after the call.
+
+### func_02060b18 (72 bytes)
+
+Compares a caller (major, minor) word pair with the object's signed bytes
++0x38/+0x37: returns 1 when the pair is smaller, 0 otherwise; an object whose
+two bytes are both zero always returns 0. Evidence: the `ldrsb`/`cmpeq` early
+exit and the `movlt`/`movgt` lexicographic compare.
+
+### func_02060e40 (104 bytes)
+
+Fills a four-word rect: two metrics (`func_02061960`, `func_02061970` on the
+cell's +0 handle) plus the cell's signed bytes +4/+5 are multiplied by the
+cell's +0xc/+8 words and by (+0x14 + 1)/(+0x10 + 1).
+
+### func_02060ed8 (104 bytes)
+
+Forwards to the text draw `func_02059f70` (prototype as in
+src/BattleShowingTask.c) with x offset by the rect's +8 word, y offset by the
+fifth argument and the last argument incremented; skips the call when either
+rect range (+4 - +0, +0xc - +8) is empty.
+
+### func_020610f0 (84 bytes)
+
+Releases a record once: returns if +2 is already set, otherwise releases the
+first child's sibling chain (`func_020611a8`), the first child itself
+(recursively), clears +0x24, unlinks the record from its parent
+(`func_02061144`) and sets +2 to 1.
+
+### func_02061144 (100 bytes)
+
+Unlinks a record from its parent's child list: if it is the parent's first
+child the head moves to +0x2c (whose +0x28 is cleared), otherwise the +0x28 and
++0x2c neighbours are joined. Then clears +0x20/+0x28/+0x2c.
+
+### func_020616ec (68 bytes)
+
+Public-pointer wrapper of `func_020610b8`: converts both pointers with
+`func_020611cc` and returns 1, or 0 when either is null.
+
+### func_02061750 (72 bytes)
+
+Counts the children of the record behind a public pointer (+0x24 first child,
+then +0x2c siblings); null pointer or no children yields 0.
+
 ## Validation
 
 `python3 tools/checksum.py` reports all artifacts byte-identical to the original.
@@ -193,5 +251,5 @@ tail paths.
 
 ## Hard list
 
-None. All eight functions in this card match, and so do the sixteen added by
-M2-T810/M2-T811.
+None. All eight functions in this card match, and so do the twenty-four added
+by M2-T810/M2-T811/M2-T812.

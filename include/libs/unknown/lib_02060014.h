@@ -104,4 +104,48 @@ typedef struct {
     void *unk_0000;
 } Unk060014HandleHolder;
 
+/* Borrowed prefix of the object returned by func_02060070: two signed bytes
+ * at +0x37/+0x38 form a (minor, major) pair. func_02060014 stores 20/1 there
+ * and func_02060b18 compares them lexicographically. */
+typedef struct {
+    u8 pad_0000[0x37];
+    s8 unk_0037; /* minor */
+    s8 unk_0038; /* major */
+} Unk060014Versioned;
+
+/* Caller-owned (major, minor) pair compared against Unk060014Versioned. */
+typedef struct {
+    s32 unk_0000; /* major */
+    s32 unk_0004; /* minor */
+} Unk060014Pair;
+
+/* 24-byte constant block copied to the stack by func_02060014 before it is
+ * passed to func_02060070; its fields are not read in this unit. */
+typedef struct {
+    u32 unk_0000[6];
+} Unk060014Template;
+
+/* Four signed words: two (low, high) ranges. func_02060e40 writes one and
+ * func_02060ed8 skips drawing when either range is empty. */
+typedef struct {
+    s32 unk_0000;
+    s32 unk_0004;
+    s32 unk_0008;
+    s32 unk_000c;
+} Unk060014Rect;
+
+/* Borrowed source of func_02060e40: +0 is the font handle passed to
+ * func_02061960/func_02061970, the two signed bytes are added to their
+ * results, and the four words scale them into an Unk060014Rect. */
+typedef struct {
+    u32 unk_0000;
+    s8 unk_0004;
+    s8 unk_0005;
+    u8 pad_0006[2];
+    s32 unk_0008;
+    s32 unk_000c;
+    s32 unk_0010;
+    s32 unk_0014;
+} Unk060014Cell;
+
 #endif

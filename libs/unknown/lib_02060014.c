@@ -3,7 +3,7 @@
 /* Releases a record: skips it when its +2 byte marks it destroyed, otherwise
  * walks its +0x24 child, unlinks it from the +0x20/+0x24/+0x2c lists and sets
  * the destroyed byte. Defined in this unit; func_02061424 forwards to it. */
-extern void func_020610f0(void *record);
+extern void func_020610f0(Unk060014Record *record);
 /* Walks the slot's +0x1c record chain and invokes each live record's callback
  * with `record + 0x30` (see func_02061398 in this unit). */
 extern void func_02061398(u32 slot);
@@ -13,9 +13,10 @@ extern void func_0206143c(s32 slot);
 /* Frees the Unit125d84 resource owner's records and buffers; the owner is
  * embedded at +0xb0 of func_02060160's argument (src/game/unit_02125d84.c). */
 extern void Unk125d84_Unk_125f0c(void *owner);
+/* Unlinks a record from its parent (defined in this unit). */
+extern void func_02061144(Unk060014Record *record);
 /* Callees in neighbouring units; only the argument use seen at the call sites
  * here is encoded in these prototypes. */
-extern void func_02061144(void *record);
 extern void func_020612e8(s32 slot);
 extern s32 func_0205b36c(void *handle);
 extern Unk060014Record *func_02061658(u32 slot, u32 key);
@@ -25,12 +26,36 @@ extern void *func_02062a2c(void *object);
 extern void func_02062140(void *object);
 extern Unk060014KeyedRecord *func_0204f88c(u32 key);
 
+/* Constant template copied by func_02060014. */
+extern const Unk060014Template data_0212e3a4;
+/* Creates an Unk060014Versioned object from a template (callee outside the
+ * matched set; argument use as seen at func_02060014's call). */
+extern Unk060014Versioned *func_02060070(u32 a, u32 b, Unk060014Template *tmpl, u32 c, u32 d);
+/* Font metric getters in lib_02061798.c, called with a cell's handle. */
+extern s32 func_02061960(u32 handle);
+extern s32 func_02061970(u32 handle);
+extern void func_02059f70(u32 text, u32 arg1, s32 x, s32 y, void *options, u32 arg5, u32 arg6);
+extern void func_020611a8(Unk060014Record *record);
+extern void func_020610b8(Unk060014Record *record, Unk060014Record *child);
+
+/* Creates an object through func_02060070 from a stack copy of the constant
+ * template data_0212e3a4, then stamps its (major, minor) pair as (1, 20). */
+Unk060014Versioned *func_02060014(u32 arg)
+{
+    Unk060014Template tmp = data_0212e3a4;
+    Unk060014Versioned *object = func_02060070(1, arg, &tmp, 3, 1);
+
+    object->unk_0038 = 1;
+    object->unk_0037 = 20;
+    return object;
+}
+
 /* Recovers the record behind a public object pointer. Callbacks are invoked
  * with `record + 0x30` (func_02061398), so subtracting the header yields the
  * record that func_020610f0 releases. */
-u8 *func_020611cc(u8 *publicObject)
+Unk060014Record *func_020611cc(u8 *publicObject)
 {
-    return publicObject - UNK060014_PUBLIC_OFFSET;
+    return (Unk060014Record *)(publicObject - UNK060014_PUBLIC_OFFSET);
 }
 
 /* Returns the public object pointer of a record; inverse of func_020611cc and
@@ -195,6 +220,32 @@ void func_02060a08(Unk060014TimerObject *object)
  * zero. Evidence: func_0204f88c returns 16-byte records with that layout
  * (libs/NitroSDK/sdk_0204f7d4.c), and the original loads the byte before the
  * accumulator word. */
+/* Returns 1 when `pair` is ordered before the object's (major, minor) pair,
+ * else 0; an object whose pair is (0, 0) never compares greater. */
+s32 func_02060b18(const Unk060014Versioned *object, const Unk060014Pair *pair)
+{
+    if (object->unk_0038 == 0 && object->unk_0037 == 0)
+        return 0;
+    if (pair->unk_0000 < object->unk_0038)
+        return 1;
+    if (pair->unk_0000 > object->unk_0038)
+        return 0;
+    return pair->unk_0004 < object->unk_0037;
+}
+
+/* Fills `out` from a cell description: the two func_02061960/func_02061970
+ * results plus the cell's signed byte offsets are scaled by its words. */
+void func_02060e40(Unk060014Rect *out, const Unk060014Cell *cell)
+{
+    s32 w = cell->unk_0004 + func_02061960(cell->unk_0000);
+    s32 h = cell->unk_0005 + func_02061970(cell->unk_0000);
+
+    out->unk_0000 = cell->unk_000c * h;
+    out->unk_0008 = cell->unk_0008 * w;
+    out->unk_0004 = (cell->unk_0014 + 1) * h;
+    out->unk_000c = (cell->unk_0010 + 1) * w;
+}
+
 u32 func_02060ea8(u32 key, Unk060014Accumulator *accumulator)
 {
     Unk060014KeyedRecord *record = func_0204f88c(key);
@@ -210,6 +261,18 @@ u32 func_02060ea8(u32 key, Unk060014Accumulator *accumulator)
 /* Initialises the seven shared slots: the record head and the two status words
  * are cleared and +0xc is set to 1. Evidence: the original loop stops at 7 and
  * stores 0,0,0,1 to each 0x10-byte entry. */
+/* Draws text through func_02059f70 clipped to `rect`; nothing is drawn when
+ * either of the rect's ranges is empty. The y offset comes from `dy`, the x
+ * offset from the rect's third word. */
+void func_02060ed8(u32 text, u32 arg1, s32 x, s32 y, s32 dy, u32 arg5, u32 arg6, Unk060014Rect *rect)
+{
+    if (rect->unk_0004 - rect->unk_0000 <= 0)
+        return;
+    if (rect->unk_000c - rect->unk_0008 <= 0)
+        return;
+    func_02059f70(text, arg1, x + rect->unk_0008, y + dy, rect, arg5, arg6 + 1);
+}
+
 void func_02060f68(void)
 {
     s32 slot;
@@ -248,6 +311,46 @@ void func_020610b8(Unk060014Record *record, Unk060014Record *child)
 /* Ticks the shared slots: a zero selector covers slots 0..5, otherwise only
  * the two extra slots 5 and 6 are ticked. Evidence: the loop bound 5 and the
  * two tail calls to func_020612e8. */
+/* Releases a record once: its child chain is released first (tail to head
+ * through func_020611a8), then it is unlinked from its parent and marked
+ * released in +2. A record already marked is left alone. */
+void func_020610f0(Unk060014Record *record)
+{
+    if (record->unk_0002 != 0)
+        return;
+    if (record->unk_0024 != 0) {
+        if (record->unk_0024->unk_002c != 0)
+            func_020611a8(record->unk_0024->unk_002c);
+        func_020610f0(record->unk_0024);
+        record->unk_0024 = 0;
+    }
+    func_02061144(record);
+    record->unk_0002 = 1;
+}
+
+/* Unlinks a record from its parent's child list (+0x20 parent, +0x24 first
+ * child, +0x28/+0x2c siblings) and clears its links. */
+void func_02061144(Unk060014Record *record)
+{
+    Unk060014Record *parent = record->unk_0020;
+
+    if (parent == 0)
+        return;
+    if (parent->unk_0024 == record) {
+        parent->unk_0024 = record->unk_002c;
+        if (record->unk_002c != 0)
+            record->unk_002c->unk_0028 = 0;
+    } else {
+        if (record->unk_0028 != 0)
+            record->unk_0028->unk_002c = record->unk_002c;
+        if (record->unk_002c != 0)
+            record->unk_002c->unk_0028 = record->unk_0028;
+    }
+    record->unk_0028 = 0;
+    record->unk_002c = 0;
+    record->unk_0020 = 0;
+}
+
 void func_0206135c(u32 selector)
 {
     s32 slot;
@@ -305,4 +408,34 @@ u8 *func_020616c0(const Unk060014Packed *packed)
     if (record == 0)
         return 0;
     return func_020611d4((u8 *)record);
+}
+
+/* Public-pointer wrapper of func_020610b8: attaches `child` under `parent`.
+ * Returns 0 when either pointer is null, otherwise 1. */
+s32 func_020616ec(u8 *parent, u8 *child)
+{
+    if (parent == 0)
+        return 0;
+    if (child == 0)
+        return 0;
+    func_020610b8(func_020611cc(parent), func_020611cc(child));
+    return 1;
+}
+
+/* Counts the children of the record behind a public pointer by walking the
+ * +0x24 first child and its +0x2c siblings; null yields 0. */
+s32 func_02061750(u8 *publicObject)
+{
+    Unk060014Record *child;
+    s32 count;
+
+    if (publicObject == 0)
+        return 0;
+    child = func_020611cc(publicObject)->unk_0024;
+    if (child == 0)
+        return 0;
+    count = 1;
+    for (child = child->unk_002c; child != 0; child = child->unk_002c)
+        count++;
+    return count;
 }
