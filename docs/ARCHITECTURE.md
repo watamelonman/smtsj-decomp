@@ -89,6 +89,11 @@ stack-owned only while one open/read/close sequence runs.
 view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
 helpers; callers retain the lock storage and the OS boot state owns it.
 
+`include/libs/NitroSDK/sdk_02005c80.h` adds a borrowed OSThread prefix whose
+priority field is at +0x70 and optional destructor at +0xb4. The thread and lock
+storage remain owned by the OS subsystem; the view exposes only the fields the
+priority and destructor helpers read or write.
+
 `include/libs/unknown/lib_0204915c.h` exposes borrowed singleton resource slots
 +0x7990/+0x7994/+0x7998 and a callback input flag at +0x40. The lookup helpers
 depend only on base types and existing resource/setup providers; they neither
