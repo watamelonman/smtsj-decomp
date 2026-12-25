@@ -95,5 +95,23 @@ All eight entries match at 100% in objdiff.
 | func_020104b4 | 44 | CARD_pullOut.c CARD_InitPulledOutCallback installs func_020104e0 on tag 14 and clears the user callback at +4. |
 | func_02010630 | 80 | CARDi_SendtoPxi delays by the supplied loop count between unsuccessful tag-14 sends. |
 
+## CARD lock, ROM and pull-out helpers
+
+The eight entries below also follow pret/pokediamond's
+[NitroSDK source](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src);
+each keeps the target's `func_` symbol and cites the public routine in its comment.
+All eight match at 100% in objdiff.
+
+| Function | Bytes | Evidence and behavior |
+| --- | ---: | --- |
+| func_0200f0a0 | 132 | CARD_common.c CARDi_LockResource: saves interrupts, waits on the lock queue until the owner is `OS_LOCK_ID_ERROR` (-3), then records owner/target and increments the reference count. |
+| func_0200f124 | 140 | CARD_common.c CARDi_UnlockResource: terminates on a bad owner/target, decrements the reference count and wakes the queue when it reaches zero. |
+| func_0200fc74 | 96 | CARD_rom.c CARDi_SetRomOp: waits for `CARD_START` to clear, writes master control `0xc0`, then stores the eight command bytes. |
+| func_0200fcd4 | 84 | CARD_rom.c CARDi_SetCardDma: starts the 512-byte card DMA from `0x04100010` into the current destination, programs the page-read command and publishes the saved control word. |
+| func_02010074 | 92 | CARD_rom.c CARDi_ReadRomIDCore: issues the ROM ID command, masks the latency bits from the cached header control word, polls `CARD_DATA_READY` and returns `0x04100010`. |
+| func_02010260 | 100 | CARD_rom.c CARD_Init: runs once, clears the DMA/callback fields, clears `cardi_rom_base`, calls CARDi_InitCommon, installs the ROM accessor and then installs the pulled-out callback. |
+| func_020104e0 | 84 | CARD_pullOut.c CARDi_PulledOutCallback: only accepts command 17, sets the pulled-out flag once, consults the user hook and terminates when requested. |
+| func_020105d0 | 96 | CARD_pullOut.c CARDi_CheckPulledOutCore: reads the boot card ID through `0x027ffc10` and reports removal through the callback when it differs. |
+
 ## Hard list
 None.

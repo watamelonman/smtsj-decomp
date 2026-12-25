@@ -1048,3 +1048,16 @@ In func_0200f2f8 the original branches directly to the single flag test at
 0x0200f314. MWCC at the unit default duplicates the test before the first sleep.
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
+
+## DEC-544 — CARD lock loop rotation and DMA pointer schedule
+
+The original CARDi_LockResource loop at 0200f0a0 tests the owner at the loop
+latch, while MWCC rotates the ordinary `while` form into a duplicated first
+test. Writing the wait as explicit labels reproduces the target branch layout
+without changing behaviour. In CARDi_SetCardDma at 0200fcd4 the provider
+pointer must stay live across the DMA setup; a null guard on that global
+address, which is always false, keeps MWCC from rematerialising the address
+after the call. The lock routine is also defined at the end of the file so the
+forward call from 0200f390 keeps the delink's branch placeholder and objdiff
+reports the caller at 100%. All three choices are code-generation constraints,
+not new runtime contracts.
