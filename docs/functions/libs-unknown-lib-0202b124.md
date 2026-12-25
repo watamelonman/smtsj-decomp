@@ -102,9 +102,18 @@ the "0 reads the whole file at once" contract.
 | `func_0202c31c` | 72 | Uses 0x0200a2e8 and 0x0200a2b4 to clear a matching wave slot before invalidating the released range. |
 | `func_0202c9f0` | 64 | Rejects negative indices, indices at or above the count at +28 and entries beginning with 0xffffffff. Returns a borrowed 12-byte record from the array at +32. |
 | `func_0202ca70` | 52 | `NNSi_SndFaderGet` computes the signed linear interpolation and returns the target once the duration elapses. |
+| `func_0202b8ac` | 104 | `NNS_SndHeapAlloc` allocates a 32-byte header plus the size rounded up to 32 (alignment 32), records size, callback and two user words, and appends the block to the newest section. Returns the data after the header. |
+| `func_0202bf64` | 108 | `LoadFile` variant: returns the cached FAT address, otherwise loads via 0x0202bec4 with callback 0x0202c274; with `setAddress` it passes the current archive and caches the new address. |
+| `func_0202bfd0` | 108 | Same as 0x0202bf64 (also callback 0x0202c274); called by the sequence-archive loader. |
+| `func_0202c03c` | 108 | Same loader with bank dispose callback 0x0202c29c. |
+| `func_0202c0a8` | 108 | Same loader with wave-archive dispose callback 0x0202c2cc. |
+| `func_0202b768` | 112 | `NNS_SndHeapCreate` aligns the start to four bytes, rejects storage under 16 bytes, creates a frame heap over the rest and initializes the heap, destroying the frame heap on failure. |
+| `func_0202c954` | 112 | With IRQs masked, walks an archive-stream command list and removes and frees (0x0202c9c4) every command whose +8 player matches. Defined before its caller 0x0202c8cc so objdiff scores that caller at 100%. |
+| `func_0202b124` | 128 | `NNS_SndArcInit` clears the cached blocks, resolves the path (`FS_ConvertPathToFileID`), opens the file by ID, sets the open flag and loads the header blocks (0x0202b1a4); on success it becomes the current archive. Returns nothing: the original clobbers r0 on the success path. |
 
-All forty functions are at 100%; there is no hard list for this unit.
+All forty-eight functions are at 100%; there is no hard list for this unit.
 The borrowed views in the header (`Unk02b124ArcInfo`, `Unk02b124ArcStrmPlayer`,
-`Unk02b124ArcStrmWork`, `Unk02b124StrmUser` and `Unk02b124FlagOwner`) only name
+`Unk02b124ArcStrmWork`, `Unk02b124ArcStrmCommand`, `Unk02b124SndHeapBlock`,
+`Unk02b124StrmUser` and `Unk02b124FlagOwner`) only name
 the offsets these instructions access; the archive, stream subsystem and callers
 retain ownership of all storage.

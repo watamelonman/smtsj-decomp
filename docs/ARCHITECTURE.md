@@ -415,6 +415,9 @@ It also exposes the archive info block with its six offset tables at
 +0x110, channel users at +0x120, an optional handle at +0x14c and a dispose
 callback at +0x168, plus the command-list work selector at `data_0215d0b0 + 4`
 and global command list `data_0215d740`. The smaller stream-user and flag-owner
-prefix views name only the offsets those release/reset helpers touch. Owners keep
+prefix views name only the offsets those release/reset helpers touch. The 32-byte
+sound heap block header (link, size, dispose callback, two user words), the
+stream command view (player at +0x08) and the by-value FSFileID pair are
+borrowed too; the frame heap and command pool own that storage. Owners keep
 the storage; the helpers depend only on existing NitroSDK/NitroSystem stream,
 list, interrupt and driver-command providers.
