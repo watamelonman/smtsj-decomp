@@ -1041,3 +1041,10 @@ from the original. This local view reproduces the original instructions and
 relocations at 100%; it does not establish an interrupt, threading or memory
 ordering contract. The switch interprets the raw state word as signed because
 its -2/-1 comparison order and the write poller's -1..2 jump table require it.
+
+## DEC-543 — CARD busy wait loop layout
+
+In func_0200f2f8 the original branches directly to the single flag test at
+0x0200f314. MWCC at the unit default duplicates the test before the first sleep.
+Select optimization level 2 locally to retain the ordinary while loop and
+restore the previous settings immediately afterwards.
