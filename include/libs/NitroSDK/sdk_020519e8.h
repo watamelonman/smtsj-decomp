@@ -70,4 +70,22 @@ void func_020528a8(void);
 /* Applies negated signed half-brightness, rounded toward zero, to plane one. */
 void func_02052afc(void);
 
+/* Initializes the embedded file and clears caller-owned progress words. */
+void func_020519fc(Unk0519e8Context *context);
+/* Selects a display provider using engine and the borrowed global handle. */
+void func_02051d88(u32 engine, u32 value);
+/* Resets provider-owned state using the original access widths and call order. */
+void func_02051bd0(void);
+/* Converts the shared packed color to RGB555 for the display provider. */
+void func_02052494(void);
+/* Draws a full-screen rectangle while intensity is nonzero; context is unused. */
+void func_02052970(void *context);
+/* Draws the alternate rectangle while intensity is nonzero; context is unused. */
+void func_02052a90(void *context);
+/* Borrows context for mode dispatch, clearing negative completion latches. */
+void func_02052828(void *context);
+/* Advances a signed value in [lower, upper); returns one on crossing. Mode one
+ * selects the opposite edge, two carries overflow, other modes clamp. */
+int func_02051b18(s32 *value, s32 step, s32 lower, s32 upper, u32 mode);
+
 #endif
