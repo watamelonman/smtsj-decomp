@@ -2,6 +2,8 @@
 
 ## Unreleased
 - M2-T854: Match NitroSystem sound heap clear, sequence/wave-archive/file loaders, single-wave loading, archive player setup/start and archive-stream force-stop helpers in `libs/unknown/lib_0202b124.c`.
+- M2-T862: Match the CRI nesting counter, buffer clears, hook wrappers and the dual-callback dispatcher in `libs/CRI/cri_0207adc4.c`.
+- M2-T861: Match eight CRI hooks and callback adapters in `libs/CRI/cri_0207adc4.c`.
 - M2-T853: Match NitroSystem sound archive init, sound heap create/alloc, the four file loaders and the stream command purge in `libs/unknown/lib_0202b124.c`.
 - M2-T852: Match NitroSystem archive info-table getters, sequence-archive loading, and sound archive stream-player shutdown helpers in `libs/unknown/lib_0202b124.c`.
 - M2-T851: Match eight NitroSystem sound heap, archive disposal, wave, table lookup and fader routines in `libs/unknown/lib_0202b124.c`.
