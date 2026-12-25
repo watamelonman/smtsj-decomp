@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M2-T890: Match the work-area release wrapper, five guarded predicates, the 0/0x80/0x100 selector and the version-logging builder in `sdk_0208e1f0.c`.
+- M2-T909: match four entry and resource accessors and four forwarding functions in `libs/unknown/lib_02049bac.c`.
 - M2-T889: Match the VRAM selector, five null-safe accessors and two cleanup wrappers in `sdk_0208e1f0.c`.
 - M2-T888: Match five forwarding thunks, two release wrappers and the two-slot accessor in `sdk_0208e1f0.c`.
 - M2-T887: Match the NitroSDK work-area accessor, heap allocation/release thunks, CRI teardown thunk and empty operation in `libs/NitroSDK/sdk_0208e1f0.c`.
