@@ -221,50 +221,36 @@ s32 func_02085d5c(Unk02085b80Record *record)
     return result;
 }
 
-/** Split the available borrowed buffer span at 0x1800 into caller-owned counts. */
+/**
+ * Split the available circular-buffer bytes at the 0x1800 wrap boundary and
+ * return that available count. Both caller-owned outputs are always written:
+ * *first gets the bytes before the boundary, *second the wrapped remainder.
+ * The `total > 0x1800` arm is written first because the original predicates
+ * that comparison and keeps the wrap subtraction in the fall-through arm.
+ */
 u32 func_020863f0(Unk02085b80Record *record, u16 *first, u16 *second)
 {
     u16 available, pending;
     s32 total;
-    s32 remainder;
     func_020860d4(record, &available, &pending);
     total = record->unk_01a + available;
-    if (total <= 0x1800) {
-        *first = available;
-        remainder = 0;
-    } else {
+    if (total > 0x1800) {
         *first = 0x1800 - record->unk_01a;
-        remainder = total - 0x1800;
+        *second = total - 0x1800;
+    } else {
+        *first = available;
+        *second = 0;
     }
-    *second = remainder;
     return available;
 }
 
-extern void func_0202a890(void *context);
-extern s32 func_0202a908(void *context, s32 mode, const void *arguments);
-typedef struct BufferAlias { u8 *value; u8 padding[140]; } BufferAlias;
-extern BufferAlias data_02175588[];
-typedef struct WordAlias { u32 value; u8 padding[140]; } WordAlias;
-extern WordAlias data_0217558c[];
-extern Unk02085b80Record data_0217559c[];
-extern Unk02085b80Record data_02175586[];
-
-/** Reserve a free pool record and configure its provider from caller argument words. */
-Unk02085b80Record *func_02085c48(s32 channel, u8 *buffer, u32 arguments, ...)
-{
-    s32 i;
-    Unk02085b80Record *entry = data_02175584;
-    for (i = 0; i < 8; i++, entry++) {
-        if (entry->unk_000 == 0) break;
-    }
-    if (i == 8) return 0;
-    entry = &data_02175584[i];
-    func_0202a890(entry->unk_034);
-    if (func_0202a908(entry->unk_034, 1, &arguments) == 0) return 0;
-    data_02175588[i].value = buffer + channel * 0x1800;
-    data_0217558c[i].value = 16;
-    data_0217559c[i].unk_000 = 0x1800;
-    data_02175584[i].unk_000 = 1;
-    data_02175586[i].unk_000 = *(u8 *)&arguments;
-    return &data_02175584[i];
-}
+/*
+ * func_02085c48 links from the delinked original. Its reconstruction (stored
+ * record view, see docs/functions/libs-cri-cri-02085b80.md and the hard list)
+ * reproduces the original instruction stream exactly, but the delinked object
+ * spells the four folded pool literals as data_02175588/8c/9c/86 while the C
+ * form references data_02175584 + {4,8,0x18,2}; objdiff compares literal
+ * symbol names, so it stops at 99.65%. Spelling those literals with their own
+ * symbols instead makes mwccarm hoist the literal loads and re-allocate
+ * registers (84.58%), so no C form matches at 100% with this toolchain.
+ */

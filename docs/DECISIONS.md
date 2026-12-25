@@ -1041,3 +1041,23 @@ from the original. This local view reproduces the original instructions and
 relocations at 100%; it does not establish an interrupt, threading or memory
 ordering contract. The switch interprets the raw state word as signed because
 its -2/-1 comparison order and the write poller's -1..2 jump table require it.
+
+## DEC-543 — Leave 02085c48 to the delink instead of spelling its literals
+
+`func_02085c48` copies five per-channel settings into a 0x90-byte record view.
+Expressed that way — `data_02175584[i].buffer`, `.unk_008`, `.unk_018`,
+`.unk_000`, `.unk_002` — mwccarm 2.0/sp1p5 reproduces the delinked instruction
+stream exactly, including the lazy literal loads and the r5/r0/r1/r3 allocation.
+The only difference is the literal pool: the compiler folds the field offsets
+into the literals (`data_02175584+0x4/+0x8/+0x18/+0x2`) while the delinked
+object names those four addresses with the separate bss symbols
+`data_02175588/8c/9c/86` that `symbols.txt` places there. Both spellings resolve
+to the same addresses and link to the same image, but they are weak undefined
+symbols, so objdiff can only compare the names and stops at 99.65%. Naming those
+symbols in C instead (offset-0 views, `&record[i].unk_000` casts, word- or
+byte-indexed arrays) makes the compiler hoist the four literal loads, spend r8
+and materialize the constants early (84.58%), so no C form reaches 100% with
+this toolchain. The reconstruction is kept in
+`docs/functions/libs-cri-cri-02085b80.md` and the function links from the
+delinked object so the match gate stays truthful. See DEC-033 for the same
+literal-addend limitation in `func_02058724`.

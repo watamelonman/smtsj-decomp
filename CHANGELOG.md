@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- M2-T711: match six further CRI 02085b80 initialization, playback and circular-buffer helpers; document two hard functions.
+- M2-T711: match seven further CRI 02085b80 lifecycle, counter and circular-buffer helpers; document one hard function whose delinked literal spellings objdiff cannot resolve.
 - Match eight more 020519e8 file-context, state, color and drawing helpers.
 
 - Match eight additional sdk_020519e8 state, display and update helpers (M2-T725).
