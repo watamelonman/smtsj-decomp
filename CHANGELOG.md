@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T815: match five text-object insert/create/key/page-draw helpers in `libs/unknown/lib_02060014.c`; the stream command handler `func_02060274` and the page scanner `func_02060600` are on the hard list.
 - M2-T814: match eight text-align draw, handle create, cell span, record allocate/unlink, slot tick/callback and packed-key helpers in `libs/unknown/lib_02060014.c`.
 - M2-T813: match eight template-create, pair-compare, rect-fill, clipped-text-draw, record release/unlink, child-attach and child-count helpers in `libs/unknown/lib_02060014.c`.
 - M2-T796: match six more NitroSDK 0205c3fc helpers (state switches, configuration rerun, record stepping by bound and kind) and extend the borrowed work/record layout. `func_0205cadc` and `func_0205cb38` are on the hard list.

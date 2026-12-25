@@ -1048,3 +1048,17 @@ In func_0200f2f8 the original branches directly to the single flag test at
 0x0200f314. MWCC at the unit default duplicates the test before the first sleep.
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
+
+## DEC-544 — Text-object key allocator folding and page-loop shape
+
+The key allocator `func_020614d4` in `libs/unknown/lib_02060014.c` hands out the
+slot's stored counter and then recomputes `counter = key + 1` from the key
+register. At the unit default optimization level MWCC folds the constant and
+stores an immediate, so the counter store keeps the original key register by
+disabling constant propagation locally (`#pragma opt_propagation off` around
+that function only). The page scanner `func_02060b60` re-tests its range at the
+top of each page and draws from a label reached both by that test and by the
+line loop; the source spells those two edges as explicit labels (`page:` /
+`draw:`) so MWCC keeps the original compare and branch layout. Neither change
+alters behaviour or the linked image; both are required for instruction-level
+identity.

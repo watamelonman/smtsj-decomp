@@ -312,5 +312,91 @@ packed word and returns 1.
 
 ## Hard list
 
-None. All eight functions in M2-T814 match, and so do the thirty-two added by
-M2-T810 through M2-T813.
+Through M2-T814 nothing was outstanding: all eight functions in M2-T814 match,
+and so do the thirty-two added by M2-T810 through M2-T813. M2-T815 adds the two
+text-stream functions listed in the hard list at the end of this file.
+
+## M2-T815 additions
+
+No public NitroSDK/MSL/pret source implements these text routines; the code
+below was written from the delinked instructions. `include/libs/unknown/lib_02060014.h`
+now also carries the borrowed 0xcc-byte `Unk060014TextObj` view (the object both
+creators allocate), the five-word `Unk060014Buffer` stream cursor and the
+`Unk060014Layout` block embedded at object +0x50. Offsets come from the loads
+and stores in `func_02060070`, `func_02060600` and `func_02060b60`: +0x14 is the
+halfword stream, +0x20/+0x24 the page range, +0x28 the font id, +0x35/+0x36 the
+spacing bytes, +0x50.. the layout state (five column arrays at +0x5c/+0x70/
++0x76, pending characters at +0x93, operand at +0xa0) and +0xb0 the embedded
+Unit125d84 bitmap owner (src/game/unit_02125d84.c).
+
+### func_02060ff0 (200 bytes)
+
+Inserts a record into the slot's key-sorted doubly linked list: an empty slot
+becomes head and tail, otherwise the record goes before the head, after the
+tail, or before the first record whose u16 key at +0 is larger; +8 is the
+record count. Evidence: `ldm` of the head/tail pair, the three unsigned `ldrh`
+compares, the func_02060fa0/func_02060fc8 inserts and the count increment.
+
+### func_02060a48 (208 bytes)
+
+Creates a text object through func_020611dc (0xcc bytes, slot 5, tick
+func_02060a08, release func_020629c4, no zero-fill), stores the font id at
++0x28, builds the +0 handle with func_020601dc and returns the object; a failed
+handle creation releases the record through func_02061424 and returns null.
+The remaining stores reset the layout state and clear the embedded 0x1c-byte
+Unit125d84 owner.
+
+### func_02060070 (240 bytes)
+
+Same 0xcc allocation with a clear, no tick callback; also stores the caller's
+`unk0c` at +0xac and 8 at +0xa8, then builds the embedded Unit125d84 bitmap
+with func_02125dcc(&object->unk_00b0, resource, unk0c, format 4, src, count) and
+clears it with func_02125f60(..., 0). The original looks up and discards the
+font record through func_0206190c; the call is kept because the callee is
+external. `func_02060014` stamps its (major, minor) version pair on this object.
+
+### func_020614d4 (280 bytes)
+
+Allocates a 28-bit lookup key for a slot. The slot's +0xc counter is handed out
+while it is at most 0x0fffffff; otherwise the live record keys are collected,
+sorted with func_02013c68/func_020614c4, and the key after the last one, before
+the first one, or the first gap is chosen. The 0x0fffffff bound, the count*4
+allocation and the three key-selection branches are all in the original. The
+counter store keeps the key register by disabling constant propagation locally
+(see DEC-544).
+
+### func_02060b60 (628 bytes)
+
+Draws one page of the object's [unk_0020, unk_0024) stream. The line loop stops
+at a control token whose func_02060ea8 skip lookup succeeds, accumulates glyph
+advances (or the fixed advance when flag 0x20 is set) into the rect width, and
+calls func_02060ed8 after func_02060b18 approves the pair. Layout state at +0x50
+applies the +0x58 row shift and wraps at five line heights; a 0x8001 token
+advances the page pair. Evidence: the flag/0x8001 compares, the *5 wrap and the
+two identical func_02060ed8 calls. The page and draw labels are needed to keep
+the original branch shape (see DEC-544).
+
+### Hard list
+
+Two functions in this unit are left out of the C file and still link from the
+delinked object:
+
+- `func_02060274` (908 bytes) — the per-token command handler. A faithful C
+  version reaches ~87% in objdiff: the remaining differences are MWCC's
+  boolean materialisation (the original keeps `state == 2 ? (tick & 1) : 0`
+  and `(state < 0 && col >= 3)` in registers instead of collapsing them into
+  conditional branches), register rotation of the cached pair value, and the
+  resulting block order. The switch bounds (0x8001..0x8005, 0x801e..0x8020),
+  the 0x8001 pending-character path, the two column-array modulo-5 writes and
+  the 0x8002 look-ahead are decoded in the removed attempt and can seed a
+  decomp.me scratch (`tools/decompme.py`, nds_arm9).
+- `func_02060600` (1032 bytes) — the page scanner that runs func_02060274 for
+  each command token and draws each glyph. Not attempted within this card's
+  budget; it uses the same object/layout views added here and the
+  func_02061ae4/func_02061ec8 metric providers.
+
+### Validation
+
+`python3 tools/checksum.py` reports all artifacts byte-identical to the
+original. `python3 tools/match_gate.py` reports all 43 C functions in the
+changed file at 100%. `python3 tools/anticheat.py` and the unit tests pass.

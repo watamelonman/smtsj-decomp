@@ -31,9 +31,9 @@ extern Unk060014KeyedRecord *func_0204f88c(u32 key);
 
 /* Constant template copied by func_02060014. */
 extern const Unk060014Template data_0212e3a4;
-/* Creates an Unk060014Versioned object from a template (callee outside the
+/* Creates a text object from an 8-byte source record array (callee outside the
  * matched set; argument use as seen at func_02060014's call). */
-extern Unk060014Versioned *func_02060070(u32 a, u32 b, Unk060014Template *tmpl, u32 c, u32 d);
+extern Unk060014TextObj *func_02060070(void *resource, u32 unk0c, const Unk060014Source *src, s32 count, u32 font);
 /* Font metric getters in lib_02061798.c, called with a cell's handle. */
 extern s32 func_02061960(u32 handle);
 extern s32 func_02061970(u32 handle);
@@ -46,11 +46,11 @@ extern void func_020610b8(Unk060014Record *record, Unk060014Record *child);
 Unk060014Versioned *func_02060014(u32 arg)
 {
     Unk060014Template tmp = data_0212e3a4;
-    Unk060014Versioned *object = func_02060070(1, arg, &tmp, 3, 1);
+    Unk060014TextObj *object = func_02060070((void *)1, arg, (const Unk060014Source *)&tmp, 3, 1);
 
     object->unk_0038 = 1;
     object->unk_0037 = 20;
-    return object;
+    return (Unk060014Versioned *)object;
 }
 
 /* Recovers the record behind a public object pointer. Callbacks are invoked
@@ -639,3 +639,308 @@ s32 func_02061750(u8 *publicObject)
         count++;
     return count;
 }
+
+/* ---------------------------------------------------------------------------
+ * Text objects and the layout/insert helpers (M2-T815).
+ * ------------------------------------------------------------------------- */
+
+/* Provider helpers used by the text object creators and the key allocator.
+ * The prototypes only encode the argument use observed at the call sites. */
+extern void func_020629c4(void *object);
+extern void func_02008848(void *dst, int value, u32 size);
+extern void Unk0d297c_Unk_0d31e8(void *buffer);
+extern void func_02125dcc(void *owner, void *resource, u32 unk0c, int format,
+                          const Unk060014Source *src, int count);
+extern void func_02125f60(void *owner, u32 value);
+extern void func_02013c68(void *base, s32 count, u32 size,
+                          s32 (*compare)(const Unk060014Word *, const Unk060014Word *));
+
+/* Inserts a record into a slot's key-sorted doubly linked list (ascending u16
+ * key at record +0). An empty slot becomes head and tail at once; otherwise
+ * the record goes before the head, after the tail, or before the first record
+ * whose key is greater. Evidence: the +0 key compares, the func_02060fa0/
+ * func_02060fc8 inserts and the +8 count increment. */
+void func_02060ff0(Unk060014Slot *slot, Unk060014Record *record)
+{
+    Unk060014Record *head = slot->unk_0000;
+    Unk060014Record *tail = slot->unk_0004;
+
+    record->unk_0018 = 0;
+    record->unk_001c = 0;
+    record->unk_0020 = 0;
+    record->unk_0024 = 0;
+    record->unk_0028 = 0;
+    record->unk_002c = 0;
+    if (slot->unk_0008 == 0) {
+        slot->unk_0000 = record;
+        slot->unk_0004 = record;
+    } else if (head->unk_0000 > record->unk_0000) {
+        func_02060fa0(record, head);
+        slot->unk_0000 = record;
+    } else if (tail != 0 && tail->unk_0000 <= record->unk_0000) {
+        func_02060fc8(record, tail);
+        slot->unk_0004 = record;
+    } else {
+        Unk060014Record *node = slot->unk_0000;
+
+        if (node != 0) {
+            do {
+                if (node->unk_0000 > record->unk_0000) {
+                    func_02060fa0(record, node);
+                    break;
+                }
+                node = node->unk_001c;
+            } while (node != 0);
+        }
+    }
+    slot->unk_0008++;
+}
+
+/* Creates a text object whose +0 handle is built by func_020601dc from (a, b).
+ * The object ticks through func_02060a08 and releases through func_020629c4;
+ * on handle-creation failure the record is released and null returned. The
+ * remaining stores clear the layout state (see func_02060600's reset block).
+ * Evidence: the 0xcc-byte clear allocation in slot 5, the func_020601dc
+ * result test and the rc,0b0 memset. */
+Unk060014TextObj *func_02060a48(u32 a, u32 b, u32 font)
+{
+    Unk060014TextObj *object = (Unk060014TextObj *)func_020611dc(
+        (Unk060014Callback)func_02060a08, 0, 0, (Unk060014Callback)func_020629c4,
+        0xcc, 5, 0, 0);
+
+    if (object != 0) {
+        object->unk_0028 = font;
+        if (func_020601dc((Unk060014Owner *)object, a, b) == 0) {
+            func_02061424((u8 *)object);
+            return 0;
+        }
+        object->unk_0008 = 0;
+        object->unk_0010 = 0;
+        object->unk_003c = 0;
+        Unk0d297c_Unk_0d31e8(&object->unk_0014);
+        object->unk_002c = 1;
+        object->unk_0040 = 0;
+        object->unk_004e = 0;
+        object->unk_004c = 0;
+        object->unk_0048 = 0;
+        object->unk_0004 = 0;
+        object->unk_000c = 0;
+        func_02008848(&object->unk_00b0, 0, 0x1c);
+    }
+    return object;
+}
+
+/* Creates a text object that owns an embedded Unit125d84 bitmap built from
+ * (resource, unk0c, src, count) in format 4, and clears that bitmap's pixels
+ * (func_02125f60 with value 0). The (major, minor) version pair at +0x37/+0x38
+ * is left for func_02060014 to stamp. Evidence: the 0xcc-byte allocation in
+ * slot 5, the func_02125dcc/0x1c-format call and the func_02125f60 clear. */
+Unk060014TextObj *func_02060070(void *resource, u32 unk0c, const Unk060014Source *src,
+                               s32 count, u32 font)
+{
+    Unk060014TextObj *object = (Unk060014TextObj *)func_020611dc(
+        0, 0, 0, (Unk060014Callback)func_020629c4, 0xcc, 5, 0, 1);
+
+    if (object != 0) {
+        object->unk_0000 = 0;
+        object->unk_00a8 = 8;
+        object->unk_00ac = unk0c;
+        object->unk_0028 = font;
+        object->unk_0008 = 0;
+        object->unk_0010 = 0;
+        object->unk_003c = 0;
+        Unk0d297c_Unk_0d31e8(&object->unk_0014);
+        object->unk_002c = 1;
+        object->unk_0040 = 0;
+        object->unk_004e = 0;
+        object->unk_004c = 0;
+        object->unk_0048 = 0;
+        object->unk_0004 = 0;
+        object->unk_000c = 0;
+        func_02008848(&object->unk_00b0, 0, 0x1c);
+        /* The original looks the font record up here and drops the result; the
+         * call stays because the callee is external. */
+        (void)func_0206190c(font);
+        func_02125dcc((void *)&object->unk_00b0, resource, unk0c, 4, src, count);
+        func_02125f60((void *)&object->unk_00b0, 0);
+    }
+    return object;
+}
+
+/* Allocates a new 28-bit lookup key for a slot. The slot keeps the next key in
+ * +0xc; while it is still at most 0x0fffffff it is handed out directly.
+ * Otherwise the slot's live record keys are sorted (func_02013c68 with
+ * func_020614c4) and a key is chosen after the last one, before the first one,
+ * or in the first gap; +0xc is advanced whenever the wrap path grows the tail.
+ * Evidence: the 0x0fffffff bound, the count*4 allocation, the qsort call and
+ * the three key-selection branches. */
+#pragma push
+#pragma opt_propagation off
+u32 func_020614d4(u32 slot)
+{
+    u32 key = 0;
+    Unk060014Slot *entry = &data_0216b440[slot];
+
+    if (entry->unk_000c <= 0x0fffffff) {
+        key = entry->unk_000c;
+        entry->unk_000c = key + 1;
+    } else {
+        u32 count = entry->unk_0008;
+        u32 *keys = func_02052fe0(count * 4);
+        Unk060014Record *record = entry->unk_0000;
+        u32 n = 0;
+
+        if (record != 0) {
+            do {
+                if (record->unk_0004 != 0)
+                    keys[n++] = record->unk_0004;
+                record = record->unk_001c;
+            } while (record != 0);
+        }
+        if (n == 0) {
+            key = 1;
+            entry->unk_000c = key + 1;
+        } else {
+            u32 i;
+
+            func_02013c68(keys, n, 4, func_020614c4);
+            {
+                u32 *last = keys + n;
+                if (last[-1] < 0x0fffffff) {
+                    key = last[-1] + 1;
+                    entry->unk_000c = key + 1;
+                } else if (keys[0] > 1) {
+                    key = keys[0] - 1;
+                } else {
+                    for (i = 0; i < n; i++) {
+                        if (keys[i] + 1 != keys[i + 1]) {
+                            key = keys[i] + 1;
+                            break;
+                        }
+                    }
+                }
+            }
+
+        }
+        func_02053000(keys);
+    }
+    return key;
+}
+#pragma pop
+
+/* Provider helpers used by the text painters; only the argument and result
+ * use seen at these call sites is encoded. */
+extern s32 func_02062a74(Unk060014TextObj *object);
+extern void func_02007e94(void);
+extern s32 func_020619b8(u32 id, s32 index);
+extern u16 Unk0d297c_Unk_0d32ac(void *buffer);
+
+/* Draws one page of a text object's current [unk_0020, unk_0024) stream range.
+ * Layout state at +0x50 selects the scrolling path (+0x58 rows are applied and
+ * the line is wrapped at five line heights). Each line first accumulates glyph
+ * advances into the rect's width word (or the font's fixed advance when flag
+ * 0x20 is set), stops at a control token whose func_02060ea8 lookup succeeds,
+ * then draws through func_02060ed8. A 0x8001 token advances the page pair;
+ * func_02060b18 decides whether another page/line fits. Evidence: the +0x20
+ * flag test, the 0x8001 compare, the *5 line-height wrap and the paired
+ * func_02060ed8 calls. */
+void func_02060b60(u32 mode, Unk060014TextObj *object, s32 x, s32 y, u32 zero, u32 value)
+{
+    Unk060014Rect rect;
+    Unk060014Buffer buffer;
+    Unk060014Pair pair;
+    s32 end;
+    s32 start;
+    u32 token;
+    u32 last;
+    s32 advance;
+
+    if (object == 0 || object->unk_0000 == 0)
+        return;
+    if (func_02062a74(object) != 0)
+        return;
+    start = object->unk_0020;
+    end = object->unk_0024;
+    pair.unk_0000 = 0;
+    pair.unk_0004 = 0;
+    rect.unk_0008 = 0;
+    rect.unk_000c = 0;
+    if (object->unk_0014 == 0)
+        func_02007e94();
+    Unk0d297c_Unk_0d3250(&buffer, object->unk_0014, start);
+    if (buffer.unk_0004 >= end)
+        return;
+page:
+    last = 0;
+    if (buffer.unk_0004 >= end)
+        goto draw;
+        do {
+            token = Unk0d297c_Unk_0d32ac(&buffer);
+            if (func_0204f9d8(token) != 0) {
+                s32 next = buffer.unk_0004 + 1;
+
+                buffer.unk_0004 = next;
+                last = token;
+                if (func_02060ea8(token, (Unk060014Accumulator *)&buffer) == 0)
+                    goto lineCheck;
+                goto draw;
+            } else {
+                if ((object->unk_0004 & 0x20) != 0) {
+                    advance = func_02061960(object->unk_0028);
+                    rect.unk_000c += advance;
+                } else {
+                    advance = func_020619b8(object->unk_0028, token);
+                    rect.unk_000c += advance;
+                }
+                rect.unk_000c += object->unk_0035;
+                pair.unk_0004++;
+                buffer.unk_0004++;
+            }
+lineCheck:
+            if (func_02060b18((Unk060014Versioned *)object, &pair) == 0)
+                break;
+        } while (buffer.unk_0004 < end);
+
+    draw:
+        {
+            s32 lineAdvance = func_02061970(object->unk_0028);
+            s32 top = pair.unk_0000 * (lineAdvance + object->unk_0036);
+            s32 bottom = top + lineAdvance;
+
+            rect.unk_0000 = top;
+            rect.unk_0004 = bottom;
+            if (object->unk_0050 != 0) {
+                s32 spacing = object->unk_0036;
+                s32 row = object->unk_0058;
+                s32 sum = lineAdvance + spacing;
+                s32 shift = sum * row;
+                s32 shiftedTop = top + shift;
+                s32 shiftedBottom = bottom + shift;
+                s32 limit = lineAdvance * 5;
+
+                rect.unk_0000 = shiftedTop;
+                rect.unk_0004 = shiftedBottom;
+                if (shiftedTop >= limit) {
+                    rect.unk_0000 = shiftedTop - limit;
+                    rect.unk_0004 = shiftedBottom - limit;
+                }
+                func_02060ed8((u32)object->unk_0000, mode, x, y, top, zero, value, &rect);
+            } else {
+                func_02060ed8((u32)object->unk_0000, mode, x, y, top, zero, value, &rect);
+            }
+        }
+
+        if (last != 0x8001) {
+            rect.unk_0008 = rect.unk_000c;
+        } else {
+            pair.unk_0000++;
+            pair.unk_0004 = 0;
+            rect.unk_0008 = 0;
+            rect.unk_000c = 0;
+        }
+        if (func_02060b18((Unk060014Versioned *)object, &pair) == 0)
+            return;
+        if (buffer.unk_0004 < end)
+            goto page;
+}
+
