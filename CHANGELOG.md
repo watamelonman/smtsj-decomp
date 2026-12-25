@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T941: match eight more NitroSystem G3D routines in `libs/NitroSDK/sdk_0202546c.c`: resource default release, NSBCA/NSBMA animation-object initialization, the model translation/scale fallbacks, the interpolated joint translation track and the material-color/alpha track evaluators.
 - M2-T940: match eight NitroSystem G3D resource-block, model, texture/palette-name, track-data and frame-value accessors plus the clamped SRT frame dispatch in `libs/NitroSDK/sdk_0202546c.c`.
 - M2-T912: Match three coordinate-pair setters, the position-vector setter and four record field queries in `libs/unknown/lib_02049bac.c`.
 - M2-T911: Match three coordinate copies, four entry queries and the global flag setter in `libs/unknown/lib_02049bac.c`.
