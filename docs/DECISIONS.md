@@ -1065,3 +1065,23 @@ literal-pool `R_ARM_ABS32 data_02175ce8` relocation and matches the delink.
 gap-filled BSS storage; this mirrors the original unit's own dependency.
 **What would make us revisit.** Evidence that this TU owned the singleton in the
 original object, or a delink that assigns the symbol to this unit.
+
+## DEC-545 — Reuse the public NitroSDK FS layouts for 0200a5xx
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** Six helpers in `libs/NitroSDK/sdk_0200a528.c` reproduce
+`FSi_SeekDirDirect`, `FSi_ReadFileCommand`, `FSi_WriteFileCommand`,
+`FS_InitArchive`, `FS_InitFile` and `FS_CloseFile` from the public NitroSDK FS
+sources in pret/pokediamond. Their instruction selection depends on the public
+`FSFile`/`FSArchive` layouts: the command argument unions place the read/write
+destination and length at +0x30/+0x38, the archive function slots sit at
++0x48/+0x4c, and the queue heads/tails follow the documented order.
+**Decision.** Add borrowed `Unk0200a528File`/`Unk0200a528Archive` views with
+those documented fields and write the six routines in the public source form.
+Use chained assignments for the queue initializers because mwcc emits the
+original tail-before-head stores only from the right-to-left assignment form.
+**Cost accepted.** The neutral symbol names stay in `symbols.txt`; the comments
+and this entry record the public mapping rather than renaming protected symbols.
+**What would make us revisit.** A configured symbol/name table that identifies
+the FS library for this unit, allowing the public names to replace the neutral
+ones.
