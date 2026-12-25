@@ -1048,3 +1048,20 @@ In func_0200f2f8 the original branches directly to the single flag test at
 0x0200f314. MWCC at the unit default duplicates the test before the first sleep.
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
+
+## DEC-544 — Reference sdk_0208e1f0's work singleton as external storage
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_0208e1f0` returns `&data_02175ce8`, the BSS work area at
+0x02175ce8. The delink for `libs/NitroSDK/sdk_0208e1f0.c` owns only `.text`;
+the map attributes the 0x80-byte BSS object to `_dsd_gap@main_3.o`, and
+`config/arm9/relocs.txt` shows the accessor's load as an external `data_02175ce8`
+relocation. Defining the object in this translation unit would add storage the
+original TU does not own and could duplicate or undersize the provider's block.
+**Decision.** Keep only the `extern Sdk0208e1f0Work data_02175ce8` declaration in
+the header and reference it from the accessor. The accessor still emits the
+literal-pool `R_ARM_ABS32 data_02175ce8` relocation and matches the delink.
+**Cost accepted.** The C file cannot stand alone without the original image's
+gap-filled BSS storage; this mirrors the original unit's own dependency.
+**What would make us revisit.** Evidence that this TU owned the singleton in the
+original object, or a delink that assigns the symbol to this unit.

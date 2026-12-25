@@ -2,6 +2,9 @@
 
 ## Unreleased
 - M2-T864: Match the CRI ADX header readers, decoder dispatcher, decimal formatter, stage runner and ADXT init/finish in `libs/CRI/cri_0207adc4.c`.
+- M2-T889: Match the VRAM selector, five null-safe accessors and two cleanup wrappers in `sdk_0208e1f0.c`.
+- M2-T888: Match five forwarding thunks, two release wrappers and the two-slot accessor in `sdk_0208e1f0.c`.
+- M2-T887: Match the NitroSDK work-area accessor, heap allocation/release thunks, CRI teardown thunk and empty operation in `libs/NitroSDK/sdk_0208e1f0.c`.
 - M2-T863: Match eight CRI routines for header parsing, message reporting, decimal formatting and shared work area management.
 - M2-T862: Match the CRI nesting counter, buffer clears, hook wrappers and the dual-callback dispatcher in `libs/CRI/cri_0207adc4.c`.
 - M2-T861: Match eight CRI hooks and callback adapters in `libs/CRI/cri_0207adc4.c`.
