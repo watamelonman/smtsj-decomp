@@ -14,14 +14,22 @@ typedef struct Cri0208aba0State {
     void *unk_010;  /* voice work area pointer, see cri_0208d1fc.h */
 } Cri0208aba0State;
 
+/** Callback/dispatch shape proven by func_0208c7b0: the original loads a
+ * function pointer from the context object and calls it with the incoming two
+ * registers unchanged (`blx r2`), so the handler keeps the context and the
+ * second argument. The second argument is opaque here; the callback triples
+ * store a small mode word in it. */
+typedef void (*Cri0208aba0Handler)(void *context, s32 argument);
+
 /** Borrowed view of the 0xe0-byte CRI provider entry allocated by
  * func_0208b4a0.
  *
  * Offsets come from the instructions in this translation unit: +0x58 is the
  * state flag tested by func_0208b8ec, +0x94 is the signed state byte returned
- * by func_0208bac0, +0xac is the byte flag written by func_0208c41c, and the
- * words at +0xb0..+0xc0 are the five provider setter fields. The entry is
- * caller/provider owned; this unit only reads or writes the listed fields. */
+ * by func_0208bac0, +0xac is the byte flag written by func_0208c41c, the words
+ * at +0xb0..+0xc0 are the five provider setter fields, and +0xdc is the handler
+ * invoked by func_0208c7b0. The entry is caller/provider owned; this unit only
+ * reads or writes the listed fields. */
 typedef struct Cri0208aba0Entry {
     u8 pad_000[0x58];
     s32 unk_058;    /* state flag: 0 before setup, 1 after func_0208b4fc */
@@ -40,6 +48,8 @@ typedef struct Cri0208aba0Entry {
     u8 pad_0c4[8];
     s32 unk_0cc;    /* counter cleared by func_0208bdb0 */
     s32 unk_0d0;    /* companion word cleared by func_0208bdb0 */
+    u8 pad_0d4[8];
+    Cri0208aba0Handler unk_0dc; /* handler invoked by func_0208c7b0 */
 } Cri0208aba0Entry;
 
 /** Borrowed argument block forwarded unchanged to the provider entry points by
@@ -84,6 +94,21 @@ typedef struct Cri0208aba0Callback {
 
 /* Wrapper that brackets the voice work-area release with the lock pair. */
 void func_0208ae30(void);
+
+/* Provider wrappers that run a provider entry point between the empty lock
+ * pair: func_0208aba0/func_0208abf8 forward an argument block, func_0208ac28
+ * returns the provider result and func_0208ad78/func_0208ada0 take the entry
+ * alone. */
+void func_0208aba0(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208abf8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+s32 func_0208ac28(Cri0208aba0Entry *entry);
+void func_0208ac58(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208ad78(Cri0208aba0Entry *entry);
+void func_0208ada0(Cri0208aba0Entry *entry);
+
+/* Invokes the handler stored at entry +0xdc when both the entry and the
+ * handler are non-null, forwarding the second argument unchanged. */
+void func_0208c7b0(Cri0208aba0Entry *entry, s32 argument);
 
 /* Empty lock/unlock brackets: the original instructions are only `bx lr`.
  * Wrappers in this and neighbouring CRI units call them around provider work. */
