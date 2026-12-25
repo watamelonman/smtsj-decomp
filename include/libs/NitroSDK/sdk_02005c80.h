@@ -36,7 +36,7 @@ void func_02006764(Unk05c80_Thread *thread, void (*destructor)(void *));
 /** OS_IsRunOnEmulator equivalent for the final-ROM build: always FALSE. */
 s32 func_02006880(void);
 
-/** OS_Terminate equivalent: halts forever with the interrupt mode switched. */
+/** OSi_IdleThreadProc equivalent: enables interrupts once, then halts forever. */
 void func_020066ec(void);
 
 /** OS_GetArenaHi equivalent: high bound of arena `id`. */

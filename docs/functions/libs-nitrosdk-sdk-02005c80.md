@@ -16,7 +16,10 @@ dependency pinned by pret/pokeplatinum:
 - `libraries/os/src/os_spinLock.c`: `OS_ReadOwnerOfLockWord`,
   `OS_UnLockCartridge`.
 - `libraries/os/src/os_thread.c`: `OS_GetThreadPriority`,
-  `OS_SetThreadDestructor`.
+  `OS_SetThreadDestructor`, `OSi_IdleThreadProc` (line 1163:
+  `(void)OS_EnableInterrupts(); while (1) OS_Halt();`).
+- `libraries/os/src/os_arena.c`: `OS_GetArenaHi`, `OS_GetArenaLo`,
+  `OS_SetArenaHi`.
 - `libraries/os/src/os_emulator.c`: `OS_IsRunOnEmulator` (final-ROM branch).
 - `libraries/os/src/os_cache.c`: `DC_InvalidateAll`.
 - `libraries/os/src/os_protectionRegion.c`: `OS_SetProtectionRegion1` and
@@ -42,7 +45,7 @@ owned by the OS subsystem; these helpers only read or write the observed fields.
 | `func_020065f4` | `OS_GetThreadPriority` | Returns the 32-bit priority field at thread +0x70. | 100% (8 bytes) |
 | `func_02006764` | `OS_SetThreadDestructor` | Stores the optional destructor callback at thread +0xb4; the callback later receives the thread argument. | 100% (8 bytes) |
 | `func_02006880` | `OS_IsRunOnEmulator` | Final-ROM variant: returns FALSE without probing hardware. | 100% (8 bytes) |
-| `func_020066ec` | `OS_Terminate` | Calls `func_02007a44` (interrupt-mode switch) once, then loops forever on `func_02007ea4` (CP15 halt). The original branch targets only the halt call, so the switch is outside the loop. Never returns. | 100% (16 bytes) |
+| `func_020066ec` | `OSi_IdleThreadProc` | Idle thread body: enables interrupts once (`func_02007a44`, OS_EnableInterrupts), then halts forever (`func_02007ea4`, OS_Halt). Never returns. | 100% (16 bytes) |
 | `func_02006ec4` | `OS_GetArenaHi` | Returns `hi[id]` of the arena-info block at HW_ARENA_INFO_BUF 0x027ffda0 (+0x24 + 4*id). | 100% (20 bytes) |
 | `func_02006ed8` | `OS_GetArenaLo` | Returns `lo[id]` of the same block (+0x00 + 4*id). | 100% (20 bytes) |
 | `func_02007078` | `OS_SetArenaHi` | Stores the new high bound into `hi[id]`; the OS owns the block. | 100% (20 bytes) |
