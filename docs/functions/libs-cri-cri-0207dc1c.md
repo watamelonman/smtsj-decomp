@@ -1,7 +1,7 @@
 # CRI unit 0207dc1c
 
 The local public-source check found no matching unit. The delinked ARM
-instructions and relocations establish the following contracts. All forty
+instructions and relocations establish the following contracts. All forty-eight
 entries match at 100% in objdiff. The partial unit remains linked from the delink.
 
 | Entry | Evidence and behavior |
@@ -46,3 +46,11 @@ entries match at 100% in objdiff. The partial unit remains linked from the delin
 | `func_0207ebb0` | Brackets `func_0207ebcc(work)` with the direct lock and unlock calls at 0x0207ae2c and 0x0207ae30. |
 | `func_0207efa0` | Uses the same direct lock pair around `func_0207efbc(work)`, preserving work in r4. |
 | `func_0207f2d8` | Guards both shared stores at +0x28 and +0x2c by calling `func_0207f2f4(value)` under the direct lock. |
+| `func_0207dc38` | Returns at once for a null slot (MOVS/POPEQ). Otherwise calls `func_0207df3c` and `func_0207dd6c`, clears byte +0x00, then calls `func_020119c0(slot, 0, 100)` (the 3-argument fill used elsewhere as `(dst, value, size)`). |
+| `func_0207dd3c` | Calls `func_0207ded8(slot)`, then inside `func_0207e7b0`/`func_0207e7bc` writes 1 to +0x4a when the LDRSB byte at +0x4d equals 1, and clears +0x49. |
+| `func_0207deac` | Inside `func_0207e7b0`/`func_0207e7bc`, calls `func_0207de4c(slot)` and stores the pool word 0x000fffff at +0x60. Returns 1 to `func_0207de88`. |
+| `func_0207dfa4` | Keeps slot, first and second in r6/r5/r4 and forwards them to `func_0207dfd0` under `func_0207e7d4`/`func_0207e7e0`. |
+| `func_0207e76c` | Same three-argument lock wrapper around `func_0207e7a0`. Its result is kept in r4 across unlock and then returned. |
+| `func_0207e7ec` | Forwards `(count, buffer, bytes)` to `func_0207e820` inside the direct lock pair `func_0207ae2c`/`func_0207ae30` and returns its pointer. |
+| `func_0207eb44` | Forwards `(buffer, bytes)` to `func_0207eb70` inside the direct lock pair and returns its pointer. |
+| `func_0207f0c8` | Forwards three arguments to `func_0207f0f4` inside the direct lock pair, with no return value (r0 is not preserved). |

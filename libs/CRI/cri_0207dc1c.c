@@ -35,6 +35,16 @@ extern void func_0207df58(void *slot);
 extern void func_0207f31c(void);
 extern u8 data_0217347c[];
 extern u32 data_0217307c[];
+extern void func_020119c0(void *dst, int value, u32 size);
+extern void func_0207de4c(void *slot);
+extern void func_0207dd6c(void *slot);
+extern void func_0207ded8(void *slot);
+extern void func_0207df3c(void *slot);
+extern void func_0207dfd0(void *slot, u32 first, u32 second);
+extern void func_0207e7b0(void);
+extern void func_0207e7bc(void);
+extern void *func_0207eb70(void *buffer, s32 bytes);
+extern void func_0207f0f4(void *self, u32 first, u32 second);
 
 /** Run func_0207dc38 on the slot inside the shared lock (func_0207e7d4/func_0207e7e0). */
 void func_0207dc1c(void *slot)
@@ -44,12 +54,34 @@ void func_0207dc1c(void *slot)
     func_0207e7e0();
 }
 
+/** Stop a non-null slot through func_0207df3c/func_0207dd6c, clear its first byte, then fill 100 bytes with zero. */
+void func_0207dc38(void *slot)
+{
+    if (slot == 0)
+        return;
+    func_0207df3c(slot);
+    func_0207dd6c(slot);
+    FIELD(u8, slot, 0x00) = 0;
+    func_020119c0(slot, 0, 100);
+}
+
 /** Run func_0207dd3c on the slot inside the shared lock. */
 void func_0207dd20(void *slot)
 {
     func_0207e7d4();
     func_0207dd3c(slot);
     func_0207e7e0();
+}
+
+/** After func_0207ded8, set +0x4a to 1 when the signed byte at +0x4d is 1 and clear +0x49, inside the func_0207e7b0/func_0207e7bc guard. */
+void func_0207dd3c(void *slot)
+{
+    func_0207ded8(slot);
+    func_0207e7b0();
+    if (FIELD(s8, slot, 0x4d) == 1)
+        FIELD(u8, slot, 0x4a) = 1;
+    FIELD(u8, slot, 0x49) = 0;
+    func_0207e7bc();
 }
 
 /** Run func_0207dd88 on the slot inside the shared lock. */
@@ -108,6 +140,16 @@ s32 func_0207de34(void *slot, s32 value)
     return FIELD(s32, slot, 0x5c);
 }
 
+/** Inside the func_0207e7b0/func_0207e7bc guard, run func_0207de4c and store 0xfffff at +0x60; returns 1. */
+s32 func_0207deac(void *slot)
+{
+    func_0207e7b0();
+    func_0207de4c(slot);
+    FIELD(u32, slot, 0x60) = 0x000fffff;
+    func_0207e7bc();
+    return 1;
+}
+
 /** Run func_0207def4 on the slot inside the shared lock. */
 void func_0207ded8(void *slot)
 {
@@ -121,6 +163,14 @@ void func_0207df3c(void *slot)
 {
     func_0207e7d4();
     func_0207df58(slot);
+    func_0207e7e0();
+}
+
+/** Run func_0207dfd0 with both words inside the shared lock. */
+void func_0207dfa4(void *slot, u32 first, u32 second)
+{
+    func_0207e7d4();
+    func_0207dfd0(slot, first, second);
     func_0207e7e0();
 }
 
@@ -181,6 +231,17 @@ void func_0207e768(void)
     return;
 }
 
+/** Run func_0207e7a0 inside the shared lock and return its result after unlock. */
+u32 func_0207e76c(void *slot, u32 first, u32 second)
+{
+    u32 result;
+
+    func_0207e7d4();
+    result = func_0207e7a0(slot, first, second);
+    func_0207e7e0();
+    return result;
+}
+
 /** Store the two words in the slot and report success to the caller at 0207e76c. */
 u32 func_0207e7a0(void *slot, u32 first, u32 second)
 {
@@ -217,6 +278,28 @@ void func_0207e7d4(void)
 void func_0207e7e0(void)
 {
     func_0207ae30();
+}
+
+/** Run func_0207e820 inside the lock stub pair and return the entry it produced. */
+void *func_0207e7ec(s32 count, void *buffer, s32 bytes)
+{
+    void *result;
+
+    func_0207ae2c();
+    result = func_0207e820(count, buffer, bytes);
+    func_0207ae30();
+    return result;
+}
+
+/** Run func_0207eb70 inside the lock stub pair and return the entry it produced. */
+void *func_0207eb44(void *buffer, s32 bytes)
+{
+    void *result;
+
+    func_0207ae2c();
+    result = func_0207eb70(buffer, bytes);
+    func_0207ae30();
+    return result;
 }
 
 /** Request one entry from the caller's buffer and propagate allocation failure. */
@@ -291,6 +374,14 @@ s32 func_0207f068(void *self)
     result = func_0207f08c(self);
     func_0207ae30();
     return result;
+}
+
+/** Run func_0207f0f4 with all three arguments inside the lock stub pair. */
+void func_0207f0c8(void *self, u32 first, u32 second)
+{
+    func_0207ae2c();
+    func_0207f0f4(self, first, second);
+    func_0207ae30();
 }
 
 /** Run func_0207f238 on the object and value inside the lock stub pair. */
