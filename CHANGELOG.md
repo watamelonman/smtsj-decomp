@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T966: match the NitroSDK 02058a1c descriptor prefix writers, animation-link release, scaled-value clamp, provider packet submit, free pool-record scan, transfer binder and path-separator append in `libs/NitroSDK/sdk_02058a1c.c`.
 - M2-T965: match the NitroSDK 02058a1c free-slot scans, object prefix initializer, table slot clear/scan, allocation release, pool record accessor/resizer and length-offset helper in `libs/NitroSDK/sdk_02058a1c.c`.
 - M2-T945: match the two remaining provider word setters, the provider byte-flag setter, the record status-byte/word accessors and the three interworking tail-call thunks in `libs/CRI/cri_0208aba0.c`.
 - M2-T964: match the NitroSDK 02058a1c state word copy/store helpers, 24-byte entry indexers, three-word state fill, 12-byte record selector and the two bulk copy/fill tail-calls in `libs/NitroSDK/sdk_02058a1c.c`.

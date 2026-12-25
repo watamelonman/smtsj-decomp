@@ -12,6 +12,13 @@ typedef struct Unk058a1cPool {
     void *records;  /* +0x04 */
 } Unk058a1cPool;
 
+/** 92-byte pool record; the +0x58 byte marks a record as in use. */
+typedef struct Unk058a1cPoolRecord {
+    u8 pad_00[0x58];
+    u8 unk_58;        /* +0x58: nonzero once the record is allocated */
+    u8 pad_59[0x03];  /* +0x59 .. +0x5b */
+} Unk058a1cPoolRecord;
+
 /** Object prefix used by the accessor at func_0205ad0c (fields +0x4c/+0x50). */
 typedef struct Unk058a1cState {
     u8 pad_0000[0x4c];
@@ -45,11 +52,44 @@ typedef struct Unk058a1cRecord {
 
 /** 24-byte table entry; the +0x00 pointer is the page of 128 records. */
 typedef struct Unk058a1cEntry {
-    Unk058a1cRecord *records; /* +0x00 */
-    u8 pad_04[0x11];          /* +0x04 .. +0x14 */
+    Unk058a1cRecord *records; /* +0x00: also the animation link freed on release */
+    u32 unk_04;               /* +0x04: render-object pool base */
+    u32 unk_08;               /* +0x08: render-object index */
+    u8 pad_0c[8];             /* +0x0c .. +0x13 */
+    u8 unk_14;                /* +0x14: low byte of a word also read whole */
     u8 unk_15;                /* +0x15: boolean state flag */
     u8 pad_16[2];             /* +0x16 .. +0x17 */
 } Unk058a1cEntry;
+
+/** Object behind the entry's +0x00 pointer for func_02058b14. */
+typedef struct Unk058a1cB14State {
+    s32 unk_00;   /* +0x00: value in 4096ths */
+    u8 pad_04[4];
+    void *unk_08; /* +0x08: object whose +0x04 halfword bounds unk_00 */
+} Unk058a1cB14State;
+
+/** Entry view for func_02058b14: +0x00 points at the scaled-value state. */
+typedef struct Unk058a1cB14Entry {
+    Unk058a1cB14State *state; /* +0x00 */
+    u32 unk_04;               /* +0x04 */
+    u32 unk_08;               /* +0x08 */
+    u8 pad_0c[8];             /* +0x0c .. +0x13 */
+    u8 unk_14;                /* +0x14 */
+    u8 unk_15;                /* +0x15 */
+    u8 pad_16[2];             /* +0x16 .. +0x17 */
+} Unk058a1cB14Entry;
+
+/** Work prefix bound by func_0205ac68: two words, 16-byte copy and two halfwords. */
+typedef struct Unk058a1cAC68 {
+    u8 pad_00[0x0c];
+    u32 unk_0c;       /* +0x0c */
+    u32 unk_10;       /* +0x10 */
+    u8 unk_14[0x14];  /* +0x14 .. +0x27: receives the 16-byte copy at +0x18 */
+    u16 unk_28;       /* +0x28: fourth out value */
+    u16 unk_2a;       /* +0x2a: third out value */
+    u8 pad_2c[0x2c];  /* +0x2c .. +0x57 */
+    u8 unk_58;        /* +0x58: set to one once bound */
+} Unk058a1cAC68;
 
 /** Three-word state block at data_02143bb0 filled by func_02059ce8. */
 typedef struct Unk058a1cQueue {
@@ -115,7 +155,12 @@ extern void func_02008904(const void *src, void *dest, u32 size);
 extern void *func_02052fe0(u32 size);
 extern void func_02053000(void *block);
 extern Unk058a1cPool *func_0205a990(void);
-extern void func_0205aa78(void *object, u32 *out, u32 a, u32 b, u32 c);
+extern void func_0205aa78(void *bounds, u32 *first, u32 *second, u16 *third, u16 *fourth);
+extern void func_02021994(void *render, void *item);
+extern int Unk05ae50_Unk_05b358(void *work);
+extern void func_02058fd0(void *provider, u32 index, void *packet);
+extern void func_020151fc(void *dest, const void *source, u32 size);
+extern u32 func_02015118(const char *text);
 
 /* Stores the three-word result block; the caller owns the values. */
 void func_02059cd8(u32 first, u32 second, u32 third)
@@ -313,4 +358,159 @@ void *func_0205acd4(void *object)
 
     func_0205aa78((u8 *)object + 12, &offset, 0, 0, 0);
     return (u8 *)object + 28 + offset;
+}
+
+/*
+ * Releases table entry `index`. The +0x00 pointer is an animation link, so it is
+ * removed from the render object at entry->+0x04 + entry->+0x08*92 (evidence:
+ * func_02021994 is NNS_G3dRenderObjRemoveAnmObj in libs/unknown/lib_02021920.c)
+ * and then freed; a null slot is already released and is left alone.
+ */
+void func_02058a1c(Unk058a1cEntry *entries, u32 index)
+{
+    if (entries[index].records != 0) {
+        func_02021994((void *)(entries[index].unk_04 +
+                               entries[index].unk_08 * 92),
+                      entries[index].records);
+        func_02053000(entries[index].records);
+        entries[index].records = 0;
+    }
+}
+
+/*
+ * Stores value*4096 in the entry's state, then enforces the state's bound. Below
+ * the bound the store stands; at or above it a one-shot entry (+0x14 == 1)
+ * clears the value, otherwise the value becomes one page under the bound and
+ * the +0x15 flag is raised.
+ */
+void func_02058b14(Unk058a1cB14Entry *entries, u32 index, s32 value)
+{
+    s32 limit;
+
+    if (entries[index].state == 0) return;
+    entries[index].state->unk_00 = value << 12;
+    limit = *(u16 *)((u8 *)entries[index].state->unk_08 + 4) << 12;
+    if (entries[index].state->unk_00 < limit) return;
+    if (entries[index].unk_14 == 1) {
+        entries[index].state->unk_00 = 0;
+        return;
+    }
+    entries[index].state->unk_00 = limit - 0x1000;
+    entries[index].unk_15 = 1;
+}
+
+/*
+ * Fills a descriptor prefix: +0x00/+0x04/+0x08 take the format and first two
+ * coordinates, +0x0c/+0x10 the next two, +0x18 the stride, +0x14/+0x1c/+0x20 are
+ * cleared, and the +0x34/+0x36 halfword flags are set to one.
+ */
+void func_02058bb8(Unk058a1cB78 *object, u32 format, s32 x, s32 y, s32 w, s32 h,
+                   s32 stride)
+{
+    object->unk_00 = format;
+    object->unk_04 = x;
+    object->unk_08 = y;
+    object->unk_0c = w;
+    object->unk_10 = h;
+    object->unk_14 = 0;
+    object->unk_18 = stride;
+    object->unk_1c = 0;
+    object->unk_20 = 0;
+    object->unk_34 = 1;
+    object->unk_36 = 1;
+}
+
+/*
+ * Fills a descriptor prefix for a format with bit 15 forced on: +0x00 is
+ * (format | 0x8000), +0x0c/+0x10 are 1.0f, +0x14 is cleared, and the remaining
+ * values land at +0x18/+0x1c/+0x20 in the order the original stores them.
+ */
+void func_02058bf8(Unk058a1cB78 *object, u32 format, s32 x, s32 y, s32 w, s32 h,
+                   s32 stride)
+{
+    object->unk_00 = format | 0x8000;
+    object->unk_04 = x;
+    object->unk_08 = y;
+    object->unk_0c = 0x3f800000;
+    object->unk_10 = 0x3f800000;
+    object->unk_14 = 0;
+    object->unk_18 = stride;
+    object->unk_1c = w;
+    object->unk_20 = h;
+    object->unk_34 = 1;
+    object->unk_36 = 1;
+}
+
+/*
+ * Submits a packet through the provider cached at work[index>>7]->+0x14. A null
+ * work, or a provider that rejects the work, drops the packet; the low seven
+ * bits select the slot (evidence: func_02058fd0 takes provider,index,packet in
+ * libs/NitroSDK/sdk_0205de1c.c).
+ */
+void func_02058f84(u32 index, void *packet, void *work)
+{
+    void *provider = 0;
+
+    if (work != 0) {
+        provider = *(void **)((u8 *)work + (index >> 7) * 24 + 0x14);
+        if (Unk05ae50_Unk_05b358(provider) == 0) return;
+    }
+    func_02058fd0(provider, index & 0x7f, packet);
+}
+
+/*
+ * Returns the first pool record whose +0x58 byte is clear, or null when every
+ * record is in use. The pool header is at data_0216a0f4 and each record is 92
+ * bytes.
+ */
+void *func_0205aa08(void)
+{
+    Unk058a1cPool *pool = func_0205a990();
+    u32 i;
+
+    for (i = 0; i < pool->count; i++) {
+        if (((Unk058a1cPoolRecord *)pool->records)[i].unk_58 == 0)
+            return (u8 *)pool->records + i * 92;
+    }
+    return 0;
+}
+
+/*
+ * Binds a transfer: records the two caller words at +0x0c/+0x10, copies 16 bytes
+ * of data to +0x18, parses the data into the two halfword results at
+ * +0x28/+0x2a (fourth out value then third) and marks +0x58.
+ */
+void func_0205ac68(Unk058a1cAC68 *work, u32 first, u32 second, void *data)
+{
+    u16 out[2];
+
+    work->unk_0c = first;
+    work->unk_10 = second;
+    func_02008904(data, (u8 *)work + 0x18, 16);
+    func_0205aa78(data, 0, 0, &out[1], &out[0]);
+    work->unk_28 = out[1];
+    work->unk_2a = out[0];
+    work->unk_58 = 1;
+}
+
+/*
+ * Copies at most 127 bytes of source into the shared path buffer and makes sure
+ * the buffer's last character is a directory separator, appending one after the
+ * string when it is not. Evidence: func_020151fc is strncpy and func_02015118 is
+ * strlen (libs/NitroSDK/sdk_020118f8.c, libs/CRI/cri_02082788.c).
+ */
+void func_0205ad2c(const char *source)
+{
+    u32 length;
+    s8 c;
+    s8 *p;
+
+    func_020151fc(data_0216a100, source, 127);
+    length = func_02015118((const char *)data_0216a100);
+    length--;
+    c = ((s8 *)data_0216a100)[length];
+    p = (s8 *)data_0216a100 + length;
+    if (c != '/') {
+        p[1] = '/';
+    }
 }

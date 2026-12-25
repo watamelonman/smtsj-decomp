@@ -33,12 +33,21 @@ original ARM instructions.
 | `func_0205a99c` | Returns pool record `index` (`records + index*92`); an out-of-range index calls `func_02007e94` (OS_Terminate). | 100% |
 | `func_0205a9d0` | Resizes the pool: allocates `count*92` bytes, clears them with `func_02008848`, then stores the count. | 100% |
 | `func_0205acd4` | Calls `func_0205aa78` on the object's +0x0c region with a scratch word and returns +0x1c advanced by the reported length. | 100% |
+| `func_02058bb8` | Fills a descriptor prefix: +0x00/+0x04/+0x08 take the format and first two coordinates, +0x0c/+0x10 the next two, +0x18 the stride, +0x14/+0x1c/+0x20 clear, and the +0x34/+0x36 halfword flags become 1. | 100% |
+| `func_02058bf8` | Same descriptor shape with bit 15 forced in +0x00, +0x0c/+0x10 set to 1.0f, and the stride/width/height values stored at +0x18/+0x1c/+0x20 in the original order. | 100% |
+| `func_02058a1c` | Releases table entry `index`: removes the +0x00 animation link from the render object at `+0x04 + +0x08*92` (evidence: `func_02021994` is NNS_G3dRenderObjRemoveAnmObj), frees the link, and clears the slot. | 100% |
+| `func_02058b14` | Stores `value*4096` in the entry's +0x00 state, then compares it with the halfword bound at state->+0x08+4: below the bound the value stands, a one-shot entry (+0x14 == 1) clears it, otherwise it becomes one page under the bound and +0x15 is raised. | 100% |
+| `func_02058f84` | Submits a packet through the provider at work[index>>7]->+0x14 when the provider accepts it; the low seven bits select the slot (`func_02058fd0` takes provider,index,packet). | 100% |
+| `func_0205aa08` | Scans the 92-byte pool records for the first one whose +0x58 byte is clear, returns that record, and returns null when all are in use. | 100% |
+| `func_0205ac68` | Binds a transfer: stores the two caller words at +0x0c/+0x10, copies 16 bytes to +0x18, parses the two halfword results at +0x28/+0x2a, and marks +0x58. | 100% |
+| `func_0205ad2c` | Copies at most 127 bytes of source into `data_0216a100` (strncpy) and appends a `/` when the resulting last character is not a separator (strlen evidence in the MSL/NitroSDK providers). | 100% |
 
 No new module boundary was added: the borrowed global, table and object views live in the source
-file, and the original linker symbols keep their relocation targets.
+file, and the original linker symbols keep their relocation targets. The new functions add a
+92-byte pool-record view and two entry/state views for the scaled-value and transfer helpers.
 
 ## Hard list
 
-None. All twenty-four functions have C definitions whose instructions are identical to the delinked
+None. All thirty-two functions have C definitions whose instructions are identical to the delinked
 original; objdiff reports 100% for each. No tests were added because this card uses instruction
 matching and the ROM checksum as its oracle.
