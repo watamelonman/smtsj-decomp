@@ -1,17 +1,20 @@
 #include "types.h"
+#include "libs/unknown/lib_02049620.h"
 
 /** The indexed loads use a 24-byte stride and read the words at +0/+8/+0x10
  * and the bytes at +6/+7/+0xc. */
 typedef struct Unk02049bacRecord {
     s32 value;
-    u8 pad_004[2];
+    u16 unk_004;
     u8 unk_006;
     u8 unk_007;
     s32 unk_008;
     u8 unk_00c;
-    u8 pad_00d[3];
+    u8 pad_00d;
+    u16 unk_00e;
     s32 unk_010;
-    u8 pad_014[4];
+    u16 unk_014;
+    u16 unk_016;
 } Unk02049bacRecord;
 
 /** Borrowed entry prefix covering the state word, ID list and mode limits used
@@ -19,12 +22,29 @@ typedef struct Unk02049bacRecord {
 typedef struct Unk02049bacEntry {
     u8 pad_000[0x170];
     s32 state;
-    u8 pad_174[0x10];
+    u8 pad_174[8];
+    Unk04980cState packed;
+    u8 pad_182[2];
     Unk02049bacRecord records[2];
     s16 unk_1b4;
     u16 unk_1b6;
     u16 firstId;
-    u8 pad_1ba[0xca];
+    u8 pad_1ba[0x2e];
+    u8 block_1e8[48];
+    u8 block_218[48];
+    u8 pad_248[0x24];
+    s32 unk_26c;
+    u8 pad_270[12];
+    u32 flag_27c : 1;
+    u32 rest_27c : 31;
+    u8 pad_280[2];
+    u8 flag_282 : 1;
+    u8 unk_282_1 : 1;
+    u8 flag_282_2 : 1;
+    u8 flag_282_3 : 1;
+    u8 flag_282_4 : 1;
+    u8 rest_282 : 3;
+    u8 pad_283;
     s32 modeZeroLimit;
     s32 modeOneLimit;
     s32 modeOneBase;
@@ -68,11 +88,16 @@ typedef struct Unk02049bacInnerWork {
  * The +0x14 word selects the inner work, +0x20 is the active state and the two
  * words at +0x38 are cleared together during initialization. */
 typedef struct Unk02049bacWork {
-    u8 pad_000[0x14];
+    u32 unk_000;
+    const u8 *file;
+    u8 pad_008[8];
+    void *allocation;
     Unk02049bacInnerWork *inner;
     u8 pad_018[0x08];
     s32 state;
-    u8 pad_024[0x14];
+    u8 pad_024[4];
+    u32 unk_028;
+    u8 pad_02c[12];
     u32 unk_038;
     u32 unk_03c;
 } Unk02049bacWork;
@@ -82,6 +107,27 @@ typedef struct Unk02049bacResource {
     u8 pad_000[0x28];
     u32 value;
 } Unk02049bacResource;
+
+/** Four indexed flag bytes at +0x280; known callers use indices 5 through 13. */
+typedef struct Unk02049bacFlagSet {
+    u8 pad_000[0x280];
+    u8 bits[4];
+} Unk02049bacFlagSet;
+
+/** One state word at the start of a 24-byte slot; func_0204ac74 clears two. */
+typedef struct Unk02049bacStateSlot {
+    s32 state;
+    u8 pad_004[20];
+} Unk02049bacStateSlot;
+
+/** Borrowed pair of 24-byte state slots beginning at +0x1f0. */
+typedef struct Unk02049bacStateSlots {
+    u8 pad_000[0x1f0];
+    Unk02049bacStateSlot slots[2];
+} Unk02049bacStateSlots;
+
+/** Release an allocation through the SDK free routine. */
+extern void func_02053000(void *allocation);
 
 /** Query the selected field of the entry's packed data at +0x17c. */
 extern s32 func_0204a44c(const Unk02049bacEntry *entry, u32 selector);
@@ -208,9 +254,9 @@ void func_0204af70(Unk02049bacWork *work, void *manager)
 }
 
 /** Select a record in the inner work's file table; forwards the index unchanged. */
-void func_0204afe0(Unk02049bacWork *work, s32 index)
+u32 func_0204afe0(Unk02049bacWork *work, s32 index)
 {
-    func_02039bb4(work->inner, index);
+    return func_02039bb4(work->inner, index);
 }
 
 /** Advance the inner work's script once through the opcode dispatch. */
@@ -298,7 +344,7 @@ int func_0204a870(const Unk02049bacEntry *entry)
 
 /** The global context pointer and its adjacent flag share one BSS symbol. */
 typedef struct Unk02049bacGlobals {
-    void *context;
+    u32 *context;
     u32 flag;
 } Unk02049bacGlobals;
 
@@ -308,4 +354,253 @@ extern Unk02049bacGlobals data_0215eea4;
 void func_0204b504(void)
 {
     data_0215eea4.flag = 1;
+}
+
+/** Store the by-value vector in the alternate slot read by func_02049cd4. */
+void func_02049cb8(Unk02049bacPairSource *source, Unk02049bacPosition position)
+{
+    source->positions[1] = position;
+}
+
+/** Borrow the context unless the adjacent flag is exactly one. */
+u32 *func_0204b4c4(void)
+{
+    return data_0215eea4.flag == 1 ? 0 : data_0215eea4.context;
+}
+
+/** Set the context's leading word to one when a context is installed. */
+void func_0204b6f4(void)
+{
+    u32 *context = data_0215eea4.context;
+    if (context != 0) {
+        *context = 1;
+    }
+}
+
+/** Read the unsigned halfword at +0x4 in record 0 or 1, returning zero for null. */
+u32 func_0204a120(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_004;
+}
+
+/** Read the unsigned halfword at +0xe in record 0 or 1, returning zero for null. */
+u32 func_0204a140(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_00e;
+}
+
+/** Read the unsigned halfword at +0x14 in record 0 or 1, returning zero for null. */
+u32 func_0204a190(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_014;
+}
+
+/** Read the unsigned halfword at +0x16 in record 0 or 1, returning zero for null. */
+u32 func_0204a1b0(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_016;
+}
+
+/** Clear only bit zero at +0x282 and report whether an entry was supplied. */
+int func_0204a850(Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    entry->flag_282 = 0;
+    return 1;
+}
+
+/** Copy a byte range into caller-provided storage. */
+extern void func_02008904(const void *source, void *destination, u32 size);
+/** Look up a NUL-terminated name in the borrowed file directory. */
+extern int func_02039c60(const u8 *file, const char *name);
+/** Allocate the requested number of bytes for the global context. */
+extern void *func_02052fe0(u32 size);
+/** Release storage obtained from the context allocator. */
+extern void func_020516d0(void *resource);
+
+/** Test the entry value only when bit zero of the +0x27c word is set. */
+int func_02049bac(const Unk02049bacEntry *entry, s32 value)
+{
+    return entry->flag_27c && entry->unk_26c == value;
+}
+
+/** Return a signed ratio in units of 1/1024. Zero takes precedence over equality. */
+s32 func_02049d58(s32 numerator, s32 denominator)
+{
+    if (numerator == 0) {
+        return 0;
+    }
+    if (numerator == denominator) {
+        return 1024;
+    }
+    return (s32)((u32)numerator << 10) / denominator;
+}
+
+/** Merge the packed update at +0x17c only when both arguments exist. */
+int func_0204a720(Unk02049bacEntry *entry, Unk04980cState *update)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    if (update == 0) {
+        return 0;
+    }
+    func_0204980c(&entry->packed, update);
+    return 1;
+}
+
+/** Negate the three packed axis bytes at +0x17c; a null entry returns zero.
+ * The packed state declared in lib_02049620.h uses the same three axes. */
+int func_0204a74c(Unk02049bacEntry *entry)
+{
+    s8 *axis;
+    s32 i;
+    if (entry == 0) {
+        return 0;
+    }
+    axis = entry->packed.axis;
+    for (i = 0; i < 3; i++) {
+        axis[i] = -axis[i];
+    }
+    return 1;
+}
+
+/** Set the indexed bit in the flag bytes at +0x280; a null work is ignored.
+ * Callers mark flags with indices 5 through 13 (units 020466a4, 02047338,
+ * 02044904). */
+void func_0204a780(Unk02049bacFlagSet *work, s32 bit)
+{
+    if (work == 0) {
+        return;
+    }
+    work->bits[bit / 8] |= 1 << (bit % 8);
+}
+
+/** Test the bit cleared by func_0204a850, treating a missing entry as clear. */
+int func_0204a82c(const Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    return entry->flag_282 ? 1 : 0;
+}
+
+/** Report whether the entry is absent or currently in state one.
+ * Evidence: func_0204a244 supplies the state and units 0204d1bc/020bbd6c
+ * exclude entries whose result is nonzero. */
+int func_0204a9ec(const Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return 1;
+    }
+    switch (func_0204a244(entry)) {
+    case 1:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/** Clear the mode-one limit and set flag 4 / clear flag 3 for a non-null entry.
+ * Unit 020aa118 calls this with 1 after recording the node state. */
+int func_0204aa64(Unk02049bacEntry *entry, s32 value)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    if (value != 0) {
+        entry->modeOneLimit = 0;
+        entry->flag_282_4 = 1;
+        entry->flag_282_3 = 0;
+    }
+    return 0;
+}
+
+/** Reset both mode limits and the mode-one base for a non-null entry, and clear
+ * flags 3 and 4. Unit 02044904 resets manager slots through this. */
+void func_0204aba8(Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return;
+    }
+    entry->modeZeroLimit = 0;
+    entry->modeOneBase = 0;
+    entry->flag_282_3 = 0;
+    entry->flag_282_4 = 0;
+    entry->modeOneLimit = 0;
+}
+
+/** Snapshot the 48 bytes at +0x1e8 into the following block if present. */
+int func_0204ac4c(Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    func_02008904(entry->block_1e8, entry->block_218, sizeof(entry->block_218));
+    return 1;
+}
+
+/** Clear the two 24-byte state slots at +0x1f0; a null work returns zero. */
+int func_0204ac74(Unk02049bacStateSlots *work)
+{
+    s32 i;
+    if (work == 0) {
+        return 0;
+    }
+    for (i = 0; i < 2; i++) {
+        work->slots[i].state = 0;
+    }
+    return 1;
+}
+
+/** Look up a script name and select the matching record. A missing name or a
+ * failed lookup returns zero; otherwise the selection result is forwarded.
+ * Evidence: func_0204b01c maps a name to an index and func_0204afe0 selects it. */
+u32 func_0204aff0(Unk02049bacWork *work, const char *name)
+{
+    s32 index = func_0204b01c(work, name);
+    if (index == -1) {
+        return 0;
+    }
+    return func_0204afe0(work, index);
+}
+
+/** Look up a directory name, returning -1 when the work or file is absent. */
+int func_0204b01c(const Unk02049bacWork *work, const char *name)
+{
+    if (work == 0) {
+        return -1;
+    }
+    if (work->file == 0) {
+        return -1;
+    }
+    return func_02039c60(work->file, name);
+}
+
+/** Release the work's allocation and clear its +0x28 word; null returns zero. */
+int func_0204b3a0(Unk02049bacWork *work)
+{
+    if (work == 0) {
+        return 0;
+    }
+    func_02053000(work->allocation);
+    work->allocation = 0;
+    work->unk_028 = 0;
+    return 1;
+}
+
+/** Install a new context with access through func_0204b4c4 initially blocked. */
+void func_0204b4e0(void)
+{
+    data_0215eea4.context = func_02052fe0(0xa24);
+    data_0215eea4.flag = 1;
+}
+
+/** Release the global context and clear its pointer while preserving the flag. */
+void func_0204b6d0(void)
+{
+    func_020516d0(data_0215eea4.context);
+    data_0215eea4.context = 0;
 }
