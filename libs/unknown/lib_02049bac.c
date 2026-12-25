@@ -1,4 +1,5 @@
 #include "types.h"
+#include "libs/unknown/lib_02049620.h"
 
 /** The indexed loads use a 24-byte stride and read the words at +0/+8/+0x10
  * and the bytes at +6/+7/+0xc. */
@@ -21,13 +22,24 @@ typedef struct Unk02049bacRecord {
 typedef struct Unk02049bacEntry {
     u8 pad_000[0x170];
     s32 state;
-    u8 pad_174[0x10];
+    u8 pad_174[8];
+    Unk04980cState packed;
+    u8 pad_182[2];
     Unk02049bacRecord records[2];
     s16 unk_1b4;
     u16 unk_1b6;
     u16 firstId;
-    u8 pad_1ba[0xc8];
-    u8 flags_282;
+    u8 pad_1ba[0x2e];
+    u8 block_1e8[48];
+    u8 block_218[48];
+    u8 pad_248[0x24];
+    s32 unk_26c;
+    u8 pad_270[12];
+    u32 flag_27c : 1;
+    u32 rest_27c : 31;
+    u8 pad_280[2];
+    u8 flag_282 : 1;
+    u8 rest_282 : 7;
     u8 pad_283;
     s32 modeZeroLimit;
     s32 modeOneLimit;
@@ -72,7 +84,9 @@ typedef struct Unk02049bacInnerWork {
  * The +0x14 word selects the inner work, +0x20 is the active state and the two
  * words at +0x38 are cleared together during initialization. */
 typedef struct Unk02049bacWork {
-    u8 pad_000[0x14];
+    u32 unk_000;
+    const u8 *file;
+    u8 pad_008[12];
     Unk02049bacInnerWork *inner;
     u8 pad_018[0x08];
     s32 state;
@@ -365,6 +379,91 @@ int func_0204a850(Unk02049bacEntry *entry)
     if (entry == 0) {
         return 0;
     }
-    entry->flags_282 &= ~1;
+    entry->flag_282 = 0;
     return 1;
+}
+
+/** Copy a byte range into caller-provided storage. */
+extern void func_02008904(const void *source, void *destination, u32 size);
+/** Look up a NUL-terminated name in the borrowed file directory. */
+extern int func_02039c60(const u8 *file, const char *name);
+/** Allocate the requested number of bytes for the global context. */
+extern void *func_02052fe0(u32 size);
+/** Release storage obtained from the context allocator. */
+extern void func_020516d0(void *resource);
+
+/** Test the entry value only when bit zero of the +0x27c word is set. */
+int func_02049bac(const Unk02049bacEntry *entry, s32 value)
+{
+    return entry->flag_27c && entry->unk_26c == value;
+}
+
+/** Return a signed ratio in units of 1/1024. Zero takes precedence over equality. */
+s32 func_02049d58(s32 numerator, s32 denominator)
+{
+    if (numerator == 0) {
+        return 0;
+    }
+    if (numerator == denominator) {
+        return 1024;
+    }
+    return (s32)((u32)numerator << 10) / denominator;
+}
+
+/** Merge the packed update at +0x17c only when both arguments exist. */
+int func_0204a720(Unk02049bacEntry *entry, Unk04980cState *update)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    if (update == 0) {
+        return 0;
+    }
+    func_0204980c(&entry->packed, update);
+    return 1;
+}
+
+/** Test the bit cleared by func_0204a850, treating a missing entry as clear. */
+int func_0204a82c(const Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    return entry->flag_282 ? 1 : 0;
+}
+
+/** Snapshot the 48 bytes at +0x1e8 into the following block if present. */
+int func_0204ac4c(Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    func_02008904(entry->block_1e8, entry->block_218, sizeof(entry->block_218));
+    return 1;
+}
+
+/** Look up a directory name, returning -1 when the work or file is absent. */
+int func_0204b01c(const Unk02049bacWork *work, const char *name)
+{
+    if (work == 0) {
+        return -1;
+    }
+    if (work->file == 0) {
+        return -1;
+    }
+    return func_02039c60(work->file, name);
+}
+
+/** Install a new context with access through func_0204b4c4 initially blocked. */
+void func_0204b4e0(void)
+{
+    data_0215eea4.context = func_02052fe0(0xa24);
+    data_0215eea4.flag = 1;
+}
+
+/** Release the global context and clear its pointer while preserving the flag. */
+void func_0204b6d0(void)
+{
+    func_020516d0(data_0215eea4.context);
+    data_0215eea4.context = 0;
 }

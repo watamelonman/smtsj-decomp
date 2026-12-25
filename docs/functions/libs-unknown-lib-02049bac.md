@@ -46,5 +46,13 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204a190` | Reads the unsigned halfword at entry +0x198 plus 24 bytes per index. Null returns zero. |
 | `func_0204a1b0` | Reads the unsigned halfword at entry +0x19a plus 24 bytes per index. Null returns zero. |
 | `func_0204a850` | Clears bit zero of the byte at +0x282 and returns one. Null returns zero without a write. |
+| `func_02049bac` | Tests bit zero at +0x27c before comparing the word at +0x26c with the supplied value. |
+| `func_02049d58` | Returns zero for a zero numerator, 1024 for equal nonzero operands, otherwise divides the shifted 32-bit numerator by a nonzero signed denominator. |
+| `func_0204a720` | Passes the packed state at +0x17c and update to func_0204980c and returns one. Either null argument returns zero. |
+| `func_0204a82c` | Tests bit zero at +0x282, returning zero for a missing entry. |
+| `func_0204ac4c` | Copies 48 bytes from +0x1e8 to +0x218 via func_02008904 and returns one, or zero for null. |
+| `func_0204b01c` | Forwards the file at +4 and name to the directory scan in func_02039c60. Missing work or file returns -1. |
+| `func_0204b4e0` | Stores the allocation for 0xa24 bytes at data_0215eea4 and sets its adjacent flag to one. |
+| `func_0204b6d0` | Passes the global context to func_020516d0 and clears only the pointer. |
 
-All 40 documented functions match the original instructions. Hard list: none.
+All 48 documented functions match the original instructions. Hard list: none.
