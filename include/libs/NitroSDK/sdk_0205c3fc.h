@@ -2,14 +2,19 @@
 #define SDK_0205C3FC_H
 
 #include "types.h"
+#include "libs/NitroSDK/sdk_0205de1c.h"
 
 /** Borrowed 40-byte record; only the fields read by the helpers are named. */
 typedef struct {
     u32 unk_00;
     s32 unk_04; /* compared signed against the work's +0x3c position */
-    u32 pad_08;
+    u32 unk_08;
     u32 unk_0c;
-    u8 pad_10[20];
+    u32 unk_10;
+    u32 unk_14;
+    u32 unk_18;
+    u32 unk_1c;
+    u32 unk_20;
     u32 unk_24_kind : 3;  /* kind 3 is skipped by the record search */
     u32 unk_24_mask : 8;  /* tested against the search mask */
     u32 unk_24_flag : 1;  /* copied as a boolean into the work */
@@ -18,10 +23,32 @@ typedef struct {
 
 /** Borrowed prefix whose +8 word is the record count; other fields are not read here. */
 typedef struct {
-    u32 unk_00;
+    u32 unk_00_flag : 1;  /* selects whether a finished work reconfigures itself */
+    u32 unk_00_rest : 31;
     u32 pad_04;
     s32 unk_08;
 } Unk05c3fc_Prefix;
+
+/**
+ * One interpolation track. The record pointer selects a 40-byte entry; the
+ * bound/payload pair brackets the work's +0x3c position. The provider owns the
+ * table and the work area, so the pointer is borrowed.
+ */
+typedef struct {
+    s32 prevBound;             /* +0x00 */
+    s32 curBound;              /* +0x04 */
+    u32 prevPayload;           /* +0x08 */
+    u32 curPayload;            /* +0x0c */
+    u32 flag;                  /* +0x10 */
+    u32 status;                /* +0x14 */
+    Unk05c3fc_Entry *record;   /* +0x18 */
+} Unk05c3fc_Channel;
+
+/** Two-word point used by the rotation helper; x/y are provider units. */
+typedef struct {
+    s32 x;
+    s32 y;
+} Unk05c3fc_Pair;
 
 /** Borrowed work view; only the fields touched by the helpers are named. */
 typedef struct {
@@ -30,26 +57,35 @@ typedef struct {
     Unk05c3fc_Entry *unk_08;
     u32 unk_0c;
     u32 unk_10;
-    u32 pad_14[7];
+    s32 unk_14;
+    s32 unk_18;
+    u32 pad_1c[4];
+    u32 unk_2c;
     u32 unk_30;
     u32 unk_34;
     u32 pad_38;
     s32 unk_3c;
-    s32 unk_40;
-    s32 unk_44;
-    u32 unk_48;
-    u32 unk_4c;
-    u32 unk_50;
-    u32 unk_54;
-    Unk05c3fc_Entry *unk_58;
-    u32 pad_5c[8];
-    s32 unk_7c;
-    u32 pad_80;
-    u32 unk_84;
-    u32 unk_88;
-    u32 unk_8c;
-    Unk05c3fc_Entry *unk_90;
+    Unk05c3fc_Channel ch[8];   /* +0x40 .. +0x11f */
+    Unk05c3fc_Pair unk_120[4]; /* +0x120 .. +0x13f */
 } Unk05c3fc_Work;
+
+/**
+ * Borrowed sprite handle used by the three submission wrappers. The raw scale
+ * and alpha words are fixed-point values divided by 4096.0f; the table pointer
+ * at +0x30 is owned by the provider.
+ */
+typedef struct {
+    u8 pad_00[0x10];
+    u32 index;                 /* +0x10 */
+    s32 x;                     /* +0x14 */
+    s32 y;                     /* +0x18 */
+    s32 scaleX;                /* +0x1c */
+    s32 scaleY;                /* +0x20 */
+    s32 angle;                 /* +0x24 */
+    s32 alpha;                 /* +0x28 */
+    u32 depth;                 /* +0x2c */
+    Unk05de1cTable *table;     /* +0x30 */
+} Unk05c3fc_Sprite;
 
 /** Stores the second argument at +0x30 and the third at +0; work must be writable. */
 void func_0205c3fc(Unk05c3fc_Work *work, u32 unk_30, u32 unk_00);
@@ -81,11 +117,34 @@ Unk05c3fc_Entry *func_0205cadc(Unk05c3fc_Work *work, Unk05c3fc_Entry *entry);
 Unk05c3fc_Entry *func_0205cb38(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Entry *after);
 /** Advances the +0x58 record until it brackets the +0x3c position; sets +0x54 status. */
 void func_0205ce88(Unk05c3fc_Work *work);
-/** State-2 handler for func_0205c704; not yet matched. */
+/** State-2 handler for func_0205c704. */
 s32 func_0205d0fc(Unk05c3fc_Work *work);
 /** Steps the +0x58 record once the +0x3c position passes its end; updates +0x10. */
 void func_0205d218(Unk05c3fc_Work *work);
 /** For kinds 0 and 3, advances the +0x90 record with mask 4 and caches its fields; returns 1. */
 s32 func_0205d5c0(Unk05c3fc_Work *work);
+
+/**
+ * Submits a sprite range in ascending order with a state reset. The angle is
+ * converted from Q12 degrees to the provider's 16-bit turn unless bit 23 of
+ * `flags` is already set.
+ */
+void func_0205c748(u32 flags, Unk05c3fc_Sprite *sprite, s32 x, s32 y, float sx, float sy, s32 angle, float alpha, u32 depth);
+/** Same as func_0205c748 but without the state reset. */
+void func_0205c848(u32 flags, Unk05c3fc_Sprite *sprite, s32 x, s32 y, float sx, float sy, s32 angle, float alpha, u32 depth);
+/** Same range as func_0205c748, submitted in descending order. */
+void func_0205c948(u32 flags, Unk05c3fc_Sprite *sprite, s32 x, s32 y, float sx, float sy, s32 angle, float alpha, u32 depth);
+/** Advances the two primary tracks and dispatches kind-specific record setup. */
+void func_0205cbc0(Unk05c3fc_Work *work);
+/** Advances one track by `mask`, caches the bracketing payloads, and clears status. */
+void func_0205cce8(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel);
+/** Runs the two primary tracks and publishes the interpolated +0x14/+0x18 values. */
+s32 func_0205d2b0(Unk05c3fc_Work *work);
+/** Applies the kind-specific transition for the current +0x74 record; always returns 1. */
+s32 func_0205d46c(Unk05c3fc_Work *work);
+/** Advances one track with `mask`; defined in the next card. */
+void func_0205d880(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel);
+/** Advances one track with `mask` and publishes its payload; defined in the next card. */
+void func_0205d654(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel);
 
 #endif

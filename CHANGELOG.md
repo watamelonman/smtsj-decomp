@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T797: match six NitroSDK 0205c3fc sprite-submission wrappers and interpolation-track helpers (angle/scale forwarding, primary/secondary track publication, kind transitions) and extend the borrowed work layout to eight tracks plus the +0x120 point pairs. `func_0205cbc0` and `func_0205cce8` are on the hard list.
 - M2-T796: match six more NitroSDK 0205c3fc helpers (state switches, configuration rerun, record stepping by bound and kind) and extend the borrowed work/record layout. `func_0205cadc` and `func_0205cb38` are on the hard list.
 - M2-T812: match eight slot-table reset/lookup, child-insert, record-release and packed-handle resolution helpers in `libs/unknown/lib_02060014.c`.
 - M2-T811: match eight handle-release, sibling-list insert, chained-release, slot reset and packed-word helpers in `libs/unknown/lib_02060014.c`.
