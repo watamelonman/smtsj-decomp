@@ -222,4 +222,14 @@ Unk05c80_SwitchThreadCallback func_020066c4(Unk05c80_SwitchThreadCallback callba
  *  returns the new list head (or cell->next when the removed cell was head). */
 Unk05c80_Cell *func_020070a0(Unk05c80_Cell *list, Unk05c80_Cell *cell);
 
+/** DC_FlushRange equivalent: cleans and invalidates each 0x20-byte cache line
+ *  covering [startAddr, startAddr + nBytes). The caller owns the range; the
+ *  original body is a CP15 cache-maintenance loop and stays in the delink. */
+void func_02006c94(const void *startAddr, u32 nBytes);
+
+/** DC_StoreAll equivalent: cleans every cache line of the four 0x40000000
+ *  regions. It takes no arguments and owns no storage; the original body is a
+ *  CP15 cache-maintenance loop and stays in the delink. */
+void func_02006bfc(void);
+
 #endif

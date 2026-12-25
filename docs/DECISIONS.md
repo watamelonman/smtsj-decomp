@@ -1048,3 +1048,18 @@ In func_0200f2f8 the original branches directly to the single flag test at
 0x0200f314. MWCC at the unit default duplicates the test before the first sleep.
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
+
+## DEC-544 — Leave the two sdk_02005c80 CP15 cache bodies on the hard list
+
+`func_02006c94` (`DC_FlushRange`) and `func_02006bfc` (`DC_StoreAll`) are
+`asm void` bodies in the pinned NitroSDK `os_cache.c`. Their only meaningful
+instructions are CP15 `mcr` transfers (`c7,c14,1`, `c7,c10,4` and `c7,c10,2`);
+the surrounding add/compare loop is expressible in C but the transfers are not.
+An mwccarm 2.0/sp1p5 probe of `__mcr(15, 0, r2, 7, 10, 2)` emits an external
+call to `__mcr`, so a C definition can never reach 100% in objdiff. The card
+forbids inline assembly and the anticheat gate rejects it, so both functions
+remain linked from the delinked object and are declared with typed parameters
+in `include/libs/NitroSDK/sdk_02005c80.h`. This follows the card's hard-list
+note; the eight-function acceptance bullet conflicts with it and needs the
+owner's acceptance or revision. See
+`docs/functions/libs-nitrosdk-sdk-02005c80.md`.

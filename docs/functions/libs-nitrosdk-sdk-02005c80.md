@@ -129,6 +129,39 @@ read or write the observed fields.
 | `func_02007220` | `OS_SetProtectionRegion1` | Writes the argument to CP15 c6,c1,0. | hard list |
 | `func_02007228` | `OS_SetProtectionRegion2` | Writes the argument to CP15 c6,c2,0. | hard list |
 
+## M2-T824 attempt 2: the two CP15 bodies
+
+The two remaining M2-T824 targets, `func_02006c94` (`DC_FlushRange`) and
+`func_02006bfc` (`DC_StoreAll`), are still required by the card's acceptance
+list but cannot be defined in C under the card's own rules:
+
+- `func_02006c94` at 0x02006c94 is 36 bytes: `mov ip, #0` (`e3a0c000`),
+  `add r1, r1, r0`, `bic r0, r0, #31`, then a loop of `mcr p15, 0, ip, c7,
+  c10, 4` (`ee07cf9a`), `mcr p15, 0, r0, c7, c14, 1` (`ee070f3e`), `add r0,
+  r0, #32`, `cmp`, `blt`, and `bx lr`.
+- `func_02006bfc` at 0x02006bfc is 44 bytes: two nested loops whose only
+  meaningful operation is `mcr p15, 0, r2, c7, c10, 2` (`ee072f5a`), with the
+  outer address accumulator stepping by 0x40000000 and the inner by 32.
+
+The public NitroSDK revision pinned by pret/pokeplatinum spells both as
+`asm void` bodies in `libraries/os/src/os_cache.c`, and the delinked object
+contains the same instructions. mwccarm 2.0/sp1p5 has no C-level CP15
+intrinsic: a probe of `__mcr(15, 0, r2, 7, 10, 2)` compiles to an external call
+to `__mcr`, not to an `mcr` instruction (the same probe result is recorded for
+`func_02007ea4` in `docs/functions/libs-nitrosdk-sdk-02007444.md`). Inline
+assembly and `asm` function bodies are rejected by the anticheat gate, so a C
+definition can only produce a call sequence and objdiff would report it below
+100%. There is therefore no compliant matching C implementation; the two
+functions remain supplied by the delinked object and are declared with their
+observed typed parameters in `include/libs/NitroSDK/sdk_02005c80.h`.
+
+The generic card Notes allow this outcome ("If a function will not match after
+real effort, leave it out ... and add it to the hard list"), while the
+eight-function acceptance bullet says every function must be 100%. Those two
+statements conflict for these CP15-only bodies; the task owner must either
+accept the hard-list exception or revise the acceptance bullet. No fake match
+or inline assembly was added.
+
 ## Validation
 
 The card sets `tests_required = false`; the original object is the executable
