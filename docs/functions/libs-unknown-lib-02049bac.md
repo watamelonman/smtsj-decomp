@@ -1,0 +1,16 @@
+# libs/unknown/lib_02049bac
+
+No matching public SDK source was identified. The original ARM loads, address
+calculations and absolute call relocations establish the operations below.
+Both partial layout views are local and borrow caller-owned storage.
+
+| Symbol | Evidence and contract |
+| --- | --- |
+| `func_0204a0d8` | Returns null or entry +0x1b8. Unit 02047788 treats the result as a halfword ID list. |
+| `func_0204a244` | Returns zero for null or the word at +0x170. Unit 02044904 compares this state with 7. |
+| `func_0204a67c` | Tail-calls `func_0204a44c` with the entry and selector. Unit 020afc28 tests the returned value for selector 21. |
+| `func_0204a688` | Tail-calls `func_0204a538`, which sets two-bit fields at +0x180 for selectors 15–19. |
+| `func_0204a714` | Tail-calls `func_0204a5c4`, which clears selected fields in the block at +0x17c. |
+| `func_0204aa18` | Returns zero for null or the word at +0x28 that unit 0209ee4c passes to `func_0204f158`. |
+| `func_0204acdc` | Adds +0x294 unconditionally. Library 020ba678 uses the result as an embedded state pointer. |
+| `func_0204b66c` | Tail-calls `func_0204bb9c` with the integer ID supplied by unit 0202f2a8. |
