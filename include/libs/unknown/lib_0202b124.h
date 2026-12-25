@@ -11,6 +11,41 @@ typedef struct Unk02b124FndList {
     u16 offset;
 } Unk02b124FndList;
 
+/* Borrowed sound archive info offset table (nnsys/snd_arc_internal.h
+ * SndArcOffsetTable). The offsets are relative to the start of the info block
+ * and zero means the entry is absent. */
+typedef struct Unk02b124ArcOffsetTable {
+    u32 count;
+    u32 offsets[];
+} Unk02b124ArcOffsetTable;
+
+/* Borrowed sound archive info block (nnsys/snd/sndarc.h NNSSndArcInfo). The
+ * block header occupies the first eight bytes; the six offset tables follow.
+ * The archive's heap owns the block. */
+typedef struct Unk02b124ArcInfo {
+    u32 blockType;          /* +0x00: SNDBinaryBlockHeader */
+    u32 blockSize;          /* +0x04: SNDBinaryBlockHeader */
+    u32 seqOffset;          /* +0x08 */
+    u32 seqArcOffset;       /* +0x0c */
+    u32 bankOffset;         /* +0x10 */
+    u32 waveArcOffset;      /* +0x14 */
+    u32 playerInfoOffset;   /* +0x18 */
+    u32 groupInfoOffset;    /* +0x1c */
+    u32 strmPlayerInfoOffset; /* +0x20 */
+    u32 strmOffset;         /* +0x24 */
+} Unk02b124ArcInfo;
+
+/* Opaque borrowed info entries returned by the archive getters. Only the
+ * sequence-archive entry's file id is read by this unit. */
+typedef struct Unk02b124SeqInfo Unk02b124SeqInfo;
+typedef struct Unk02b124SeqArcInfo {
+    u32 fileId;
+} Unk02b124SeqArcInfo;
+typedef struct Unk02b124BankInfo Unk02b124BankInfo;
+typedef struct Unk02b124WaveArcInfo Unk02b124WaveArcInfo;
+typedef struct Unk02b124PlayerInfo Unk02b124PlayerInfo;
+typedef struct Unk02b124GroupInfo Unk02b124GroupInfo;
+
 /** Each FAT entry caches a borrowed file address after its offset and size. */
 typedef struct Unk02b124File {
     u32 offset;
@@ -46,7 +81,7 @@ typedef struct Unk02b124SndArc {
     u32 fileId[2];         /* +0x7c: 64-bit FSFileID */
     Unk02b124Fat *fat;             /* +0x84: loaded FAT block */
     void *symbol;          /* +0x88: loaded symbol block */
-    void *info;            /* +0x8c: loaded info block */
+    Unk02b124ArcInfo *info; /* +0x8c: loaded info block */
     s32 loadBlockSize;     /* +0x90: read chunk size, 0 reads at once */
 } Unk02b124SndArc;
 
@@ -82,8 +117,47 @@ typedef struct Unk02b124FlagOwner {
     u32 *unk_014c;         /* +0x14c: optional word cleared on reset */
 } Unk02b124FlagOwner;
 
+/* Borrowed sound archive stream player view (nnsys/snd_arc_strm_internal.h
+ * SndArcStrmPlayer). The leading embedded stream and fader are not touched by
+ * this unit; the provider owns the player, its handle and command lists. */
+typedef struct Unk02b124ArcStrmHandle {
+    struct Unk02b124ArcStrmPlayer *player;
+} Unk02b124ArcStrmHandle;
+
+typedef struct Unk02b124ArcStrmPlayer {
+    u8 pad_0000[0x110];    /* +0x00: embedded SndStrm, fader and padding */
+    s32 isActive : 1;      /* +0x110: bit 0 */
+    s32 isStarted : 1;     /* +0x110: bit 1 */
+    s32 isPrepared : 1;    /* +0x110: bit 2 */
+    s32 isFadeOut : 1;     /* +0x110: bit 3 */
+    s32 unused : 28;
+    u8 pad_0114[0x0c];
+    u32 chRefCount;        /* +0x120: outstanding channel users */
+    u8 pad_0124[0x28];
+    Unk02b124ArcStrmHandle *handle; /* +0x14c: optional handle */
+    u8 pad_0150[0x18];
+    void (*disposeFunc)(struct Unk02b124ArcStrmPlayer *player); /* +0x168 */
+} Unk02b124ArcStrmPlayer;
+
+/* Borrowed archive-stream command work. The command list starts at +0x4e0;
+ * the thread work object is owned by the sound archive stream subsystem. */
+typedef struct Unk02b124ArcStrmThreadWork {
+    u8 pad_0000[0x4e0];    /* +0x000: work area before command list */
+    Unk02b124FndList commandList; /* +0x4e0: commands referencing players */
+} Unk02b124ArcStrmThreadWork;
+
+/* Global archive-stream work block; threadWork is optional. */
+typedef struct Unk02b124ArcStrmWork {
+    u32 unk_0000;
+    Unk02b124ArcStrmThreadWork *threadWork; /* +0x04 */
+} Unk02b124ArcStrmWork;
+
 /* Current sound archive singleton. The original stores a single pointer here;
  * every helper in this unit reads or writes that pointer. */
 extern Unk02b124SndArc *data_0215d070;
+
+/* Archive-stream command list and global thread-work selector. */
+extern Unk02b124FndList data_0215d740;
+extern Unk02b124ArcStrmWork data_0215d0b0;
 
 #endif

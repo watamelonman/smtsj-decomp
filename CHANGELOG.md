@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T852: Match NitroSystem archive info-table getters, sequence-archive loading, and sound archive stream-player shutdown helpers in `libs/unknown/lib_0202b124.c`.
 - M2-T851: Match eight NitroSystem sound heap, archive disposal, wave, table lookup and fader routines in `libs/unknown/lib_0202b124.c`.
 - M2-T850: Match eight NitroSystem sound archive file-size/address getters, seq/bank dispose callbacks, fader set, stream-user release, flag reset and locked list-append helpers in `libs/unknown/lib_0202b124.c`.
 - M2-T849: Match eight NitroSystem sound archive, heap, wave table disposal and fade helpers in `libs/unknown/lib_0202b124.c`.

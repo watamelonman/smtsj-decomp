@@ -1,8 +1,9 @@
 # libs/unknown/lib_0202b124
 
-The thirty-two matched functions below reach 100% with the configured mwccarm
-2.0/sp1p5. They are NitroSystem sound archive, heap and fade helpers from
-`snd_arc.c`, `snd_heap.c`, `snd_arc_loader.c` and `snd_fader.c`. Linker names remain neutral because
+The forty matched functions below reach 100% with the configured mwccarm
+2.0/sp1p5. They are NitroSystem sound archive, heap, stream-player and fade
+helpers from `snd_arc.c`, `snd_heap.c`, `snd_arc_loader.c`, `snd_fader.c` and
+`snd_arc_strm.c`. Linker names remain neutral because
 `config/arm9/symbols.txt` is human-owned; the descriptive NitroSystem names are
 used in the source and below.
 
@@ -24,7 +25,22 @@ define the layouts:
   +0x88, `info` at +0x8c and `loadBlockSize` at +0x90. The info getters in this
   unit read `gSndCurrentArc->info` at +0x8c and the info block's table offsets
   at +0x08..+0x1c, which fixes the three dispose callbacks to the fat/symbol/info
-  fields they clear.
+  fields they clear. `func_0202b3a4`..`func_0202b598` are the six
+  `DEFINE_ARC_INFO_GETTER` instantiations; each table offset is relative to the
+  info block, and the final entry address rereads `arc->info` through
+  `ARC_INFO_VOLATILE` to preserve the original second load.
+- `snd_arc_loader.c` — `NNSi_SndArcLoadSeqArc` (`func_0202bc98`) looks up the
+  seq-arc info entry, loads the file through `LoadSeqArc` (`func_0202bfd0`)
+  when load flag bit 3 is set, or returns the cached address otherwise. It
+  reports 3 for a missing seq-arc entry and 7 when loading fails, then stores
+  the result through the optional `pData` out-pointer.
+- `snd_arc_strm.c` — `FreeChannel` (`func_0202c930`), `FreePlayer`
+  (`func_0202c808`) and `ShutdownPlayer__SndArc` (`func_0202c8cc`).
+  `SndArcStrmPlayer` places the signed state bitfield at +0x110, the channel
+  reference count at +0x120, the optional handle at +0x14c and `disposeFunc` at
+  +0x168. `ShutdownPlayer__SndArc` calls the helper at 0x0202c954 with the
+  global command list `data_0215d740` and, when the optional `threadWork`
+  pointer at `data_0215d0b0 + 4` is set, with its command list at +0x4e0.
 - `snd_heap.c` — `NNS_SndHeapDestroy` (`func_0202b7d8`) and `InitHeapSection`
   (`func_0202ba58`). `NNSSndHeap` is a foundation frame heap at +0x00 followed
   by the section list at +0x04; `SndHeapSection` starts with its block list, so
@@ -44,6 +60,14 @@ the "0 reads the whole file at once" contract.
 | --- | --- | --- |
 | `func_0202b37c` | 24 | `NNS_SndArcSetCurrent` — store the argument in `gSndCurrentArc` and return the previous archive. |
 | `func_0202b394` | 16 | `NNS_SndArcGetCurrent` — return `gSndCurrentArc`, or null when none is selected. |
+| `func_0202b3a4` | 100 | `NNS_SndArcGetSeqInfo` — index the info block's seqOffset (+0x08) table and return the borrowed sequence entry. |
+| `func_0202b408` | 100 | `NNS_SndArcGetSeqArcInfo` — index the info block's seqArcOffset (+0x0c) table and return the borrowed sequence-archive entry. |
+| `func_0202b46c` | 100 | `NNS_SndArcGetBankInfo` — index the bankOffset (+0x10) table and return the borrowed bank entry. |
+| `func_0202b4d0` | 100 | `NNS_SndArcGetWaveArcInfo` — index the waveArcOffset (+0x14) table and return the borrowed wave-archive entry. |
+| `func_0202b534` | 100 | `NNS_SndArcGetStrmInfo` — index the playerInfoOffset (+0x18) table and return the borrowed stream-player entry. |
+| `func_0202b598` | 100 | `NNS_SndArcGetGroupInfo` — index the groupInfoOffset (+0x1c) table and return the borrowed group entry. |
+| `func_0202bc98` | 96 | `NNSi_SndArcLoadSeqArc` — load or fetch a sequence archive, returning status 0/3/7 and optional data. |
+| `func_0202c8cc` | 100 | `ShutdownPlayer__SndArc` — release channel users, call the player's dispose callback, unlink its commands from both lists and reset its state via `func_0202c808`. |
 | `func_0202b730` | 20 | `NNS_SndArcSetLoadBlockSize` — store the read chunk size in the current archive's +0x90 field. |
 | `func_0202b744` | 12 | `InfoDisposeCallback` — clear the archive's info pointer at +0x8c when its block is freed; returns 0. |
 | `func_0202b750` | 12 | `FatDisposeCallback` — clear the archive's FAT pointer at +0x84 when its block is freed; returns 0. |
@@ -62,8 +86,8 @@ the "0 reads the whole file at once" contract.
 | `func_0202b6ec` | 40 | `NNS_SndArcGetFileAddress` returns the cached address at FAT +0x14 + 16 × file ID, or null for an out-of-range ID. |
 | `func_0202c274` | 40 | `SeqDisposeCallback` clears the cached address via 0x0202c21c, then sends driver command 30 for `[mem, mem + size)`. |
 | `func_0202c29c` | 48 | `BankDisposeCallback` clears the cached address, sends driver command 31 for the freed range and calls 0x02009ffc (`SND_DestroyBank`) on the bank. |
-| `func_0202c808` | 44 | Neutral: clears the word that the +0x14c pointer refers to (if set) and the pointer itself, then clears bits 0, 2 and 1 of the +0x110 flags. No caller or string evidence for a name. |
-| `func_0202c930` | 36 | Neutral: when the +0x120 user count is non-zero, decrements it; on reaching zero calls `NNS_SndStrmFreeChannel` (0x0202a968) on the same object. |
+| `func_0202c808` | 44 | `FreePlayer` — clear the player pointer through its optional handle, drop the handle, and clear the active/started/prepared state bits at +0x110. |
+| `func_0202c930` | 36 | `FreeChannel` — when the +0x120 channel-user count is non-zero, decrement it; on reaching zero calls `NNS_SndStrmFreeChannel` (0x0202a968) on the embedded stream. |
 | `func_0202c9c4` | 44 | Neutral: appends an object to the foundation list at `data_0215d0bc` between `OS_DisableInterrupts` and `OS_RestoreInterrupts`. |
 | `func_0202ca48` | 40 | `NNSi_SndFaderSet` sets origin to the current value (0x0202ca70, `NNSi_SndFaderGet`), stores the target and duration, and resets elapsed frames. |
 | `func_0202b914` | 76 | `NNS_SndHeapSaveState` saves the section level and rolls back the frame heap if adding a section fails. |
@@ -75,6 +99,8 @@ the "0 reads the whole file at once" contract.
 | `func_0202c9f0` | 64 | Rejects negative indices, indices at or above the count at +28 and entries beginning with 0xffffffff. Returns a borrowed 12-byte record from the array at +32. |
 | `func_0202ca70` | 52 | `NNSi_SndFaderGet` computes the signed linear interpolation and returns the target once the duration elapses. |
 
-All thirty-two functions are at 100%; there is no hard list for this unit.
-The two neutral struct views (`Unk02b124StrmUser`, `Unk02b124FlagOwner`) in
-the header only name the offsets these instructions access.
+All forty functions are at 100%; there is no hard list for this unit.
+The borrowed views in the header (`Unk02b124ArcInfo`, `Unk02b124ArcStrmPlayer`,
+`Unk02b124ArcStrmWork`, `Unk02b124StrmUser` and `Unk02b124FlagOwner`) only name
+the offsets these instructions access; the archive, stream subsystem and callers
+retain ownership of all storage.

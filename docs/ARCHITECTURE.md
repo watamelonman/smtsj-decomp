@@ -410,7 +410,11 @@ flushes the links under its mutex while the bank retains their storage.
 16-byte file entries and a caller-owned four-word fader. Cached file addresses
 are borrowed. Wave table disposal uses the existing NitroSDK counted archive
 view to disconnect bank links after clearing the cached address.
-It also exposes two borrowed prefix views: a stream user with its user count at
-+0x120, and a flag owner with state bits at +0x110 and an optional word pointer
-at +0x14c. Owners keep the storage; the helpers depend only on existing
-NitroSDK/NitroSystem stream, list, interrupt and driver-command providers.
+It also exposes the archive info block with its six offset tables at
++0x08..+0x1c, a borrowed archive-stream player view with signed state bits at
++0x110, channel users at +0x120, an optional handle at +0x14c and a dispose
+callback at +0x168, plus the command-list work selector at `data_0215d0b0 + 4`
+and global command list `data_0215d740`. The smaller stream-user and flag-owner
+prefix views name only the offsets those release/reset helpers touch. Owners keep
+the storage; the helpers depend only on existing NitroSDK/NitroSystem stream,
+list, interrupt and driver-command providers.
