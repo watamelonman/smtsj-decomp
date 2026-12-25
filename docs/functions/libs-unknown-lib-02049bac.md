@@ -22,5 +22,13 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204b044` | Tail-calls `Unk039bb4_Thunk_0203ab84` with the inner work at +0x14 and returns its state. Unit 02095560 switches on the result. |
 | `func_0204b404` | Returns zero for null or the work's +0x20 state. Unit 02095560 stops its phase transition when this is zero. |
 | `func_0204b66c` | Tail-calls `func_0204bb9c` with the integer ID supplied by unit 0202f2a8. |
+| `func_02049c58` | Copies the halfwords at +8 and +10 into the position buffer supplied by unit 020eed24. |
+| `func_02049ca4` | Copies three words from +0x10 into the signed position vector used by unit 0209d060. |
+| `func_02049cd4` | Copies the alternate three-word position at +0x1c for unit 0209d060. |
+| `func_0204a160` | Reads the word at +0x184 with a 24-byte stride. Unit 020ea208 passes indices 0 and 1. Null returns zero. |
+| `func_0204a178` | Reads the unsigned byte at +0x18a with the same 24-byte stride. Null returns zero. |
+| `func_0204a230` | Returns zero for null or the signed halfword at +0x1b4 extended to a word. |
+| `func_0204a870` | Returns 1 if the word at +0x2a8 is nonzero and 0 otherwise. Unit 02044904 checks for null first. |
+| `func_0204b504` | Stores 1 at data_0215eea4 +4. The relocation addresses the global storage directly, beside the context pointer used by lib_0204d1bc. |
 
-All eight target functions match the original instructions. Hard list: none.
+All 24 documented functions match the original instructions. Hard list: none.

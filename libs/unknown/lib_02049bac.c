@@ -1,11 +1,22 @@
 #include "types.h"
 
+/** The indexed loads use a 24-byte stride and read offsets zero and six. */
+typedef struct Unk02049bacRecord {
+    s32 value;
+    u8 pad_004[2];
+    u8 unk_006;
+    u8 pad_007[0x11];
+} Unk02049bacRecord;
+
 /** Borrowed entry prefix covering the state word, ID list and mode limits used
  * by units 02047788, 02044904, 020aa118 and 020b0b5c. */
 typedef struct Unk02049bacEntry {
     u8 pad_000[0x170];
     s32 state;
-    u8 pad_174[0x44];
+    u8 pad_174[0x10];
+    Unk02049bacRecord records[2];
+    s16 unk_1b4;
+    u16 unk_1b6;
     u16 firstId;
     u8 pad_1ba[0xca];
     s32 modeZeroLimit;
@@ -13,6 +24,8 @@ typedef struct Unk02049bacEntry {
     s32 modeOneBase;
     u8 pad_290[4];
     u8 stateStart;
+    u8 pad_295[0x13];
+    u32 unk_2a8;
 } Unk02049bacEntry;
 
 /** Borrowed pointer pair returned by func_0204a44c and filled by
@@ -22,10 +35,20 @@ typedef struct Unk02049bacPair {
     u16 y;
 } Unk02049bacPair;
 
-/** Entry prefix whose +4 pair is copied into a caller-owned pair. */
+/** Unit 0209d060 consumes each position as three signed words. */
+typedef struct Unk02049bacPosition {
+    s32 x;
+    s32 y;
+    s32 z;
+} Unk02049bacPosition;
+
+/** Borrowed source for the coordinate pairs and positions copied by this unit. */
 typedef struct Unk02049bacPairSource {
     u32 unk_000;
     Unk02049bacPair pair;
+    Unk02049bacPair secondPair;
+    u32 unk_00c;
+    Unk02049bacPosition positions[2];
 } Unk02049bacPairSource;
 
 /** Borrowed work selected through the pointer at +0x14. The +0xe8 word is the
@@ -168,4 +191,60 @@ s32 func_0204b044(Unk02049bacWork *work)
 s32 func_0204b404(const Unk02049bacWork *work)
 {
     return work == 0 ? 0 : work->state;
+}
+
+/** Copy the second coordinate pair into the caller's buffer used by unit 020eed24. */
+void func_02049c58(const Unk02049bacPairSource *source, Unk02049bacPair *out)
+{
+    *out = source->secondPair;
+}
+
+/** Copy the position at +0x10 into unit 0209d060's caller-owned vector. */
+void func_02049ca4(const Unk02049bacPairSource *source, Unk02049bacPosition *out)
+{
+    *out = source->positions[0];
+}
+
+/** Copy the alternate position at +0x1c into unit 0209d060's vector. */
+void func_02049cd4(const Unk02049bacPairSource *source, Unk02049bacPosition *out)
+{
+    *out = source->positions[1];
+}
+
+/** Read the leading record word or zero for null. Unit 020ea208 supplies index 0 or 1. */
+s32 func_0204a160(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].value;
+}
+
+/** Read the unsigned byte at record +6 or zero for null. The caller selects record 0 or 1. */
+u32 func_0204a178(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_006;
+}
+
+/** Sign-extend the halfword at +0x1b4 for unit 020afc28, returning zero for null. */
+s32 func_0204a230(const Unk02049bacEntry *entry)
+{
+    return entry == 0 ? 0 : entry->unk_1b4;
+}
+
+/** Test the word at +0x2a8. Unit 02044904 checks the entry before calling. */
+int func_0204a870(const Unk02049bacEntry *entry)
+{
+    return entry->unk_2a8 != 0;
+}
+
+/** The global context pointer and its adjacent flag share one BSS symbol. */
+typedef struct Unk02049bacGlobals {
+    void *context;
+    u32 flag;
+} Unk02049bacGlobals;
+
+extern Unk02049bacGlobals data_0215eea4;
+
+/** Set the global flag beside the context pointer when requested by unit 0202f2a8. */
+void func_0204b504(void)
+{
+    data_0215eea4.flag = 1;
 }
