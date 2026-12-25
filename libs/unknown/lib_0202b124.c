@@ -270,3 +270,127 @@ int func_0202cabc(Unk02b124Fader *fader)
 {
     return fader->counter >= fader->frames;
 }
+
+/** Allocate section storage from the frame heap with byte alignment. */
+extern void *func_0202065c(void *heap, u32 size, s32 alignment);
+/** Save the frame heap bounds under the section level for later rollback. */
+extern int func_020206f4(void *heap, u32 tag);
+/** Restore saved bounds, with zero selecting the latest record. */
+extern int func_02020744(void *heap, u32 tag);
+/** Select a borrowed archive and return the previous selection. */
+extern Unk02b124SndArc *func_0202b37c(Unk02b124SndArc *arc);
+
+/** snd_heap.c NewSection appends a frame-heap-owned section on success. */
+int func_0202ba9c(Unk02b124SndHeap *heap)
+{
+    Unk02b124SndHeapSection *section = func_0202065c(heap->frmHeap, sizeof(*section), 4);
+
+    if (!section) {
+        return 0;
+    }
+    func_0202ba58(section);
+    func_0201fc70(&heap->sectionList, section);
+    return 1;
+}
+
+/** snd_heap.c InitHeap links sections at +12 and creates the initial level. */
+int func_0202ba68(Unk02b124SndHeap *heap, void *frmHeap)
+{
+    func_0201fc2c(&heap->sectionList, 12);
+    heap->frmHeap = frmHeap;
+    return func_0202ba9c(heap) != 0;
+}
+
+/** snd_heap.c NNS_SndHeapSaveState returns the restore level or -1, undoing
+ * the frame heap checkpoint if the new section cannot be allocated. */
+int func_0202b914(Unk02b124SndHeap *heap)
+{
+    u16 level = heap->sectionList.count;
+    void *frmHeap = heap->frmHeap;
+
+    if (!func_020206f4(frmHeap, level)) {
+        return -1;
+    }
+    if (func_0202ba9c(heap)) {
+        return heap->sectionList.count - 1;
+    }
+    func_02020744(heap->frmHeap, 0);
+    return -1;
+}
+
+/** Disposal callbacks pass an optional archive. Protect the temporary switch
+ * from interrupts and preserve any replacement cached under the same ID. */
+void func_0202c21c(void *block, Unk02b124SndArc *arc, u32 fileId)
+{
+    if (arc) {
+        Unk02b124SndArc *previous;
+        u32 state = func_02007a58();
+        previous = func_0202b37c(arc);
+
+        if (block == func_0202b6ec(fileId)) {
+            func_0202b714(fileId, 0);
+        }
+        func_0202b37c(previous);
+        func_02007a6c(state);
+    }
+}
+
+/** The driver range invalidation and wave archive destructor at 0200a094
+ * release a whole archive after removing its cached address. */
+void func_0202c2cc(Unk020090c4_Counted *table, u32 size, Unk02b124SndArc *arc, u32 fileId)
+{
+    func_0202c21c(table, arc, fileId);
+    func_02009508(table, (u8 *)table + size);
+    func_0200a094(table);
+}
+
+/** Clear the wave slot only if it still refers to the freed buffer, then
+ * invalidate its byte range even if the slot has since been replaced. */
+void func_0202c31c(void *mem, u32 size, Unk020090c4_Counted *table, s32 index)
+{
+    if (mem == func_0200a2e8(table, index)) {
+        func_0200a2b4(table, index, 0);
+    }
+    func_02009508(mem, (u8 *)mem + size);
+}
+
+/** A borrowed 12-byte entry uses an all-ones first word for unused slots. */
+typedef struct Unk02b124Entry {
+    u32 firstWord;
+    u32 unknown[2];
+} Unk02b124Entry;
+
+/** The provider stores the entry count immediately before the array at +32. */
+typedef struct Unk02b124Table {
+    u8 header[28];
+    u32 count;
+    Unk02b124Entry entries[];
+} Unk02b124Table;
+
+/** Return a borrowed entry, or null for an invalid index or unused slot. */
+const Unk02b124Entry *func_0202c9f0(const Unk02b124Table *table, int index)
+{
+    const Unk02b124Entry *entry;
+
+    if (index < 0) {
+        return 0;
+    }
+    if ((u32)index >= table->count) {
+        return 0;
+    }
+    entry = &table->entries[index];
+    if (entry->firstWord == 0xffffffffu) {
+        return 0;
+    }
+    return entry;
+}
+
+/** snd_fader.c NNSi_SndFaderGet interpolates in frames, returning the target
+ * immediately for a completed or zero-duration fade. */
+s32 func_0202ca70(Unk02b124Fader *fader)
+{
+    if (fader->counter >= fader->frames) {
+        return fader->target;
+    }
+    return fader->origin + (fader->target - fader->origin) * fader->counter / fader->frames;
+}

@@ -1,6 +1,6 @@
 # libs/unknown/lib_0202b124
 
-The twenty-four matched functions below reach 100% with the configured mwccarm
+The thirty-two matched functions below reach 100% with the configured mwccarm
 2.0/sp1p5. They are NitroSystem sound archive, heap and fade helpers from
 `snd_arc.c`, `snd_heap.c`, `snd_arc_loader.c` and `snd_fader.c`. Linker names remain neutral because
 `config/arm9/symbols.txt` is human-owned; the descriptive NitroSystem names are
@@ -66,7 +66,15 @@ the "0 reads the whole file at once" contract.
 | `func_0202c930` | 36 | Neutral: when the +0x120 user count is non-zero, decrements it; on reaching zero calls `NNS_SndStrmFreeChannel` (0x0202a968) on the same object. |
 | `func_0202c9c4` | 44 | Neutral: appends an object to the foundation list at `data_0215d0bc` between `OS_DisableInterrupts` and `OS_RestoreInterrupts`. |
 | `func_0202ca48` | 40 | `NNSi_SndFaderSet` sets origin to the current value (0x0202ca70, `NNSi_SndFaderGet`), stores the target and duration, and resets elapsed frames. |
+| `func_0202b914` | 76 | `NNS_SndHeapSaveState` saves the section level and rolls back the frame heap if adding a section fails. |
+| `func_0202ba68` | 52 | `InitHeap` initializes the list with link offset 12, attaches the frame heap and creates the first section. |
+| `func_0202ba9c` | 60 | `NewSection` allocates a 20-byte section aligned to four bytes and appends it after initialization. |
+| `func_0202c21c` | 88 | With IRQs masked, temporarily selects the supplied archive and clears the FAT address only if it matches the released block. A null archive requires no work. |
+| `func_0202c2cc` | 48 | Clears the archive cache through 0x0202c21c, invalidates the wave range and destroys the wave archive via 0x0200a094. |
+| `func_0202c31c` | 72 | Uses 0x0200a2e8 and 0x0200a2b4 to clear a matching wave slot before invalidating the released range. |
+| `func_0202c9f0` | 64 | Rejects negative indices, indices at or above the count at +28 and entries beginning with 0xffffffff. Returns a borrowed 12-byte record from the array at +32. |
+| `func_0202ca70` | 52 | `NNSi_SndFaderGet` computes the signed linear interpolation and returns the target once the duration elapses. |
 
-All twenty-four functions are at 100%; there is no hard list for this unit.
+All thirty-two functions are at 100%; there is no hard list for this unit.
 The two neutral struct views (`Unk02b124StrmUser`, `Unk02b124FlagOwner`) in
 the header only name the offsets these instructions access.
