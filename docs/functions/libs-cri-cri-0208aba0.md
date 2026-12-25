@@ -32,12 +32,45 @@ The functions touch two borrowed views, both declared in
 Every function only reads or writes caller/provider-owned storage; none
 allocates memory or takes ownership.
 
+## M2-T945: five setters/getters and three tail-call thunks
+
+The public CRI/ADX Nintendo DS reconstructions (the CRI progress inventories
+linked from `libs-cri-cri-0208a978.md`) were searched again for these entry
+points; no matching public source was found, so the neutral `func_` symbols
+stay. Types follow only what the instructions and the call sites in this
+delinked unit prove:
+
+- `Cri0208aba0Entry` gained the byte flag at +0xac and the two words at
+  +0xbc/+0xc0.
+- `Cri0208aba0Record` is a new borrowed prefix view for the two record
+  accessors. Only its signed byte at +0 and its word at +0x1c are observed, and
+  whether every caller passes the same record type is not established.
+- `Cri0208aba0Argument` is an opaque type: the three thunks forward their second
+  register untouched.
+
+The thunks are `-interworking` tail calls, which mwccarm emits as
+`ldr ip,[pc]; bx ip` with the callee address as the literal, exactly as the
+original does. All callees (`func_0208b8f4`, `func_0208b944`, `func_0208b9ac`)
+are still supplied by the delink.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208bb50` | 8 | `str r1,[r0,#0xbc]; bx lr`: stores the caller's word in the fourth provider setter field. No `bl` to this address exists in ARM9 `.text`, so it is only reachable indirectly; it is typed like `func_0208bb38`. |
+| `func_0208bb58` | 8 | `str r1,[r0,#0xc0]; bx lr`: stores the caller's word in the fifth provider setter field, also without a direct call site. |
+| `func_0208c41c` | 8 | `strb r1,[r0,#0xac]; bx lr`: stores the low byte of the caller's flag. Callers `func_0208c1b4`, `func_0208c268`, `func_0208c39c` and `func_0208c6c0` load 1 or 0 into r1 first (`mov r1,#1` at 0208c270/0208c3ac, `mov r1,#0` at 0208c6b4), so the parameter stays a full word and only the store is narrow. |
+| `func_0208c828` | 8 | `ldrsb r0,[r0]; bx lr`: returns the signed record byte. Callers compare it with 0 (0208baa8, 0208c77c, 0208c8f4, 0208d44c, 0208d4d8), with 1 (0208c578) and use `movs` on it, so the load is signed. |
+| `func_0208c830` | 8 | `ldr r0,[r0,#0x1c]; bx lr`: returns the record word. The callers at 0208c6f0/0208c734 multiply it by a count and add it to a base offset, and 0208d560/0208d588 scale it the same way, so it is a plain signed word. |
+| `func_0208abc4` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208b8f4: interworking tail call forwarding r0/r1 unchanged. Only caller is the wrapper `func_0208aba0`, which brackets it with `func_0208ae78`/`func_0208ae7c`. |
+| `func_0208abec` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208b944: tail call forwarding r0. Only caller is the wrapper `func_0208abd0`, which passes the entry alone. |
+| `func_0208ac1c` | 12 | `ldr ip,[pc,#0x0]; bx ip` with literal 0208b9ac: tail call forwarding r0/r1. Only caller is the wrapper `func_0208abf8`. |
+
 ## Validation
 
-All eight compiled functions report 100% in objdiff against the delinked
-object. The full build produces the original image under the checksum gate, all
-repository tests pass, and the anticheat gate passes. The card does not require
-new behavioral tests: exact instruction matching verifies each implementation.
+All sixteen compiled functions in this unit report 100% in objdiff against the
+delinked object. The full build produces the original image under the checksum
+gate, all repository tests pass, and the anticheat gate passes. The cards do not
+require new behavioral tests: exact instruction matching verifies each
+implementation.
 
 ## Hard list
 
