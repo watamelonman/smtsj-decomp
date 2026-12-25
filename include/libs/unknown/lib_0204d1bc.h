@@ -14,14 +14,44 @@ typedef struct Unk04d1bcObject {
 } Unk04d1bcObject;
 
 /** Borrowed singleton prefix: the selection word written by func_0204d200 sits
- *  at +0xa1c. The storage belongs to the 0204bb9c context provider. */
+ *  at +0xa1c; func_0204d1bc writes the state word at +0x08 and the two
+ *  halfwords at +0x0c/+0x0e. The storage belongs to the 0204bb9c context provider. */
 typedef struct Unk04d1bcCtx {
-    u8 pad_0000[0xa1c];
+    u8 pad_0000[0x8];
+    u32 unk_0008;
+    u16 unk_000c;
+    u16 unk_000e;
+    u8 pad_0010[0xa1c - 0x10];
     u32 unk_0a1c;
 } Unk04d1bcCtx;
 
 /** Provider-owned selection context; func_0204d1bc also stores into it. */
 extern Unk04d1bcCtx *data_0215eea4;
+
+/** Forwards the value to the 0209e72c provider, then records state 2 and the
+ *  two halfword arguments in the selection context. */
+void func_0204d1bc(u32 value, u32 a, u32 b);
+
+/** Maps an argument index 0..19 through a byte table; out-of-range gives 8. */
+s32 func_0204d228(s32 index);
+
+/** Reports whether the object's mapped entry type equals the supplied type. */
+s32 func_0204d2f0(Unk04d1bcObject *object, s32 argument, s32 type);
+
+/** Reports whether the object's mapped entry type is 0 or 2. */
+s32 func_0204d320(Unk04d1bcObject *object, s32 argument);
+
+/** Reports whether the object's mapped entry type is 1, 3 or 4. */
+s32 func_0204d390(Unk04d1bcObject *object, s32 argument);
+
+/** Reports whether the object's scaled value for selector 1 is at most the bound. */
+s32 func_0204d46c(const Unk04d1bcObject *object, s32 bound);
+
+/** Reports whether the object's 02049d80 value for selector 2 is at least the bound. */
+s32 func_0204d48c(const Unk04d1bcObject *object, s32 bound);
+
+/** Reports whether the +0x05 kind of the entry for the object's +0x1d8 id equals the value. */
+s32 func_0204d4f0(const Unk04d1bcObject *object, s32 value);
 
 /** Stores the caller's word in the selection context; no storage is retained. */
 void func_0204d200(u32 value);

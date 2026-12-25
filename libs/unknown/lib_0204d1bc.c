@@ -3,11 +3,7 @@
  * still links from its delinked object. All field offsets are taken from the
  * delinked ARM instructions, and every pointer is borrowed. */
 #include "libs/unknown/lib_0204d1bc.h"
-
-/* Still provided by the delinked remainder of this unit; declared here because
- * the four selectors below forward their arguments unchanged and only supply
- * the constant type. */
-extern s32 func_0204d2f0(Unk04d1bcObject *object, s32 argument, s32 type);
+#include "CampStatus.h"
 
 /* Delinked 0204d1bc-unit providers: the entry-selector query and the scaled
  * field query that the helpers below forward their borrowed object to. */
@@ -19,6 +15,27 @@ extern s32 func_02049ce8(const Unk04d1bcObject *object, s32 selector);
  * 0204a44c selector).  Evidence: the delinked `ldrb r1,[r2,r1]` read and the
  * bytes immediately before the "%s" literal at 02143474. */
 extern const u8 data_0214346c[];
+
+/* Providers outside this unit: the 0209e72c handler that func_0204d1bc forwards
+ * its first argument to, the 0204bb9c context setter, and the delinked
+ * 02049998-unit entry-type and value queries. */
+extern void Unk09e72c_Unk_09e920(u32 arg0);
+extern void Unk04bb9c_SetCtxUnka14(u32 value);
+extern s32 func_02049f6c(Unk04d1bcObject *object, s32 selector);
+extern s32 func_02049d80(const Unk04d1bcObject *object, s32 selector);
+
+/* ARM 0204d1bc: forwards the value to Unk09e72c_Unk_09e920, sets context
+ * +0x08 to 2, passes 6 to Unk04bb9c_SetCtxUnka14 and stores the two halfwords
+ * at +0x0c/+0x0e. Evidence: `str r2(=2),[r1,#8]`, `mov r0,#6; bl`, and the
+ * two `strh` into the reloaded data_0215eea4 context. */
+void func_0204d1bc(u32 value, u32 a, u32 b)
+{
+    Unk09e72c_Unk_09e920(value);
+    data_0215eea4->unk_0008 = 2;
+    Unk04bb9c_SetCtxUnka14(6);
+    data_0215eea4->unk_000c = a;
+    data_0215eea4->unk_000e = b;
+}
 
 /* ARM 0204d200: stores the caller's word at context +0xa1c without a null check.
  * Evidence: the delinked `ldr`/`ldr`/`str r0,[r1,#0xa1c]` sequence. */
@@ -38,6 +55,24 @@ u32 func_0204d214(void)
  * selector with the borrowed object and the mapped selector.
  * Evidence: `ldr r2,=data_0214346c; ldrb r1,[r2,r1]; ldr ip,=func_0204a67c;
  * bx ip`, so r0 (object) and the byte-loaded r1 (selector) are forwarded. */
+/* ARM 0204d228: maps an argument index through the 20-byte table; indices
+ * outside 0..19 give 8. Evidence: `cmp r0,#0; blt; cmp r0,#19; ldrbls`.
+ * The table at 0212cc3c (bytes 08..1a) has no symbol and the ROM pool word
+ * carries no relocation, so it is addressed directly like the neighbouring
+ * 0212cc24 table in unit_02044904.c; see DEC-022 for the scoped pragma that
+ * keeps the literal-pool load. */
+#pragma push
+#pragma opt_propagation off
+s32 func_0204d228(s32 index)
+{
+    if (index >= 0 && (u32)index <= 19) {
+        const u8 *table = (const u8 *)0x0212cc3c;
+        return table[index];
+    }
+    return 8;
+}
+#pragma pop
+
 s32 func_0204d2d8(const Unk04d1bcObject *object, s32 index)
 {
     return func_0204a67c(object, data_0214346c[index]);
@@ -46,6 +81,21 @@ s32 func_0204d2d8(const Unk04d1bcObject *object, s32 index)
 /* ARM 0204d350: tail-calls the shared selector with type 1.
  * Evidence: `mov r2,#1` before the interworking branch to 0204d2f0, and the
  * 0204e9d8 dispatch table which uses this symbol as an `(object, id)` predicate. */
+/* ARM 0204d2f0: compares the entry type of the mapped argument with the
+ * supplied type. Evidence: `bl func_0204d228; bl func_02049f6c; cmp r4,r0`. */
+s32 func_0204d2f0(Unk04d1bcObject *object, s32 argument, s32 type)
+{
+    return type == func_02049f6c(object, func_0204d228(argument));
+}
+
+/* ARM 0204d320: reports whether the mapped entry type is 0 or 2.
+ * Evidence: `bl func_02049f6c; cmp r0,#0; cmpne r0,#2; moveq r0,#1`. */
+s32 func_0204d320(Unk04d1bcObject *object, s32 argument)
+{
+    s32 type = func_02049f6c(object, func_0204d228(argument));
+    return type == 0 || type == 2;
+}
+
 s32 func_0204d350(Unk04d1bcObject *object, s32 argument)
 {
     return func_0204d2f0(object, argument, 1);
@@ -75,6 +125,20 @@ s32 func_0204d380(Unk04d1bcObject *object, s32 argument)
 /* ARM 0204d3cc: reports whether the mapped entry selector evaluates positive.
  * Evidence: `bl func_0204d2d8; cmp r0,#0; movgt r0,#1; movle r0,#0` and the
  * 0204e9d8 dispatch table, which uses this symbol as a selection predicate. */
+/* ARM 0204d390: reports whether the mapped entry type is none of 1, 3 or 4.
+ * Evidence: `cmp r0,#1; cmpne r0,#3; cmpne r0,#4; bne`, then `mov r0,#0` on a
+ * match and `mov r0,#1` at the branch target. */
+s32 func_0204d390(Unk04d1bcObject *object, s32 argument)
+{
+    switch (func_02049f6c(object, func_0204d228(argument))) {
+    case 1:
+    case 3:
+    case 4:
+        return 0;
+    }
+    return 1;
+}
+
 s32 func_0204d3cc(Unk04d1bcObject *object, s32 index)
 {
     return func_0204d2d8(object, index) > 0;
@@ -130,6 +194,29 @@ s32 func_0204d44c(const Unk04d1bcObject *object, s32 bound)
 /* ARM 0204d5e0: reports whether the entry selector is set on the borrowed
  * object. Evidence: `bl func_0204a67c` with r0/r1 untouched, then
  * `cmp r0,#0; movne r0,#1; moveq r0,#0`. */
+/* ARM 0204d46c: reports whether the scaled value for selector 1 is at most
+ * the bound. Evidence: `mov r1,#1; bl func_02049ce8; cmp r0,r4; movle r0,#1`. */
+s32 func_0204d46c(const Unk04d1bcObject *object, s32 bound)
+{
+    return func_02049ce8(object, 1) <= bound;
+}
+
+/* ARM 0204d48c: reports whether the 02049d80 value for selector 2 is at
+ * least the bound. Evidence: `mov r1,#2; bl func_02049d80; movge r0,#1`. */
+s32 func_0204d48c(const Unk04d1bcObject *object, s32 bound)
+{
+    return func_02049d80(object, 2) >= bound;
+}
+
+/* ARM 0204d4f0: looks up the CampStatus entry for the object's +0x1d8 id and
+ * compares its +0x05 kind with the value. Evidence: `ldrh r0,[r0,#0x1d8];
+ * bl func_020a1428; ldrb r0,[r0,#5]; cmp r0,r4`. */
+s32 func_0204d4f0(const Unk04d1bcObject *object, s32 value)
+{
+    CampStatusEntry *entry = func_020a1428(object->field_1d8);
+    return entry->kind == (u32)value;
+}
+
 s32 func_0204d5e0(const Unk04d1bcObject *object, s32 selector)
 {
     return func_0204a67c(object, selector) != 0;
