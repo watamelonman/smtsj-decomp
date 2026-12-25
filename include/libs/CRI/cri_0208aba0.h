@@ -72,6 +72,11 @@ typedef struct Cri0208aba0Record {
     u8 pad_001[0x1b];
     s32 unk_01c;    /* word returned by func_0208c830; length set by func_0208c838 */
     s32 unk_020;    /* word produced by func_0208c838 from func_0208cd30 */
+    s32 unk_024;    /* length source func_0208c8c8 feeds back into func_0208c838 */
+    u8 pad_028[0x10];
+    Cri0208aba0Handler unk_038; /* second callback handler dispatched by func_0208cf68 */
+    void *unk_03c;              /* context passed to unk_038 */
+    s32 unk_040;                /* second argument passed to unk_038 */
 } Cri0208aba0Record;
 
 /** Borrowed view of the callback record filled in by func_0208ca00.
@@ -141,10 +146,15 @@ void func_0208abec(Cri0208aba0Entry *entry);
 void func_0208ac1c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
 s32 func_0208ac4c(Cri0208aba0Entry *entry);
 void func_0208ac7c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208ac88(Cri0208aba0Entry *entry, s32 value);
 void func_0208acac(Cri0208aba0Entry *entry, s32 value);
+void func_0208acb8(Cri0208aba0Entry *entry, s32 value);
 void func_0208acdc(Cri0208aba0Entry *entry, s32 value);
+void func_0208ace8(Cri0208aba0Entry *entry, s32 value);
 void func_0208ad0c(Cri0208aba0Entry *entry, s32 value);
+void func_0208ad18(Cri0208aba0Entry *entry, s32 value);
 void func_0208ad3c(Cri0208aba0Entry *entry, s32 value);
+void func_0208ad48(Cri0208aba0Entry *entry, s32 value);
 void func_0208ad6c(Cri0208aba0Entry *entry, s32 value);
 void func_0208ad94(Cri0208aba0Entry *entry);
 
@@ -152,11 +162,16 @@ void func_0208ad94(Cri0208aba0Entry *entry);
  * libs/CRI/cri_0208aba0.c. */
 void func_0208adbc(Cri0208aba0Entry *entry);
 s32 func_0208adf4(Cri0208aba0Entry *entry, s32 index);
+s32 func_0208ae00(Cri0208aba0Entry *entry);
 s32 func_0208ae24(Cri0208aba0Entry *entry);
 void func_0208ae60(void);
 void func_0208ae6c(void);
+void func_0208b31c(Cri0208aba0Entry *entry);
+s32 func_0208b46c(Cri0208aba0Entry *entry);
 void func_0208b494(const char *message);
 void func_0208bdb0(Cri0208aba0Entry *entry);
+void func_0208c8c8(Cri0208aba0Record *record);
+void func_0208cf68(Cri0208aba0Record *record);
 void func_0208ca00(Cri0208aba0Callback *callback, void (*handler)(void *context),
     void *context, s32 mode);
 void func_0208ca10(Cri0208aba0Callback *callback, void (*handler)(void *context),
