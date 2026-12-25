@@ -468,6 +468,74 @@ void func_0207dc68(void *slot, u32 first, u32 second, u32 third, u64 bytes)
     func_0207e7e0();
 }
 
+typedef struct CriStream CriStream;
+
+/* Virtual table of the stream objects held at handle +0x14 and +0x18[]. Only the slots
+ * called from this unit are named; the gaps are unknown. */
+typedef struct CriStreamVtbl {
+    void *pad_00[3];
+    void (*unk_0c)(CriStream *self);
+    void *pad_10;
+    void (*unk_14)(CriStream *self);
+    void *pad_18[3];
+    s32 (*unk_24)(CriStream *self, s32 arg);
+} CriStreamVtbl;
+
+struct CriStream {
+    const CriStreamVtbl *vtbl;
+};
+
+typedef void (*CriHook)(void *arg);
+
+extern u32 data_02173080[];
+extern u8 data_02173094[];
+extern const char data_02145ff0[];
+extern const char data_02146150[];
+extern s32 data_02145f3c;
+extern s32 data_02172a64;
+extern u32 func_0207e7c8(u32 *state);
+extern void func_0207e420(void *slot);
+extern void func_0207eda4(void *work, s32 value);
+extern void func_0207ef20(void *work);
+extern void func_0208d62c(void *arg);
+extern void func_0208d630(void *arg);
+extern void func_0208d66c(void *arg);
+extern void func_0208399c(void *player, s32 value);
+extern void func_020839a8(void *player, s32 value);
+extern s32 func_0207c9c0(void *provider, s32 value);
+extern void func_0207c9f8(void *provider);
+extern void func_0207ca10(void *provider);
+extern s32 func_0207d730(void *provider);
+extern s32 func_0207d800(void *provider);
+extern s32 func_0207d82c(void *provider);
+extern void func_0207d6c4(void);
+extern void func_020806a0(void *work);
+extern void func_020839d8(void);
+extern void func_0207dc68(void *slot, u32 first, u32 second, u32 third, u64 bytes);
+extern void func_0207dfdc(void *slot, s32 value);
+extern void func_0207dfa4(void *slot, u32 first, u32 second);
+extern s32 func_0207de08(void *object, s32 value);
+extern void func_0207ded8(void *slot);
+extern void func_0207dd20(void *slot);
+extern s32 func_0207de88(void *slot);
+extern u32 func_0207e76c(void *slot, u32 first, u32 second);
+extern void func_0207f404(void *self, s32 value);
+extern void func_0207ae14(void);
+extern void func_0207ae20(void);
+
+/** Under the guard, store the stream parameters and the byte count, rounded up to 2048-byte blocks at +0x18. */
+void func_0207dcb4(void *slot, u32 first, u32 second, u32 third, u64 bytes)
+{
+    func_0207e7b0();
+    FIELD(u32, slot, 0x0c) = third;
+    FIELD(u64, slot, 0x10) = bytes;
+    FIELD(s32, slot, 0x18) = (s64)(bytes + 0x7ff) / 2048;
+    FIELD(u32, slot, 0x54) = first;
+    FIELD(u32, slot, 0x58) = second;
+    FIELD(u8, slot, 0x49) = 1;
+    func_0207e7bc();
+}
+
 /** After both slot operations, service pending work until both flags clear. */
 void func_0207dd88(void *slot)
 {
@@ -521,6 +589,22 @@ void func_0207df58(void *slot)
     }
 }
 
+/** When func_0207e7c8 allows it, service each active one of the ten 100-byte slots, then clear the pending word. */
+void func_0207e6ec(void)
+{
+    int i;
+    u8 *slot;
+
+    if (func_0207e7c8(data_02173080) == 0)
+        return;
+    slot = data_02173094;
+    for (i = 0; i < 10; slot += 100, i++) {
+        if (FIELD(s8, slot, 0) == 1)
+            func_0207e420(slot);
+    }
+    data_0217307c[1] = 0;
+}
+
 /** Dispatch only active entries in the four-record work table. */
 void func_0207ed6c(void)
 {
@@ -532,6 +616,92 @@ void func_0207ed6c(void)
         if (FIELD(s8, work, 0) == 1)
             func_0207ebcc(work);
     }
+}
+
+/** Notify every attached stream, restart the provider at the given position and reset the playback fields. */
+void func_0207eda4(void *work, s32 value)
+{
+    int i;
+
+    for (i = 0; i < FIELD(s8, work, 3); i++) {
+        CriStream *stream = ((CriStream **)((u8 *)work + 0x18))[i];
+        stream->vtbl->unk_14(stream);
+    }
+    func_0207c9c0(FIELD(void *, work, 4), value);
+    FIELD(s32, work, 0x14) = value;
+    func_0207c9f8(FIELD(void *, work, 4));
+    FIELD(u8, work, 1) = 1;
+    FIELD(u32, work, 0x4c) = 0;
+    FIELD(u8, work, 0x71) = 0;
+    FIELD(s32, work, 0x8c) = 0x7fffffff;
+    FIELD(s32, work, 0x90) = -1;
+    FIELD(u32, work, 0x9c) = 0;
+    FIELD(u32, work, 0xa4) = 0;
+    FIELD(s32, work, 0xa0) = data_02172a64;
+    FIELD(u32, work, 0xc0) = 0;
+    if (FIELD(s8, work, 2) == 4)
+        func_0207f404(work, 0);
+    if (FIELD(void *, work, 0x74))
+        func_0208d62c(FIELD(void *, work, 0x74));
+}
+
+/** Configure the slot at +8 (window from the halfwords at +0x3c/+0x3e, defaults, 2048-byte block count) and restart through func_0207eda4. */
+void func_0207ee64(void *work, u32 first, u32 second, u32 third, s32 blocks)
+{
+    func_0207e76c(FIELD(void *, work, 8), FIELD(s16, work, 0x3e) << 11, FIELD(s16, work, 0x3c) << 11);
+    func_0207dfdc(FIELD(void *, work, 8), data_02145f3c);
+    func_0207dfa4(FIELD(void *, work, 8), 0, 0);
+    func_0207de08(FIELD(void *, work, 8), 0);
+    func_0207ded8(FIELD(void *, work, 8));
+    func_0207dd20(FIELD(void *, work, 8));
+    func_0207dc68(FIELD(void *, work, 8), first, second, third, (s64)blocks << 11);
+    func_0207de88(FIELD(void *, work, 8));
+    func_0207eda4(work, FIELD(s32, work, 0x10));
+}
+
+/** Under the guard, silence the player at +0xc, stop the provider, release the stream in state 2, pass +0x74 to the
+ *  func_0208d630 hook when set, then clear the stream word and the state bytes. */
+void func_0207ef20(void *work)
+{
+    CriStream *stream;
+
+    func_0207ae14();
+    func_0208399c(FIELD(void *, work, 0xc), 0);
+    func_020839a8(FIELD(void *, work, 0xc), 0);
+    func_0207ca10(FIELD(void *, work, 4));
+    if (FIELD(s8, work, 2) == 2) {
+        stream = FIELD(CriStream *, work, 0x14);
+        if (stream) {
+            FIELD(CriStream *, work, 0x14) = 0;
+            stream->vtbl->unk_0c(stream);
+        }
+    }
+    if (FIELD(void *, work, 0x74))
+        func_0208d630(FIELD(void *, work, 0x74));
+    FIELD(u32, work, 0x14) = 0;
+    FIELD(u8, work, 1) = 0;
+    FIELD(u8, work, 0xa8) = 0;
+    func_0207ae20();
+}
+
+/** Report a null handle via data_02145ff0; otherwise stop the slot at +8, in state 4 notify the hook and stream, then run func_0207ef20. */
+void func_0207efbc(void *work)
+{
+    CriStream *stream;
+
+    if (!work) {
+        func_0207c1e0(data_02145ff0);
+        return;
+    }
+    if (FIELD(void *, work, 8))
+        func_0207dd20(FIELD(void *, work, 8));
+    if (FIELD(s8, work, 2) == 4) {
+        func_0208d66c(FIELD(void *, work, 0x94));
+        stream = FIELD(CriStream *, work, 0x14);
+        if (stream)
+            stream->vtbl->unk_14(stream);
+    }
+    func_0207ef20(work);
 }
 
 /** Query the provider from state 2 onward, returning -1 for a missing object. */
@@ -558,4 +728,68 @@ void func_0207f238(void *self, s32 value)
     FIELD(s16, self, 0x40) = (s16)value;
     adjustment = FIELD(s8, self, 0xa9) == 1 ? func_0207d83c(FIELD(void *, self, 4)) : 0;
     func_020839fc(FIELD(void *, self, 0xc), FIELD(s16, self, 0x40) + adjustment);
+}
+
+/** Run one service pass unless one is already active: hooks at +0x18, +0x08, +0x00 and +0x10 of data_0217347c bracket the four-record scan, with +0x24 tracking the phase. */
+void func_0207f31c(void)
+{
+    int i;
+    u8 *work;
+
+    func_0207ae14();
+    if (FIELD(u32, data_0217347c, 0x24)) {
+        func_0207ae20();
+        return;
+    }
+    FIELD(u32, data_0217347c, 0x24) = 1;
+    func_0207ae20();
+    if (FIELD(CriHook, data_0217347c, 0x18))
+        FIELD(CriHook, data_0217347c, 0x18)(FIELD(void *, data_0217347c, 0x14));
+    func_0207d6c4();
+    FIELD(u32, data_0217347c, 0x24) = 2;
+    work = data_02172a78;
+    for (i = 0; i < 4; work += 0xc4, i++) {
+        if (FIELD(s8, work, 0) == 1)
+            func_020806a0(work);
+    }
+    FIELD(u32, data_0217347c, 0x24) = 3;
+    if (FIELD(CriHook, data_0217347c, 0x08))
+        FIELD(CriHook, data_0217347c, 0x08)(FIELD(void *, data_0217347c, 0x04));
+    func_020839d8();
+    if (FIELD(CriHook, data_0217347c, 0x00))
+        FIELD(CriHook, data_0217347c, 0x00)(FIELD(void *, data_0217347c, 0x1c));
+    FIELD(u32, data_0217347c, 0x24) = 0;
+    if (FIELD(CriHook, data_0217347c, 0x10))
+        FIELD(CriHook, data_0217347c, 0x10)(FIELD(void *, data_0217347c, 0x0c));
+}
+
+/** Report a null handle via data_02146150. Otherwise, when resuming (+0x6c was 1, value 0) outside state 4, place the
+ *  +0xc0 position inside the provider's 2048-byte aligned window, then store value at +0x6c. */
+void func_0207f428(void *self, s32 value)
+{
+    CriStream *stream;
+    s32 pos;
+    s32 cur;
+    s32 lo;
+    s32 span;
+
+    if (!self) {
+        func_0207c1e0(data_02146150);
+        return;
+    }
+    stream = FIELD(CriStream *, self, 0x14);
+    if (stream == 0)
+        pos = 0;
+    else
+        pos = stream->vtbl->unk_24(stream, 1);
+    if (FIELD(s8, self, 2) != 4 && FIELD(s8, self, 0x6c) == 1 && value == 0) {
+        cur = pos + func_0207d730(FIELD(void *, self, 4));
+        lo = (func_0207d800(FIELD(void *, self, 4)) + 0x7ff) / 2048;
+        span = (func_0207d82c(FIELD(void *, self, 4)) + 0x7ff) / 2048 * 2048 - lo * 2048;
+        if (span <= 0)
+            FIELD(s32, self, 0xc0) = 0;
+        else
+            FIELD(s32, self, 0xc0) = span * ((cur - lo * 2048) / span) + lo * 2048;
+    }
+    FIELD(u8, self, 0x6c) = value;
 }
