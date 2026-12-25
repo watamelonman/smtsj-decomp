@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T733 matched eight CRI 0207f504 path, format, state-dispatch and completion routines in `cri_0207f504.c`.
 - M2-T732 matched eight CRI player routines covering queries, state changes and source setup in `cri_0207f504.c`.
 
 - Match eight CRI player routines for setup, slot allocation, release, flags, rate and pan.
