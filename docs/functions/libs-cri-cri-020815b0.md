@@ -150,6 +150,8 @@ Tests are exempt for this card; objdiff verifies instructions and relocations.
 
 ## Hard list
 
+M2-T698 through M2-T703: none of the forty-eight requested functions remains unmatched.
+
 M2-T704: `func_020823d8` (140 bytes) remains in the delink. Its two signed
 range checks and three zero stores were reconstructed using 12-byte records
 and the three original relocated column bases. Plain, volatile, byte-offset and
@@ -160,7 +162,6 @@ and store scheduling still differ. A human can create a decomp.me scratch with
 M2-T703 retry: message registration now uses a typed callback/context pair,
 including the registration parameters. Direct member calls preserve the ARM ABI
 and avoid integer-to-function-pointer casts flagged by anticheat.
-
 
 ## M2-T704 mode operations and registration
 
@@ -179,11 +180,14 @@ Existing neutral linker names remain; API identities and mode names are unproven
 | `func_02081ef0` | 172 | Validate object, compute zero or signed clamped remaining size by mode, write output, and return whether requested size was met. | 100% |
 | `func_02081be4` | 212 | Validate object; mode 1 extracts a clamped buffer and advances cursor, mode 0 clears output; other modes clear output and report -3. | 100% |
 
-Private layout views expose instruction-observed fields only. Pool storage remains
-provider-owned; descriptors and output words remain caller-owned. Registration
-words and labels are borrowed and must outlive registration. The pool marker
-0x0212ec64 is copied as the original opaque data word, without inferring a name.
-Separate scan/result locals preserve the allocator's original register lifetimes.
-The signed/unsigned mode comparison preserves the original separate equality
-checks. No new module boundary is introduced. Tests are exempt; objdiff directly
-checks instructions and relocations.
+The shared pool/mode layout is one typed 36-byte object record (`+0x0c`
+remaining size, `+0x10` position, `+0x14` base, `+0x18` initial size, `+0x1c`
+error callback, `+0x20` context); the +0x24 query uses an extending prefix view
+because the original pool stride is 36 bytes. Pool storage remains provider-owned;
+descriptors and output words remain caller-owned. Registration words and labels
+are borrowed and must outlive registration. The pool marker is copied through
+`CRI020815B0_POOL_MARKER` as the original opaque data word, without inferring a
+name. Separate scan/result locals preserve the allocator's original register
+lifetimes. The signed/unsigned mode comparison preserves the original separate
+equality checks. No new module boundary is introduced. Tests are exempt; objdiff
+directly checks instructions and relocations.

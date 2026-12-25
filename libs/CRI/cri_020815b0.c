@@ -1,11 +1,144 @@
 /* Partial CRI unit; remaining functions continue to link from the delink. */
 #include "types.h"
 
+/* Fixed +8 word written into every acquired pool record; provenance is
+ * unresolved, so the original data word is preserved opaquely. */
+#define CRI020815B0_POOL_MARKER 0x0212ec64
+
+/** Error callback stored in an object's +0x1c slot; invoked with the +0x20
+ * context and a signed mode error code. */
+typedef void (*Cri020815b0ErrorFn)(void *context, s32 error);
+
+/** Borrowed 36-byte CRI pool/object record shared by the allocator and mode
+ * operations; providers own storage. Offsets follow the original accesses:
+ * +0 table descriptor, +4 active word, +8 opaque marker, +0x0c remaining size,
+ * +0x10 cursor position, +0x14 buffer base, +0x18 initial size, +0x1c callback,
+ * +0x20 context. */
+typedef struct Cri020815b0Object {
+    const void *table;
+    u32 active;
+    u32 marker;
+    s32 remaining;
+    u32 position;
+    u8 *base;
+    s32 size;
+    Cri020815b0ErrorFn callback;
+    void *context;
+} Cri020815b0Object;
+
+/** Extended view for the +0x24 query only. Pool records are allocated with a
+ * 36-byte stride by 02081884, so +0x24 lies past the real record; 020816c4
+ * reads that word on objects supplied by other providers, which requires this
+ * prefix view instead of growing Cri020815b0Object and breaking the stride. */
+typedef struct Cri020815b0ObjectExt {
+    Cri020815b0Object object;
+    u32 word24;
+} Cri020815b0ObjectExt;
+
+/** Borrowed two-word buffer descriptor; providers interpret its pointer and size. */
+typedef struct Cri020815b0Buffer {
+    void *data;
+    s32 size;
+} Cri020815b0Buffer;
+
+/** Borrowed shared state; volatile count preserves the observed post-store read.
+ * See DEC-541 for the access contract. */
+typedef struct Cri020815b0Nesting {
+    u32 unknown;
+    u32 pending;
+    volatile u32 count;
+} Cri020815b0Nesting;
+
+/** Provider-owned message callback and borrowed context; 0208228c invokes
+ * the first word with the second word and a synchronously borrowed message. */
+typedef struct Cri020815b0Pair {
+    void (*callback)(void *context, const char *message);
+    void *context;
+} Cri020815b0Pair;
+
+/** Borrowed callback/context pair; provider retains both across registrations. */
+typedef struct Cri020815b0Callback {
+    void (*callback)(void *context);
+    void *context;
+} Cri020815b0Callback;
+
+/** Provider-owned nesting state; entry records the first tag before increment.
+ * Volatile tag/count preserve the exit path rereads; see DEC-542. */
+typedef struct Cri020815b0Entry {
+    volatile s32 tag;
+    u32 reserved;
+    volatile u32 count;
+} Cri020815b0Entry;
+
+/** Provider-owned registration rows: eight categories, six borrowed entries each. */
+typedef struct Cri020815b0Registration {
+    u32 first;
+    u32 second;
+    const char *label;
+} Cri020815b0Registration;
+
 /* Existing providers borrow the message or consume the numeric call tag. */
 extern void func_0208228c(const char *message);
 extern void func_0208211c(s32 tag);
 extern void func_02082168(s32 tag);
-extern const char data_0214681c[];
+extern void func_02080ac0(const char *first, const char *second);
+extern void func_020119c0(void *output, s32 value, u32 size);
+extern void func_0208d68c(char *output, u32 capacity, const char *text);
+extern void func_0208d69c(char *output, u32 capacity, const char *text, u32 limit);
+extern void func_0208d6b0(char *output, u32 capacity, const char *text);
+extern void func_0208d6fc(char *output, u32 capacity, const char *format, void *arguments);
+
+/* Queries, replacements, lifecycle and pool allocation providers. */
+extern u32 func_020815d4(Cri020815b0Object *object);
+extern u32 func_0208164c(Cri020815b0Object *object);
+extern u32 func_020816c4(Cri020815b0Object *object);
+extern u32 func_020819b4(Cri020815b0Object *object);
+extern void func_02081930(Cri020815b0Object *object);
+extern void func_02081aa0(Cri020815b0Object *object);
+extern void func_02081a34(Cri020815b0Object *object, Cri020815b0ErrorFn callback,
+                          void *context);
+extern Cri020815b0Object *func_02081884(u8 *base, s32 size);
+extern void func_02081f9c(void);
+extern void func_02081fc4(void);
+extern void func_0208178c(void);
+extern void func_02081804(void);
+extern void func_0208201c(void);
+extern void func_0208208c(void);
+extern void func_020823d8(s32 first, s32 second);
+extern s32 func_02081b28(Cri020815b0Object *object, s32 mode);
+extern void func_02081be4(Cri020815b0Object *object, s32 mode, s32 size,
+                          Cri020815b0Buffer *output);
+extern void func_02081ce4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer);
+extern void func_02081da4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer);
+extern s32 func_02081ef0(Cri020815b0Object *object, s32 mode, s32 size, s32 *output);
+extern s32 func_02082324(s32 index, u32 first, u32 second, const char *label);
+extern void func_020824a0(s32 index, s32 slot, u32 first, u32 second, const char *label);
+
+/* Provider-owned shared state and borrowed message strings. */
+extern Cri020815b0Nesting data_02173d84;
+extern Cri020815b0Pair data_02173ff4;
+extern Cri020815b0Callback data_021742c4;
+extern Cri020815b0Callback data_021742bc;
+extern Cri020815b0Entry data_02173fd4;
+extern Cri020815b0Registration data_0217403c[8][6];
+extern char data_021742cc[128];
+extern s32 data_02173ca8, data_02173d90;
+extern u32 data_02173cac[54], data_02173d94[144];
+extern const char data_0214681c[], data_021467ec[];
+extern const char data_021466f0[], data_021466fc[], data_02146718[], data_02146724[];
+extern const char data_02146744[], data_02146750[], data_0214676c[], data_02146778[];
+extern const char data_02146798[], data_021467a4[], data_021467c0[], data_021467cc[];
+extern const char data_02146828[], data_02146834[], data_02146850[], data_0214685c[];
+extern const char data_0214687c[], data_02146888[], data_021468a4[], data_021468b0[];
+extern const char data_021468d0[], data_021468dc[], data_021468f8[], data_02146904[];
+extern const char data_02146924[], data_02146930[], data_0214694c[], data_02146958[];
+extern const char data_02146978[], data_02146984[], data_021469a0[], data_021469ac[];
+extern const char data_021469cc[], data_021469d8[], data_021469f4[], data_02146a00[];
+extern const char data_02146a20[], data_02146a2c[], data_02146a48[], data_02146a54[];
+extern const char data_02146ac8[], data_02146ad4[], data_02146af0[], data_02146afc[];
+extern const char data_02146b1c[];
+extern const char data_02146b64[], data_02146b8c[], data_02146b94[];
+extern const char data_02146c0c[], data_02146c30[], data_02146c58[], data_02146c90[];
 
 /** Tag-one provider entry; shared state remains provider-owned. */
 void func_020821e0(void);
@@ -20,9 +153,12 @@ void func_02081718(const char *message)
 }
 
 /** Supplies the provider-owned message at 0214681c to the forwarding entry;
- * the literal load at 02081728 establishes this address, not its meaning. */
-void func_02081724(void)
+ * the literal load at 02081728 establishes this address, not its meaning.
+ * Ignores its ABI arguments when installed as the pool error callback. */
+void func_02081724(void *context, s32 error)
 {
+    (void)context;
+    (void)error;
     func_02081718(data_0214681c);
 }
 
@@ -65,28 +201,6 @@ void func_02082210(void)
 {
     func_02082168(3);
 }
-
-/** Borrowed CRI prefix; offsets follow the validated queries at 020815d4.
- * Providers own storage; reserved words carry no inferred meaning. */
-typedef struct Cri020815b0Object {
-    u32 unknown;
-    u32 active;
-    u32 reserved[5];
-    u32 word1c;
-    u32 word20;
-    u32 word24;
-} Cri020815b0Object;
-
-extern u32 func_020815d4(Cri020815b0Object *object);
-extern u32 func_0208164c(Cri020815b0Object *object);
-extern void func_02081930(Cri020815b0Object *object);
-extern void func_02081aa0(Cri020815b0Object *object);
-extern void func_02081f9c(void);
-extern void func_02081fc4(void);
-extern void func_0208178c(void);
-extern void func_02081804(void);
-extern void func_0208201c(void);
-extern void func_0208208c(void);
 
 /** Return the provider's +0x1c word query inside paired entry/exit calls.
  * Evidence: 020815b0..020815d0 preserves the borrowed object and result. */
@@ -168,29 +282,6 @@ void func_02082074(void)
     func_02081fc4();
 }
 
-extern u32 func_020816c4(Cri020815b0Object *object);
-extern u32 func_020819b4(Cri020815b0Object *object);
-extern Cri020815b0Object *func_02081884(u32 first, u32 second);
-extern void func_02081a34(Cri020815b0Object *object, u32 first, u32 second);
-extern void func_020823d8(s32 first, s32 second);
-
-/** Borrowed shared state; volatile count preserves the observed post-store read.
- * See DEC-541 for the access contract. */
-typedef struct Cri020815b0Nesting {
-    u32 unknown;
-    u32 pending;
-    volatile u32 count;
-} Cri020815b0Nesting;
-extern Cri020815b0Nesting data_02173d84;
-
-/** Provider-owned message callback and borrowed context; 0208228c invokes
- * the first word with the second word and a synchronously borrowed message. */
-typedef struct Cri020815b0Pair {
-    void (*callback)(void *context, const char *message);
-    void *context;
-} Cri020815b0Pair;
-extern Cri020815b0Pair data_02173ff4;
-
 /** Return the validated +0x24 query within paired entry/exit calls.
  * Evidence: 020816a0 preserves the object and provider result across calls. */
 u32 func_020816a0(Cri020815b0Object *object)
@@ -252,40 +343,23 @@ void func_02082544(void (*callback)(void *context, const char *message), void *c
 
 /** Forward two setup words and return the borrowed slot from 02081884.
  * Evidence: 02081858 preserves both arguments and result across entry/exit. */
-Cri020815b0Object *func_02081858(u32 first, u32 second)
+Cri020815b0Object *func_02081858(u8 *base, s32 size)
 {
     Cri020815b0Object *result;
     func_02081fec();
-    result = func_02081884(first, second);
+    result = func_02081884(base, size);
     func_02081ff8();
     return result;
 }
 
-/** Forward the borrowed object and its +0x1c/+0x20 replacement words.
+/** Forward the borrowed object and its +0x1c/+0x20 callback/context pair.
  * Evidence: 02081a34 validates the object before storing both words. */
-void func_02081a08(Cri020815b0Object *object, u32 first, u32 second)
+void func_02081a08(Cri020815b0Object *object, Cri020815b0ErrorFn callback, void *context)
 {
     func_02081fec();
-    func_02081a34(object, first, second);
+    func_02081a34(object, callback, context);
     func_02081ff8();
 }
-
-/** Borrowed two-word buffer descriptor; providers interpret its pointer and size. */
-typedef struct Cri020815b0Buffer {
-    void *data;
-    s32 size;
-} Cri020815b0Buffer;
-
-extern s32 func_02081b28(Cri020815b0Object *object, s32 mode);
-extern void func_02081be4(Cri020815b0Object *object, s32 mode, s32 size,
-                         Cri020815b0Buffer *output);
-extern void func_02081ce4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer);
-extern void func_02081da4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer);
-extern s32 func_02081ef0(Cri020815b0Object *object, s32 mode, s32 size, s32 *output);
-extern s32 func_02082324(s32 index, u32 first, u32 second, const char *label);
-extern void func_020824a0(s32 index, s32 slot, u32 first, u32 second, const char *label);
-extern void func_0208d68c(char *output, u32 capacity, const char *text);
-extern void func_0208d6b0(char *output, u32 capacity, const char *text);
 
 /** Forward a mode query under paired protection, preserving the result.
  * Evidence: 02081afc saves the object, mode and 02081b28 result across calls. */
@@ -367,12 +441,6 @@ void func_02082464(s32 index, s32 slot, u32 first, u32 second, const char *label
     func_020821f0();
 }
 
-extern void func_02080ac0(const char *first, const char *second);
-extern const char data_021466f0[];
-extern const char data_021466fc[];
-extern const char data_02146718[];
-extern const char data_02146724[];
-
 /** Read borrowed object +0x1c after null/active checks.
  * Evidence: 020815d4 loads +4 and reports invalid objects through 02080ac0. */
 u32 func_020815d4(Cri020815b0Object *object)
@@ -382,14 +450,10 @@ u32 func_020815d4(Cri020815b0Object *object)
         return 0;
     }
     if (object->active != 0)
-        return object->word1c;
+        return (u32)object->callback;
     func_02080ac0(data_02146718, data_02146724);
     return 0;
 }
-extern const char data_02146744[];
-extern const char data_02146750[];
-extern const char data_0214676c[];
-extern const char data_02146778[];
 
 /** Read borrowed object +0x20 after null/active checks.
  * Evidence: 0208164c loads +4 and reports invalid objects through 02080ac0. */
@@ -400,14 +464,10 @@ u32 func_0208164c(Cri020815b0Object *object)
         return 0;
     }
     if (object->active != 0)
-        return object->word20;
+        return (u32)object->context;
     func_02080ac0(data_0214676c, data_02146778);
     return 0;
 }
-extern const char data_02146798[];
-extern const char data_021467a4[];
-extern const char data_021467c0[];
-extern const char data_021467cc[];
 
 /** Read borrowed object +0x24 after null/active checks.
  * Evidence: 020816c4 loads +4 and reports invalid objects through 02080ac0. */
@@ -418,32 +478,26 @@ u32 func_020816c4(Cri020815b0Object *object)
         return 0;
     }
     if (object->active != 0)
-        return object->word24;
+        return ((Cri020815b0ObjectExt *)object)->word24;
     func_02080ac0(data_021467c0, data_021467cc);
     return 0;
 }
 
-extern const char data_021468d0[], data_021468dc[];
-extern const char data_021468f8[], data_02146904[];
-
-/** Replace borrowed +0x1c/+0x20 words only for an active object.
+/** Replace borrowed +0x1c/+0x20 callback and context only for an active object.
  * Evidence: 02081a34 reports null/inactive inputs through 02081738. */
-void func_02081a34(Cri020815b0Object *object, u32 first, u32 second)
+void func_02081a34(Cri020815b0Object *object, Cri020815b0ErrorFn callback, void *context)
 {
     if (object == 0) {
         func_02081738(data_021468d0, data_021468dc);
         return;
     }
     if (object->active != 0) {
-        object->word1c = first;
-        object->word20 = second;
+        object->callback = callback;
+        object->context = context;
         return;
     }
     func_02081738(data_021468f8, data_02146904);
 }
-
-extern s32 data_02173ca8, data_02173d90;
-extern u32 data_02173cac[54], data_02173d94[144];
 
 /** Release one reference and clear the borrowed 216-byte table on final exit.
  * Evidence: 02081804 decrements 02173ca8 and zeroes 02173cac only at zero. */
@@ -477,21 +531,6 @@ void func_020820d8(const Cri020815b0Buffer *input, s32 maximum,
     remaining->data = remaining->size == 0 ? 0 : (u8 *)first->data + first->size;
 }
 
-/** Borrowed callback/context pair; provider retains both across registrations. */
-typedef struct Cri020815b0Callback {
-    void (*callback)(void *context);
-    void *context;
-} Cri020815b0Callback;
-/** Provider-owned nesting state; entry records the first tag before increment.
- * Volatile tag/count preserve the exit path rereads; see DEC-542. */
-typedef struct Cri020815b0Entry {
-    volatile s32 tag;
-    u32 reserved;
-    volatile u32 count;
-} Cri020815b0Entry;
-extern Cri020815b0Callback data_021742c4;
-extern Cri020815b0Entry data_02173fd4;
-
 /** Invoke the registered entry callback and track the outermost tag.
  * Evidence: 0208211c does nothing without 021742c4's callback; otherwise it
  * calls with +4 context and updates 02173fd4/+8 after the callback returns. */
@@ -505,16 +544,6 @@ void func_0208211c(s32 tag)
     data_02173fd4.count++;
 }
 
-extern const char data_0214687c[], data_02146888[], data_021468a4[], data_021468b0[];
-extern const char data_02146828[], data_02146834[], data_02146850[], data_0214685c[];
-extern const char data_02146924[], data_02146930[], data_0214694c[], data_02146958[];
-extern const char data_02146b1c[];
-extern void func_020119c0(void *output, s32 value, u32 size);
-extern void func_0208d69c(char *output, u32 capacity, const char *text, u32 limit);
-extern void func_0208d6fc(char *output, u32 capacity, const char *format, void *arguments);
-extern char data_021742cc[128];
-extern Cri020815b0Callback data_021742bc;
-
 /** Read borrowed object +8 after validation; 020819b4 reports invalid handles
  * through the two-string message composer and returns zero. */
 u32 func_020819b4(Cri020815b0Object *object)
@@ -524,7 +553,7 @@ u32 func_020819b4(Cri020815b0Object *object)
         return 0;
     }
     if (object->active != 0)
-        return object->reserved[0];
+        return object->marker;
     func_02081738(data_021468a4, data_021468b0);
     return 0;
 }
@@ -538,7 +567,7 @@ void func_0208201c(void)
     data_02173d90++;
 }
 
-/** Reset an active object's +0x0c/+0x10 cursor from +0x18 and zero.
+/** Reset an active object's remaining size from +0x18 and clear position +0x10.
  * Evidence: 02081aa0 validates +4 and then performs these ordered stores. */
 void func_02081aa0(Cri020815b0Object *object)
 {
@@ -550,8 +579,8 @@ void func_02081aa0(Cri020815b0Object *object)
         func_02081738(data_0214694c, data_02146958);
         return;
     }
-    object->reserved[1] = object->reserved[4];
-    object->reserved[2] = 0;
+    object->remaining = object->size;
+    object->position = 0;
 }
 
 /** Copy at most 127 message bytes into the provider's 128-byte buffer and
@@ -623,51 +652,46 @@ void func_02082168(s32 tag)
     data_021742bc.callback(data_021742bc.context);
 }
 
-/** Borrowed callback view of +0x1c/+0x20, established by indirect mode errors. */
-typedef struct Cri020815b0ModeView {
-    u32 prefix[7];
-    void (*callback)(void *context, s32 error);
-    void *context;
-} Cri020815b0ModeView;
-extern const char data_02146978[], data_02146984[], data_021469a0[], data_021469ac[];
-
-/** Validate borrowed object and process mode; evidence: ARM 02081b28 reads +4, +0x0c and callback +0x1c. */
+/** Validate a borrowed object; mode 1 returns the remaining byte count, mode 0
+ * returns zero, and other modes report error -3 through the +0x1c callback.
+ * Evidence: ARM 02081b28 reads active +4, remaining +0x0c and callback +0x1c. */
 s32 func_02081b28(Cri020815b0Object *object, s32 mode)
 {
-    Cri020815b0ModeView *view = (Cri020815b0ModeView *)object;
     if (object == 0) { func_02081738(data_02146978, data_02146984); return 0; }
     if (object->active == 0) { func_02081738(data_021469a0, data_021469ac); return 0; }
-    if (mode == 1) return object->reserved[1];
+    if (mode == 1) return object->remaining;
     if (mode == 0) return 0;
-    if (view->callback != 0) view->callback(view->context, -3);
+    if (object->callback != 0) object->callback(object->context, -3);
     return 0;
 }
-extern const char data_021469cc[], data_021469d8[], data_021469f4[], data_02146a00[];
 
-/** Validate borrowed object and process mode; evidence: ARM 02081be4 reads +4, +0x0c and callback +0x1c. */
+/** Validate a borrowed object; mode 1 extracts up to `size` bytes from the
+ * buffer at base + position, advances position and reduces remaining; mode 0
+ * clears the caller-owned output; other modes clear it and report error -3.
+ * Evidence: ARM 02081be4 also reads +0x14 base and writes +0x10 position. */
 void func_02081be4(Cri020815b0Object *object, s32 mode, s32 size, Cri020815b0Buffer *output)
 {
-    Cri020815b0ModeView *view = (Cri020815b0ModeView *)object;
     if (object == 0) { func_02081738(data_021469cc, data_021469d8); return; }
     if (object->active == 0) { func_02081738(data_021469f4, data_02146a00); return; }
     if (mode == 0) { output->size = 0; output->data = 0; return; }
     if (mode == 1) {
-        output->size = (s32)object->reserved[1] < size ? (s32)object->reserved[1] : size;
-        output->data = (u8 *)object->reserved[3] + object->reserved[2];
-        object->reserved[2] += output->size;
-        object->reserved[1] -= output->size;
+        output->size = object->remaining < size ? object->remaining : size;
+        output->data = object->base + object->position;
+        object->position += output->size;
+        object->remaining -= output->size;
         return;
     }
     output->size = 0;
     output->data = 0;
-    if (view->callback != 0) view->callback(view->context, -3);
+    if (object->callback != 0) object->callback(object->context, -3);
 }
-extern const char data_02146a20[], data_02146a2c[], data_02146a48[], data_02146a54[];
 
-/** Validate borrowed object and process mode; evidence: ARM 02081ce4 reads +4, +0x0c and callback +0x1c. */
+/** Validate a borrowed object and a caller-owned descriptor; ignore empty or
+ * null buffers and modes 0/1, otherwise clear the descriptor and report
+ * error -3 through the +0x1c callback.
+ * Evidence: ARM 02081ce4 reads active +4, descriptor size/data and callback. */
 void func_02081ce4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer)
 {
-    Cri020815b0ModeView *view = (Cri020815b0ModeView *)object;
     if (object == 0) { func_02081738(data_02146a20, data_02146a2c); return; }
     if (object->active == 0) { func_02081738(data_02146a48, data_02146a54); return; }
     if (buffer->size <= 0) return;
@@ -675,29 +699,24 @@ void func_02081ce4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffe
     if (mode == 0 || (u32)mode == 1U) return;
     buffer->size = 0;
     buffer->data = 0;
-    if (view->callback != 0) view->callback(view->context, -3);
+    if (object->callback != 0) object->callback(object->context, -3);
 }
-extern const char data_02146ac8[], data_02146ad4[], data_02146af0[], data_02146afc[];
 
-/** Validate borrowed object and process mode; evidence: ARM 02081ef0 reads +4, +0x0c and callback +0x1c. */
+/** Validate a borrowed object, compute zero (mode 0) or the signed clamped
+ * remaining size (mode 1) or report error -3 for other modes, write the result
+ * to caller-owned output, and return whether it equals the requested size.
+ * Evidence: ARM 02081ef0 reads active +4, remaining +0x0c and callback +0x1c. */
 s32 func_02081ef0(Cri020815b0Object *object, s32 mode, s32 size, s32 *output)
 {
     s32 result;
-    Cri020815b0ModeView *view = (Cri020815b0ModeView *)object;
     if (object == 0) { func_02081738(data_02146ac8, data_02146ad4); return 0; }
     if (object->active == 0) { func_02081738(data_02146af0, data_02146afc); return 0; }
     if (mode == 0) result = 0;
-    else if (mode == 1) result = (s32)object->reserved[1] < size ? (s32)object->reserved[1] : size;
-    else { result = 0; if (view->callback != 0) view->callback(view->context, -3); }
+    else if (mode == 1) result = object->remaining < size ? object->remaining : size;
+    else { result = 0; if (object->callback != 0) object->callback(object->context, -3); }
     *output = result;
     return result == size;
 }
-
-/** Provider-owned registration rows: eight categories, six borrowed entries each. */
-typedef struct Cri020815b0Registration { u32 first, second; const char *label; } Cri020815b0Registration;
-extern Cri020815b0Registration data_0217403c[8][6];
-extern const char data_02146b64[], data_02146b8c[], data_02146b94[];
-extern const char data_02146c0c[], data_02146c30[], data_02146c58[], data_02146c90[];
 
 /** Fill the first free registration; ARM 02082324 establishes bounds and 12-byte stride.
  * Referenced words/labels must remain valid until registration is cleared. */
@@ -735,40 +754,26 @@ void func_020824a0(s32 index, s32 slot, u32 first, u32 second, const char *label
     else entry->label = data_02146c90;
 }
 
-/** Borrowed pool entry layout; ARM 02081884 initializes these 36-byte records. */
-typedef struct Cri020815b0PoolEntry {
-    const void *table;
-    u32 active;
-    u32 marker;
-    s32 remaining;
-    u32 position;
-    u32 first;
-    u32 second;
-    void (*callback)(void);
-    void *context;
-} Cri020815b0PoolEntry;
-extern const char data_021467ec[];
-
-/** Acquire one of six provider-owned records and reset its cursor.
+/** Acquire one of six provider-owned pool records and reset its cursor.
  * Evidence: 02081884 scans +4 with stride 36, sets callback and self-context.
  * The fixed +8 word is the original opaque marker; no ownership transfers. */
-Cri020815b0Object *func_02081884(u32 first, u32 second)
+Cri020815b0Object *func_02081884(u8 *base, s32 size)
 {
-    Cri020815b0PoolEntry *result;
+    Cri020815b0Object *result;
     s32 slot;
-    Cri020815b0PoolEntry *entry = (Cri020815b0PoolEntry *)data_02173cac;
+    Cri020815b0Object *entry = (Cri020815b0Object *)data_02173cac;
     for (slot = 0; slot < 6; slot++, entry++) {
         if (entry->active == 0) break;
     }
     if (slot == 6) return 0;
-    result = &((Cri020815b0PoolEntry *)data_02173cac)[slot];
+    result = &((Cri020815b0Object *)data_02173cac)[slot];
     result->active = 1;
     result->table = data_021467ec;
-    result->first = first;
-    result->second = second;
-    result->marker = 0x0212ec64;
+    result->base = base;
+    result->size = size;
+    result->marker = CRI020815B0_POOL_MARKER;
     result->callback = func_02081724;
     result->context = result;
-    func_02081aa0((Cri020815b0Object *)result);
-    return (Cri020815b0Object *)result;
+    func_02081aa0(result);
+    return result;
 }
