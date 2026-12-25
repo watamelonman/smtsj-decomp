@@ -35,3 +35,19 @@ All eight targets match at 100% objdiff. No tests are required by the card;
 instruction matching verifies the generated code. There are no hard-list
 functions among these targets. The unit remains delinked until a human marks
 it complete.
+
+## M2-T732
+
+All eight routines match at 100% in objdiff. The seven wrappers preserve
+the enter/leave calls described above. No hard-list entries remain for this card.
+
+| Function | Bytes | Evidence and contract |
+| --- | ---: | --- |
+| `func_0207f538` | 36 | Saves the result of 0207f55c in r4 across the leave call and returns it. |
+| `func_0207f55c` | 44 | On a null record, reports data_0214617c through 0207c1e0 and returns zero. Otherwise queries the player at +0x0c through 02083a2c. |
+| `func_0207f588` | 44 | Restores all three arguments for 0207f5e0, which leaves both outputs untouched. |
+| `func_0207f5b4` | 44 | Passes the same three argument positions to the separate no-op hook 0207f5e4. |
+| `func_0207f5e8` | 36 | Forwards the full state word to 0207f60c, where the record store narrows it to a byte. |
+| `func_0207f628` | 44 | Forwards the record and two arguments to 0207f654. That callee passes the pair to 0207c360. The source type is opaque and the last word has no established units. |
+| `func_0207f7e8` | 36 | Passes the record and path to 0207f80c for default-range setup. |
+| `func_0207f824` | 44 | Forwards three arguments to 0207f850, which checks both pointers and rejects a negative third argument before calling 02081858. |

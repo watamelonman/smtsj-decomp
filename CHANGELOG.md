@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T732 matched eight CRI player routines covering queries, state changes and source setup in `cri_0207f504.c`.
 
 - Match seven sdk_020519e8 display, fade, OAM and file-load helpers (func_020523b8 on the hard list).
 - Match eight CRI player routines for setup, slot allocation, release, flags, rate and pan.
