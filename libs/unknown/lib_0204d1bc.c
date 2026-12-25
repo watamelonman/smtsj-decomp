@@ -23,6 +23,15 @@ extern void Unk09e72c_Unk_09e920(u32 arg0);
 extern void Unk04bb9c_SetCtxUnka14(u32 value);
 extern s32 func_02049f6c(Unk04d1bcObject *object, s32 selector);
 extern s32 func_02049d80(const Unk04d1bcObject *object, s32 selector);
+extern s32 func_02049f24(const Unk04d1bcObject *object, s32 index);
+extern s32 func_0204a244(const Unk04d1bcObject *object);
+extern s32 func_0204a9ec(const Unk04d1bcObject *object);
+extern Unk04d1bcEntry *func_020cb1a0(u32 key);
+extern s32 Unk0cb0d0_Unk_0cb274(const Unk04d1bcEntry *entry);
+extern Unk04d1bcWork *Unk044904_Get_data_0215ee98(void);
+extern s32 _s32_div_f(s32 numerator, s32 denominator);
+extern u32 _u32_div_f(u32 numerator, u32 denominator);
+extern s32 data_02143470;
 
 /* ARM 0204d1bc: forwards the value to Unk09e72c_Unk_09e920, sets context
  * +0x08 to 2, passes 6 to Unk04bb9c_SetCtxUnka14 and stores the two halfwords
@@ -68,6 +77,28 @@ s32 func_0204d228(s32 index)
     return 8;
 }
 #pragma pop
+
+/* ARM 0204d24c: averages selector 2 over the matching ten work slots that
+ * 0204a9ec rejects (`ldr [r0,#100]`, group shift/and, `_s32_div_f`). */
+s32 func_0204d24c(s32 group)
+{
+    Unk04d1bcWork *work = Unk044904_Get_data_0215ee98();
+    s32 sum;
+    s32 count;
+    s32 i;
+    if (work == 0) return 0;
+    sum = 0;
+    count = 0;
+    for (i = 0; i < 10; i++) {
+        Unk04d1bcObject *entry = work->slots[i];
+        if (entry == 0) continue;
+        if (group != (s32)((entry->id >> 16) & 0xff)) continue;
+        if (func_0204a9ec(entry) != 0) continue;
+        sum += func_02049d80(entry, 2);
+        count++;
+    }
+    return sum / count;
+}
 
 /* ARM 0204d2d8: maps the index through data_0214346c and tail-calls the entry
  * selector with the borrowed object and the mapped selector.
@@ -205,6 +236,25 @@ s32 func_0204d48c(const Unk04d1bcObject *object, s32 bound)
     return func_02049d80(object, 2) >= bound;
 }
 
+/* ARM 0204d4ac: compares func_0204a244's state with the 0x0212cc30 byte table,
+ * accepting index 12; the pool word has no symbol, so it is addressed directly
+ * with the scoped pragma used for the neighbouring 0204d228 table (DEC-022). */
+#pragma push
+#pragma opt_propagation off
+s32 func_0204d4ac(const Unk04d1bcObject *object, s32 index)
+{
+    s32 state = func_0204a244(object);
+    const u8 *table;
+    if (state == 0) return 0;
+    switch (index) {
+    case 12:
+        return 1;
+    }
+    table = (const u8 *)0x0212cc30;
+    return state == table[index];
+}
+#pragma pop
+
 /* ARM 0204d4f0: looks up the CampStatus entry for the object's +0x1d8 id and
  * compares its +0x05 kind with the value. Evidence: `ldrh r0,[r0,#0x1d8];
  * bl func_020a1428; ldrb r0,[r0,#5]; cmp r0,r4`. */
@@ -212,6 +262,37 @@ s32 func_0204d4f0(const Unk04d1bcObject *object, s32 value)
 {
     CampStatusEntry *entry = func_020a1428(object->field_1d8);
     return entry->kind == (u32)value;
+}
+
+/* ARM 0204d518: accepts when one of the six +0x1b8 entries has set +0x32
+ * flags, a nonzero +0x3d byte, or passes the 020cb274 test. */
+s32 func_0204d518(Unk04d1bcObject *object)
+{
+    s32 i;
+    for (i = 0; i < 6; i++) {
+        Unk04d1bcEntry *entry;
+        u32 key = object->field_1b8[i];
+        if (key == 0) continue;
+        entry = func_020cb1a0(key);
+        if (Unk0cb0d0_Unk_0cb274(entry) != 0) return 1;
+        if (entry->field_032_0 != 0 || entry->field_032_12 != 0 || entry->field_03d != 0) return 1;
+    }
+    return 0;
+}
+
+/* ARM 0204d590: reports whether a +0x1b8 entry's +0x24 bits 12..16 equal value
+ * (`ldr [r0,#36]; lsl #15; cmp r5,r0,lsr #27`). */
+s32 func_0204d590(Unk04d1bcObject *object, s32 value)
+{
+    s32 i;
+    for (i = 0; i < 6; i++) {
+        Unk04d1bcEntry *entry;
+        u32 key = object->field_1b8[i];
+        if (key == 0) continue;
+        entry = func_020cb1a0(key);
+        if (value == (s32)entry->field_024_12) return 1;
+    }
+    return 0;
 }
 
 /* ARM 0204d5e0: reports whether the entry selector is set on the borrowed
@@ -228,4 +309,87 @@ s32 func_0204d5e0(const Unk04d1bcObject *object, s32 selector)
 s32 func_0204d5f8(Unk04d1bcObject *object, s32 index, s32 value)
 {
     return value == func_0204d2d8(object, index);
+}
+
+/* ARM 0204d614: counts the matching ten-work-slot entries that 0204a9ec
+ * accepts (`ldr [r0,#100]`, group shift/and, `addeq`). */
+s32 func_0204d614(s32 group)
+{
+    Unk04d1bcWork *work = Unk044904_Get_data_0215ee98();
+    s32 count;
+    s32 i;
+    if (work == 0) return 0;
+    count = 0;
+    for (i = 0; i < 10; i++) {
+        Unk04d1bcObject *entry = work->slots[i];
+        if (entry == 0) continue;
+        if (group != (s32)((entry->id >> 16) & 0xff)) continue;
+        if (func_0204a9ec(entry) == 0) count++;
+    }
+    return count;
+}
+
+/* ARM 0204d678: returns 100 times the selector-0 02049d80 total divided by
+ * the 02049f24 total; evidence `mov r0,#100; mul` and `_u32_div_f`. */
+u32 func_0204d678(s32 group)
+{
+    Unk04d1bcWork *work = Unk044904_Get_data_0215ee98();
+    u32 sum;
+    u32 divisor;
+    s32 i;
+    if (work == 0) return 0;
+    sum = 0;
+    divisor = 0;
+    for (i = 0; i < 10; i++) {
+        Unk04d1bcObject *entry = work->slots[i];
+        if (entry == 0) continue;
+        if (group != (s32)((entry->id >> 16) & 0xff)) continue;
+        sum += func_02049d80(entry, 0);
+        divisor += func_02049f24(entry, 0);
+    }
+    return 100 * sum / divisor;
+}
+
+/* ARM 0204d708: scans matching accepted slots with the caller's predicate,
+ * filtering +0x1d8 while data_02143470 is nonnegative; `invert` selects the
+ * `blx r8` arm and the final `invert != 0` result. */
+s32 func_0204d708(s32 group, s32 value,
+                  s32 (*predicate)(Unk04d1bcObject *, s32), s32 invert)
+{
+    Unk04d1bcWork *work = Unk044904_Get_data_0215ee98();
+    s32 i;
+    if (work == 0) return 0;
+    for (i = 0; i < 10; i++) {
+        Unk04d1bcObject *entry = work->slots[i];
+        if (entry == 0) continue;
+        if (group != (s32)((entry->id >> 16) & 0xff)) continue;
+        if (func_0204a9ec(entry) != 0) continue;
+        if (data_02143470 >= 0 && entry->field_1d8 != data_02143470) continue;
+        if (invert != 0) {
+            if (predicate(entry, value) != 0) continue;
+            return 0;
+        } else {
+            if (predicate(entry, value) != 0) return 1;
+        }
+    }
+    return invert != 0;
+}
+
+/* ARM 0204d8b4: reports whether a matching accepted slot has another id word
+ * but the given group and +0x1d8 halfword (`ldr r0,[r6]; ldrh [r0,#216]`). */
+s32 func_0204d8b4(s32 group, s32 value, u32 id)
+{
+    Unk04d1bcWork *work = Unk044904_Get_data_0215ee98();
+    s32 i;
+    if (work == 0) return 0;
+    for (i = 0; i < 10; i++) {
+        Unk04d1bcObject *entry = work->slots[i];
+        if (entry == 0) continue;
+        if (func_0204a9ec(entry) != 0) continue;
+        if (id == entry->id) continue;
+        if (group != (s32)((entry->id >> 16) & 0xff)) continue;
+        if (value != entry->field_1d8) continue;
+        return 1;
+    }
+    return 0;
 }

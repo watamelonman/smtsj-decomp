@@ -4,14 +4,41 @@
 #include "libs/unknown/lib_02049998.h"
 
 /** Borrowed selector object.  The identifier word is read here, the halfword at
- *  +0x1d8 is read by func_0204d3fc, and the 12-byte entry table at +0x34 belongs
- *  to the 02049bac provider.  Bits 16..23 of the identifier are the group compared
- *  by func_0204d24c.  Storage stays with the game-side selection provider. */
+ *  +0x1d8 is read by func_0204d3fc, and the six referenced-entry ids at +0x1b8
+ *  are walked by func_0204d518/func_0204d590.  Bits 16..23 of the identifier are
+ *  the group compared by func_0204d24c.  Storage stays with the game-side
+ *  selection provider. */
 typedef struct Unk04d1bcObject {
     u32 id;
-    u8 pad_0004[0x1d8 - 4];
+    u8 pad_0004[0x1b8 - 4];
+    u16 field_1b8[6];
+    u8 pad_01c4[0x1d8 - 0x1c4];
     u16 field_1d8;
 } Unk04d1bcObject;
+
+/** Ten slot pointers begin at +0x64 in the work returned by
+ *  Unk044904_Get_data_0215ee98; every pointer is borrowed and may be null. */
+#define UNK04D1BC_SLOT_COUNT 10
+typedef struct Unk04d1bcWork {
+    u8 pad_0000[0x64];
+    Unk04d1bcObject *slots[UNK04D1BC_SLOT_COUNT];
+} Unk04d1bcWork;
+
+/** Borrowed record resolved by func_020cb1a0.  func_0204d590 reads the five-bit
+ *  field at bits 12..16 of +0x24, and func_0204d518 reads the low twelve and high
+ *  four bits of +0x32 plus the byte at +0x3d.  The record stays owned by its
+ *  table provider. */
+typedef struct Unk04d1bcEntry {
+    u8 pad_0000[0x24];
+    u32 field_024_0 : 12;
+    u32 field_024_12 : 5;
+    u32 field_024_17 : 15;
+    u8 pad_0028[0x32 - 0x28];
+    u16 field_032_0 : 12;
+    u16 field_032_12 : 4;
+    u8 pad_0034[0x3d - 0x34];
+    u8 field_03d;
+} Unk04d1bcEntry;
 
 /** Borrowed singleton prefix: the selection word written by func_0204d200 sits
  *  at +0xa1c; func_0204d1bc writes the state word at +0x08 and the two
@@ -101,5 +128,30 @@ s32 func_0204d5e0(const Unk04d1bcObject *object, s32 selector);
 
 /** Compares the mapped entry selector of the index with the supplied value. */
 s32 func_0204d5f8(Unk04d1bcObject *object, s32 index, s32 value);
+
+/** Averages selector 2 over the matching, accepted work slots. */
+s32 func_0204d24c(s32 group);
+
+/** Compares func_0204a244's state with the per-index byte table; 12 is accepted. */
+s32 func_0204d4ac(const Unk04d1bcObject *object, s32 index);
+
+/** Reports whether any of the six referenced entries is set or accepted. */
+s32 func_0204d518(Unk04d1bcObject *object);
+
+/** Reports whether any referenced entry's +0x24 five-bit field equals value. */
+s32 func_0204d590(Unk04d1bcObject *object, s32 value);
+
+/** Counts the matching slots that the 0204a9ec provider accepts. */
+s32 func_0204d614(s32 group);
+
+/** Returns 100 times the first selector total divided by the second total. */
+u32 func_0204d678(s32 group);
+
+/** Scans matching slots with the caller's predicate and reports the result. */
+s32 func_0204d708(s32 group, s32 value,
+                  s32 (*predicate)(Unk04d1bcObject *, s32), s32 invert);
+
+/** Reports whether a matching slot has another id and the given group/field. */
+s32 func_0204d8b4(s32 group, s32 value, u32 id);
 
 #endif
