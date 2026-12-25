@@ -1,11 +1,17 @@
 #include "types.h"
 
-/** The indexed loads use a 24-byte stride and read offsets zero and six. */
+/** The indexed loads use a 24-byte stride and read the words at +0/+8/+0x10
+ * and the bytes at +6/+7/+0xc. */
 typedef struct Unk02049bacRecord {
     s32 value;
     u8 pad_004[2];
     u8 unk_006;
-    u8 pad_007[0x11];
+    u8 unk_007;
+    s32 unk_008;
+    u8 unk_00c;
+    u8 pad_00d[3];
+    s32 unk_010;
+    u8 pad_014[4];
 } Unk02049bacRecord;
 
 /** Borrowed entry prefix covering the state word, ID list and mode limits used
@@ -47,7 +53,7 @@ typedef struct Unk02049bacPairSource {
     u32 unk_000;
     Unk02049bacPair pair;
     Unk02049bacPair secondPair;
-    u32 unk_00c;
+    Unk02049bacPair thirdPair;
     Unk02049bacPosition positions[2];
 } Unk02049bacPairSource;
 
@@ -138,6 +144,33 @@ void func_0204b66c(int id)
     func_0204bb9c(id);
 }
 
+/** Store the supplied pair at +4; BattleTask passes the object's signed x/y. */
+void func_02049c0c(Unk02049bacPairSource *source, Unk02049bacPair pair)
+{
+    source->pair = pair;
+}
+
+/** Store the supplied pair at +8; BattleTask passes the same x with the
+ * bounds-adjusted y. */
+void func_02049c3c(Unk02049bacPairSource *source, Unk02049bacPair pair)
+{
+    source->secondPair = pair;
+}
+
+/** Store the supplied pair at +0xc, the third slot in the pair block; the
+ * matching getters only read the +4 and +8 slots. */
+void func_02049c6c(Unk02049bacPairSource *source, Unk02049bacPair pair)
+{
+    source->thirdPair = pair;
+}
+
+/** Store the supplied vector at +0x10; BattleTask passes three fixed-point
+ * coordinates. */
+void func_02049c88(Unk02049bacPairSource *source, Unk02049bacPosition position)
+{
+    source->positions[0] = position;
+}
+
 /** Copy the coordinate pair at +4 into the caller-owned pair. BattleTask and
  * units 020946e0/020bbd6c read the result as two signed halfwords. */
 void func_02049c28(const Unk02049bacPairSource *source, Unk02049bacPair *pair)
@@ -209,6 +242,34 @@ void func_02049ca4(const Unk02049bacPairSource *source, Unk02049bacPosition *out
 void func_02049cd4(const Unk02049bacPairSource *source, Unk02049bacPosition *out)
 {
     *out = source->positions[1];
+}
+
+/** Read the record word at +0x10 or zero for null. Units 020aa118 and 020ea208
+ * use it as the mode-indexed first operation query. */
+s32 func_0204a1d0(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_010;
+}
+
+/** Read the record word at +8 or zero for null. Units 020aa118 and 020ea208
+ * use it as the mode-indexed second operation query. */
+s32 func_0204a1e8(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_008;
+}
+
+/** Read the unsigned record byte at +7 or zero for null, with the same
+ * mode-indexed stride as the word queries. */
+u32 func_0204a200(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_007;
+}
+
+/** Read the unsigned record byte at +0xc or zero for null, with the same
+ * mode-indexed stride as the word queries. */
+u32 func_0204a218(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_00c;
 }
 
 /** Read the leading record word or zero for null. Unit 020ea208 supplies index 0 or 1. */

@@ -6,6 +6,10 @@ The partial layout views are local and borrow caller-owned storage.
 
 | Symbol | Evidence and contract |
 | --- | --- |
+| `func_02049c0c` | Stores the by-value pair in the +4 slot. BattleTask passes the object's x/y position. |
+| `func_02049c3c` | Stores the by-value pair in the +8 slot. BattleTask passes the same x with the bounds-adjusted y. |
+| `func_02049c6c` | Stores the by-value pair in the third +0xc slot; the pair getters only read the +4 and +8 slots. |
+| `func_02049c88` | Copies a 12-byte by-value vector into the +0x10 position slot. BattleTask passes three fixed-point coordinates. |
 | `func_02049c28` | Copies the two halfwords at entry +4/+6 into the caller's pair. BattleTask and units 020946e0/020bbd6c read the result as signed coordinates. |
 | `func_0204a0d8` | Returns null or entry +0x1b8. Unit 02047788 treats the result as a halfword ID list. |
 | `func_0204a244` | Returns zero for null or the word at +0x170. Unit 02044904 compares this state with 7. |
@@ -25,10 +29,14 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_02049c58` | Copies the halfwords at +8 and +10 into the position buffer supplied by unit 020eed24. |
 | `func_02049ca4` | Copies three words from +0x10 into the signed position vector used by unit 0209d060. |
 | `func_02049cd4` | Copies the alternate three-word position at +0x1c for unit 0209d060. |
+| `func_0204a1d0` | Reads the record word at +0x194 (record +0x10) with a 24-byte stride; null returns zero. Units 020aa118 and 020ea208 use it as the mode-indexed first operation query. |
+| `func_0204a1e8` | Reads the record word at +0x18c (record +8) with the same stride; null returns zero. Units 020aa118 and 020ea208 use it as the mode-indexed second operation query. |
+| `func_0204a200` | Reads the unsigned record byte at +0x18b (record +7) with the same stride; null returns zero. |
+| `func_0204a218` | Reads the unsigned record byte at +0x190 (record +0xc) with the same stride; null returns zero. |
 | `func_0204a160` | Reads the word at +0x184 with a 24-byte stride. Unit 020ea208 passes indices 0 and 1. Null returns zero. |
 | `func_0204a178` | Reads the unsigned byte at +0x18a with the same 24-byte stride. Null returns zero. |
 | `func_0204a230` | Returns zero for null or the signed halfword at +0x1b4 extended to a word. |
 | `func_0204a870` | Returns 1 if the word at +0x2a8 is nonzero and 0 otherwise. Unit 02044904 checks for null first. |
 | `func_0204b504` | Stores 1 at data_0215eea4 +4. The relocation addresses the global storage directly, beside the context pointer used by lib_0204d1bc. |
 
-All 24 documented functions match the original instructions. Hard list: none.
+All 32 documented functions match the original instructions. Hard list: none.
