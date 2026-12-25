@@ -12,12 +12,68 @@ extern void func_0207e75c(void);
 extern void func_0207e7d4(void);
 extern void func_0207e7e0(void);
 extern u32 func_0207e7a0(void *self, u32 first, u32 second);
+extern void func_0207dc38(void *slot);
+extern void func_0207dd3c(void *slot);
+extern void func_0207dd88(void *slot);
+extern void func_0207def4(void *slot);
+extern void func_0207df58(void *slot);
+extern void func_0207f31c(void);
 extern u8 data_0217347c[];
+extern u32 data_0217307c[];
+
+/** Run func_0207dc38 on the slot inside the shared lock (func_0207e7d4/func_0207e7e0). */
+void func_0207dc1c(void *slot)
+{
+    func_0207e7d4();
+    func_0207dc38(slot);
+    func_0207e7e0();
+}
+
+/** Run func_0207dd3c on the slot inside the shared lock. */
+void func_0207dd20(void *slot)
+{
+    func_0207e7d4();
+    func_0207dd3c(slot);
+    func_0207e7e0();
+}
+
+/** Run func_0207dd88 on the slot inside the shared lock. */
+void func_0207dd6c(void *slot)
+{
+    func_0207e7d4();
+    func_0207dd88(slot);
+    func_0207e7e0();
+}
 
 /** Return the slot's second byte with the sign extension used by the guarded reader. */
 s32 func_0207de00(const s8 *slot)
 {
     return slot[1];
+}
+
+/** Store value at +0x5c, clamped to the limit word at +0x18, and return the stored value. */
+s32 func_0207de34(void *slot, s32 value)
+{
+    FIELD(s32, slot, 0x5c) = value;
+    if (value > FIELD(s32, slot, 0x18))
+        FIELD(s32, slot, 0x5c) = FIELD(s32, slot, 0x18);
+    return FIELD(s32, slot, 0x5c);
+}
+
+/** Run func_0207def4 on the slot inside the shared lock. */
+void func_0207ded8(void *slot)
+{
+    func_0207e7d4();
+    func_0207def4(slot);
+    func_0207e7e0();
+}
+
+/** Run func_0207df58 on the slot inside the shared lock. */
+void func_0207df3c(void *slot)
+{
+    func_0207e7d4();
+    func_0207df58(slot);
+    func_0207e7e0();
 }
 
 /** Store both words in the borrowed slot while func_0207dfa4 holds the guard. */
@@ -33,6 +89,12 @@ void func_0207e000(void *slot, s32 value)
     if (value < 0)
         value = FIELD(s32, slot, 0x18);
     FIELD(s32, slot, 0x34) = value;
+}
+
+/** Increment the counter word at data_0217307c + 0x14. */
+void func_0207e010(void)
+{
+    data_0217307c[5]++;
 }
 
 /** Enter the guard, run the ten-slot callback scan, then release the guard. */
@@ -120,4 +182,12 @@ void func_0207f2f4(u32 value)
 {
     FIELD(u32, data_0217347c, 0x28) = value;
     FIELD(u32, data_0217347c, 0x2c) = value;
+}
+
+/** Run func_0207f31c between the lock stub func_0207ae2c and unlock stub func_0207ae30. */
+void func_0207f308(void)
+{
+    func_0207ae2c();
+    func_0207f31c();
+    func_0207ae30();
 }
