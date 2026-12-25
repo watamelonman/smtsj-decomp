@@ -172,37 +172,116 @@ the exact BL targets.
 
 None.
 
-## Not done in M1-T938
-- `func_0207142c`
-- `func_02071898`
-- `func_0206ff9c`
-- `Unk06fb70_Unk_070834`
-- `Unk06fb70_Unk_070950`
-- `Unk06fb70_Unk_070a6c`
-- `Unk06fb70_Unk_070b88`
-- `Unk06fb70_Unk_070cc0`
-- `Unk06fb70_AddClamped`: hand-matched
-- `Unk06fb70_Call_07142c`: hand-matched
-- `Unk06fb70_Call_071898`: hand-matched
-- `Unk06fb70_Call_0703b4`: hand-matched
-- `Unk06fb70_Unk_0705f8`: hand-matched
-- `Unk06fb70_Unk_070758`: hand-matched
-- `Unk06fb70_Unk_070094`: hand-matched
-- `Unk06fb70_Unk_070114`: hand-matched
-- `Unk06fb70_Unk_070168`: hand-matched
-- `Unk06fb70_Unk_0701bc`: hand-matched
-- `Unk06fb70_Unk_070210`: hand-matched
-- `Unk06fb70_Unk_070264`: hand-matched
-- `Unk06fb70_Unk_0702b8`: hand-matched
-- `Unk06fb70_Unk_07030c`: hand-matched
-- `Unk06fb70_Unk_070360`: hand-matched
-- `Unk06fb70_Unk_070834`: hand-matched
-- `Unk06fb70_Unk_070950`: hand-matched
-- `Unk06fb70_Unk_070a6c`: hand-matched
-- `Unk06fb70_Unk_070b88`: hand-matched
-- `Unk06fb70_Unk_070cc0`: hand-matched
-- `Unk06fb70_Unk_070df8`: hand-matched
-- `Unk06fb70_Unk_070f30`: hand-matched
-- `Unk06fb70_Unk_070500`: hand-matched
-- `Unk06fb70_Unk_07057c`: hand-matched
-- `Unk06fb70_Unk_071844`: hand-matched
+## M1-T938 — verified against original ARM
+
+All eight requested functions have C definitions and match at 100% in objdiff.
+The two constructors use a borrowed source pointer for each copied block and
+return allocator-owned work storage, or null on allocation failure. Neutral
+symbol names are retained because the instruction evidence establishes their
+initialization behavior but does not identify the owning game subsystem.
+
+- `func_0206ff9c` (0x0206ff9c, 248 bytes): copies the four 68-byte key records
+  at +0x10 of a source animation object into a destination object, one field at
+  a time in the original's non-sequential order, then copies the fields at
+  +0x130, +4, +8 and +0xc and seeds +0 from key 3's first time word. Evidence is
+  the four-iteration loop with stride 68, the field load/store widths
+  (ldrb/strb, ldrsh/strh, ldr/str), and the final `ldr [r0,#220]; str [r0]`.
+- `Unk06fb70_Unk_070834` (0x02070834, 284 bytes): channel 2 key selector for the
+  first animation view. It bounds state[2] at four keys, sets limit[2] from
+  key time t[2], and on a positive delta stores velocity[4] through 0x0206fb9c
+  and max[4] as the next key's float value f0 rounded to 20.12. Evidence is
+  the original mla/load sequence and the BL to 0x0206fb9c.
+- `Unk06fb70_Unk_070950` (0x02070950, 284 bytes): channel 3 counterpart using
+  state[3], key time t[4], float f1, velocity[5] and max[5], with the same
+  four-key bound and float rounding.
+- `Unk06fb70_Unk_070a6c` (0x02070a6c, 284 bytes): channel 4 counterpart using
+  state[4], key time t[5], float f2, velocity[6] and max[6].
+- `Unk06fb70_Unk_070b88` (0x02070b88, 312 bytes): channel 5 counterpart using
+  state[5], key time t[3], signed halfword h0, velocity[7] and max[7]. When the
+  next key's h0 is nonzero and delay word +0x40 is positive it refreshes h0 from
+  0x0206d68c before computing the velocity.
+- `Unk06fb70_Unk_070cc0` (0x02070cc0, 312 bytes): channel 6 counterpart using
+  state[6], key time t[6], signed halfword h1, velocity[8] and max[8], with the
+  same h1 refresh through 0x0206d68c.
+
+- `func_0207142c` (0x0207142c, 220 bytes): allocates 0x300 bytes through
+  0x020611dc with callback 0x020715a8, zeroes them, copies 308 bytes from b
+  to +0x38 and 176 bytes from c to +0x16c, stores d/a/f/e at
+  +0x21c/+0x220/+0x228/+0x224, writes two -1 words at +0x230/+0x22c, calls
+  0x02071068 with the second animation block and channel-zero state, limit,
+  velocity and maximum, then stores g as signed halfword counts at
+  +0x2fe/+0x2fc. Evidence is the original allocator/copy calls and field
+  stores. The return is the work pointer, including the allocator's null result.
+- `func_02071898` (0x02071898, 220 bytes): the same initialization contract
+  and instruction sequence as 0x0207142c, with callback 0x02071a14.
+
+### Constructor matching decision
+
+See DEC-539. Snapshotting f and the -1 sentinel before writing metadata, then
+using a chained assignment for the sentinel pair, reproduces the original
+load into r1 between the +0x21c and +0x220 stores. Independent stores or an
+inlined f assignment change register allocation or scheduling. These ordinary
+scalar locals and chained stores resolve the previous attempt's constructor
+blocker without volatile qualifiers, compiler pragmas, or assembly.
+
+### Hard list for M1-T938
+
+None.
+
+### M1-T938 worker verification
+
+All eight named functions in `build/report.json` explicitly report 100%,
+including both 220-byte constructors. The full build, anticheat gate, nine
+unit tests, match gate and checksum gate pass. The TU remains linked from its
+delink until a human marks it complete, as required by the task card.
+
+
+## M1-T939 — six verified ARM matches
+
+Six requested functions have C definitions and report 100% in objdiff. The
+three existing helpers were already exact; their contracts are now commented.
+All storage views remain private and borrowed. No descriptive subsystem names
+are inferred from the instruction evidence.
+
+- `Unk06fb70_Unk_070df8` (0x02070df8, 312 bytes): selects channel 7's next
+  positive-duration segment from time t[7] and signed h2. Nonzero h2 with a
+  positive delay is reduced through 0206d68c; velocity/max use Q12 units.
+- `Unk06fb70_Unk_070f30` (0x02070f30, 312 bytes): channel 8 counterpart,
+  using t[8], h3, velocity[10] and max[10].
+- `func_0207112c` (0x0207112c, 320 bytes): selects among four eight-byte RGB
+  keys, whose time is at +4. A state reaching four is stored as four; positive
+  time deltas set three Q12 velocities and maxima and advance the state.
+- `Unk06fb70_Unk_0705f8` (0x020705f8, 352 bytes): selects the three RGB
+  components of the first animation layout, with a borrowed second object
+  supplying time deltas and the first supplying byte endpoints.
+- `func_020715a8` (0x020715a8, 536 bytes): deferred; see hard list below.
+- `func_0206fc24` (0x0206fc24, 656 bytes): clears ten state/tick/limit
+  entries, initializes eleven Q12 positions and velocities, copies source
+  keys through 0206ff9c, applies first-key random offsets, then dispatches
+  channel selection through 0206ff28. The private arrays now expose the
+  tenth slot established by the original loop bound without changing offsets.
+- `func_02071a14` (0x02071a14, 692 bytes): checks the duration/frame pair
+  +184/+24, restarts or releases on count expiry, advances the ring cursor,
+  creates pending mode-three objects in 50 slots, and initializes their Q12
+  scale, motion, and randomized signed-axis fields. Ring replacement releases
+  the prior object through 02061424. Chaining the slot store with assignment
+  to the local object pointer preserves the original store-before-move order.
+
+Evidence: original ARM loads/stores, signed comparisons, loop bounds, arithmetic
+and BL relocations at the listed addresses. Source keys and manager blocks are
+borrowed; allocation/release remain governed by the existing providers.
+
+### Hard list for M1-T939
+
+- `func_020715a8`: reconstructed the mode-two manager callback, including
+  restart/release, ring replacement, object creation, rounded Q12 multiply,
+  motion initialization and 020717e4 dispatch. Best objdiff was 98.36%.
+  The remaining differences are the initial zero-register scheduling and
+  comparison register allocation: the target loads duration/frame into r3/r2,
+  moves zero into r1 before comparing, while C uses r2/r1 and materializes
+  zero after the count load. Tried scalar temporary types, explicit zero
+  locals, alternate decrement/store order, chained assignments, pointer
+  locals, typed frame/duration fields, subtraction conditions, and variable
+  declaration ordering. The best candidate otherwise reproduces the full
+  instruction sequence. No definition is emitted; the original callback
+  remains in the delink for a human decomp.me scratch.
