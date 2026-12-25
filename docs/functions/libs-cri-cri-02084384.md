@@ -81,3 +81,22 @@ continues linking from its delink pending human completion.
 ### M2-T715 hard list
 
 None.
+
+## M2-T716
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_020843a8` | Writes `0212ecc0` to `021473e0` on every call. The first reference clears 324 bytes at `021750f4`, initializes providers and installs IDs 4 and 5. |
+| `func_020844dc` | Validates nonzero entries, finds a free 72-byte slot, obtains IDs through +320 or the pool, and initializes children. Callers must limit the count to two. ID 255 or a failed child request invokes the original release path. |
+| `func_02084720` | Disables both flags, matches each signed child ID at +2 against the table at +304, clears its use byte at +312, releases the child and frees the slot. |
+| `func_020847d0` | Bit zero activation resets child +20, sets state 2 and clears counters and the optional halfword buffer. Deactivation toggles the active bit off. |
+| `func_020848d8` | Bit three blocks bit one activation. Enabling calls `02086058` and clears bit two. Disabling calls `02086070` and clears bit one. |
+| `func_02085058` | Maps rates to +7 using the 4091 divisor and special cases 32728 and 21818. Reports unsupported rates via `021473bc`, then forwards the rate to each child. |
+| `func_020851a8` | For a nonnegative index below the child count, caps at 15, narrows to signed halfword and floors at -15. Paired mode sends opposite extremes to `02086bc8`. |
+| `func_02085270` | Updates bit three between `0207ae14` and `0207ae20`. If the saved state was 2, requests the inverse bit one setting. |
+
+All eight match at 100% in objdiff. The unit remains linked from the delink.
+
+### M2-T716 hard list
+
+None.

@@ -377,3 +377,8 @@ halfword at +44 within a 72-byte slot. Four provider-owned slots at 021750f4
 precede the signed count at +300. Shared callback/context words at 02175238
 and the 256-byte message buffer at 02175240 remain provider-owned; synchronous
 callback dispatch and child updates introduce no ownership transfer.
+
+The CRI player layouts in `include/libs/CRI/cri_02084384.h` describe the
+provider-owned 324-byte table, including eight channel IDs, their use flags
+and an optional synchronous ID selector. The selector borrows its output
+byte only for the call. Each slot holds up to two entries and child pointers.

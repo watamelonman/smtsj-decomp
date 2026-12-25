@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Match eight CRI player routines for setup, slot allocation, release, flags, rate and pan.
 - Match eight more CRI 02084384 slot, child, callback and lifecycle helpers.
 - Match eight more 020519e8 file-context, state, color and drawing helpers.
 

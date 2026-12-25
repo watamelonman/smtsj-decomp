@@ -1,44 +1,4 @@
-#include "types.h"
-
-/** Borrowed player prefix; only instruction-established byte and halfword
- * offsets are exposed. All storage remains owned by the caller/provider. */
-typedef struct Unk02084384Player {
-    s8 unk_000;
-    u8 unk_001;
-    s8 unk_002;
-    u8 unk_003;
-    s8 unk_004;
-    u8 pad_005;
-    u8 unk_006;
-    u8 pad_007[7];
-    u16 unk_00e;
-    u8 pad_010[8];
-    s16 unk_018;
-    u8 pad_01a[6];
-    struct Cri02086b70Object *unk_020[2];
-    u8 pad_028[4];
-    u16 unk_02c;
-    u8 pad_02e[0x1a];
-} Unk02084384Player;
-
-/** Borrowed child prefix; the flag at +4 is written through the channel. */
-typedef struct Unk02084384Child {
-    u8 pad_000[4];
-    u8 unk_004;
-} Unk02084384Child;
-
-/** Borrowed channel prefix; +0x0c references provider-owned child storage. */
-typedef struct Unk02084384Channel {
-    u8 pad_000[0x0c];
-    Unk02084384Child *unk_00c;
-} Unk02084384Channel;
-
-/** Provider-owned callback registration; dispatch at 02085360 establishes
- * the argument order. The context remains borrowed until registration changes. */
-typedef struct Unk02084384Callback {
-    void (*callback)(void *context, const char *message);
-    void *context;
-} Unk02084384Callback;
+#include "libs/CRI/cri_02084384.h"
 
 /* Existing CRI providers; the two argument-free targets supply constant 1
  * to their own providers. 02085350 stores the two supplied global words. */
@@ -180,13 +140,6 @@ void func_02085350(void (*callback)(void *, const char *), void *context)
     data_02175238.context = context;
 }
 
-/** Provider-owned four-slot table; the trailing count is observed at +300. */
-typedef struct Unk02084384Table {
-    Unk02084384Player players[4];
-    u8 pad_120[12];
-    s32 unk_12c;
-} Unk02084384Table;
-
 extern Unk02084384Table data_021750f4;
 extern s32 data_021750f0;
 extern u8 data_02175224[];
@@ -197,7 +150,7 @@ extern void func_02085bd4(void);
 extern void func_02086acc(struct Cri02086b70Object *object);
 extern void func_02086b98(struct Cri02086b70Object *object, s32 value);
 extern void func_02084a10(Unk02084384Player *object);
-extern void func_020848d8(Unk02084384Player *object);
+extern void func_020848d8(Unk02084384Player *object, s32 enabled);
 void func_02084fa8(Unk02084384Player *object);
 void func_02085320(void);
 
@@ -268,10 +221,10 @@ void func_02084f50(Unk02084384Player *object)
 {
     s32 i;
     s32 count;
-    if (object->unk_004 >= 1 && (s8)object->unk_003 == 1 && object->unk_002 == 2)
+    if (object->unk_004 >= 1 && object->unk_003 == 1 && object->unk_002 == 2)
         count = 2;
     else
-        count = (s8)object->unk_003;
+        count = object->unk_003;
     for (i = 0; i < count; i++)
         func_02086acc(object->unk_020[i]);
 }
@@ -312,5 +265,252 @@ void func_02084fa8(Unk02084384Player *object)
     if (func_02086b70(object->unk_020[0]) != 0)
         return;
     object->unk_006 = 0;
-    func_020848d8(object);
+    func_020848d8(object, 0);
+}
+
+extern void func_0207ae14(void);
+extern void func_0207ae20(void);
+extern void func_02086bc8(Cri02086b70Object *child, s32 pan);
+extern void func_02086058(Cri02086b70Object *child);
+extern void func_02086070(Cri02086b70Object *child);
+extern void func_02085d5c(Cri02086b70Object *child);
+extern void func_02085d2c(Cri02086b70Object *child);
+extern s32 func_02085c40(Cri02086b70Object *child);
+extern s32 func_02085f30(Cri02086b70Object *child, s32 rate);
+extern const char data_021473bc[];
+
+/** Updates bit three under the CRI lock and reverses bit one in state two. */
+void func_02085270(Unk02084384Player *p, s32 enabled)
+{
+    s32 state;
+    if (!p)
+        return;
+    state = p->unk_006;
+    if (enabled == ((p->unk_001 & 8) == 8))
+        return;
+    func_0207ae14();
+    p->unk_001 = (p->unk_001 & ~8) | ((u32)enabled << 3);
+    func_0207ae20();
+    if (state == 2) {
+        if (enabled == 1)
+            func_020848d8(p, 0);
+        else
+            func_020848d8(p, 1);
+    }
+}
+
+/** Stores pan for a nonnegative child index. Paired channels receive opposite
+ * extremes through the pan provider at 02086bc8. */
+void func_020851a8(Unk02084384Player *p, s32 index, s32 value)
+{
+    s16 pan;
+    if (!p || index >= p->unk_002)
+        return;
+    if (value >= 15)
+        value = 15;
+    pan = value;
+    if (pan <= -15)
+        pan = -15;
+    p->pan[index] = pan;
+    if (p->unk_004 >= 1 && p->unk_003 == 1 && p->unk_002 == 2) {
+        func_02086bc8(p->unk_020[0], -15);
+        func_02086bc8(p->unk_020[1], 15);
+    } else {
+        func_02086bc8(p->unk_020[index], p->pan[index]);
+    }
+}
+
+/** Changes bit one across selected children. Bit three blocks enabling. */
+void func_020848d8(Unk02084384Player *p, s32 enabled)
+{
+    s32 i, count;
+    if (!p || enabled == func_020849a8(p))
+        return;
+    if (p->unk_004 >= 1 && p->unk_003 == 1 && p->unk_002 == 2)
+        count = 2;
+    else
+        count = p->unk_003;
+    if (enabled == 1) {
+        if ((p->unk_001 & 8) == 8)
+            return;
+        for (i = 0; i < count; i++)
+            func_02086058(p->unk_020[i]);
+        p->unk_001 = (p->unk_001 | 2) & ~4;
+    } else if (enabled == 0) {
+        for (i = 0; i < count; i++)
+            func_02086070(p->unk_020[i]);
+        p->unk_001 ^= 2;
+    }
+}
+
+/** Enabling bit zero resets child words, counters and the optional sample buffer. */
+void func_020847d0(Unk02084384Player *p, s32 enabled)
+{
+    s32 i, count;
+    if (!p || enabled == func_020848b8(p))
+        return;
+    if (enabled == 1) {
+        func_02084384();
+        if (p->unk_004 >= 1 && p->unk_003 == 1 && p->unk_002 == 2)
+            count = 2;
+        else
+            count = p->unk_003;
+        for (i = 0; i < count; i++) {
+            func_02086070(p->unk_020[i]);
+            p->unk_020[i]->unk_014 = 0;
+            func_02085d5c(p->unk_020[i]);
+        }
+        p->unk_006 = 2;
+        p->unk_001 |= 1;
+        func_02084390();
+        p->unk_02e = 0;
+        p->unk_030 = 0;
+        p->unk_02c = 0;
+        p->unk_044 = 0;
+        if (p->buffer)
+            func_020119c0(p->buffer, 0, p->length * 2);
+    } else if (enabled == 0) {
+        p->unk_001 ^= 1;
+    }
+}
+
+/** Returns each child's ID to the shared pool before releasing the slot. */
+void func_02084720(Unk02084384Player *p)
+{
+    s32 i, j;
+    if (!p)
+        return;
+    func_020848d8(p, 0);
+    func_020847d0(p, 0);
+    for (i = 0; i < p->unk_002; i++) {
+        for (j = 0; j < data_021750f4.unk_12c; j++) {
+            if (data_021750f4.ids[j] == p->unk_020[i]->id) {
+                data_021750f4.used[j] = 0;
+                break;
+            }
+        }
+        func_02085d2c(p->unk_020[i]);
+    }
+    p->unk_000 = 0;
+}
+
+/** Maps supported rates to byte +7 and stores the last child result at +12. */
+void func_02085058(Unk02084384Player *p, s32 rate)
+{
+    s32 i;
+    if (!p)
+        return;
+    if (!func_02085c40(p->unk_020[0]))
+        p->unk_007 = 0;
+    else if (rate == 32728)
+        p->unk_007 = 0;
+    else if (rate == 4091 || rate == 8182 || rate == 16364 ||
+             rate == 12273 || rate == 24546 || rate == 20455)
+        p->unk_007 = rate / 4091;
+    else if (rate == 21818)
+        p->unk_007 = 9;
+    else {
+        p->unk_007 = 0;
+        func_02085360(data_021473bc);
+    }
+    for (i = 0; i < p->unk_002; i++)
+        p->unk_00c = func_02085f30(p->unk_020[i], rate);
+}
+
+extern void func_02085b80(void);
+extern u32 data_021473e0;
+extern const char data_02147398[];
+extern Cri02086b70Object *func_02085c48(s32 index, s32 value, u32 id);
+
+/** Registers the original address on every call. First use initializes the
+ * shared player table with channel IDs 4 and 5 before taking a reference. */
+void func_020843a8(void)
+{
+    data_021473e0 = 0x0212ecc0;
+    if (data_021750f0 == 0) {
+        func_020852f0();
+        __builtin__clear(&data_021750f4, sizeof(data_021750f4));
+        func_02085b80();
+        data_021750f4.unk_12c = 2;
+        data_021750f4.ids[0] = 4;
+        data_021750f4.ids[1] = 5;
+        data_021750f4.unk_124 = 0;
+    }
+    data_021750f0++;
+}
+
+/** Acquires a shared slot for one or two nonzero entries. ID or child
+ * allocation failure follows the original release path and returns null. */
+Unk02084384Player *func_020844dc(const u32 *entries, s32 count, s32 value)
+{
+    Unk02084384Player *p;
+    Cri02086b70Object *child;
+    s32 i, j;
+    u8 id;
+
+    if (count <= 0)
+        return 0;
+    if (!entries)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if (!entries[i])
+            return 0;
+    }
+    for (i = 0; i < 4; i++) {
+        if (!data_021750f4.players[i].unk_000)
+            break;
+    }
+    if (i == 4) {
+        func_02085360(data_02147398);
+        return 0;
+    }
+    p = &data_021750f4.players[i];
+    p->unk_003 = count;
+    p->unk_002 = p->unk_003;
+    for (j = 0; j < p->unk_002; j++)
+        p->entries[j] = entries[j];
+    p->unk_018 = 0;
+    for (i = 0; i < count; i++) {
+        id = 255;
+        if (data_021750f4.select) {
+            data_021750f4.select(&id);
+        } else {
+            for (j = 0; j < data_021750f4.unk_12c; j++) {
+                if (!data_021750f4.used[j]) {
+                    data_021750f4.used[j] = 1;
+                    id = data_021750f4.ids[j];
+                    break;
+                }
+            }
+        }
+        if (id == 255) {
+            func_02084720(p);
+            return 0;
+        }
+        child = func_02085c48(i, value, id);
+        if (!child) {
+            func_02084720(p);
+            return 0;
+        }
+        p->unk_020[i] = child;
+    }
+    func_0208504c(p, p->unk_003);
+    func_02085058(p, 32728);
+    func_02085238(p, 16);
+    func_02085144(p, 0);
+    if (p->unk_002 == 2) {
+        func_020851a8(p, 0, -15);
+        func_020851a8(p, 1, 15);
+    } else {
+        func_020851a8(p, 0, 0);
+    }
+    p->unk_001 = 0;
+    p->unk_000 = 1;
+    p->unk_004 = 0;
+    p->unk_005 = 0;
+    p->unk_006 = 0;
+    p->unk_007 = 0;
+    p->buffer = 0;
+    p->length = 0;
+    return p;
 }
