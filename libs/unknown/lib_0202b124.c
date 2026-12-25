@@ -13,6 +13,52 @@ extern void func_02020650(void *frmHeap);
 /** NNS_FndInitList: initialize a caller-owned intrusive list. */
 extern void func_0201fc2c(Unk02b124FndList *list, u16 offset);
 
+/** NNS_FndGetPrevListObject: previous list object, or the tail for null. */
+extern void *func_0201fdf0(Unk02b124FndList *list, void *object);
+/** NNS_FndGetNextListObject: next list object, or the head for null. */
+extern void *func_0201fdd8(Unk02b124FndList *list, void *object);
+/** NNS_FndRemoveListObject: unlink an object from a list. */
+extern void func_0201fd78(Unk02b124FndList *list, void *object);
+/** NNS_FndCreateFrmHeap: create a frame heap in caller storage. */
+extern void *func_02020618(void *start, u32 size, u16 options);
+/** FS_ConvertPathToFileID: resolve a ROM path to a file id. */
+extern int func_0200bc70(Unk02b124FileId *fileId, const char *path);
+/** FS_InitFile: initialize an FSFile. */
+extern void func_0200ba88(void *file);
+/** FS_OpenFileFast: open a file by its id. */
+extern int func_0200bcf8(void *file, Unk02b124FileId fileId);
+/** snd_arc.c NNSi_SndArcLoadHeaderBlocks: read the archive header, FAT, info
+ * and optional symbol blocks into the sound heap. */
+extern int func_0202b1a4(Unk02b124SndArc *arc, Unk02b124SndHeap *heap, int symbolLoad);
+/** Loader-side disposal callback: the first user word is the archive and the
+ * second is the file id whose cached address is dropped. */
+typedef void (*Unk02b124LoadDisposeFunc)(void *mem, u32 size, Unk02b124SndArc *arc, u32 fileId);
+/** snd_arc_loader.c LoadFileToHeap: read a whole file into the sound heap. */
+extern void *func_0202bec4(u32 fileId, Unk02b124LoadDisposeFunc callback, Unk02b124SndArc *arc,
+    u32 data2, Unk02b124SndHeap *heap);
+
+/** snd_arc.c NNS_SndArcInit: clear the cached blocks, open the archive file by
+ * path, load its header blocks and make it the current archive on success.
+ * Failures leave the archive closed or partially loaded; nothing is returned. */
+void func_0202b124(Unk02b124SndArc *arc, const char *path, Unk02b124SndHeap *heap, int symbolLoad)
+{
+    arc->info = 0;
+    arc->fat = 0;
+    arc->symbol = 0;
+    arc->loadBlockSize = 0;
+    if (!func_0200bc70(&arc->fileId, path)) {
+        return;
+    }
+    func_0200ba88(arc->file);
+    if (!func_0200bcf8(arc->file, arc->fileId)) {
+        return;
+    }
+    arc->fileOpen = 1;
+    if (func_0202b1a4(arc, heap, symbolLoad)) {
+        data_0215d070 = arc;
+    }
+}
+
 /** NNS_SndArcSetCurrent: make arc the current sound archive and return the
  * previous one. Evidence: snd_arc.c stores the argument in gSndCurrentArc and
  * returns the old value. */
@@ -497,6 +543,51 @@ const Unk02b124GroupInfo *func_0202b598(int index)
 /** Load a file into the sound heap and return it, or null on failure. */
 extern void *func_0202bfd0(u32 fileId, Unk02b124SndHeap *heap, int setAddress);
 
+/** snd_heap.c NNS_SndHeapCreate: build a sound heap at the 4-aligned start of
+ * caller storage, with a frame heap over the remainder. Null on failure. */
+Unk02b124SndHeap *func_0202b768(void *start, u32 size)
+{
+    u8 *end = (u8 *)start + size;
+    Unk02b124SndHeap *heap = (Unk02b124SndHeap *)(((u32)start + 3) & ~3);
+    void *frmHeap;
+
+    if ((u8 *)heap > end) {
+        return 0;
+    }
+    if ((u32)(end - (u8 *)heap) < sizeof(Unk02b124SndHeap)) {
+        return 0;
+    }
+    frmHeap = func_02020618(heap + 1, (u32)(end - (u8 *)heap) - sizeof(Unk02b124SndHeap), 0);
+    if (frmHeap == 0) {
+        return 0;
+    }
+    if (!func_0202ba68(heap, frmHeap)) {
+        func_02020650(frmHeap);
+        return 0;
+    }
+    return heap;
+}
+
+/** snd_heap.c NNS_SndHeapAlloc: allocate a 32-byte aligned block in the newest
+ * section, recording the disposal callback and its two user words. */
+void *func_0202b8ac(Unk02b124SndHeap *heap, u32 size, Unk02b124DisposeFunc callback, u32 data1, u32 data2)
+{
+    Unk02b124SndHeapSection *section;
+    Unk02b124SndHeapBlock *block = func_0202065c(heap->frmHeap,
+        ((size + 31) & ~31) + sizeof(Unk02b124SndHeapBlock), 32);
+
+    if (block == 0) {
+        return 0;
+    }
+    section = func_0201fdf0(&heap->sectionList, 0);
+    block->size = size;
+    block->callback = callback;
+    block->data1 = data1;
+    block->data2 = data2;
+    func_0201fc70(&section->blockList, block);
+    return block + 1;
+}
+
 /** Load a sequence archive from the current sound archive, or return its
  * cached address when the load flag does not request loading. Evidence:
  * snd_arc_loader.c NNSi_SndArcLoadSeqArc. */
@@ -524,8 +615,92 @@ int func_0202bc98(int seqArcNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAdd
     return 0;
 }
 
-/** Remove a player's queued commands from a foundation list. */
-extern void func_0202c954(Unk02b124FndList *commandList, Unk02b124ArcStrmPlayer *player);
+/** snd_arc_loader.c LoadFile: return the cached file address, otherwise read
+ * the file into the heap with func_0202c274 as its disposal callback. With
+ * setAddress the current archive is passed to the callback and the new
+ * address is cached in the FAT. */
+void *func_0202bf64(u32 fileId, Unk02b124SndHeap *heap, int setAddress)
+{
+    void *data = (void *)func_0202b6ec(fileId);
+
+    if (data == 0) {
+        data = func_0202bec4(fileId, func_0202c274, setAddress ? func_0202b394() : 0, fileId, heap);
+        if (setAddress && data) {
+            func_0202b714(fileId, data);
+        }
+    }
+    return data;
+}
+
+/** snd_arc_loader.c LoadFile: return the cached file address, otherwise read
+ * the file into the heap with func_0202c274 as its disposal callback. With
+ * setAddress the current archive is passed to the callback and the new
+ * address is cached in the FAT. */
+void *func_0202bfd0(u32 fileId, Unk02b124SndHeap *heap, int setAddress)
+{
+    void *data = (void *)func_0202b6ec(fileId);
+
+    if (data == 0) {
+        data = func_0202bec4(fileId, func_0202c274, setAddress ? func_0202b394() : 0, fileId, heap);
+        if (setAddress && data) {
+            func_0202b714(fileId, data);
+        }
+    }
+    return data;
+}
+
+/** snd_arc_loader.c LoadFile: return the cached file address, otherwise read
+ * the file into the heap with func_0202c29c as its disposal callback. With
+ * setAddress the current archive is passed to the callback and the new
+ * address is cached in the FAT. */
+void *func_0202c03c(u32 fileId, Unk02b124SndHeap *heap, int setAddress)
+{
+    void *data = (void *)func_0202b6ec(fileId);
+
+    if (data == 0) {
+        data = func_0202bec4(fileId, func_0202c29c, setAddress ? func_0202b394() : 0, fileId, heap);
+        if (setAddress && data) {
+            func_0202b714(fileId, data);
+        }
+    }
+    return data;
+}
+
+/** snd_arc_loader.c LoadFile: return the cached file address, otherwise read
+ * the file into the heap with func_0202c2cc as its disposal callback. With
+ * setAddress the current archive is passed to the callback and the new
+ * address is cached in the FAT. */
+void *func_0202c0a8(u32 fileId, Unk02b124SndHeap *heap, int setAddress)
+{
+    void *data = (void *)func_0202b6ec(fileId);
+
+    if (data == 0) {
+        data = func_0202bec4(fileId, (Unk02b124LoadDisposeFunc)func_0202c2cc, setAddress ? func_0202b394() : 0, fileId, heap);
+        if (setAddress && data) {
+            func_0202b714(fileId, data);
+        }
+    }
+    return data;
+}
+
+/** snd_arc_strm.c: with interrupts disabled, remove and free every queued
+ * command in the list that refers to the given player. */
+void func_0202c954(Unk02b124FndList *commandList, Unk02b124ArcStrmPlayer *player)
+{
+    u32 state = func_02007a58();
+    Unk02b124ArcStrmCommand *command = func_0201fdd8(commandList, 0);
+
+    while (command) {
+        Unk02b124ArcStrmCommand *next = func_0201fdd8(commandList, command);
+
+        if (command->player == player) {
+            func_0201fd78(commandList, command);
+            func_0202c9c4(command);
+        }
+        command = next;
+    }
+    func_02007a6c(state);
+}
 
 /** Release a sound archive stream player: drop a channel ref, call its dispose
  * callback, remove queued commands from the global and optional thread lists,

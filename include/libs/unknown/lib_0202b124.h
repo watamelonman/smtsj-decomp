@@ -70,6 +70,13 @@ typedef struct Unk02b124Fader {
     s32 frames;
 } Unk02b124Fader;
 
+/* NitroSDK FSFileID: archive pointer and file index. Passed by value to the
+ * fast-open helper, so it is a struct rather than an array. */
+typedef struct Unk02b124FileId {
+    void *archive;
+    u32 fileId;
+} Unk02b124FileId;
+
 /* Borrowed sound archive view (nnsys/snd/sndarc.h NNSSndArc). The header is
  * 0x30 bytes, followed by the open flag, the 0x48-byte FSFile, the 64-bit file
  * id and the three loaded blocks. Only the fields touched by this unit are
@@ -78,7 +85,7 @@ typedef struct Unk02b124SndArc {
     u8 header[0x30];       /* +0x00: NNSSndArcHeader */
     int fileOpen;          /* +0x30: set once FS_OpenFileFast succeeds */
     u8 file[0x48];         /* +0x34: FSFile */
-    u32 fileId[2];         /* +0x7c: 64-bit FSFileID */
+    Unk02b124FileId fileId; /* +0x7c: FSFileID */
     Unk02b124Fat *fat;             /* +0x84: loaded FAT block */
     void *symbol;          /* +0x88: loaded symbol block */
     Unk02b124ArcInfo *info; /* +0x8c: loaded info block */
@@ -99,6 +106,30 @@ typedef struct Unk02b124SndHeapSection {
     void *linkPrev;             /* +0x0c: sectionList link */
     void *linkNext;             /* +0x10: sectionList link */
 } Unk02b124SndHeapSection;
+
+/* Sound heap disposal callback: block memory, its size and two user words. */
+typedef void (*Unk02b124DisposeFunc)(void *mem, u32 size, u32 data1, u32 data2);
+
+/* Sound heap block header (nnsys/snd_arc_internal.h SndHeapBlock). The 32-byte
+ * header precedes the caller's data and is linked into its section's block
+ * list; the frame heap owns the storage. */
+typedef struct Unk02b124SndHeapBlock {
+    void *linkPrev;              /* +0x00: blockList link */
+    void *linkNext;              /* +0x04: blockList link */
+    u32 size;                    /* +0x08: requested size */
+    Unk02b124DisposeFunc callback; /* +0x0c */
+    u32 data1;                   /* +0x10 */
+    u32 data2;                   /* +0x14 */
+    u8 pad_0018[8];              /* +0x18: pads the header to 32 bytes */
+} Unk02b124SndHeapBlock;
+
+/* Borrowed archive-stream command: list link then the player it refers to.
+ * Only the player field is read; the command pool owns the storage. */
+typedef struct Unk02b124ArcStrmCommand {
+    void *linkPrev;              /* +0x00 */
+    void *linkNext;              /* +0x04 */
+    struct Unk02b124ArcStrmPlayer *player; /* +0x08 */
+} Unk02b124ArcStrmCommand;
 
 /* Borrowed view of an object that embeds a sound stream at +0x00 and counts
  * its channel users at +0x120. The size of the leading stream area is only
