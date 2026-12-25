@@ -36,12 +36,28 @@ void func_020092e8(u32 playerNo, s32 priority);
 void func_020093f4(u32 arg0, u32 arg1);
 /** Pushes command 27 with two argument words through func_02009578. */
 void func_02009414(u32 arg0, u32 arg1);
+/** Sends channel volume (command 20) for the channel mask. */
+void func_02009434(u32 channels, s32 volume, s32 shift);
 /** Pushes command 21 with two argument words through func_02009578. */
 void func_0200945c(u32 arg0, u32 arg1);
 /** Pushes command 30 with two argument words through func_02009578. */
 void func_020094c8(u32 arg0, u32 arg1);
 /** Pushes command 31 with two argument words through func_02009578. */
 void func_020094e8(u32 arg0, u32 arg1);
+/** Sends output selector (command 25) for the left/right and channel 1/3. */
+void func_02009528(u32 left, u32 right, u32 channel1, u32 channel3);
+/** Sends player parameter (command 6) with the given offset, value and size. */
+void func_02009550(u32 player, u32 offset, u32 data, s32 size);
+/** Returns the current command tag with interrupts masked. */
+u32 func_02009ae8(void);
+/** Retries the tag-7 sound FIFO request until the FIFO accepts it. */
+void func_02009c7c(void);
+/** Clears the eight alarm callback records at data_02154120. */
+void func_02009d2c(void);
+/** Invalidates and returns the shared channel status word. */
+u32 func_02009df0(void);
+/** Invalidates and returns the shared player status word. */
+u32 func_02009e1c(void);
 /** Locks the shared object at data_02152628. */
 void func_020095f4(void);
 /** Unlocks the shared object at data_02152628. */

@@ -1,4 +1,4 @@
-# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755
+# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755, M2-T756
 
 Public-source lookup: the sound-command helpers in this range line up with the NitroSDK
 `SND_` driver interface already reconstructed in `libs/unknown/lib_02029de4.c` (the
@@ -10,8 +10,11 @@ matched from the original instruction streams; their delink names are retained b
 The shared object at `data_02152628` is passed only by address to `func_02006a8c` /
 `func_02006b10`, which maintain its +8/+0xc list fields, so it is declared as an opaque
 borrowed type. `Unk020090c4_Counted` exposes only the word at +0x38 that the original
-getter loads. The list object at `data_02152640` is owned by the two counting helpers
-`func_02009b64` (head at +0) and `func_02009ba0` (head at +8).
+getter loads. The command-state block at `data_02152640` holds the free-list head at +0
+(counted by `func_02009b64`), the finished tag at +4, the reserve-list head at +8 (counted
+by `func_02009ba0`), the free-list end at +0x10 and the current tag at +0x20; `func_02009ca4`
+links through +0 and clears +0x10. `data_02154180` is the shared sound-work pointer whose
++0 player status and +4 channel status are invalidated before each read.
 
 `func_02009578(command, arg0, arg1, arg2, arg3)` is the shared five-word command push used by
 these wrappers (`func_02009550` also forwards to it with command 6). The M2-T754 wrappers below
@@ -45,18 +48,35 @@ not named because no string or caller in this repo fixes them.
 | `func_0200a0dc` | Return the initial program and index without reading the bank. | 100% |
 | `func_0200a47c` | Test the shared PXI callback bit for tag 0..31 on processor 0 or 1. | 100% |
 
+The M2-T756 helpers map directly to the public NitroSDK sound sources:
+
+| Function | Evidence and contract | Result |
+| --- | --- | --- |
+| `func_02009434` | `SND_SetChannelVolume` in SND_interface.c: command 20 with the channel mask, volume and shift. | 100% |
+| `func_02009528` | `SND_SetOutputSelector` in SND_interface.c: command 25 with the four selector words unchanged. | 100% |
+| `func_02009550` | `SNDi_SetPlayerParam` in SND_interface.c: command 6 with player, offset, value and size; the existing `func_020092d0`/`func_020092e8` callers pass volume and priority. | 100% |
+| `func_02009ae8` | `SND_GetCurrentCommandTag` in SND_command.c: returns the finished tag when the reserve list is empty, otherwise the current tag, with IRQs masked. | 100% |
+| `func_02009c7c` | `RequestCommandProc` in SND_command.c: retries the tag-7 FIFO request while `func_0200a4a0` returns a negative (busy) result. | 100% |
+| `func_02009d2c` | `SND_AlarmInit` in SND_alarm.c: clears the callback, argument and id of all eight twelve-byte records at `data_02154120`. | 100% |
+| `func_02009df0` | `SND_GetChannelStatus` in SND_work.c: invalidates the shared channel status before reading it; this build reads the word at +4. | 100% |
+| `func_02009e1c` | `SND_GetPlayerStatus` in SND_work.c: invalidates the shared player status before reading it; this build reads the word at +0. | 100% |
+
 The [pret/pokediamond NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
-provide the M2-T755 references. The four command layouts follow SND_interface.c
-(PrepareSeq, SetTrackAllocatableChannel, StartTimer and InvalidateWaveData).
+provide the M2-T755 and M2-T756 references. The four M2-T755 command layouts follow
+SND_interface.c (PrepareSeq, SetTrackAllocatableChannel, StartTimer and InvalidateWaveData).
 SND_command.c and SND_alarm.c identify the FIFO callback and alarm ID increment.
 SND_bank.c returns the cursor by value, explaining the hidden result pointer.
-PXI_fifo.c tests pxiHandleChecker, at system work offset 0x388 here.
+PXI_fifo.c tests pxiHandleChecker, at system work offset 0x388 here. For M2-T756,
+SND_interface.c supplies the channel-volume, output-selector and player-parameter
+wrappers, SND_command.c supplies the current-tag getter and FIFO request retry,
+SND_alarm.c supplies the alarm-table clear, and SND_work.c supplies the two shared-work
+status getters.
 
-The build compares 24 C functions. The ROM still links the original unit until a human marks it complete.
+The build compares 32 C functions. The ROM still links the original unit until a human marks it complete.
 
 ## Validation
 
-- `python3 tools/match_gate.py`: all 24 functions are 100% in objdiff.
+- `python3 tools/match_gate.py`: all 32 functions are 100% in objdiff.
 - `python3 tools/checksum.py`: all artifacts byte-identical to the original.
 - `python3 tools/anticheat.py`: passed.
 - `python3 -m unittest discover -s tests -t . -q`: nine tests passed.
