@@ -39,7 +39,7 @@ typedef struct {
 typedef struct {
     Unk060014Handle *unk_0000;
     u8 pad_0004[0x10];
-    u32 unk_0014; /* text */
+    const u16 *unk_0014; /* text */
     u8 pad_0018[0x10];
     u32 unk_0028; /* font id */
     u8 pad_002c[9];
@@ -59,20 +59,23 @@ typedef struct {
 /* Slots iterated by func_02061404 and func_0206146c; both loops stop before 7. */
 #define UNK060014_SLOT_COUNT 7
 
-/* Borrowed view of a record. The fields below are the ones the original
- * instructions in this unit touch: +0 is the u16 sort key used by the list
- * insert, +2 is the release reference count (zero means live, func_020610f0
- * skips a record whose count is already non-zero), +4 is the key matched by
- * func_02061658, and +0x18/+0x1c are the sibling links spliced by
- * func_02060fa0/func_02060fc8. +0x20 points at the parent, +0x24 at the first
- * child, and +0x28/+0x2c at the child siblings; func_020610b8 prepends a
- * child and func_020611a8 recurses through the child chain. Callback pointers
- * at +8/+0xc/+0x10 and the public object at +0x30 belong to other functions in
- * the unit, so only their extent is reserved here. The record remains owned by
- * the allocator in this unit. */
 /* Record callback, called with the record's public object (record + 0x30). */
 typedef void (*Unk060014Callback)(u8 *publicObject);
 
+/* Borrowed view of a record. The fields below are the ones the original
+ * instructions in this unit touch: +0 is the u16 sort key used by the list
+ * insert, +2 is the release reference count (zero means live, func_020610f0
+ * skips a record whose count is already non-zero), +3 is the slot index
+ * stored by func_020611dc, +4 is the key matched by func_02061658, and
+ * +0x18/+0x1c are the sibling links spliced by func_02060fa0/func_02060fc8.
+ * +0x20 points at the parent, +0x24 at the first child, and +0x28/+0x2c at
+ * the child siblings; func_020610b8 prepends a child and func_020611a8
+ * recurses through the child chain. The four callbacks at +8/+0xc/+0x10/
+ * +0x14 are set by func_020611dc and called with the public object: +8 by
+ * the slot tick func_020612e8, +0xc/+0x10 by func_02061398 and +0x14 on
+ * release by func_02061280. The public object at +0x30 follows the header
+ * and stays out of this view. The record remains owned by the allocator in
+ * this unit. */
 typedef struct Unk060014Record {
     u16 unk_0000; /* 0x00: u16 sort key */
     u8 unk_0002;  /* 0x02: release count, 0 = live */
