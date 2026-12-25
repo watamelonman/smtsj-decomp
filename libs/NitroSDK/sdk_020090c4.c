@@ -12,6 +12,19 @@ extern s32 func_02009b64(void);
 extern s32 func_02009ba0(void);
 extern void func_0200a330(void);
 
+extern u32 func_02007a58(void);
+extern u32 func_02007a6c(u32 state);
+extern void func_02009dac(s32 message);
+
+/* SNDi_SetAlarmHandler at 02009d7c stores the callback and argument before
+ * incrementing the byte at +8 in each twelve-byte record. */
+typedef struct {
+    void (*callback)(void *);
+    void *argument;
+    u8 id;
+} AlarmCallback;
+
+extern AlarmCallback data_02154120[];
 extern Unk020090c4_Object data_02152628;
 
 /* Writes 3 to the byte register at 0x04000247 through func_02007eb0, then
@@ -127,4 +140,63 @@ u32 func_0200a2ac(Unk020090c4_Counted *object)
 void func_0200a324(void)
 {
     func_0200a330();
+}
+
+/* Queue sequence preparation (command 2) with a byte offset from seqBase. */
+void func_02009268(u32 playerNo, const void *seqBase, u32 seqOffset, void *bank)
+{
+    func_02009578(2, playerNo, (u32)seqBase, seqOffset, (u32)bank);
+}
+
+/* Limit the selected player tracks to the given channels (command 9). */
+void func_02009300(u32 playerNo, u32 trackMask, u32 channelMask)
+{
+    func_02009578(9, playerNo, trackMask, channelMask, 0);
+}
+
+/* Start timers for the channel, capture and alarm masks (command 12). */
+void func_02009328(u32 channels, u32 captures, u32 alarms, u32 flags)
+{
+    func_02009578(12, channels, captures, alarms, flags);
+}
+
+/* Queue wave data invalidation for the supplied address range (command 32). */
+void func_02009508(const void *start, const void *end)
+{
+    func_02009578(32, (u32)start, (u32)end, 0, 0);
+}
+
+/* Dispatch the sound FIFO payload with IRQs masked, ignoring tag and error. */
+void func_02009bf8(u32 tag, u32 data, s32 error)
+{
+    u32 state = func_02007a58();
+
+    func_02009dac((s32)data);
+    func_02007a6c(state);
+}
+
+/* Advance the indexed alarm ID modulo 256 to invalidate stale callbacks. */
+void func_02009d5c(u32 alarm)
+{
+    AlarmCallback *entry = &data_02154120[alarm];
+
+    entry->id++;
+}
+
+/* Return the initial program and index without reading the bank. */
+SdkInstrumentPosition func_0200a0dc(const Unk020090c4_Counted *bank)
+{
+    SdkInstrumentPosition position;
+
+    position.program = 0;
+    position.index = 0;
+    return position;
+}
+
+/* Test the shared PXI callback bit for tag 0..31 on processor 0 or 1. */
+s32 func_0200a47c(u32 tag, u32 processor)
+{
+    volatile u32 *systemWork = (volatile u32 *)0x027ffc00;
+
+    return (systemWork[0x388 / sizeof(u32) + processor] & (1u << tag)) ? 1 : 0;
 }

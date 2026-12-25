@@ -14,6 +14,12 @@ typedef struct {
     u32 count;
 } Unk020090c4_Counted;
 
+/** Caller-owned cursor for enumerating instruments in a borrowed sound bank. */
+typedef struct {
+    u32 program;
+    u32 index;
+} SdkInstrumentPosition;
+
 /** Sends the two fixed setup commands through the SDK hardware helpers. */
 void func_02009230(void);
 /** Pushes command 1 for playerNo through func_02009578. */
@@ -46,5 +52,29 @@ s32 func_02009bdc(void);
 u32 func_0200a2ac(Unk020090c4_Counted *object);
 /** Tail-calls the PXI setup helper func_0200a330. */
 void func_0200a324(void);
+
+/** Queue sequence preparation (command 2) with a byte offset from seqBase. */
+void func_02009268(u32 playerNo, const void *seqBase, u32 seqOffset, void *bank);
+
+/** Limit the selected player tracks to the given channels (command 9). */
+void func_02009300(u32 playerNo, u32 trackMask, u32 channelMask);
+
+/** Start timers for the channel, capture and alarm masks (command 12). */
+void func_02009328(u32 channels, u32 captures, u32 alarms, u32 flags);
+
+/** Queue wave data invalidation for the supplied address range (command 32). */
+void func_02009508(const void *start, const void *end);
+
+/** Dispatch the sound FIFO payload with IRQs masked, ignoring tag and error. */
+void func_02009bf8(u32 tag, u32 data, s32 error);
+
+/** Advance the indexed alarm ID modulo 256 to invalidate stale callbacks. */
+void func_02009d5c(u32 alarm);
+
+/** Return the initial program and index without reading the bank. */
+SdkInstrumentPosition func_0200a0dc(const Unk020090c4_Counted *bank);
+
+/** Test the shared PXI callback bit for tag 0..31 on processor 0 or 1. */
+s32 func_0200a47c(u32 tag, u32 processor);
 
 #endif

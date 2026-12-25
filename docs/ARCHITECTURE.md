@@ -382,3 +382,7 @@ The CRI player layouts in `include/libs/CRI/cri_02084384.h` describe the
 provider-owned 324-byte table, including eight channel IDs, their use flags
 and an optional synchronous ID selector. The selector borrows its output
 byte only for the call. Each slot holds up to two entries and child pointers.
+
+`include/libs/NitroSDK/sdk_020090c4.h` exposes the sound bank instrument cursor
+by value. The caller owns the cursor and retains the bank. Alarm callback storage
+and PXI readiness bits remain private to the SDK.

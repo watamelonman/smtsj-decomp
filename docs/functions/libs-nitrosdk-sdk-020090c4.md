@@ -1,4 +1,4 @@
-# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754
+# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755
 
 Public-source lookup: the sound-command helpers in this range line up with the NitroSDK
 `SND_` driver interface already reconstructed in `libs/unknown/lib_02029de4.c` (the
@@ -36,14 +36,27 @@ not named because no string or caller in this repo fixes them.
 | `func_02009bdc` | Returns `0x100 - func_02009b64() - func_02009ba0()`: the two helpers count the linked lists at `data_02152640 +0` and `+8`, and `func_02009800` treats a positive result as available entries. The original computes `rsb` before the second count, so the first count is kept in a local. | 100% |
 | `func_0200a2ac` | Returns the entry count at object +0x38. The caller at `0202c364` compares an index against this count before indexing the entry array at +0x3c/+0x40. | 100% |
 | `func_0200a324` | Bare interworking tail call to `func_0200a330`, the PXI setup helper used by the CTRDG/PXI initialization documented in `docs/functions/libs-nitrosdk-sdk-02010f98.md`. | 100% |
+| `func_02009268` | Queue sequence preparation (command 2) with a byte offset from seqBase. | 100% |
+| `func_02009300` | Limit the selected player tracks to the given channels (command 9). | 100% |
+| `func_02009328` | Start timers for the channel, capture and alarm masks (command 12). | 100% |
+| `func_02009508` | Queue wave data invalidation for the supplied address range (command 32). | 100% |
+| `func_02009bf8` | Dispatch the sound FIFO payload with IRQs masked, ignoring tag and error. | 100% |
+| `func_02009d5c` | Advance the indexed alarm ID modulo 256 to invalidate stale callbacks. | 100% |
+| `func_0200a0dc` | Return the initial program and index without reading the bank. | 100% |
+| `func_0200a47c` | Test the shared PXI callback bit for tag 0..31 on processor 0 or 1. | 100% |
 
-The TU remains linked from the delink until a human marks it `complete` in
-`config/arm9/delinks.txt`; only these sixteen functions are compiled from C, and the rest
-of the unit continues to come from the delinked original.
+The [pret/pokediamond NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
+provide the M2-T755 references. The four command layouts follow SND_interface.c
+(PrepareSeq, SetTrackAllocatableChannel, StartTimer and InvalidateWaveData).
+SND_command.c and SND_alarm.c identify the FIFO callback and alarm ID increment.
+SND_bank.c returns the cursor by value, explaining the hidden result pointer.
+PXI_fifo.c tests pxiHandleChecker, at system work offset 0x388 here.
+
+The build compares 24 C functions. The ROM still links the original unit until a human marks it complete.
 
 ## Validation
 
-- `python3 tools/match_gate.py`: all sixteen functions are 100% in objdiff.
+- `python3 tools/match_gate.py`: all 24 functions are 100% in objdiff.
 - `python3 tools/checksum.py`: all artifacts byte-identical to the original.
 - `python3 tools/anticheat.py`: passed.
 - `python3 -m unittest discover -s tests -t . -q`: nine tests passed.
@@ -53,4 +66,4 @@ provide the acceptance oracle.
 
 ## Hard list
 
-None. All functions from both cards are implemented and match.
+None. All functions from all three cards are implemented and match.
