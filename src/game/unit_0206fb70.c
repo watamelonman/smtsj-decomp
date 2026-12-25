@@ -110,12 +110,12 @@ void Unk06fb70_Unk_06feb4(Unk06fb70Anim *a, Unk06fb70Anim *b)
 
 void Unk06fb70_Unk_0705f8();
 void Unk06fb70_Unk_070758();
-void Unk06fb70_Unk_070834();
+void Unk06fb70_Unk_070834(Unk06fb70Anim *a, Unk06fb70Anim *b);
 int func_0206fb9c(s32 t0, s32 t1, float f0, float f1);
-void Unk06fb70_Unk_070950();
-void Unk06fb70_Unk_070a6c();
-void Unk06fb70_Unk_070b88();
-void Unk06fb70_Unk_070cc0();
+void Unk06fb70_Unk_070950(Unk06fb70Anim *a, Unk06fb70Anim *b);
+void Unk06fb70_Unk_070a6c(Unk06fb70Anim *a, Unk06fb70Anim *b);
+void Unk06fb70_Unk_070b88(Unk06fb70Anim *a, Unk06fb70Anim *b);
+void Unk06fb70_Unk_070cc0(Unk06fb70Anim *a, Unk06fb70Anim *b);
 void Unk06fb70_Unk_070df8();
 void Unk06fb70_Unk_070f30();
 /* ARM 0x0206ff28 advances all nine animation channels through the second
@@ -148,22 +148,39 @@ void Unk06fb70_AddClamped(s32 *p, s32 d, s32 lim)
     }
 }
 
-void func_0207142c(int a, int b, int c, int d, int e, int option, int f, int g);
-void func_02071898(int a, int b, int c, int d, int e, int option, int f, int g);
+/* Constructor work storage is owned by the task allocator; fields follow
+ * the stores at 0x0207142c and 0x02071898. */
+typedef struct Unk06fb70Task {
+    u8 pad[0x21c];
+    s32 arg3, arg0, arg4, arg6, sentinel0, sentinel1;
+    u8 tail[0xc8];
+    s16 count0, count1;
+} Unk06fb70Task;
+/* Allocator owns returned work until task teardown; size is in bytes. */
+Unk06fb70Task *func_020611dc(void (*callback)(Unk06fb70Task *), void *b, void *c, int option, u32 size, int mode, int value, int flag);
+/* Existing callbacks consume the allocator-owned work without transferring it. */
+void func_020715a8(Unk06fb70Task *task);
+void func_02071a14(Unk06fb70Task *task);
+/* Byte-counted fill and copy providers; caller must supply valid extents. */
+void func_02008848(void *dst, int value, u32 size);
+void func_02008904(const void *src, void *dst, u32 size);
+Unk06fb70Task *func_0207142c(int a, const void *b, const void *c, int d, int e, int option, int f, int g);
+Unk06fb70Task *func_02071898(int a, const void *b, const void *c, int d, int e, int option, int f, int g);
 void func_020703b4(Unk06fb70Anim2 *anim, s32 *tick, s32 *state, s32 *limit, s32 *pos, s32 *vel, s32 *max, s32 *extra);
 void func_02070440(Unk06fb70Anim2 *anim, s32 *tick, s32 *state, s32 *limit, s32 *pos, s32 *vel, s32 *max);
 void func_02071068(Unk06fb70Anim2 *anim, s32 *state, s32 *limit, s32 *vel, s32 *max);
-void func_0207112c(Unk06fb70Anim2 *anim, s32 *state, s32 *limit, s32 *vel, s32 *max);
+struct Unk06fb70ColorKey;
+void func_0207112c(struct Unk06fb70ColorKey *anim, s32 *state, s32 *limit, s32 *vel, s32 *max);
 /* Target ARM call to 0207142c forwards seven words, inserting zero as word six. */
 void Unk06fb70_Call_07142c(int a, int b, int c, int d, int e, int f, int g)
 {
-    func_0207142c(a, b, c, d, e, 0, f, g);
+    func_0207142c(a, (const void *)b, (const void *)c, d, e, 0, f, g);
 }
 
 /* Target ARM call to 02071898 forwards seven words, inserting zero as word six. */
 void Unk06fb70_Call_071898(int a, int b, int c, int d, int e, int f, int g)
 {
-    func_02071898(a, b, c, d, e, 0, f, g);
+    func_02071898(a, (const void *)b, (const void *)c, d, e, 0, f, g);
 }
 /* Target ARM call to 020703b4 forwards object views at +0x16c, +0x2c, +0x28,
  * +0x30, +0, +0xc, +0x18 and +0x34. */
@@ -196,14 +213,66 @@ struct Unk06fb70Anim {
     s32 vel[11];                /* +0x210 */
     s32 max[11];                /* +0x23c */
     u8 pad_268[83];
-    s8 state[9];                /* +0x2bb: current key per channel */
-    u8 pad_2c4[4];
-    s32 tick[9];                /* +0x2c8 */
-    u8 pad_2ec[4];
-    s32 limit[9];               /* +0x2f0 */
+    s8 state[10];                /* +0x2bb: current key per channel */
+    u8 pad_2c5[3];
+    s32 tick[10];                /* +0x2c8 */
+    s32 limit[10];               /* +0x2f0 */
 };
+
+/* Partial view of the animation object that 0x0206ff9c copies. The four key
+ * records start at +0x10 and the unnamed byte copied from +0x130 sits before
+ * the object's later fields. */
+typedef struct Unk06fb70Copy {
+    u32 unk_000;
+    u32 unk_004;
+    u32 unk_008;
+    u32 unk_00c;
+    Unk06fb70Key keys[4];       /* +0x10: four 68-byte key records */
+    u8 pad_120[16];
+    u8 unk_130;
+} Unk06fb70Copy;
+
+/* ARM 0x0206ff9c copies the four key records from src to dst one field at a
+ * time, in the same non-sequential order as the original, then copies the
+ * words at +0x130/+4/+8/+0xc and seeds dst+0 from the last key's first time
+ * word. 0x0206fc24 calls it while initialising a new animation object. */
+void func_0206ff9c(Unk06fb70Copy *dst, Unk06fb70Copy *src)
+{
+    int i;
+    for (i = 0; i < 4; i++) {
+        dst->keys[i].t[0] = src->keys[i].t[0];
+        dst->keys[i].t[1] = src->keys[i].t[1];
+        dst->keys[i].t[2] = src->keys[i].t[2];
+        dst->keys[i].t[4] = src->keys[i].t[4];
+        dst->keys[i].t[5] = src->keys[i].t[5];
+        dst->keys[i].t[3] = src->keys[i].t[3];
+        dst->keys[i].t[6] = src->keys[i].t[6];
+        dst->keys[i].t[7] = src->keys[i].t[7];
+        dst->keys[i].t[8] = src->keys[i].t[8];
+        dst->keys[i].c[0] = src->keys[i].c[0];
+        dst->keys[i].c[1] = src->keys[i].c[1];
+        dst->keys[i].c[2] = src->keys[i].c[2];
+        dst->keys[i].c[3] = src->keys[i].c[3];
+        dst->keys[i].f0 = src->keys[i].f0;
+        dst->keys[i].f1 = src->keys[i].f1;
+        dst->keys[i].f2 = src->keys[i].f2;
+        dst->keys[i].h0 = src->keys[i].h0;
+        dst->keys[i].h1 = src->keys[i].h1;
+        dst->keys[i].h2 = src->keys[i].h2;
+        dst->keys[i].h3 = src->keys[i].h3;
+        dst->keys[i].unk_40 = src->keys[i].unk_40;
+    }
+    dst->unk_130 = src->unk_130;
+    dst->unk_004 = src->unk_004;
+    dst->unk_008 = src->unk_008;
+    dst->unk_00c = src->unk_00c;
+    dst->unk_000 = dst->keys[3].t[0];
+}
+
 void Unk06fb70_AddClamped(s32 *p, s32 d, s32 lim);
 
+/* ARM 0x020705f8 selects a positive-duration RGB key segment.
+ * The three byte endpoints become Q12 velocities and maxima; both objects are borrowed. */
 void Unk06fb70_Unk_0705f8(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s = a->state[0];
@@ -448,7 +517,7 @@ void func_02070440(Unk06fb70Anim2 *anim, s32 *tick, s32 *state, s32 *limit,
         vel[1] = 0;
         vel[2] = 0;
         vel[3] = 0;
-        func_0207112c(anim, state, limit, vel, max);
+        func_0207112c((struct Unk06fb70ColorKey *)anim, state, limit, vel, max);
         return;
     }
     Unk06fb70_AddClamped(&pos[0], vel[0], max[0]);
@@ -560,6 +629,10 @@ void Unk06fb70_Unk_07057c(void *o, s32 *tick, s8 *state, s32 *limit, s32 *pos, s
     Unk06fb70_AddClamped(pos, *vel, *max);
 }
 
+/* ARM 0x02070834 selects channel 2's next key with a positive t[2]
+ * delta, stopping at signed state four. The original key loads and call to
+ * 0x0206fb9c establish float f0 velocity and the next key's rounded 20.12
+ * maximum. Both borrowed animation views must contain four keys. */
 void Unk06fb70_Unk_070834(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -584,6 +657,10 @@ void Unk06fb70_Unk_070834(Unk06fb70Anim *a, Unk06fb70Anim *b)
     }
 }
 
+/* ARM 0x02070950 selects channel 3's next positive t[4] interval.
+ * The original +0x30 key loads and BL 0x0206fb9c establish float f1 velocity
+ * and the next key's rounded 20.12 maximum; state is bounded at four.
+ * Both pointers borrow complete animation views for the duration of the call. */
 void Unk06fb70_Unk_070950(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -608,6 +685,10 @@ void Unk06fb70_Unk_070950(Unk06fb70Anim *a, Unk06fb70Anim *b)
     }
 }
 
+/* ARM 0x02070a6c selects channel 4's next positive t[5] interval.
+ * The original +0x34 key loads and BL 0x0206fb9c establish float f2 velocity
+ * and the next key's rounded 20.12 maximum; state is bounded at four.
+ * Both pointers borrow complete animation views for the duration of the call. */
 void Unk06fb70_Unk_070a6c(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -632,6 +713,10 @@ void Unk06fb70_Unk_070a6c(Unk06fb70Anim *a, Unk06fb70Anim *b)
     }
 }
 
+/* ARM 0x02070b88 selects channel 5's next positive t[3] interval.
+ * Original signed halfword accesses at key +0x2c establish h0 endpoints;
+ * nonzero next h0 with positive +0x40 is reduced by 0x0206d68c's result.
+ * The borrowed writable view receives velocity, 20.12 maximum and key state. */
 void Unk06fb70_Unk_070b88(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -657,6 +742,10 @@ void Unk06fb70_Unk_070b88(Unk06fb70Anim *a, Unk06fb70Anim *b)
     }
 }
 
+/* ARM 0x02070cc0 selects channel 6's next positive t[6] interval.
+ * Original signed halfword accesses at key +0x38 establish h1 endpoints;
+ * nonzero next h1 with positive +0x40 is reduced by 0x0206d68c's result.
+ * The borrowed writable view receives velocity, 20.12 maximum and key state. */
 void Unk06fb70_Unk_070cc0(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -682,6 +771,8 @@ void Unk06fb70_Unk_070cc0(Unk06fb70Anim *a, Unk06fb70Anim *b)
     }
 }
 
+/* ARM 0x02070df8 selects channel 7 using time t[7] and signed h2.
+ * Positive key delays randomize h2 through 0206d68c; state is bounded at four. */
 void Unk06fb70_Unk_070df8(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -707,6 +798,8 @@ void Unk06fb70_Unk_070df8(Unk06fb70Anim *a, Unk06fb70Anim *b)
     }
 }
 
+/* ARM 0x02070f30 selects channel 8 using time t[8] and signed h3.
+ * Positive key delays randomize h3 through 0206d68c; state is bounded at four. */
 void Unk06fb70_Unk_070f30(Unk06fb70Anim *a, Unk06fb70Anim *b)
 {
     int s;
@@ -843,4 +936,218 @@ void func_02071d6c(Unk06fb70Mgr *m)
         *m->unk_224 = 0;
     }
     func_02061424(m);
+}
+
+/* ARM 0x0207142c allocates and initializes 0x300 bytes, copies the two
+ * caller-owned key blocks and seeds channel zero via 0x02071068.
+ * b/c must provide 308/176 readable bytes. Returns allocator-owned storage
+ * or null on allocation failure; callback is func_020715a8. */
+Unk06fb70Task *func_0207142c(int a, const void *b, const void *c, int d, int e, int option, int f, int g)
+{
+    Unk06fb70Task *p = func_020611dc(func_020715a8, 0, 0, option, 0x300, 3, 0, 0);
+    s32 initial_value;
+    s32 sentinel;
+    if (p) {
+        func_02008848(p, 0, 0x300);
+        func_02008904(b, (u8 *)p + 0x38, 308);
+        func_02008904(c, (u8 *)p + 0x16c, 176);
+        /* Keep the snapshots and chained sentinel stores: See DEC-539. */
+        initial_value = f;
+        sentinel = -1;
+        p->arg3 = d;
+        p->arg0 = a;
+        p->arg6 = initial_value;
+        p->sentinel0 = p->sentinel1 = sentinel;
+        func_02071068((Unk06fb70Anim2 *)((u8 *)p + 364),
+                     (s32 *)((u8 *)p + 40), (s32 *)((u8 *)p + 48),
+                     (s32 *)((u8 *)p + 12), (s32 *)((u8 *)p + 24));
+        p->arg4 = e;
+        p->count1 = g;
+        p->count0 = p->count1;
+    }
+    return p;
+}
+
+/* ARM 0x02071898 allocates and initializes 0x300 bytes, copies the two
+ * caller-owned key blocks and seeds channel zero via 0x02071068.
+ * b/c must provide 308/176 readable bytes. Returns allocator-owned storage
+ * or null on allocation failure; callback is func_02071a14. */
+Unk06fb70Task *func_02071898(int a, const void *b, const void *c, int d, int e, int option, int f, int g)
+{
+    Unk06fb70Task *p = func_020611dc(func_02071a14, 0, 0, option, 0x300, 3, 0, 0);
+    s32 initial_value;
+    s32 sentinel;
+    if (p) {
+        func_02008848(p, 0, 0x300);
+        func_02008904(b, (u8 *)p + 0x38, 308);
+        func_02008904(c, (u8 *)p + 0x16c, 176);
+        /* Keep the snapshots and chained sentinel stores: See DEC-539. */
+        initial_value = f;
+        sentinel = -1;
+        p->arg3 = d;
+        p->arg0 = a;
+        p->arg6 = initial_value;
+        p->sentinel0 = p->sentinel1 = sentinel;
+        func_02071068((Unk06fb70Anim2 *)((u8 *)p + 364),
+                     (s32 *)((u8 *)p + 40), (s32 *)((u8 *)p + 48),
+                     (s32 *)((u8 *)p + 12), (s32 *)((u8 *)p + 24));
+        p->arg4 = e;
+        p->count1 = g;
+        p->count0 = p->count1;
+    }
+    return p;
+}
+
+/* Borrowed eight-byte color keys; ARM 0207112c reads RGB at +0..2 and time at +4. */
+typedef struct Unk06fb70ColorKey {
+    u8 color[4];
+    s32 time;
+} Unk06fb70ColorKey;
+
+/* ARM 0207112c selects the next positive-duration RGB segment among four keys.
+ * Output arrays contain three Q12 components; state/limit are caller-owned words. */
+void func_0207112c(Unk06fb70ColorKey *anim, s32 *state, s32 *limit, s32 *vel, s32 *max)
+{
+    s32 k = 1;
+    if (*state + 1 >= 4) {
+        *state = 4;
+        return;
+    }
+    for (; *state + k < 4; k++) {
+        *limit = anim[*state + k].time - anim[*state].time;
+        if (*limit > 0) {
+            vel[0] = Unk06fb70_Unk_06fb70(anim[*state].time, anim[*state + k].time, anim[*state].color[0], anim[*state + k].color[0]);
+            vel[1] = Unk06fb70_Unk_06fb70(anim[*state].time, anim[*state + k].time, anim[*state].color[1], anim[*state + k].color[1]);
+            vel[2] = Unk06fb70_Unk_06fb70(anim[*state].time, anim[*state + k].time, anim[*state].color[2], anim[*state + k].color[2]);
+            max[0] = anim[*state + k].color[0] << 12;
+            max[1] = anim[*state + k].color[1] << 12;
+            max[2] = anim[*state + k].color[2] << 12;
+            *state += k;
+            return;
+        }
+    }
+}
+
+/* ARM 0206fc24 initializes ten state/tick/limit slots and eleven Q12 channels,
+ * copies the four source keys, applies the first key's random offsets, then
+ * selects all channel segments. Both pointers borrow full animation storage. */
+void func_0206fc24(Unk06fb70Anim *a, Unk06fb70Anim *b)
+{
+    int i;
+    for (i = 0; i < 10; i++) {
+        a->state[i] = 0;
+        a->tick[i] = 0;
+        a->limit[i] = 0;
+    }
+    a->pos[0] = b->keys[0].c[0] << 12;
+    a->pos[1] = b->keys[0].c[1] << 12;
+    a->pos[2] = b->keys[0].c[2] << 12;
+    a->pos[3] = b->keys[0].c[3] << 12;
+    a->pos[4] = (s32)(b->keys[0].f0 > 0.0f ? 0.5f + 4096.0f * b->keys[0].f0 : 4096.0f * b->keys[0].f0 - 0.5f);
+    a->pos[5] = (s32)(b->keys[0].f1 > 0.0f ? 0.5f + 4096.0f * b->keys[0].f1 : 4096.0f * b->keys[0].f1 - 0.5f);
+    a->pos[6] = (s32)(b->keys[0].f2 > 0.0f ? 0.5f + 4096.0f * b->keys[0].f2 : 4096.0f * b->keys[0].f2 - 0.5f);
+    a->pos[7] = b->keys[0].h0 << 12;
+    a->pos[8] = b->keys[0].h1 << 12;
+    a->pos[9] = b->keys[0].h2 << 12;
+    a->pos[10] = b->keys[0].h3 << 12;
+    a->vel[0] = 0;
+    a->vel[1] = 0;
+    a->vel[2] = 0;
+    a->vel[3] = 0;
+    a->vel[4] = 0;
+    a->vel[5] = 0;
+    a->vel[6] = 0;
+    a->vel[7] = 0;
+    a->vel[8] = 0;
+    a->vel[9] = 0;
+    a->vel[10] = 0;
+    func_0206ff9c((Unk06fb70Copy *)a, (Unk06fb70Copy *)b);
+    if (a->keys[0].unk_40 != 0) {
+        if (a->keys[0].h0 != 0) {
+            a->keys[0].h0 -= func_0206d68c(2, a->keys[0].unk_40, 1) >> 12;
+            a->pos[7] = a->keys[0].h0 << 12;
+        }
+        if (a->keys[0].h1 != 0) {
+            a->keys[0].h1 -= func_0206d68c(2, a->keys[0].unk_40, 1) >> 12;
+            a->pos[8] = a->keys[0].h1 << 12;
+            ((Unk06fb70Copy *)a)->unk_004 = a->keys[0].h1;
+        }
+        if (a->keys[0].h2 != 0) {
+            a->keys[0].h2 -= func_0206d68c(2, a->keys[0].unk_40, 1) >> 12;
+            a->pos[9] = a->keys[0].h2 << 12;
+            ((Unk06fb70Copy *)a)->unk_008 = a->keys[0].h2;
+        }
+        if (a->keys[0].h3 != 0) {
+            a->keys[0].h3 -= func_0206d68c(2, a->keys[0].unk_40, 1) >> 12;
+            a->pos[10] = a->keys[0].h3 << 12;
+            ((Unk06fb70Copy *)a)->unk_00c = a->keys[0].h3;
+        }
+    }
+    Unk06fb70_Unk_06ff28(a, b);
+}
+
+/* Existing object providers borrow source blocks and retain allocator ownership. */
+Unk06fb70Work *Unk06ae94_Call_06af04(s32 owner, void *first, void *second, int mode, s32 arg, u32 *slot, u8 index, s32 value, int flag);
+s32 func_0206d7f4(int mode, u32 value, int scale, int range);
+s32 func_0206d54c(int mode, u32 value, int scale);
+
+/* ARM 02071a14 advances a manager, creates pending objects in its 50-slot
+ * ring, and initializes their Q12 motion fields. Equality at +184/+24 restarts
+ * the borrowed animation block or releases the task when its signed count expires.
+ * Mode 3 and provider calls are taken directly from the original BL sequence. */
+void func_02071a14(Unk06fb70Task *task)
+{
+    int i = 0, count, slot;
+    s32 amount;
+    s32 base;
+    Unk06fb70Work *object;
+    if (FIELD(s32, task, 0x184) == FIELD(s32, task, 0x24)) {
+        task->count0--;
+        FIELD(s32, task, 0x24) = 0;
+        if (task->count0 <= 0) {
+            func_02071d6c((Unk06fb70Mgr *)task);
+            return;
+        }
+        func_02008848(task, 0, (u32)((u8 *)task + 0x38) - (u32)task);
+        func_02071068((Unk06fb70Anim2 *)((u8 *)task + 0x16c), &FIELD(s32, task, 0x28), &FIELD(s32, task, 0x30), &FIELD(s32, task, 0xc), &FIELD(s32, task, 0x18));
+        return;
+    }
+    func_020719a8((Unk06fb70Mgr *)task);
+    count = (FIELD(s32, task, 0) >> 12) - FIELD(s32, task, 0x34);
+    for (; i < count; i++) {
+        slot = (task->sentinel1 + 1) % 50;
+        if (task->sentinel0 < 0) {
+            task->sentinel0 = 0;
+        } else if (((Unk06fb70Mgr *)task)->objs[slot] != 0) {
+            func_02061424(((Unk06fb70Mgr *)task)->objs[slot]);
+        }
+        amount = (s32)(10.0f * FIELD(float, task, 0x17c));
+        /* See DEC-540: keep the slot store before the local pointer assignment. */
+        object = (Unk06fb70Work *)(((Unk06fb70Mgr *)task)->objs[slot] = (u32)Unk06ae94_Call_06af04(task->arg0, (u8 *)task + 0x38, (u8 *)task + 0x16c, 3, task->arg3, &((Unk06fb70Mgr *)task)->objs[slot], (u8)slot, task->arg6, 1));
+        func_02071cc8(object, FIELD(u32, task, 0x180));
+        FIELD(s32, object, 0x1f4) = (s32)(((s64)FIELD(s32, object, 0x1f4) * func_0206d7f4(0, amount, 10, 10) + 0x800) >> 12);
+        if (FIELD(s32, object, 0x120) - FIELD(s32, task, 0x158) < 0) {
+            FIELD(s32, object, 0x324) = func_0206d68c(1, FIELD(u32, task, 0x188), 1);
+        } else {
+            FIELD(s32, object, 0x324) = func_0206d68c(0, FIELD(u32, task, 0x188), 1);
+        }
+        if (FIELD(s32, object, 0x124) - FIELD(s32, task, 0x15c) < 0) {
+            FIELD(s32, object, 0x328) = func_0206d68c(1, FIELD(u32, task, 0x188), 1);
+        } else {
+            FIELD(s32, object, 0x328) = func_0206d68c(0, FIELD(u32, task, 0x188), 1);
+        }
+        if (FIELD(s32, object, 0x128) - FIELD(s32, task, 0x160) < 0) {
+            FIELD(s32, object, 0x32c) = func_0206d68c(1, FIELD(u32, task, 0x188), 1);
+        } else {
+            FIELD(s32, object, 0x32c) = func_0206d68c(0, FIELD(u32, task, 0x188), 1);
+        }
+        base = func_0200219c(FIELD(s32, task, 0x16c) << 12, 100 << 12);
+        FIELD(s32, object, 0x31c) = base + func_0206d68c(0, FIELD(u32, task, 0x170), 100);
+        FIELD(s32, object, 0x318) = 0;
+        FIELD(s32, object, 0x320) = func_0206d54c(2, FIELD(u32, task, 0x174), 100);
+        FIELD(s32, task, 0x34)++;
+        task->sentinel1 = slot;
+    }
+    Unk06fb70_Call_0703b4((u8 *)task);
+    FIELD(s32, task, 0x24)++;
 }
