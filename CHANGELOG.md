@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T780 matches eight NitroSDK CARD routines for task dispatch, waiting, unlocking and FIFO communication.
 - M2-T779: match eight CARD-provider status, flag and lock wrappers in `libs/NitroSDK/sdk_0200f064.c`: four shared-record field getters, two flag queries, a null-check termination and a lock-plus-forward routine.
 - M2-T787 matches six NitroSDK fixed-point division, reciprocal and square-root helpers in `sdk_0200101c.c`.
 - M2-T778: match eight CARD-style wrappers in `libs/NitroSDK/sdk_0200f064.c`: two word getters, a setter, a lock-target thunk, three wait/poll tail calls and an accessor-address getter.

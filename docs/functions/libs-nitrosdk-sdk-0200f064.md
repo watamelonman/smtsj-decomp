@@ -79,5 +79,21 @@ still zero, enters `func_02007e94` (the SDK termination loop). **100% objdiff.**
 `func_0200f0a0(lockId, 1)`, then forwards `lockId` to `func_02005cfc` and
 returns its result. **100% objdiff.**
 
+## CARD task and FIFO helpers
+
+Compared against pret/pokediamond's [NitroSDK source](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src).
+All eight entries match at 100% in objdiff.
+
+| Function | Bytes | Evidence and behavior |
+| --- | ---: | --- |
+| func_0200f064 | 60 | CARD_common.c CARDi_SetTask sets priority, publishes the worker and task, sets bit 3 and wakes the worker. |
+| func_0200f2f8 | 76 | CARDi_WaitAsync sleeps on the queue at +0x10c while busy and checks the command result after restoring interrupts. See DEC-543. |
+| func_0200f3ac | 28 | CARD_UnlockRom releases the bus and then target 1 for the same owner. |
+| func_0200f3d8 | 40 | CARD_UnlockBackup waits if the poll fails before releasing target 2. |
+| func_020102dc | 52 | CARD_request.c CARDi_OnFifoRecv clears bit 5 and wakes the current thread for tag 11 with the error bit set. |
+| func_02010310 | 80 | CARDi_TaskThread sleeps until bit 3 is set and calls the task with shared state. This version omits the reference's current-thread store before sleep. |
+| func_020104b4 | 44 | CARD_pullOut.c CARD_InitPulledOutCallback installs func_020104e0 on tag 14 and clears the user callback at +4. |
+| func_02010630 | 80 | CARDi_SendtoPxi delays by the supplied loop count between unsuccessful tag-14 sends. |
+
 ## Hard list
 None.
