@@ -25,6 +25,50 @@ typedef struct {
     u32 index;
 } SdkInstrumentPosition;
 
+/** Link in a wave archive's bank list. The bank owns the link; the archive
+ *  head at +0x18 and the per-bank records point at it. */
+typedef struct SdkSoundWaveArcLink {
+    struct SdkSoundWaveArc *waveArc;
+    struct SdkSoundWaveArcLink *waveArcLLnext;
+} SdkSoundWaveArcLink;
+
+/** Borrowed wave archive prefix from the public SND_bank.h. The head of the
+ *  bank link list is at +0x18, the wave count at +0x38 and the offset table
+ *  starts at +0x3c; sizeof is 0x3c because the table is flexible. */
+typedef struct SdkSoundWaveArc {
+    u8 pad_0000[0x18];
+    SdkSoundWaveArcLink *waveArcLLHead;
+    u8 pad_001c[0x1c];
+    u32 waveCount;
+    u32 waveOffsets[];
+} SdkSoundWaveArc;
+
+/** Borrowed sound bank prefix from the public SND_bank.h. Four wave-archive
+ *  links begin at +0x18, the instrument count at +0x38 and the instrument
+ *  offset table at +0x3c. The bank retains ownership of both tables. */
+typedef struct SdkSoundBankData {
+    u8 pad_0000[0x18];
+    SdkSoundWaveArcLink waveArcLinks[4];
+    u32 instCount;
+    u32 instOffsets[];
+} SdkSoundBankData;
+
+/** Public SND_work_shared.h layout of the shared sound work block. The sound
+ *  driver invalidates individual words before reading them; callers borrow
+ *  the whole block and do not own it. */
+typedef struct SdkSharedWork {
+    u32 finishedCommandTag;
+    u32 playerStatus;
+    u16 channelStatus;
+    u16 captureStatus;
+    u8 pad_000c[0x14];
+    struct {
+        s16 localVars[16];
+        u32 tickCounter;
+    } players[16];
+    s16 globalVars[16];
+} SdkSharedWork;
+
 /** Sends the two fixed setup commands through the SDK hardware helpers. */
 void func_02009230(void);
 /** Pushes command 1 for playerNo through func_02009578. */
@@ -83,6 +127,9 @@ void func_02009300(u32 playerNo, u32 trackMask, u32 channelMask);
 /** Start timers for the channel, capture and alarm masks (command 12). */
 void func_02009328(u32 channels, u32 captures, u32 alarms, u32 flags);
 
+/** Stop timers (command 13) after invalidating the selected alarm IDs. */
+void func_02009350(u32 chnBitMask, u32 capBitMask, u32 alarmBitMask, u32 flags);
+
 /** Queue wave data invalidation for the supplied address range (command 32). */
 void func_02009508(const void *start, const void *end);
 
@@ -117,6 +164,22 @@ u32 func_02009d7c(u32 alarm, void (*callback)(void *), void *argument);
 typedef struct SndCommand SndCommand;
 /** PXI dispatch passes the FIFO tag, payload and error bit to the receiver. */
 typedef void (*SdkFifoCallback)(u32 tag, u32 data, s32 error);
+
+/** Allocates a command record, waiting or flushing when a blocking request
+ *  has no free record available. */
+SndCommand *func_02009800(u32 flags);
+/** Waits until the command processor reports the tag as finished. */
+void func_02009a7c(u32 tag);
+/** Registers the sound FIFO receiver and waits for the ARM7 side. */
+void func_02009c1c(void);
+/** Clears and flushes the shared sound work block. */
+void func_02009e44(SdkSharedWork *sw);
+/** Clamps a decibel value and returns the packed channel volume. */
+u16 func_02009ec0(s32 x);
+/** Detaches all four wave-archive links from a borrowed bank. */
+void func_02009ffc(SdkSoundBankData *bankData);
+/** Sends a tag/data/error word through the PXI FIFO. */
+s32 func_0200a4a0(s32 fifotag, u32 data, s32 err);
 
 /** Queue PCM playback with hardware field widths and a borrowed sample address. */
 void func_0200947c(u32 channel, u32 format, const void *samples, u32 loopMode,
