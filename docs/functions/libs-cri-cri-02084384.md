@@ -1,4 +1,4 @@
-# CRI unit 02084384 — M2-T713 / M2-T714
+# CRI unit 02084384 — M2-T713 / M2-T714 / M2-T715
 
 A public-source search for CRI/ADX Nintendo DS runtime source found no matching
 implementation. The CRI public repository listing
@@ -11,7 +11,7 @@ This partial unit continues linking from the delink until a human marks it compl
 | --- | --- |
 | `func_02084384` | 12-byte `ldr ip; bx ip` thunk to `020821e0`. That target sets r0 to 1 itself and requires no arguments. |
 | `func_02084390` | Same thunk to `020821f0`; its target also supplies constant r0 = 1. |
-| `func_0208439c` | Same thunk to `02085350`, which stores r0/r1 at `02175238`/+4. The preceding unit's `0208396c` forwards the two words unchanged. Their semantic types remain unknown. |
+| `func_0208439c` | Same thunk to `02085350`, which stores r0/r1 at `02175238`/+4. The preceding unit's `0208396c` forwards the two words unchanged. Dispatch at `02085360` identifies the pair as a callback and its borrowed context. |
 | `func_020847cc` | Sole `bx lr`; caller `02083984` passes its player before calling `02084720`. The borrowed pointer is unused and no side effect occurs. |
 | `func_02084a00` | `cmp r0,#0; mvneq r0,#0; ldrbne r0,[r0,#6]; bx lr`: returns -1 for null, otherwise the unsigned state byte. Caller `020805bc` compares the result with 2. |
 | `func_0208504c` | Null-guarded `strb r1,[r0,#3]`; stores the low byte only. Caller `02080284` reaches it through `020839e4`. |
