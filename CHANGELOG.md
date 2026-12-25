@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T820: match NitroSDK `OS_Terminate`, `OS_GetArenaHi`, `OS_GetArenaLo` and `OS_SetArenaHi` in `libs/NitroSDK/sdk_02005c80.c`; document four CP15-only cache/protection-unit functions on the hard list.
 - M2-T819: match four NitroSDK spin-lock owner, thread priority/destructor and final-ROM emulator helpers in `libs/NitroSDK/sdk_02005c80.c`; document the four CP15 and fixed-register thunk functions on the hard list.
 - libs/CRI/cri_020881d0: matched synthesis window phases 7-14 (func_02088ddc..func_02089664).
 - M2-T816: match the CRI synthesis step `func_020898d4` and synthesis-window phases 0-6 in `libs/CRI/cri_020881d0.c`.

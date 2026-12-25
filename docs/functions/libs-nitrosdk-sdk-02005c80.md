@@ -1,9 +1,9 @@
 # NitroSDK thread, emulator and spin-lock helpers (0x02005c80)
 
-Four of the eight card functions match the original ARM instructions at **100%**
-in objdiff using mwccarm 2.0/sp1p5. Four functions stay on the hard list: three
-are CP15-only bodies and one is a hand-written tail-call thunk with a fixed
-scratch register. They continue to link from the delinked object, and the
+Eight functions in this unit match the original ARM instructions at **100%**
+in objdiff using mwccarm 2.0/sp1p5 (four from M2-T819, four from M2-T820).
+Eight functions stay on the hard list: seven are CP15-only bodies and one is a
+hand-written tail-call thunk with a fixed scratch register. They continue to link from the delinked object, and the
 original `func_` symbols are retained for objdiff and linking. This TU remains
 linked from the delink until a human marks it `complete`.
 
@@ -42,6 +42,14 @@ owned by the OS subsystem; these helpers only read or write the observed fields.
 | `func_020065f4` | `OS_GetThreadPriority` | Returns the 32-bit priority field at thread +0x70. | 100% (8 bytes) |
 | `func_02006764` | `OS_SetThreadDestructor` | Stores the optional destructor callback at thread +0xb4; the callback later receives the thread argument. | 100% (8 bytes) |
 | `func_02006880` | `OS_IsRunOnEmulator` | Final-ROM variant: returns FALSE without probing hardware. | 100% (8 bytes) |
+| `func_020066ec` | `OS_Terminate` | Calls `func_02007a44` (interrupt-mode switch) once, then loops forever on `func_02007ea4` (CP15 halt). The original branch targets only the halt call, so the switch is outside the loop. Never returns. | 100% (16 bytes) |
+| `func_02006ec4` | `OS_GetArenaHi` | Returns `hi[id]` of the arena-info block at HW_ARENA_INFO_BUF 0x027ffda0 (+0x24 + 4*id). | 100% (20 bytes) |
+| `func_02006ed8` | `OS_GetArenaLo` | Returns `lo[id]` of the same block (+0x00 + 4*id). | 100% (20 bytes) |
+| `func_02007078` | `OS_SetArenaHi` | Stores the new high bound into `hi[id]`; the OS owns the block. | 100% (20 bytes) |
+| `func_02006cb8` | `DC_WaitWriteBufferEmpty` | Zeroes r0 and writes CP15 c7,c10,4 (drain write buffer). | hard list |
+| `func_02006cc4` | `IC_InvalidateAll` | Zeroes r0 and writes CP15 c7,c5,0 (invalidate instruction cache). | hard list |
+| `func_020071ec` | `OS_EnableProtectionUnit` | Reads CP15 c1,c0,0, sets bit 0, writes it back. | hard list |
+| `func_020071fc` | `OS_DisableProtectionUnit` | Reads CP15 c1,c0,0, clears bit 0, writes it back. | hard list |
 | `func_02005ca0` | `OS_UnLockCartridge` | Tail thunk to `OS_UnlockCartridge` (the public source spells the deprecated symbol with a capital L). | hard list |
 | `func_02006bf0` | `DC_InvalidateAll` | Zeroes r0, writes CP15 c7,c6,0 to invalidate the entire data cache, then returns. | hard list |
 | `func_02007220` | `OS_SetProtectionRegion1` | Writes the argument to CP15 c6,c1,0. | hard list |
@@ -63,6 +71,13 @@ verifies the linked image, and the anticheat and unit-test gates pass.
   (`OS_SetProtectionRegion2`): both are single `mcr p15, 0, r0, c6, cN, 0`
   bodies plus `bx lr` and are `asm void` in the public source. Same limitation
   as above.
+- `func_02006cb8` (`DC_WaitWriteBufferEmpty`, `mcr p15, 0, r0, c7, c10, 4`),
+  `func_02006cc4` (`IC_InvalidateAll`, `mcr p15, 0, r0, c7, c5, 0`),
+  `func_020071ec` (`OS_EnableProtectionUnit`) and `func_020071fc`
+  (`OS_DisableProtectionUnit`, both `mrc`/`orr|bic #1`/`mcr` on CP15 c1,c0,0):
+  all are `asm` bodies in the public source and consist only of coprocessor
+  transfers. mwccarm has no C-level CP15 intrinsic and inline assembly is
+  forbidden, so none can be expressed in C. They stay linked from the delink.
 - `func_02005ca0` (`OS_UnLockCartridge`): the public source is a hand-written
   `asm s32` thunk that loads the target address into **r1** and branches through
   it (`ldr r1, [pc] ; bx r1`). A C tail call compiles to `ldr ip, [pc] ; bx ip`
