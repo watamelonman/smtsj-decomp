@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T736: Match NitroSDK tick availability, timer-zero reads and alarm initialization in `sdk_02007444.c`.
 - M2-T734 matched eight CRI 0207f504 source-open, provider-callback and stream-feed routines in `cri_0207f504.c`.
 - M2-T733 matched eight CRI 0207f504 path, format, state-dispatch and completion routines in `cri_0207f504.c`.
 - M2-T732 matched eight CRI player routines covering queries, state changes and source setup in `cri_0207f504.c`.
