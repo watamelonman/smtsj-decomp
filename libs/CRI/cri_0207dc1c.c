@@ -1,5 +1,14 @@
 #include "types.h"
 
+typedef void (*WorkCallback)(void *work);
+
+extern s32 func_0207de00(const s8 *slot);
+extern s32 func_0207deac(void *slot);
+extern void func_0207e000(void *slot, s32 value);
+extern void *func_0207e820(s32 count, void *buffer, s32 bytes);
+extern void func_0207ebcc(void *work);
+extern void func_0207efbc(void *work);
+extern void func_0207f2f4(u32 value);
 extern void func_02082f08(void);
 extern void func_0207ae14(void);
 extern void func_0207ae20(void);
@@ -45,6 +54,28 @@ void func_0207dd6c(void *slot)
     func_0207e7e0();
 }
 
+/** Keep the slot locked during the update and return its result after unlock. */
+s32 func_0207de88(void *slot)
+{
+    s32 result;
+
+    func_0207e7d4();
+    result = func_0207deac(slot);
+    func_0207e7e0();
+    return result;
+}
+
+/** Read the signed slot byte under the lock and retain it across unlock. */
+s32 func_0207dddc(const s8 *slot)
+{
+    s32 result;
+
+    func_0207e7d4();
+    result = func_0207de00(slot);
+    func_0207e7e0();
+    return result;
+}
+
 /** Return the slot's second byte with the sign extension used by the guarded reader. */
 s32 func_0207de00(const s8 *slot)
 {
@@ -81,6 +112,14 @@ void func_0207dfd0(void *slot, u32 first, u32 second)
 {
     FIELD(u32, slot, 0x3c) = first;
     FIELD(u32, slot, 0x40) = second;
+}
+
+/** Guard the +0x34 write, including the limit lookup for negative values. */
+void func_0207dfdc(void *slot, s32 value)
+{
+    func_0207e7d4();
+    func_0207e000(slot, value);
+    func_0207e7e0();
 }
 
 /** Copy a positive value to +0x34, or fall back to the +0x18 field when negative. */
@@ -163,6 +202,33 @@ void func_0207e7e0(void)
     func_0207ae30();
 }
 
+/** Request one entry from the caller's buffer and propagate allocation failure. */
+void *func_0207eb70(void *buffer, s32 bytes)
+{
+    void *work = func_0207e820(1, buffer, bytes);
+
+    if (!work)
+        return 0;
+    return work;
+}
+
+/** Notify the optional callback at shared offset +0x30 before processing work. */
+void func_0207eb90(void *work)
+{
+    WorkCallback callback = FIELD(WorkCallback, data_0217347c, 0x30);
+
+    if (callback)
+        callback(work);
+}
+
+/** Guard the work processing in func_0207ebcc, including its callback. */
+void func_0207ebb0(void *work)
+{
+    func_0207ae2c();
+    func_0207ebcc(work);
+    func_0207ae30();
+}
+
 /** Enter the lock, run the four-slot callback scan, then release the lock. */
 void func_0207ed58(void)
 {
@@ -171,10 +237,26 @@ void func_0207ed58(void)
     func_0207ae30();
 }
 
+/** Keep work locked through the null check and processing in func_0207efbc. */
+void func_0207efa0(void *work)
+{
+    func_0207ae2c();
+    func_0207efbc(work);
+    func_0207ae30();
+}
+
 /** Update only the low byte of the supplied value at work offset 0xa9. */
 void func_0207f2d0(void *work, u32 value)
 {
     FIELD(u8, work, 0xa9) = (u8)value;
+}
+
+/** Publish both shared words under a single lock. */
+void func_0207f2d8(u32 value)
+{
+    func_0207ae2c();
+    func_0207f2f4(value);
+    func_0207ae30();
 }
 
 /** Publish the same value into the two words at +0x28 and +0x2c of data_0217347c. */

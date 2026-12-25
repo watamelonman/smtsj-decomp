@@ -1,7 +1,7 @@
 # CRI unit 0207dc1c
 
 The local public-source check found no matching unit. The delinked ARM
-instructions and relocations establish the following contracts. All twenty-four
+instructions and relocations establish the following contracts. All thirty-two
 entries match at 100% in objdiff. The partial unit remains linked from the delink.
 
 | Entry | Evidence and behavior |
@@ -30,3 +30,11 @@ entries match at 100% in objdiff. The partial unit remains linked from the delin
 | `func_0207f2d0` | STRB writes the low eight bits of the argument at work offset +0xa9. |
 | `func_0207f2f4` | Loads the address of `data_0217347c` and publishes the argument word to +0x28 and +0x2c. |
 | `func_0207f308` | Calls the lock stub `func_0207ae2c`, then `func_0207f31c`, then the unlock stub `func_0207ae30`. |
+| `func_0207dddc` | Saves the signed byte returned by `func_0207de00` in r4 across the unlock call. |
+| `func_0207de88` | Locks around `func_0207deac` and preserves its return word in r4 through unlock. |
+| `func_0207dfdc` | Saves both slot and value across lock acquisition and forwards them to `func_0207e000` for the +0x34 store. |
+| `func_0207eb70` | Passes 1, buffer and byte count to `func_0207e820`, which aligns the buffer to 64 bytes. Returns zero on failure. |
+| `func_0207eb90` | Loads the callback at `data_0217347c` +0x30 and calls it with the original work pointer if installed. |
+| `func_0207ebb0` | Brackets `func_0207ebcc(work)` with the direct lock and unlock calls at 0x0207ae2c and 0x0207ae30. |
+| `func_0207efa0` | Uses the same direct lock pair around `func_0207efbc(work)`, preserving work in r4. |
+| `func_0207f2d8` | Guards both shared stores at +0x28 and +0x2c by calling `func_0207f2f4(value)` under the direct lock. |
