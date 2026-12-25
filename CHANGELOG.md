@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T864: Match the CRI ADX header readers, decoder dispatcher, decimal formatter, stage runner and ADXT init/finish in `libs/CRI/cri_0207adc4.c`.
 - M2-T863: Match eight CRI routines for header parsing, message reporting, decimal formatting and shared work area management.
 - M2-T862: Match the CRI nesting counter, buffer clears, hook wrappers and the dual-callback dispatcher in `libs/CRI/cri_0207adc4.c`.
 - M2-T861: Match eight CRI hooks and callback adapters in `libs/CRI/cri_0207adc4.c`.
