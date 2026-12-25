@@ -62,5 +62,13 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204ac74` | Clears the state words of the two 24-byte slots at +0x1f0 and +0x208 and returns one; null returns zero. |
 | `func_0204aff0` | Looks up a name through `func_0204b01c`; a missing name or failed lookup returns zero, otherwise `func_0204afe0` selects the index and its result is returned. |
 | `func_0204b3a0` | Releases the +0x10 allocation through `func_02053000`, clears +0x10 and +0x28, and returns one; null returns zero. |
+| `func_02049bd4` | Returns one only when bit zero at +0x27c is set, the +0x26c state equals 6, and the +0x270 word equals the supplied value. The nested guards preserve the original shared zero-return block. |
+| `func_02049fb4` | Returns `data_0214343c[clamp(entry[index + 0x1c4], 3)]`; a null entry returns table[0]. The original has two literal-pool relocations to the same table, so the two branches use distinct `extern "C"` declarations in C++ namespaces (see DEC-545). |
+| `func_0204a0e8` | Scans the six halfwords at +0x1b8 for the supplied value and returns one on a match, otherwise zero. The list comes from `func_0204a0d8`; the original does not guard a null entry. |
+| `func_0204a7f4` | Tests the indexed bit in the four flag bytes at +0x280 at byte index / 8 and bit index % 8; a null entry reads as clear. |
+| `func_0204aca4` | Zeroes the two 48-byte blocks at +0x1e8 and +0x218 with `func_02008848` and returns one; a null entry returns zero. |
+| `func_0204ab24` | Returns one when `func_02049d80(entry, 1)` is at most the +0x28c mode-one base plus the supplied value; a null entry returns zero. |
+| `func_0204add4` | Returns the +5 kind of the CampStatus entry named by the +0x1d8 halfword, or the current tier from `Unk02ee5c_GetTierFromField70` when that id is zero; a null entry returns zero. |
+| `func_0204af3c` | Stores the borrowed header at +4 and the mode word at +8, resolves the header's first record into +0x14, and returns one when resolution succeeds; null work or header returns zero. |
 
-All 56 documented functions match the original instructions. Hard list: none.
+All 64 documented functions match the original instructions. Hard list: none.

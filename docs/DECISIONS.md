@@ -1065,3 +1065,23 @@ literal-pool `R_ARM_ABS32 data_02175ce8` relocation and matches the delink.
 gap-filled BSS storage; this mirrors the original unit's own dependency.
 **What would make us revisit.** Evidence that this TU owned the singleton in the
 original object, or a delink that assigns the symbol to this unit.
+
+## DEC-545 — Keep the two data_0214343c literal-pool words separate
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_02049fb4` in `libs/unknown/lib_02049bac.c` reads the same
+halfword table `data_0214343c` from both its null-entry branch and its indexed
+branch. The delinked original has two adjacent literal-pool words, both
+`R_ARM_ABS32 data_0214343c`; MWCC's C frontend merges the two identical
+relocations into one literal, which leaves the function 52 bytes instead of 56
+and fails the match gate.
+**Decision.** Compile only this function with `#pragma cplusplus on` and declare
+`data_0214343c` as `extern "C"` in two distinct namespaces. The C++ frontend
+treats the two declarations as different entities, so it emits both literal
+words, while `extern "C"` keeps the symbol name and function name unmangled.
+`#pragma cplusplus off` restores C parsing for the rest of the translation unit.
+**Cost accepted.** One function is parsed as C++ inside an otherwise C file; the
+generated object still has the original symbol names and relocations.
+**What would make us revisit.** A C-level spelling that produces two identical
+relocations without the language switch, or a compiler update that stops
+merging the two C references.
