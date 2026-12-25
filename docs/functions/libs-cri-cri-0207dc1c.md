@@ -1,7 +1,7 @@
 # CRI unit 0207dc1c
 
 The local public-source check found no matching unit. The delinked ARM
-instructions and relocations establish the following contracts. All thirty-two
+instructions and relocations establish the following contracts. All forty
 entries match at 100% in objdiff. The partial unit remains linked from the delink.
 
 | Entry | Evidence and behavior |
@@ -10,6 +10,7 @@ entries match at 100% in objdiff. The partial unit remains linked from the delin
 | `func_0207dd20` | Same lock-wrapper shape around `func_0207dd3c`. |
 | `func_0207dd6c` | Same lock-wrapper shape around `func_0207dd88`. |
 | `func_0207de00` | Loads the signed byte at slot offset 1 with LDRSB and returns the sign-extended value. |
+| `func_0207de08` | Saves object and value in r5/r4, calls `func_0207de34` inside the `func_0207e7d4`/`func_0207e7e0` lock, and returns its result after unlock. |
 | `func_0207de34` | Stores the argument at +0x5c, replaces it with the +0x18 word when the argument is greater (STRGT), and returns the reloaded +0x5c word. |
 | `func_0207ded8` | Same lock-wrapper shape around `func_0207def4`. |
 | `func_0207df3c` | Same lock-wrapper shape around `func_0207df58`. |
@@ -27,9 +28,16 @@ entries match at 100% in objdiff. The partial unit remains linked from the delin
 | `func_0207e7d4` | Thunk at 0x0207e7d4 that tail-calls the lock stub `func_0207ae2c`. |
 | `func_0207e7e0` | Thunk at 0x0207e7e0 that tail-calls the unlock stub `func_0207ae30`. |
 | `func_0207ed58` | Same lock/scan/unlock shape as `func_0207e6d8`, but the guarded scan is the four-slot `func_0207ed6c`. |
+| `func_0207f020` | Saves the object in r4, calls `func_0207f044` inside the `func_0207ae2c`/`func_0207ae30` lock, and returns its result after unlock. |
+| `func_0207f044` | Returns the signed byte at +0x01 (LDRSB); for a null object it reports `data_02146018` through `func_0207c1e0` and returns -1. |
+| `func_0207f068` | Same lock-wrapper shape around `func_0207f08c`, returning its result after unlock. |
+| `func_0207f214` | Saves object and value in r5/r4 and forwards both to `func_0207f238` inside the direct lock pair. |
+| `func_0207f288` | Same lock-wrapper shape around `func_0207f2ac`, returning its result after unlock. |
+| `func_0207f2ac` | Returns the signed halfword at +0x40 (LDRSH); for a null object it reports `data_02146124` and returns 0. |
 | `func_0207f2d0` | STRB writes the low eight bits of the argument at work offset +0xa9. |
 | `func_0207f2f4` | Loads the address of `data_0217347c` and publishes the argument word to +0x28 and +0x2c. |
 | `func_0207f308` | Calls the lock stub `func_0207ae2c`, then `func_0207f31c`, then the unlock stub `func_0207ae30`. |
+| `func_0207f404` | Saves object and value in r5/r4 and forwards both to `func_0207f428` inside the direct lock pair. |
 | `func_0207dddc` | Saves the signed byte returned by `func_0207de00` in r4 across the unlock call. |
 | `func_0207de88` | Locks around `func_0207deac` and preserves its return word in r4 through unlock. |
 | `func_0207dfdc` | Saves both slot and value across lock acquisition and forwards them to `func_0207e000` for the +0x34 store. |

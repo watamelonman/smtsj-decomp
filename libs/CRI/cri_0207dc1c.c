@@ -4,6 +4,12 @@ typedef void (*WorkCallback)(void *work);
 
 extern s32 func_0207de00(const s8 *slot);
 extern s32 func_0207deac(void *slot);
+extern void func_0207c1e0(const char *message);
+extern s32 func_0207f08c(void *self);
+extern void func_0207f238(void *self, s32 value);
+extern void func_0207f428(void *self, s32 value);
+extern const char data_02146018[];
+extern const char data_02146124[];
 extern void func_0207e000(void *slot, s32 value);
 extern void *func_0207e820(s32 count, void *buffer, s32 bytes);
 extern void func_0207ebcc(void *work);
@@ -80,6 +86,17 @@ s32 func_0207dddc(const s8 *slot)
 s32 func_0207de00(const s8 *slot)
 {
     return slot[1];
+}
+
+/** Run func_0207de34 on the object inside the shared lock, returning its result after unlock. */
+s32 func_0207de08(void *object, s32 value)
+{
+    s32 result;
+
+    func_0207e7d4();
+    result = func_0207de34(object, value);
+    func_0207e7e0();
+    return result;
 }
 
 /** Store value at +0x5c, clamped to the limit word at +0x18, and return the stored value. */
@@ -245,6 +262,65 @@ void func_0207efa0(void *work)
     func_0207ae30();
 }
 
+/** Run func_0207f044 on the object inside the lock stub pair, returning its result. */
+s32 func_0207f020(void *self)
+{
+    s32 result;
+
+    func_0207ae2c();
+    result = func_0207f044(self);
+    func_0207ae30();
+    return result;
+}
+
+/** Read the signed byte at +0x01, or report data_02146018 and return -1 for a null object. */
+s32 func_0207f044(void *self)
+{
+    if (self != 0)
+        return FIELD(s8, self, 0x01);
+    func_0207c1e0(data_02146018);
+    return -1;
+}
+
+/** Run func_0207f08c on the object inside the lock stub pair, returning its result. */
+s32 func_0207f068(void *self)
+{
+    s32 result;
+
+    func_0207ae2c();
+    result = func_0207f08c(self);
+    func_0207ae30();
+    return result;
+}
+
+/** Run func_0207f238 on the object and value inside the lock stub pair. */
+void func_0207f214(void *self, s32 value)
+{
+    func_0207ae2c();
+    func_0207f238(self, value);
+    func_0207ae30();
+}
+
+/** Run func_0207f2ac on the object inside the lock stub pair, returning its result. */
+s32 func_0207f288(void *self)
+{
+    s32 result;
+
+    func_0207ae2c();
+    result = func_0207f2ac(self);
+    func_0207ae30();
+    return result;
+}
+
+/** Read the signed halfword at +0x40, or report data_02146124 and return 0 for a null object. */
+s32 func_0207f2ac(void *self)
+{
+    if (self != 0)
+        return FIELD(s16, self, 0x40);
+    func_0207c1e0(data_02146124);
+    return 0;
+}
+
 /** Update only the low byte of the supplied value at work offset 0xa9. */
 void func_0207f2d0(void *work, u32 value)
 {
@@ -271,5 +347,13 @@ void func_0207f308(void)
 {
     func_0207ae2c();
     func_0207f31c();
+    func_0207ae30();
+}
+
+/** Run func_0207f428 on the object and value inside the lock stub pair. */
+void func_0207f404(void *self, s32 value)
+{
+    func_0207ae2c();
+    func_0207f428(self, value);
     func_0207ae30();
 }

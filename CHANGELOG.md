@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T843: Match eight CRI lock wrappers and signed-field getters for objects and work state in `cri_0207dc1c.c`.
 - M2-T842: Match eight CRI helpers for guarded slot and work operations, buffer setup and callback dispatch in `cri_0207dc1c.c`.
 - M2-T840: match eight more CRI slot store/scan, lock-thunk and published-state helpers in `cri_0207dc1c.c`.
 - M2-T839: match eight CRI slot access, guard, callback and state helpers in `cri_0207dc1c.c`.
