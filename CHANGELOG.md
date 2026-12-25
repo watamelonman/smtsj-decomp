@@ -2,6 +2,8 @@
 
 ## Unreleased
 - M2-T945: match the two remaining provider word setters, the provider byte-flag setter, the record status-byte/word accessors and the three interworking tail-call thunks in `libs/CRI/cri_0208aba0.c`.
+- M2-T964: match the NitroSDK 02058a1c state word copy/store helpers, 24-byte entry indexers, three-word state fill, 12-byte record selector and the two bulk copy/fill tail-calls in `libs/NitroSDK/sdk_02058a1c.c`.
+- M2-T963: match the NitroSDK 02058a1c pool header/record accessors, three-word result setter, path-buffer getter and state word stores in `libs/NitroSDK/sdk_02058a1c.c`.
 - M2-T944: match the CRI 0208aba0 lock/unlock brackets, process-state voice pointer getter, provider state accessors and three provider word setters.
 - M2-T915: Match the axis negation, indexed flag bit, entry-state predicate, mode/flag resets, state-slot clear, named script selection and resource release helpers in `libs/unknown/lib_02049bac.c`.
 - M2-T914: Match eight entry, ratio, directory lookup and context helpers in `libs/unknown/lib_02049bac.c`.
