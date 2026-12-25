@@ -412,9 +412,11 @@ extern void *func_020119c0(void *destination, s32 value, u32 size);
 
 void func_0207fa6c(Unk0207f504 *self);
 
-/* Byte-swap a big-endian table word. */
+/* Byte-swap a big-endian table word. The left shifts run on u32 so no bits
+ * are shifted out of a signed value; the masked right shifts keep the
+ * original signed loads. */
 #define UNK0207F504_SWAP32(x) \
-    ((((x) >> 24) & 0xff) | (((x) >> 8) & 0xff00) | (((x) << 8) & 0xff0000) | ((x) << 24))
+    ((s32)((((x) >> 24) & 0xff) | (((x) >> 8) & 0xff00) | (((u32)(x) << 8) & 0xff0000) | ((u32)(x) << 24)))
 
 /** Resolve a source through 0208d648 into the +0xac path buffer and arm the
  * record with the three returned words (stage 1). If resolution succeeds but
@@ -589,8 +591,9 @@ void func_0207fbd0(Unk0207f504 *self)
 }
 
 /** Dispatch state 2: once the player is short of data (or the provider is in
- * state 3), latch the +0x70..+0x72 flags and move to state 3; while the
- * provider is in state 3, zero-fill a chunk of every channel stream. */
+ * state 3), latch the +0x71 flag and, unless the +0x70 guard is set, move to
+ * state 3 (the +0x72 guard additionally skips the 020839a8 restart). While
+ * the provider is in state 3, zero-fill a chunk of every channel stream. */
 void func_02080378(Unk0207f504 *self)
 {
     void *player;
