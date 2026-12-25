@@ -22,7 +22,7 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204acdc` | Adds +0x294 unconditionally. Library 020ba678 uses the result as an embedded state pointer. |
 | `func_0204ae74` | Clears the two words at +0x38 and +0x3c that `func_0204ae84` initializes together. |
 | `func_0204af70` | For a non-null work, stores the manager alias at +0xe8 of the inner work selected by +0x14. |
-| `func_0204afe0` | Tail-calls `func_02039bb4` with the inner work at +0x14 and the caller's index unchanged. |
+| `func_0204afe0` | Tail-calls `func_02039bb4` with the inner work at +0x14 and the caller's index unchanged, returning the selection word. |
 | `func_0204b044` | Tail-calls `Unk039bb4_Thunk_0203ab84` with the inner work at +0x14 and returns its state. Unit 02095560 switches on the result. |
 | `func_0204b404` | Returns zero for null or the work's +0x20 state. Unit 02095560 stops its phase transition when this is zero. |
 | `func_0204b66c` | Tail-calls `func_0204bb9c` with the integer ID supplied by unit 0202f2a8. |
@@ -54,5 +54,13 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204b01c` | Forwards the file at +4 and name to the directory scan in func_02039c60. Missing work or file returns -1. |
 | `func_0204b4e0` | Stores the allocation for 0xa24 bytes at data_0215eea4 and sets its adjacent flag to one. |
 | `func_0204b6d0` | Passes the global context to func_020516d0 and clears only the pointer. |
+| `func_0204a74c` | Negates the three signed axis bytes of the packed state at +0x17c and returns one; null returns zero. The local axis pointer keeps the original fixed +0x17c base with an index loop. |
+| `func_0204a780` | Sets bit index in the four flag bytes at +0x280, at byte index / 8 and bit index % 8; null is ignored. Callers use indices 5–13. |
+| `func_0204a9ec` | Returns one when the entry is null or its +0x170 state is one, otherwise zero. Units 0204d1bc and 020bbd6c exclude entries whose result is nonzero. The two-case switch preserves the original separate zero-return block. |
+| `func_0204aa64` | For a non-null entry and nonzero argument, clears the +0x288 mode-one limit, sets flag bit 4 and clears flag bit 3 at +0x282; returns zero. Unit 020aa118 passes 1. The nonzero guard wraps the writes so both exits share the return-zero path. |
+| `func_0204aba8` | For a non-null entry, clears the +0x284 and +0x28c mode words, clears flag bits 3 and 4, then clears the +0x288 mode-one limit. Null is ignored. |
+| `func_0204ac74` | Clears the state words of the two 24-byte slots at +0x1f0 and +0x208 and returns one; null returns zero. |
+| `func_0204aff0` | Looks up a name through `func_0204b01c`; a missing name or failed lookup returns zero, otherwise `func_0204afe0` selects the index and its result is returned. |
+| `func_0204b3a0` | Releases the +0x10 allocation through `func_02053000`, clears +0x10 and +0x28, and returns one; null returns zero. |
 
-All 48 documented functions match the original instructions. Hard list: none.
+All 56 documented functions match the original instructions. Hard list: none.

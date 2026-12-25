@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T915: Match the axis negation, indexed flag bit, entry-state predicate, mode/flag resets, state-slot clear, named script selection and resource release helpers in `libs/unknown/lib_02049bac.c`.
 - M2-T914: Match eight entry, ratio, directory lookup and context helpers in `libs/unknown/lib_02049bac.c`.
 - M2-T913: Match the alternate position setter, four record halfword queries, an entry flag clear and two context helpers in `libs/unknown/lib_02049bac.c`.
 - M2-T940: match eight NitroSystem G3D resource-block, model, texture/palette-name, track-data and frame-value accessors plus the clamped SRT frame dispatch in `libs/NitroSDK/sdk_0202546c.c`.
