@@ -25,10 +25,14 @@ define the layouts:
   +0x88, `info` at +0x8c and `loadBlockSize` at +0x90. The info getters in this
   unit read `gSndCurrentArc->info` at +0x8c and the info block's table offsets
   at +0x08..+0x1c, which fixes the three dispose callbacks to the fat/symbol/info
-  fields they clear. `func_0202b3a4`..`func_0202b598` are the six
-  `DEFINE_ARC_INFO_GETTER` instantiations; each table offset is relative to the
-  info block, and the final entry address rereads `arc->info` through
-  `ARC_INFO_VOLATILE` to preserve the original second load.
+  fields they clear. `func_0202b3a4`..`func_0202b598` are the six info-table
+  getters. The reference source defines them with its `DEFINE_ARC_INFO_GETTER`
+  macro and rereads `arc->info` through its `ARC_INFO_VOLATILE` macro; both
+  names belong to the reference source, not to this unit. This unit factors the
+  shared body into the inline `ArcInfoEntry` helper and keeps the six typed
+  wrappers as one-liners. Each table offset is relative to the info block, and
+  the helper still rereads `arc->info` after fetching the entry offset so the
+  original second load is preserved.
 - `snd_arc_loader.c` — `NNSi_SndArcLoadSeqArc` (`func_0202bc98`) looks up the
   seq-arc info entry, loads the file through `LoadSeqArc` (`func_0202bfd0`)
   when load flag bit 3 is set, or returns the cached address otherwise. It
@@ -64,7 +68,7 @@ the "0 reads the whole file at once" contract.
 | `func_0202b408` | 100 | `NNS_SndArcGetSeqArcInfo` — index the info block's seqArcOffset (+0x0c) table and return the borrowed sequence-archive entry. |
 | `func_0202b46c` | 100 | `NNS_SndArcGetBankInfo` — index the bankOffset (+0x10) table and return the borrowed bank entry. |
 | `func_0202b4d0` | 100 | `NNS_SndArcGetWaveArcInfo` — index the waveArcOffset (+0x14) table and return the borrowed wave-archive entry. |
-| `func_0202b534` | 100 | `NNS_SndArcGetStrmInfo` — index the playerInfoOffset (+0x18) table and return the borrowed stream-player entry. |
+| `func_0202b534` | 100 | Player-info getter — index the playerInfoOffset (+0x18) table and return the borrowed player entry. The reference source names this instantiation `NNS_SndArcGetStrmInfo` even though it reads playerInfoOffset; the separate `strmPlayerInfoOffset` (+0x20) is a different table. |
 | `func_0202b598` | 100 | `NNS_SndArcGetGroupInfo` — index the groupInfoOffset (+0x1c) table and return the borrowed group entry. |
 | `func_0202bc98` | 96 | `NNSi_SndArcLoadSeqArc` — load or fetch a sequence archive, returning status 0/3/7 and optional data. |
 | `func_0202c8cc` | 100 | `ShutdownPlayer__SndArc` — release channel users, call the player's dispose callback, unlink its commands from both lists and reset its state via `func_0202c808`. |

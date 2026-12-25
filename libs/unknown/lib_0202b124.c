@@ -395,16 +395,22 @@ s32 func_0202ca70(Unk02b124Fader *fader)
     return fader->origin + (fader->target - fader->origin) * fader->counter / fader->frames;
 }
 
-/** Report whether the archive info block holds a valid entry for index, and
- * return its borrowed pointer. Each table offset is relative to the info block
- * and zero means the table is absent. Evidence: snd_arc.c
- * DEFINE_ARC_INFO_GETTER and NNSSndArcInfo offsets +0x08..+0x1c. */
-const Unk02b124SeqInfo *func_0202b3a4(int index)
+/** Resolve entry index of the info offset table at tableOfs, returning a
+ * borrowed pointer or null. tableOfs is relative to the info block and zero
+ * means the table is absent. The reference source implements this body once
+ * through its DEFINE_ARC_INFO_GETTER macro; here it is a single inline helper
+ * so the six typed getters below stay one-liners.
+ *
+ * The second read of arc->info is deliberate: the reference source's
+ * ARC_INFO_VOLATILE macro reloads it after the offset is fetched, and the
+ * original instructions keep that reload. Both macro names belong to the
+ * reference source, not to this file. */
+static inline const void *ArcInfoEntry(Unk02b124SndArc *arc, u8 *info, u32 tableOfs, int index)
 {
-    Unk02b124SndArc *arc = data_0215d070;
-    u8 *info = (u8 *)arc->info;
-    u32 tableOfs = ((Unk02b124ArcInfo *)info)->seqOffset;
-    Unk02b124ArcOffsetTable *table = tableOfs == 0 ? 0 : (Unk02b124ArcOffsetTable *)(info + tableOfs);
+    Unk02b124ArcOffsetTable *table =
+        tableOfs == 0 ? 0 : (Unk02b124ArcOffsetTable *)(info + tableOfs);
+    u32 offset;
+    u8 *base;
 
     if (table == 0) {
         return 0;
@@ -415,150 +421,85 @@ const Unk02b124SeqInfo *func_0202b3a4(int index)
     if ((u32)index >= table->count) {
         return 0;
     }
-    {
-        u32 offset = table->offsets[index];
-        u8 *base = *(u8 *volatile *)&arc->info;
-
-        return offset == 0 ? 0 : (const Unk02b124SeqInfo *)(base + offset);
-    }
+    offset = table->offsets[index];
+    base = *(u8 *volatile *)&arc->info;
+    return offset == 0 ? 0 : base + offset;
 }
 
-/** Sequence-archive table getter; reads the info block's +0x0c table offset.
+/** Sequence table getter; reads the info block's seqOffset (+0x08).
+ * Evidence: snd_arc.c NNS_SndArcGetSeqInfo. */
+const Unk02b124SeqInfo *func_0202b3a4(int index)
+{
+    Unk02b124SndArc *arc = data_0215d070;
+    u8 *info = (u8 *)arc->info;
+
+    return (const Unk02b124SeqInfo *)ArcInfoEntry(
+        arc, info, ((Unk02b124ArcInfo *)info)->seqOffset, index);
+}
+
+/** Sequence-archive table getter; reads seqArcOffset (+0x0c).
  * Evidence: snd_arc.c NNS_SndArcGetSeqArcInfo. */
 const Unk02b124SeqArcInfo *func_0202b408(int index)
 {
     Unk02b124SndArc *arc = data_0215d070;
     u8 *info = (u8 *)arc->info;
-    u32 tableOfs = ((Unk02b124ArcInfo *)info)->seqArcOffset;
-    Unk02b124ArcOffsetTable *table = tableOfs == 0 ? 0 : (Unk02b124ArcOffsetTable *)(info + tableOfs);
 
-    if (table == 0) {
-        return 0;
-    }
-    if (index < 0) {
-        return 0;
-    }
-    if ((u32)index >= table->count) {
-        return 0;
-    }
-    {
-        u32 offset = table->offsets[index];
-        u8 *base = *(u8 *volatile *)&arc->info;
-
-        return offset == 0 ? 0 : (const Unk02b124SeqArcInfo *)(base + offset);
-    }
+    return (const Unk02b124SeqArcInfo *)ArcInfoEntry(
+        arc, info, ((Unk02b124ArcInfo *)info)->seqArcOffset, index);
 }
 
-/** Bank table getter; reads the info block's +0x10 table offset.
+/** Bank table getter; reads bankOffset (+0x10).
  * Evidence: snd_arc.c NNS_SndArcGetBankInfo. */
 const Unk02b124BankInfo *func_0202b46c(int index)
 {
     Unk02b124SndArc *arc = data_0215d070;
     u8 *info = (u8 *)arc->info;
-    u32 tableOfs = ((Unk02b124ArcInfo *)info)->bankOffset;
-    Unk02b124ArcOffsetTable *table = tableOfs == 0 ? 0 : (Unk02b124ArcOffsetTable *)(info + tableOfs);
 
-    if (table == 0) {
-        return 0;
-    }
-    if (index < 0) {
-        return 0;
-    }
-    if ((u32)index >= table->count) {
-        return 0;
-    }
-    {
-        u32 offset = table->offsets[index];
-        u8 *base = *(u8 *volatile *)&arc->info;
-
-        return offset == 0 ? 0 : (const Unk02b124BankInfo *)(base + offset);
-    }
+    return (const Unk02b124BankInfo *)ArcInfoEntry(
+        arc, info, ((Unk02b124ArcInfo *)info)->bankOffset, index);
 }
 
-/** Wave-archive table getter; reads the info block's +0x14 table offset.
+/** Wave-archive table getter; reads waveArcOffset (+0x14).
  * Evidence: snd_arc.c NNS_SndArcGetWaveArcInfo. */
 const Unk02b124WaveArcInfo *func_0202b4d0(int index)
 {
     Unk02b124SndArc *arc = data_0215d070;
     u8 *info = (u8 *)arc->info;
-    u32 tableOfs = ((Unk02b124ArcInfo *)info)->waveArcOffset;
-    Unk02b124ArcOffsetTable *table = tableOfs == 0 ? 0 : (Unk02b124ArcOffsetTable *)(info + tableOfs);
 
-    if (table == 0) {
-        return 0;
-    }
-    if (index < 0) {
-        return 0;
-    }
-    if ((u32)index >= table->count) {
-        return 0;
-    }
-    {
-        u32 offset = table->offsets[index];
-        u8 *base = *(u8 *volatile *)&arc->info;
-
-        return offset == 0 ? 0 : (const Unk02b124WaveArcInfo *)(base + offset);
-    }
+    return (const Unk02b124WaveArcInfo *)ArcInfoEntry(
+        arc, info, ((Unk02b124ArcInfo *)info)->waveArcOffset, index);
 }
 
-/** Stream-player table getter; reads the info block's +0x18 table offset.
- * Evidence: snd_arc.c NNS_SndArcGetStrmInfo. */
+/** Player-info table getter; reads playerInfoOffset (+0x18) and returns the
+ * borrowed player entry. The reference source names this instantiation
+ * NNS_SndArcGetStrmInfo even though it indexes playerInfoOffset; the separate
+ * strmPlayerInfoOffset (+0x20) belongs to a different table. */
 const Unk02b124PlayerInfo *func_0202b534(int index)
 {
     Unk02b124SndArc *arc = data_0215d070;
     u8 *info = (u8 *)arc->info;
-    u32 tableOfs = ((Unk02b124ArcInfo *)info)->playerInfoOffset;
-    Unk02b124ArcOffsetTable *table = tableOfs == 0 ? 0 : (Unk02b124ArcOffsetTable *)(info + tableOfs);
 
-    if (table == 0) {
-        return 0;
-    }
-    if (index < 0) {
-        return 0;
-    }
-    if ((u32)index >= table->count) {
-        return 0;
-    }
-    {
-        u32 offset = table->offsets[index];
-        u8 *base = *(u8 *volatile *)&arc->info;
-
-        return offset == 0 ? 0 : (const Unk02b124PlayerInfo *)(base + offset);
-    }
+    return (const Unk02b124PlayerInfo *)ArcInfoEntry(
+        arc, info, ((Unk02b124ArcInfo *)info)->playerInfoOffset, index);
 }
 
-/** Group table getter; reads the info block's +0x1c table offset.
+/** Group table getter; reads groupInfoOffset (+0x1c).
  * Evidence: snd_arc.c NNS_SndArcGetGroupInfo. */
 const Unk02b124GroupInfo *func_0202b598(int index)
 {
     Unk02b124SndArc *arc = data_0215d070;
     u8 *info = (u8 *)arc->info;
-    u32 tableOfs = ((Unk02b124ArcInfo *)info)->groupInfoOffset;
-    Unk02b124ArcOffsetTable *table = tableOfs == 0 ? 0 : (Unk02b124ArcOffsetTable *)(info + tableOfs);
 
-    if (table == 0) {
-        return 0;
-    }
-    if (index < 0) {
-        return 0;
-    }
-    if ((u32)index >= table->count) {
-        return 0;
-    }
-    {
-        u32 offset = table->offsets[index];
-        u8 *base = *(u8 *volatile *)&arc->info;
-
-        return offset == 0 ? 0 : (const Unk02b124GroupInfo *)(base + offset);
-    }
+    return (const Unk02b124GroupInfo *)ArcInfoEntry(
+        arc, info, ((Unk02b124ArcInfo *)info)->groupInfoOffset, index);
 }
+
+/** Load a file into the sound heap and return it, or null on failure. */
+extern void *func_0202bfd0(u32 fileId, Unk02b124SndHeap *heap, int setAddress);
 
 /** Load a sequence archive from the current sound archive, or return its
  * cached address when the load flag does not request loading. Evidence:
  * snd_arc_loader.c NNSi_SndArcLoadSeqArc. */
-extern void *func_0202bfd0(u32 fileId, Unk02b124SndHeap *heap, int setAddress);
-const void *func_0202b6ec(u32 fileId);
-
 int func_0202bc98(int seqArcNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAddress, void **pData)
 {
     const Unk02b124SeqArcInfo *seqArcInfo = func_0202b408(seqArcNo);
@@ -583,12 +524,13 @@ int func_0202bc98(int seqArcNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAdd
     return 0;
 }
 
+/** Remove a player's queued commands from a foundation list. */
+extern void func_0202c954(Unk02b124FndList *commandList, Unk02b124ArcStrmPlayer *player);
+
 /** Release a sound archive stream player: drop a channel ref, call its dispose
  * callback, remove queued commands from the global and optional thread lists,
  * then clear its state. Evidence: snd_arc_strm.c ShutdownPlayer__SndArc; the
  * list/player offsets match SndArcStrmPlayer and SndArcStrmThreadWork. */
-extern void func_0202c954(Unk02b124FndList *commandList, Unk02b124ArcStrmPlayer *player);
-
 void func_0202c8cc(Unk02b124ArcStrmPlayer *player)
 {
     if (!player->isActive) {
