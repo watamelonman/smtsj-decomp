@@ -1,0 +1,450 @@
+#include "types.h"
+
+typedef void (*WorkCallback)(void *work);
+
+extern s32 func_0207de00(const s8 *slot);
+extern s32 func_0207deac(void *slot);
+extern void func_0207c1e0(const char *message);
+extern s32 func_0207f08c(void *self);
+extern void func_0207f238(void *self, s32 value);
+extern void func_0207f428(void *self, s32 value);
+extern const char data_02146018[];
+extern const char data_02146124[];
+extern void func_0207e000(void *slot, s32 value);
+extern void *func_0207e820(s32 count, void *buffer, s32 bytes);
+extern void func_0207ebcc(void *work);
+extern void func_0207efbc(void *work);
+extern void func_0207f2f4(u32 value);
+extern void func_02082f08(void);
+extern void func_0207ae14(void);
+extern void func_0207ae20(void);
+extern void func_0207ae2c(void);
+extern void func_0207ae30(void);
+extern u32 func_02082788(u32 *state);
+extern void func_0207e6ec(void);
+extern void func_0207ed6c(void);
+extern void func_0207e75c(void);
+extern void func_0207e7d4(void);
+extern void func_0207e7e0(void);
+extern u32 func_0207e7a0(void *self, u32 first, u32 second);
+extern void func_0207dc38(void *slot);
+extern void func_0207dd3c(void *slot);
+extern void func_0207dd88(void *slot);
+extern void func_0207def4(void *slot);
+extern void func_0207df58(void *slot);
+extern void func_0207f31c(void);
+extern u8 data_0217347c[];
+extern u32 data_0217307c[];
+extern void func_020119c0(void *dst, int value, u32 size);
+extern void func_0207de4c(void *slot);
+extern void func_0207dd6c(void *slot);
+extern void func_0207ded8(void *slot);
+extern void func_0207df3c(void *slot);
+extern void func_0207dfd0(void *slot, u32 first, u32 second);
+extern void func_0207e7b0(void);
+extern void func_0207e7bc(void);
+extern void *func_0207eb70(void *buffer, s32 bytes);
+extern void func_0207f0f4(void *self, u32 first, u32 second);
+
+/** Run func_0207dc38 on the slot inside the shared lock (func_0207e7d4/func_0207e7e0). */
+void func_0207dc1c(void *slot)
+{
+    func_0207e7d4();
+    func_0207dc38(slot);
+    func_0207e7e0();
+}
+
+/** Stop a non-null slot through func_0207df3c/func_0207dd6c, clear its first byte, then fill 100 bytes with zero. */
+void func_0207dc38(void *slot)
+{
+    if (slot == 0)
+        return;
+    func_0207df3c(slot);
+    func_0207dd6c(slot);
+    FIELD(u8, slot, 0x00) = 0;
+    func_020119c0(slot, 0, 100);
+}
+
+/** Run func_0207dd3c on the slot inside the shared lock. */
+void func_0207dd20(void *slot)
+{
+    func_0207e7d4();
+    func_0207dd3c(slot);
+    func_0207e7e0();
+}
+
+/** After func_0207ded8, set +0x4a to 1 when the signed byte at +0x4d is 1 and clear +0x49, inside the func_0207e7b0/func_0207e7bc guard. */
+void func_0207dd3c(void *slot)
+{
+    func_0207ded8(slot);
+    func_0207e7b0();
+    if (FIELD(s8, slot, 0x4d) == 1)
+        FIELD(u8, slot, 0x4a) = 1;
+    FIELD(u8, slot, 0x49) = 0;
+    func_0207e7bc();
+}
+
+/** Run func_0207dd88 on the slot inside the shared lock. */
+void func_0207dd6c(void *slot)
+{
+    func_0207e7d4();
+    func_0207dd88(slot);
+    func_0207e7e0();
+}
+
+/** Keep the slot locked during the update and return its result after unlock. */
+s32 func_0207de88(void *slot)
+{
+    s32 result;
+
+    func_0207e7d4();
+    result = func_0207deac(slot);
+    func_0207e7e0();
+    return result;
+}
+
+/** Read the signed slot byte under the lock and retain it across unlock. */
+s32 func_0207dddc(const s8 *slot)
+{
+    s32 result;
+
+    func_0207e7d4();
+    result = func_0207de00(slot);
+    func_0207e7e0();
+    return result;
+}
+
+/** Return the slot's second byte with the sign extension used by the guarded reader. */
+s32 func_0207de00(const s8 *slot)
+{
+    return slot[1];
+}
+
+/** Run func_0207de34 on the object inside the shared lock, returning its result after unlock. */
+s32 func_0207de08(void *object, s32 value)
+{
+    s32 result;
+
+    func_0207e7d4();
+    result = func_0207de34(object, value);
+    func_0207e7e0();
+    return result;
+}
+
+/** Store value at +0x5c, clamped to the limit word at +0x18, and return the stored value. */
+s32 func_0207de34(void *slot, s32 value)
+{
+    FIELD(s32, slot, 0x5c) = value;
+    if (value > FIELD(s32, slot, 0x18))
+        FIELD(s32, slot, 0x5c) = FIELD(s32, slot, 0x18);
+    return FIELD(s32, slot, 0x5c);
+}
+
+/** Inside the func_0207e7b0/func_0207e7bc guard, run func_0207de4c and store 0xfffff at +0x60; returns 1. */
+s32 func_0207deac(void *slot)
+{
+    func_0207e7b0();
+    func_0207de4c(slot);
+    FIELD(u32, slot, 0x60) = 0x000fffff;
+    func_0207e7bc();
+    return 1;
+}
+
+/** Run func_0207def4 on the slot inside the shared lock. */
+void func_0207ded8(void *slot)
+{
+    func_0207e7d4();
+    func_0207def4(slot);
+    func_0207e7e0();
+}
+
+/** Run func_0207df58 on the slot inside the shared lock. */
+void func_0207df3c(void *slot)
+{
+    func_0207e7d4();
+    func_0207df58(slot);
+    func_0207e7e0();
+}
+
+/** Run func_0207dfd0 with both words inside the shared lock. */
+void func_0207dfa4(void *slot, u32 first, u32 second)
+{
+    func_0207e7d4();
+    func_0207dfd0(slot, first, second);
+    func_0207e7e0();
+}
+
+/** Store both words in the borrowed slot while func_0207dfa4 holds the guard. */
+void func_0207dfd0(void *slot, u32 first, u32 second)
+{
+    FIELD(u32, slot, 0x3c) = first;
+    FIELD(u32, slot, 0x40) = second;
+}
+
+/** Guard the +0x34 write, including the limit lookup for negative values. */
+void func_0207dfdc(void *slot, s32 value)
+{
+    func_0207e7d4();
+    func_0207e000(slot, value);
+    func_0207e7e0();
+}
+
+/** Copy a positive value to +0x34, or fall back to the +0x18 field when negative. */
+void func_0207e000(void *slot, s32 value)
+{
+    if (value < 0)
+        value = FIELD(s32, slot, 0x18);
+    FIELD(s32, slot, 0x34) = value;
+}
+
+/** Increment the counter word at data_0217307c + 0x14. */
+void func_0207e010(void)
+{
+    data_0217307c[5]++;
+}
+
+/** Enter the guard, run the ten-slot callback scan, then release the guard. */
+void func_0207e6d8(void)
+{
+    func_0207e7d4();
+    func_0207e6ec();
+    func_0207e7e0();
+}
+
+/** Enter the guard, dispatch the callback table walker, then release the guard. */
+void func_0207e748(void)
+{
+    func_0207e7d4();
+    func_0207e75c();
+    func_0207e7e0();
+}
+
+/** Dispatch registered callbacks through the table walker in func_02082f08. */
+void func_0207e75c(void)
+{
+    func_02082f08();
+}
+
+/** The original entry at 0207e768 returns immediately without changing state. */
+void func_0207e768(void)
+{
+    return;
+}
+
+/** Run func_0207e7a0 inside the shared lock and return its result after unlock. */
+u32 func_0207e76c(void *slot, u32 first, u32 second)
+{
+    u32 result;
+
+    func_0207e7d4();
+    result = func_0207e7a0(slot, first, second);
+    func_0207e7e0();
+    return result;
+}
+
+/** Store the two words in the slot and report success to the caller at 0207e76c. */
+u32 func_0207e7a0(void *slot, u32 first, u32 second)
+{
+    FIELD(u32, slot, 0x20) = first;
+    FIELD(u32, slot, 0x1c) = second;
+    return 1;
+}
+
+/** Enter the guard used around slot initialization in func_0207d9ac. */
+void func_0207e7b0(void)
+{
+    func_0207ae14();
+}
+
+/** Release the guard after func_0207d9ac publishes the initialized slot. */
+void func_0207e7bc(void)
+{
+    func_0207ae20();
+}
+
+/** Pass the borrowed state to the hook dispatcher and return its slot-scan decision. */
+u32 func_0207e7c8(u32 *state)
+{
+    return func_02082788(state);
+}
+
+/** Enter the shared lock through the no-op stub at 0207ae2c. */
+void func_0207e7d4(void)
+{
+    func_0207ae2c();
+}
+
+/** Release the shared lock through the no-op stub at 0207ae30. */
+void func_0207e7e0(void)
+{
+    func_0207ae30();
+}
+
+/** Run func_0207e820 inside the lock stub pair and return the entry it produced. */
+void *func_0207e7ec(s32 count, void *buffer, s32 bytes)
+{
+    void *result;
+
+    func_0207ae2c();
+    result = func_0207e820(count, buffer, bytes);
+    func_0207ae30();
+    return result;
+}
+
+/** Run func_0207eb70 inside the lock stub pair and return the entry it produced. */
+void *func_0207eb44(void *buffer, s32 bytes)
+{
+    void *result;
+
+    func_0207ae2c();
+    result = func_0207eb70(buffer, bytes);
+    func_0207ae30();
+    return result;
+}
+
+/** Request one entry from the caller's buffer and propagate allocation failure. */
+void *func_0207eb70(void *buffer, s32 bytes)
+{
+    void *work = func_0207e820(1, buffer, bytes);
+
+    if (!work)
+        return 0;
+    return work;
+}
+
+/** Notify the optional callback at shared offset +0x30 before processing work. */
+void func_0207eb90(void *work)
+{
+    WorkCallback callback = FIELD(WorkCallback, data_0217347c, 0x30);
+
+    if (callback)
+        callback(work);
+}
+
+/** Guard the work processing in func_0207ebcc, including its callback. */
+void func_0207ebb0(void *work)
+{
+    func_0207ae2c();
+    func_0207ebcc(work);
+    func_0207ae30();
+}
+
+/** Enter the lock, run the four-slot callback scan, then release the lock. */
+void func_0207ed58(void)
+{
+    func_0207ae2c();
+    func_0207ed6c();
+    func_0207ae30();
+}
+
+/** Keep work locked through the null check and processing in func_0207efbc. */
+void func_0207efa0(void *work)
+{
+    func_0207ae2c();
+    func_0207efbc(work);
+    func_0207ae30();
+}
+
+/** Run func_0207f044 on the object inside the lock stub pair, returning its result. */
+s32 func_0207f020(void *self)
+{
+    s32 result;
+
+    func_0207ae2c();
+    result = func_0207f044(self);
+    func_0207ae30();
+    return result;
+}
+
+/** Read the signed byte at +0x01, or report data_02146018 and return -1 for a null object. */
+s32 func_0207f044(void *self)
+{
+    if (self != 0)
+        return FIELD(s8, self, 0x01);
+    func_0207c1e0(data_02146018);
+    return -1;
+}
+
+/** Run func_0207f08c on the object inside the lock stub pair, returning its result. */
+s32 func_0207f068(void *self)
+{
+    s32 result;
+
+    func_0207ae2c();
+    result = func_0207f08c(self);
+    func_0207ae30();
+    return result;
+}
+
+/** Run func_0207f0f4 with all three arguments inside the lock stub pair. */
+void func_0207f0c8(void *self, u32 first, u32 second)
+{
+    func_0207ae2c();
+    func_0207f0f4(self, first, second);
+    func_0207ae30();
+}
+
+/** Run func_0207f238 on the object and value inside the lock stub pair. */
+void func_0207f214(void *self, s32 value)
+{
+    func_0207ae2c();
+    func_0207f238(self, value);
+    func_0207ae30();
+}
+
+/** Run func_0207f2ac on the object inside the lock stub pair, returning its result. */
+s32 func_0207f288(void *self)
+{
+    s32 result;
+
+    func_0207ae2c();
+    result = func_0207f2ac(self);
+    func_0207ae30();
+    return result;
+}
+
+/** Read the signed halfword at +0x40, or report data_02146124 and return 0 for a null object. */
+s32 func_0207f2ac(void *self)
+{
+    if (self != 0)
+        return FIELD(s16, self, 0x40);
+    func_0207c1e0(data_02146124);
+    return 0;
+}
+
+/** Update only the low byte of the supplied value at work offset 0xa9. */
+void func_0207f2d0(void *work, u32 value)
+{
+    FIELD(u8, work, 0xa9) = (u8)value;
+}
+
+/** Publish both shared words under a single lock. */
+void func_0207f2d8(u32 value)
+{
+    func_0207ae2c();
+    func_0207f2f4(value);
+    func_0207ae30();
+}
+
+/** Publish the same value into the two words at +0x28 and +0x2c of data_0217347c. */
+void func_0207f2f4(u32 value)
+{
+    FIELD(u32, data_0217347c, 0x28) = value;
+    FIELD(u32, data_0217347c, 0x2c) = value;
+}
+
+/** Run func_0207f31c between the lock stub func_0207ae2c and unlock stub func_0207ae30. */
+void func_0207f308(void)
+{
+    func_0207ae2c();
+    func_0207f31c();
+    func_0207ae30();
+}
+
+/** Run func_0207f428 on the object and value inside the lock stub pair. */
+void func_0207f404(void *self, s32 value)
+{
+    func_0207ae2c();
+    func_0207f428(self, value);
+    func_0207ae30();
+}

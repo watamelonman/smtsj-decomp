@@ -2,6 +2,11 @@
 
 ## Unreleased
 - M2-T834: match `func_0204d7d8` in `libs/unknown/lib_0204d1bc.c` (the two-argument-predicate slot scan); the 4256-byte condition evaluator `func_0204d938` is documented on the hard list (literal-pool placement differs).
+- M2-T844: Match eight CRI slot reset/update routines and three-argument lock wrappers in `cri_0207dc1c.c`.
+- M2-T843: Match eight CRI lock wrappers and signed-field getters for objects and work state in `cri_0207dc1c.c`.
+- M2-T842: Match eight CRI helpers for guarded slot and work operations, buffer setup and callback dispatch in `cri_0207dc1c.c`.
+- M2-T840: match eight more CRI slot store/scan, lock-thunk and published-state helpers in `cri_0207dc1c.c`.
+- M2-T839: match eight CRI slot access, guard, callback and state helpers in `cri_0207dc1c.c`.
 - M2-T823: match six more NitroSDK `sdk_02005c80.c` helpers: `OS_UnlockCartridge`/`OS_TryLockCartridge`, `OS_ExitThread`, `OSi_SleepAlarmCallback` and the held-mutex queue helpers `OSi_EnqueueTail`/`OSi_DequeueItem`; document `IC_InvalidateRange` and `OSi_WaitVCount0` on the hard list.
 - M2-T833: match the final eight `libs/unknown/lib_0204d1bc.c` helpers: the ten-slot average/count/ratio scans, the state byte-table compare, the six-id entry flag and five-bit queries, and the filtered predicate/id-group slot scans.
 - M2-T832: match the last eight targeted `libs/unknown/lib_0204d1bc.c` helpers: the context state setter, the 20-entry argument-type map, the shared entry-type selector and its 0/2 and not-1/3/4 predicates, two bound comparisons and the CampStatus kind compare.
