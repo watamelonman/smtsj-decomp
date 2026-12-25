@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T913: Match the alternate position setter, four record halfword queries, an entry flag clear and two context helpers in `libs/unknown/lib_02049bac.c`.
 - M2-T912: Match three coordinate-pair setters, the position-vector setter and four record field queries in `libs/unknown/lib_02049bac.c`.
 - M2-T911: Match three coordinate copies, four entry queries and the global flag setter in `libs/unknown/lib_02049bac.c`.
 - M2-T910: match the coordinate-pair copy, three null-safe state accessors, the two inner-work forwarders and the two work initializers in `libs/unknown/lib_02049bac.c`.

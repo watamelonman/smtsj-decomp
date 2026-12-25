@@ -38,5 +38,13 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204a230` | Returns zero for null or the signed halfword at +0x1b4 extended to a word. |
 | `func_0204a870` | Returns 1 if the word at +0x2a8 is nonzero and 0 otherwise. Unit 02044904 checks for null first. |
 | `func_0204b504` | Stores 1 at data_0215eea4 +4. The relocation addresses the global storage directly, beside the context pointer used by lib_0204d1bc. |
+| `func_02049cb8` | Stores the three incoming vector words at +0x1c, paired with the copy out by func_02049cd4. |
+| `func_0204b4c4` | Returns the context pointer at data_0215eea4 unless the flag at +4 equals one, in which case it returns null. |
+| `func_0204b6f4` | Writes one to the first word of the context at data_0215eea4 if present, independently of the adjacent flag. |
+| `func_0204a120` | Reads the unsigned halfword at entry +0x188 plus 24 bytes per index. Null returns zero. |
+| `func_0204a140` | Reads the unsigned halfword at entry +0x192 plus 24 bytes per index. Null returns zero. |
+| `func_0204a190` | Reads the unsigned halfword at entry +0x198 plus 24 bytes per index. Null returns zero. |
+| `func_0204a1b0` | Reads the unsigned halfword at entry +0x19a plus 24 bytes per index. Null returns zero. |
+| `func_0204a850` | Clears bit zero of the byte at +0x282 and returns one. Null returns zero without a write. |
 
-All 32 documented functions match the original instructions. Hard list: none.
+All 40 documented functions match the original instructions. Hard list: none.

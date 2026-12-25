@@ -4,14 +4,16 @@
  * and the bytes at +6/+7/+0xc. */
 typedef struct Unk02049bacRecord {
     s32 value;
-    u8 pad_004[2];
+    u16 unk_004;
     u8 unk_006;
     u8 unk_007;
     s32 unk_008;
     u8 unk_00c;
-    u8 pad_00d[3];
+    u8 pad_00d;
+    u16 unk_00e;
     s32 unk_010;
-    u8 pad_014[4];
+    u16 unk_014;
+    u16 unk_016;
 } Unk02049bacRecord;
 
 /** Borrowed entry prefix covering the state word, ID list and mode limits used
@@ -24,7 +26,9 @@ typedef struct Unk02049bacEntry {
     s16 unk_1b4;
     u16 unk_1b6;
     u16 firstId;
-    u8 pad_1ba[0xca];
+    u8 pad_1ba[0xc8];
+    u8 flags_282;
+    u8 pad_283;
     s32 modeZeroLimit;
     s32 modeOneLimit;
     s32 modeOneBase;
@@ -298,7 +302,7 @@ int func_0204a870(const Unk02049bacEntry *entry)
 
 /** The global context pointer and its adjacent flag share one BSS symbol. */
 typedef struct Unk02049bacGlobals {
-    void *context;
+    u32 *context;
     u32 flag;
 } Unk02049bacGlobals;
 
@@ -308,4 +312,59 @@ extern Unk02049bacGlobals data_0215eea4;
 void func_0204b504(void)
 {
     data_0215eea4.flag = 1;
+}
+
+/** Store the by-value vector in the alternate slot read by func_02049cd4. */
+void func_02049cb8(Unk02049bacPairSource *source, Unk02049bacPosition position)
+{
+    source->positions[1] = position;
+}
+
+/** Borrow the context unless the adjacent flag is exactly one. */
+u32 *func_0204b4c4(void)
+{
+    return data_0215eea4.flag == 1 ? 0 : data_0215eea4.context;
+}
+
+/** Set the context's leading word to one when a context is installed. */
+void func_0204b6f4(void)
+{
+    u32 *context = data_0215eea4.context;
+    if (context != 0) {
+        *context = 1;
+    }
+}
+
+/** Read the unsigned halfword at +0x4 in record 0 or 1, returning zero for null. */
+u32 func_0204a120(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_004;
+}
+
+/** Read the unsigned halfword at +0xe in record 0 or 1, returning zero for null. */
+u32 func_0204a140(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_00e;
+}
+
+/** Read the unsigned halfword at +0x14 in record 0 or 1, returning zero for null. */
+u32 func_0204a190(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_014;
+}
+
+/** Read the unsigned halfword at +0x16 in record 0 or 1, returning zero for null. */
+u32 func_0204a1b0(const Unk02049bacEntry *entry, s32 index)
+{
+    return entry == 0 ? 0 : entry->records[index].unk_016;
+}
+
+/** Clear only bit zero at +0x282 and report whether an entry was supplied. */
+int func_0204a850(Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    entry->flags_282 &= ~1;
+    return 1;
 }
