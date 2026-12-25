@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T823: match six more NitroSDK `sdk_02005c80.c` helpers: `OS_UnlockCartridge`/`OS_TryLockCartridge`, `OS_ExitThread`, `OSi_SleepAlarmCallback` and the held-mutex queue helpers `OSi_EnqueueTail`/`OSi_DequeueItem`; document `IC_InvalidateRange` and `OSi_WaitVCount0` on the hard list.
 - M2-T822: match six more NitroSDK `sdk_02005c80.c` helpers: `OS_TryLockCard`/`OS_UnlockCard`, `OSi_GetUnusedThreadId`, `OS_RescheduleThread`, the final-ROM `OS_GetConsoleType` and `OS_InitMutex`; document `DC_InvalidateRange`/`DC_StoreRange` on the hard list.
 - M2-T821: match NitroSDK cartridge/card bus allocate/free helpers (EXMEMCNT) and `OS_SetArenaLo` in `libs/NitroSDK/sdk_02005c80.c`; document two CP15 functions and one hand-written call sequence on the hard list.
 - M2-T831: match eight more `libs/unknown/lib_0204d1bc.c` selection helpers: the table-mapped entry-selector query and its sign/equality predicates, the +0x1d8 halfword compare, the scaled-bound comparisons and the direct selector predicate.
