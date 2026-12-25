@@ -148,6 +148,11 @@ The helpers depend only on the existing word-fill provider, format initializer
 registry and default blend callbacks. Resource ownership stays with providers;
 list attachment borrows animation chains and performs no allocation.
 
+`include/libs/NitroSDK/sdk_0202546c.h` exposes borrowed G3D resource-file,
+dictionary, model-set, texture-pattern-animation and animation-object prefixes.
+The accessors and frame-value walker depend only on base types; the frame clamp
+forwards to the SRT track evaluator in the same unit. Resource blocks and
+animation storage remain provider- or caller-owned; no ownership is transferred.
 `include/libs/NitroSDK/sdk_020276f8.h` exposes borrowed NitroSystem texture
 SRT resource/dictionary and model prefixes plus caller-owned animation objects
 with trailing material mappings. It reuses the existing material result layout;
