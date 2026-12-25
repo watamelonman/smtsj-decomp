@@ -89,3 +89,77 @@ void func_020806a0(Unk0207f504 *self)
     func_020806bc(self);
     func_0207ae30();
 }
+
+extern const char data_0214617c[];
+extern void func_0207c1e0(const char *message);
+extern s32 func_02083a2c(void *object);
+extern void func_0207f654(Unk0207f504 *self, const void *source, u32 arg);
+extern void func_0207f850(Unk0207f504 *self, void *buffer, s32 size);
+
+/** Report a missing record and return zero, otherwise query its player at +0x0c. */
+s32 func_0207f55c(Unk0207f504 *self)
+{
+    if (self == 0) {
+        func_0207c1e0(data_0214617c);
+        return 0;
+    }
+    return func_02083a2c(self->player);
+}
+
+/** Preserve the player query result across the CRI leave call. */
+s32 func_0207f538(Unk0207f504 *self)
+{
+    s32 result;
+    func_0207ae2c();
+    result = func_0207f55c(self);
+    func_0207ae30();
+    return result;
+}
+
+/** Invoke the first query hook inside the CRI pair. Retail leaves both outputs unchanged. */
+void func_0207f588(Unk0207f504 *self, s32 *first, s32 *second)
+{
+    func_0207ae2c();
+    func_0207f5e0(self, first, second);
+    func_0207ae30();
+}
+
+/** Invoke the second query hook inside the CRI pair. Retail leaves both outputs unchanged. */
+void func_0207f5b4(Unk0207f504 *self, s32 *first, s32 *second)
+{
+    func_0207ae2c();
+    func_0207f5e4(self, first, second);
+    func_0207ae30();
+}
+
+/** Bracket the state-byte update and optional provider notification together. */
+void func_0207f5e8(Unk0207f504 *self, s32 value)
+{
+    func_0207ae2c();
+    func_0207f60c(self, value);
+    func_0207ae30();
+}
+
+/** Pass the source and its opaque argument through to 0207f654 inside the CRI pair. */
+void func_0207f628(Unk0207f504 *self, const void *source, u32 arg)
+{
+    func_0207ae2c();
+    func_0207f654(self, source, arg);
+    func_0207ae30();
+}
+
+/** Bracket setup of the borrowed source path with the default range. */
+void func_0207f7e8(Unk0207f504 *self, const char *source)
+{
+    func_0207ae2c();
+    func_0207f80c(self, source);
+    func_0207ae30();
+}
+
+/** Leave buffer and signed size validation to 0207f850 inside the CRI pair. */
+void func_0207f824(Unk0207f504 *self, void *buffer, s32 size)
+{
+    func_0207ae2c();
+    func_0207f850(self, buffer, size);
+    func_0207ae30();
+}
