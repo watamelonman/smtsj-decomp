@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T888: Match five forwarding thunks, two release wrappers and the two-slot accessor in `sdk_0208e1f0.c`.
 - M2-T887: Match the NitroSDK work-area accessor, heap allocation/release thunks, CRI teardown thunk and empty operation in `libs/NitroSDK/sdk_0208e1f0.c`.
 - M2-T863: Match eight CRI routines for header parsing, message reporting, decimal formatting and shared work area management.
 - M2-T862: Match the CRI nesting counter, buffer clears, hook wrappers and the dual-callback dispatcher in `libs/CRI/cri_0207adc4.c`.

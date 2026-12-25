@@ -34,4 +34,29 @@ u16 func_0208fa44(Sdk0208e1f0Work *work);
 /** Returns the word at +0x18 of the work area. */
 u32 func_0208fa4c(Sdk0208e1f0Work *work);
 
+/** Borrowed two-slot record. The provider cycles the signed index modulo two
+ *  at 0208fa9c..0208fab0 and retains ownership of the record. */
+typedef struct Sdk0208e1f0Slots {
+    u8 pad_00[0x88];
+    u32 slots[2];
+    s32 index;
+} Sdk0208e1f0Slots;
+
+/** Forward the three words supplied at 0211151c..02111528 to func_0208e9cc. */
+void func_0208f044(u32 arg0, u32 arg1, u32 arg2);
+/** Release through func_02090024 and return the saved address in r4, no longer valid for access. */
+void *func_0208f154(void *block);
+/** Release through func_0201fb2c and return the saved address in r4, no longer valid for access. */
+void *func_0208f2b8(void *block);
+/** Request size bytes through the func_0208f008 tail target. */
+void *func_0208f2cc(u32 size);
+/** Return the allocation to the func_0208f014 tail target. */
+void func_0208f2d8(void *block);
+/** Request size bytes through the func_0208f008 tail target. */
+void *func_02090018(u32 size);
+/** Return the allocation to the func_0208f014 tail target. */
+void func_02090024(void *block);
+/** Read the word at +0x88 selected by the provider index at +0x90 (0 or 1). */
+u32 func_0208fe58(const Sdk0208e1f0Slots *record);
+
 #endif

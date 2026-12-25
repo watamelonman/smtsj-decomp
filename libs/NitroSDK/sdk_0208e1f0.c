@@ -3,6 +3,8 @@
 extern void *func_02052fe0(u32 size);
 extern void func_02053000(void *allocation);
 extern void func_0208dcb0(void);
+extern void func_0208e9cc(u32 arg0, u32 arg1, u32 arg2);
+extern void func_0201fb2c(void *block);
 
 /** Returns the address of the module work area. Evidence: the literal pool
  *  word data_02175ce8 loaded into r0 at 0208e1f0..0208e1f8; every function in
@@ -68,4 +70,54 @@ u16 func_0208fa44(Sdk0208e1f0Work *work)
 u32 func_0208fa4c(Sdk0208e1f0Work *work)
 {
     return work->unk_18;
+}
+
+/** Forward the three words supplied at 0211151c..02111528 to func_0208e9cc. */
+void func_0208f044(u32 arg0, u32 arg1, u32 arg2)
+{
+    func_0208e9cc(arg0, arg1, arg2);
+}
+
+/** Release through func_02090024 and return the saved address in r4, no longer valid for access. */
+void *func_0208f154(void *block)
+{
+    func_02090024(block);
+    return block;
+}
+
+/** Release through func_0201fb2c and return the saved address in r4, no longer valid for access. */
+void *func_0208f2b8(void *block)
+{
+    func_0201fb2c(block);
+    return block;
+}
+
+/** Request size bytes through the func_0208f008 tail target. */
+void *func_0208f2cc(u32 size)
+{
+    return func_0208f008(size);
+}
+
+/** Return the allocation to the func_0208f014 tail target. */
+void func_0208f2d8(void *block)
+{
+    func_0208f014(block);
+}
+
+/** Request size bytes through the func_0208f008 tail target. */
+void *func_02090018(u32 size)
+{
+    return func_0208f008(size);
+}
+
+/** Return the allocation to the func_0208f014 tail target. */
+void func_02090024(void *block)
+{
+    func_0208f014(block);
+}
+
+/** Read the word at +0x88 selected by the provider index at +0x90 (0 or 1). */
+u32 func_0208fe58(const Sdk0208e1f0Slots *record)
+{
+    return record->slots[record->index];
 }

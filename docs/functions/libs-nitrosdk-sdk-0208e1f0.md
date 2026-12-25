@@ -1,6 +1,6 @@
-# sdk_0208e1f0 (M2-T887)
+# sdk_0208e1f0 (M2-T887 and M2-T888)
 
-This card reconstructs eight small functions of the delinked
+These cards reconstruct sixteen small functions of the delinked
 `libs/NitroSDK/sdk_0208e1f0.c` range (`0x0208e1f0..0x02090068`). A search of
 this repository and the known public reconstructs (pret/pokeplatinum, zeldaret
 NitroSDK) found no matching source for this unit, so the bodies are written
@@ -9,7 +9,7 @@ linked from `config/arm9/delinks.txt` until a human marks it `complete`.
 
 The unit operates on the BSS singleton `data_02175ce8`, returned by
 `func_0208e1f0`. `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed
-prefix view with only the members read by this card: the word at `+0x18`, the
+prefix view with only the members read by the singleton accessors: the word at `+0x18`, the
 halfword count at `+0x1e` and the word at `+0x20`. The provider owns the
 storage; the accessors add no lifetime guarantee. This delink owns only
 `.text`; the 0x80-byte BSS object is gap-filled by `_dsd_gap@main_3.o`, so the
@@ -25,10 +25,18 @@ header declares it `extern` and the C file must not define it (See DEC-544).
 | `func_0208fa3c` | Returns the word at `+0x20` of the work area. Evidence: `ldr r0, [r0, #0x20]` at `0208fa3c`; `func_0208fa54` tests it against zero and `func_0208e1fc` uses it as the unsigned divisor of `0x00ffb0ff`. |
 | `func_0208fa44` | Returns the halfword at `+0x1e` of the work area. Evidence: `ldrh r0, [r0, #0x1e]` at `0208fa44`; `func_0208f328` uses the same halfword as a loop bound and entry-count multiplier. |
 | `func_0208fa4c` | Returns the word at `+0x18` of the work area. Evidence: `ldr r0, [r0, #0x18]` at `0208fa4c`; `func_0208f1b8` forwards it unchanged to callers that treat the result as a state word. |
+| `func_0208f044` | Forward the three words supplied at 0211151c..02111528 to func_0208e9cc. |
+| `func_0208f154` | Release through func_02090024 and return the saved address in r4, no longer valid for access. |
+| `func_0208f2b8` | Release through func_0201fb2c and return the saved address in r4, no longer valid for access. |
+| `func_0208f2cc` | Request size bytes through the func_0208f008 tail target. |
+| `func_0208f2d8` | Return the allocation to the func_0208f014 tail target. |
+| `func_02090018` | Request size bytes through the func_0208f008 tail target. |
+| `func_02090024` | Return the allocation to the func_0208f014 tail target. |
+| `func_0208fe58` | Read the word at +0x88 selected by the provider index at +0x90 (0 or 1). |
 
 ## Validation
 
-All eight functions report 100% in objdiff against
+All sixteen functions report 100% in objdiff against
 `build/delinks/libs/NitroSDK/sdk_0208e1f0.o`. The full checksum gate still
 reports every artifact byte-identical to the original, all repository unit
 tests pass, and no assembly, `INCLUDE_ASM`, pragma instruction selection,
