@@ -163,6 +163,38 @@ loads it and calls it with r0/r1 unchanged.
 | `func_0208c7b0` | 28 | `push {r3,lr}; cmp r0,#0; ldrne r2,[r0,#220]; cmpne r2,#0; popeq {r3,pc}; blx r2; pop {r3,pc}`: invokes the entry's +0xdc handler only when both the entry and the handler are non-null, forwarding r0/r1 unchanged. Every `func_0208ca00`/`func_0208ca10` call site stores this address as the handler. |
 | `func_0208ae44` | 28 | Already implemented under M2-T948 because `func_0208ae30` calls it: `push {r3,lr}; ldr r0,[pc,#12] (data_02148da8); ldr r0,[r0]; bl func_0208b418; bl func_0208d2fc; pop {r3,pc}` releases the voice work area held by the process-wide state. |
 
+## M2-T950: five setter wrappers, a query wrapper, a record reset and the
+## per-frame restart callback
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these
+entry points; no matching public source names them, so the neutral `func_`
+symbols stay. Types follow only what the instructions and the call sites in
+this delinked unit prove:
+
+- `Cri0208aba0Record` gained the word at +0x24 (the length `func_0208c8c8`
+  feeds back into `func_0208c838`) and the second callback triple at
+  +0x38/+0x3c/+0x40 that `func_0208cf68` dispatches. This is the same object
+  that `func_0208c8ec` passes to `func_0208cf68`, so the record and the callback
+  record are overlapping borrowed views of one provider-owned object.
+- `func_0208b31c` and `func_0208cf68` are still supplied by the delink; they
+  are declared with the entry/record views their instructions dereference.
+
+The five setter wrappers repeat the `func_0208aba0` shape: save both incoming
+registers, take the empty lock, forward through the matching `func_0208acac`
+family thunk, unlock and return. `func_0208ae00` repeats the `func_0208ac28`
+shape and keeps the query result live across the unlock.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208ac88` | 36 | `push {r3,r4,r5,lr}; mov r5,r0; mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208acac; bl func_0208ae7c; pop {r3,r4,r5,pc}`: stores a value through the first provider setter inside the lock pair. Callers `func_02079670` (16) and `func_02079c7c` (float-derived frame count). |
+| `func_0208acb8` | 36 | Same shape as `func_0208ac88` but tail-calls `func_0208acdc`; callers `func_02079670` (0) and `func_02079c7c` (float-derived frame count). |
+| `func_0208ace8` | 36 | Same shape but tail-calls `func_0208ad0c`; caller `func_02079670` (0). |
+| `func_0208ad18` | 36 | Same shape but tail-calls `func_0208ad3c`; caller `func_02079670` (0). |
+| `func_0208ad48` | 36 | Same shape but tail-calls `func_0208ad6c`; caller `func_02079670` (0). |
+| `func_0208ae00` | 36 | `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ae24; mov r4,r0; bl func_0208ae7c; mov r0,r4; pop {r4,pc}`: returns the provider query result across the unlock. Caller `func_02079670` uses it as the loop bound over the provider's entries. |
+| `func_0208c8c8` | 36 | `push {r4,lr}; mov r4,r0; ldr r1,[r4,#36]; bl func_0208c838; mov r1,#0; mov r0,r4; strb r1,[r4]; bl func_0208cf68; pop {r4,pc}`: re-samples the record from its +0x24 length, clears the status byte and dispatches the +0x38 callback. Callers `func_0208c260` and `func_0208c5f8`. |
+| `func_0208b46c` | 40 | `push {r4,lr}; movs r4,r0; moveq r0,#0; popeq {r4,pc}; bl func_0208ae78; mov r0,r4; bl func_0208b31c; bl func_0208ae7c; mov r0,#0; pop {r4,pc}`: null-checked per-frame restart between the lock pair, always returning 0. `func_0208ae80` installs it as the callback passed to `func_02082464`. |
+
 ## Validation
 
 Every function defined in this unit reports 100% in objdiff against the

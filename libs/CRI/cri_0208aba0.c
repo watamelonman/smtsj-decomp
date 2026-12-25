@@ -21,9 +21,11 @@ extern void func_0208bb60(Cri0208aba0Entry *entry);
 extern Cri0208aba0State *data_02148da8;
 extern void func_0208ae44(void);
 extern void func_0208d2fc(AcsvhlWork *self);
+extern void func_0208b31c(Cri0208aba0Entry *entry);
 extern void func_0208be60(Cri0208aba0Entry *entry);
 extern void func_0208ca20(Cri0208aba0Record *record);
 extern s32 func_0208cd30(Cri0208aba0Record *record, s32 value);
+extern void func_0208cf68(Cri0208aba0Record *record);
 
 /** Releases the voice work area between the empty lock pair. Evidence: the
  * original is `push {r3,lr}; bl func_0208ae78; bl func_0208ae44; bl
@@ -77,6 +79,22 @@ void *func_0208b418(Cri0208aba0State *state)
 s32 func_0208b458(Cri0208aba0Entry *entry)
 {
     return entry->unk_074 > 0;
+}
+
+/** Runs the provider's per-frame restart work on a non-null entry between the
+ * empty lock pair and returns 0. Evidence: the original is `push
+ * {r4,lr}; movs r4,r0; moveq r0,#0; popeq {r4,pc}; bl func_0208ae78; mov r0,r4;
+ * bl func_0208b31c; bl func_0208ae7c; mov r0,#0; pop {r4,pc}`, so a null entry
+ * returns 0 without taking the lock and the function always returns 0.
+ * func_0208ae80 installs it as the callback passed to func_02082464. */
+s32 func_0208b46c(Cri0208aba0Entry *entry)
+{
+    if (entry == 0)
+        return 0;
+    func_0208ae78();
+    func_0208b31c(entry);
+    func_0208ae7c();
+    return 0;
 }
 
 /** Returns the provider state flag at offset 0x58 (`ldr r0,[r0,#0x58]`).
@@ -195,6 +213,19 @@ void func_0208c838(Cri0208aba0Record *record, s32 value)
     record->unk_020 = func_0208cd30(record, value);
 }
 
+/** Re-samples the record from its own +0x24 length, clears its status byte and
+ * dispatches its +0x38 callback. Evidence: the original is `push {r4,lr}; mov
+ * r4,r0; ldr r1,[r4,#36]; bl func_0208c838; mov r1,#0; mov r0,r4; strb
+ * r1,[r4]; bl func_0208cf68; pop {r4,pc}`. func_0208cf68 calls the handler at
+ * +0x38 with the context at +0x3c and the argument at +0x40. Callers
+ * func_0208c260 and func_0208c5f8 run it on a record they are resetting. */
+void func_0208c8c8(Cri0208aba0Record *record)
+{
+    func_0208c838(record, record->unk_024);
+    record->unk_000 = 0;
+    func_0208cf68(record);
+}
+
 /** Starts provider playback for an entry between the empty lock pair. Evidence:
  * the original is `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl
  * func_0208abec; bl func_0208ae7c; pop {r4,pc}`, and its only caller 02079b3c
@@ -297,12 +328,36 @@ void func_0208ac7c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
     func_0208bac8(entry, argument);
 }
 
+/** Stores the caller's value through the first provider setter between the
+ * empty lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0;
+ * mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208acac; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Callers func_02079670 (constant 16) and
+ * func_02079c7c (float-derived frame count) supply the value. */
+void func_0208ac88(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208ae78();
+    func_0208acac(entry, value);
+    func_0208ae7c();
+}
+
 /** Interworking tail call into setter func_0208bb38 with both incoming
  * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb38). Wrapper
  * func_0208ac88 supplies the entry and the field value. */
 void func_0208acac(Cri0208aba0Entry *entry, s32 value)
 {
     func_0208bb38(entry, value);
+}
+
+/** Stores the caller's value through the second provider setter between the
+ * empty lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0;
+ * mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208acdc; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Callers func_02079670 (constant 0) and
+ * func_02079c7c (float-derived frame count) supply the value. */
+void func_0208acb8(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208ae78();
+    func_0208acdc(entry, value);
+    func_0208ae7c();
 }
 
 /** Interworking tail call into setter func_0208bb40 with both incoming
@@ -313,6 +368,17 @@ void func_0208acdc(Cri0208aba0Entry *entry, s32 value)
     func_0208bb40(entry, value);
 }
 
+/** Stores the caller's value through the third provider setter between the
+ * empty lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0;
+ * mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ad0c; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Caller func_02079670 supplies 0. */
+void func_0208ace8(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208ae78();
+    func_0208ad0c(entry, value);
+    func_0208ae7c();
+}
+
 /** Interworking tail call into setter func_0208bb48 with both incoming
  * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb48). Wrapper
  * func_0208ace8 supplies the entry and the field value. */
@@ -321,12 +387,34 @@ void func_0208ad0c(Cri0208aba0Entry *entry, s32 value)
     func_0208bb48(entry, value);
 }
 
+/** Stores the caller's value through the fourth provider setter between the
+ * empty lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0;
+ * mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ad3c; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Caller func_02079670 supplies 0. */
+void func_0208ad18(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208ae78();
+    func_0208ad3c(entry, value);
+    func_0208ae7c();
+}
+
 /** Interworking tail call into setter func_0208bb50 with both incoming
  * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb50). Wrapper
  * func_0208ad18 supplies the entry and the field value. */
 void func_0208ad3c(Cri0208aba0Entry *entry, s32 value)
 {
     func_0208bb50(entry, value);
+}
+
+/** Stores the caller's value through the fifth provider setter between the
+ * empty lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0;
+ * mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ad6c; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Caller func_02079670 supplies 0. */
+void func_0208ad48(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208ae78();
+    func_0208ad6c(entry, value);
+    func_0208ae7c();
 }
 
 /** Interworking tail call into setter func_0208bb58 with both incoming
@@ -391,6 +479,22 @@ void func_0208adbc(Cri0208aba0Entry *entry)
 s32 func_0208adf4(Cri0208aba0Entry *entry, s32 index)
 {
     return func_0208bc98(entry, index);
+}
+
+/** Runs the provider query func_0208ae24 on the entry between the empty lock
+ * pair and returns its result. Evidence: the original is `push {r4,lr}; mov
+ * r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ae24; mov r4,r0; bl
+ * func_0208ae7c; mov r0,r4; pop {r4,pc}`, so the result stays live across the
+ * unlock. Caller func_02079670 uses it as the loop bound over the provider's
+ * entries. */
+s32 func_0208ae00(Cri0208aba0Entry *entry)
+{
+    s32 result;
+
+    func_0208ae78();
+    result = func_0208ae24(entry);
+    func_0208ae7c();
+    return result;
 }
 
 /** Interworking tail call into func_0208bcfc with the entry unchanged
