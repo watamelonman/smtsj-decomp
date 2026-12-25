@@ -1,9 +1,10 @@
 # NitroSDK thread, emulator and spin-lock helpers (0x02005c80)
 
-Eight functions in this unit match the original ARM instructions at **100%**
-in objdiff using mwccarm 2.0/sp1p5 (four from M2-T819, four from M2-T820).
-Eight functions stay on the hard list: seven are CP15-only bodies and one is a
-hand-written tail-call thunk with a fixed scratch register. They continue to link from the delinked object, and the
+Thirteen functions in this unit match the original ARM instructions at **100%**
+in objdiff using mwccarm 2.0/sp1p5 (four from M2-T819, four from M2-T820, five
+from M2-T821). Eleven functions stay on the hard list: nine are CP15-only
+bodies, one is a hand-written tail-call thunk with a fixed scratch register,
+and one is a hand-written interworking call sequence. They continue to link from the delinked object, and the
 original `func_` symbols are retained for objdiff and linking. This TU remains
 linked from the delink until a human marks it `complete`.
 
@@ -14,12 +15,15 @@ The implementations correspond to the public NitroSDK sources at
 dependency pinned by pret/pokeplatinum:
 
 - `libraries/os/src/os_spinLock.c`: `OS_ReadOwnerOfLockWord`,
-  `OS_UnLockCartridge`.
+  `OS_UnLockCartridge`, and the static bus helpers
+  `OSi_AllocateCartridgeBus` / `OSi_FreeCartridgeBus` (EXMEMCNT bit 7) and
+  `OSi_AllocateCardBus` / `OSi_FreeCardBus` (EXMEMCNT bit 11). All four use
+  the literal-pool word `0x04000204` (REG_EXMEMCNT).
 - `libraries/os/src/os_thread.c`: `OS_GetThreadPriority`,
   `OS_SetThreadDestructor`, `OSi_IdleThreadProc` (line 1163:
   `(void)OS_EnableInterrupts(); while (1) OS_Halt();`).
 - `libraries/os/src/os_arena.c`: `OS_GetArenaHi`, `OS_GetArenaLo`,
-  `OS_SetArenaHi`.
+  `OS_SetArenaHi`, `OS_SetArenaLo`.
 - `libraries/os/src/os_emulator.c`: `OS_IsRunOnEmulator` (final-ROM branch).
 - `libraries/os/src/os_cache.c`: `DC_InvalidateAll`.
 - `libraries/os/src/os_protectionRegion.c`: `OS_SetProtectionRegion1` and
@@ -49,6 +53,14 @@ owned by the OS subsystem; these helpers only read or write the observed fields.
 | `func_02006ec4` | `OS_GetArenaHi` | Returns `hi[id]` of the arena-info block at HW_ARENA_INFO_BUF 0x027ffda0 (+0x24 + 4*id). | 100% (20 bytes) |
 | `func_02006ed8` | `OS_GetArenaLo` | Returns `lo[id]` of the same block (+0x00 + 4*id). | 100% (20 bytes) |
 | `func_02007078` | `OS_SetArenaHi` | Stores the new high bound into `hi[id]`; the OS owns the block. | 100% (20 bytes) |
+| `func_02005ccc` | `OSi_AllocateCartridgeBus` | Clears EXMEMCNT bit 7 so ARM9 owns the cartridge bus. | 100% (24 bytes) |
+| `func_02005ce4` | `OSi_FreeCartridgeBus` | Sets EXMEMCNT bit 7 so the cartridge bus returns to ARM7. | 100% (24 bytes) |
+| `func_02005d34` | `OSi_AllocateCardBus` | Clears EXMEMCNT bit 11 so ARM9 owns the DS card bus. | 100% (24 bytes) |
+| `func_02005d4c` | `OSi_FreeCardBus` | Sets EXMEMCNT bit 11 so the card bus returns to ARM7. | 100% (24 bytes) |
+| `func_0200708c` | `OS_SetArenaLo` | Stores the new low bound into `lo[id]` (0x027ffda0 + 4*id). | 100% (20 bytes) |
+| `func_020071d8` | `OS_GetDTCMAddress` | Reads CP15 c9,c1,0 (DTCM region) and masks it with a literal-pool base mask. | hard list |
+| `func_0200720c` | CP15 c5 permission update | Reads CP15 c5,c0,2, clears the `mask` bits, ORs in `value` and writes it back (caller in `sdk_02010f98.c`). | hard list |
+| `func_02007324` | (unnamed) | Saves r0/lr, calls `func_02007338` then `func_020073c8`, restores r0/lr and returns with `bx lr`. | hard list |
 | `func_02006cb8` | `DC_WaitWriteBufferEmpty` | Zeroes r0 and writes CP15 c7,c10,4 (drain write buffer). | hard list |
 | `func_02006cc4` | `IC_InvalidateAll` | Zeroes r0 and writes CP15 c7,c5,0 (invalidate instruction cache). | hard list |
 | `func_020071ec` | `OS_EnableProtectionUnit` | Reads CP15 c1,c0,0, sets bit 0, writes it back. | hard list |
@@ -61,7 +73,7 @@ owned by the OS subsystem; these helpers only read or write the observed fields.
 ## Validation
 
 The card sets `tests_required = false`; the original object is the executable
-reference. The match gate verifies the four compiled bodies, the checksum gate
+reference. The match gate verifies the thirteen compiled bodies, the checksum gate
 verifies the linked image, and the anticheat and unit-test gates pass.
 
 ## Hard list
@@ -81,6 +93,15 @@ verifies the linked image, and the anticheat and unit-test gates pass.
   all are `asm` bodies in the public source and consist only of coprocessor
   transfers. mwccarm has no C-level CP15 intrinsic and inline assembly is
   forbidden, so none can be expressed in C. They stay linked from the delink.
+- `func_020071d8` (`mrc p15, 0, r0, c9, c1, 0 ; ldr r1, [pc] ; and ; bx lr`)
+  and `func_0200720c` (`mrc p15, 0, r2, c5, c0, 2 ; bic ; orr ; mcr ; bx lr`):
+  both need CP15 transfers that mwccarm cannot emit from C without inline
+  assembly, so they stay linked from the delink.
+- `func_02007324`: the target is `stmfd sp!, {r0, lr} ; bl func_02007338 ;
+  bl func_020073c8 ; ldmfd sp!, {r0, lr} ; bx lr`. For a pair of void calls
+  mwccarm saves `{r3, lr}` and returns with `ldmfd sp!, {r3, pc}`; it never
+  preserves the incoming r0 across the calls nor splits the return into
+  `ldmfd` plus `bx lr`. This is a hand-written asm body with no C equivalent.
 - `func_02005ca0` (`OS_UnLockCartridge`): the public source is a hand-written
   `asm s32` thunk that loads the target address into **r1** and branches through
   it (`ldr r1, [pc] ; bx r1`). A C tail call compiles to `ldr ip, [pc] ; bx ip`

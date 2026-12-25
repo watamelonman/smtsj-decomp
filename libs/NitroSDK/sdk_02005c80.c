@@ -17,6 +17,34 @@
 extern u32 func_02007a44(void);
 extern void func_02007ea4(void);
 
+/** OSi_AllocateCartridgeBus in the public NitroSDK spin-lock source: clears
+ * EXMEMCNT bit 7 so ARM9 owns the cartridge bus. Called with the lock held. */
+void func_02005ccc(void)
+{
+    REG_EXMEMCNT &= ~EXMEMCNT_CARTRIDGE_ARM7;
+}
+
+/** OSi_FreeCartridgeBus in the public NitroSDK spin-lock source: sets
+ * EXMEMCNT bit 7 to hand the cartridge bus back to ARM7. */
+void func_02005ce4(void)
+{
+    REG_EXMEMCNT |= EXMEMCNT_CARTRIDGE_ARM7;
+}
+
+/** OSi_AllocateCardBus in the public NitroSDK spin-lock source: clears
+ * EXMEMCNT bit 11 so ARM9 owns the DS card bus. */
+void func_02005d34(void)
+{
+    REG_EXMEMCNT &= ~EXMEMCNT_CARD_ARM7;
+}
+
+/** OSi_FreeCardBus in the public NitroSDK spin-lock source: sets EXMEMCNT
+ * bit 11 to hand the DS card bus back to ARM7. */
+void func_02005d4c(void)
+{
+    REG_EXMEMCNT |= EXMEMCNT_CARD_ARM7;
+}
+
 /** OS_ReadOwnerOfLockWord in the public NitroSDK spin-lock source: the owner
  * tag is the halfword after the lock flag. Callers own the lock storage. */
 u16 func_02005d64(const OSLockWord *lockp)
@@ -77,4 +105,11 @@ void *func_02006ed8(u32 id)
 void func_02007078(u32 id, void *newHi)
 {
     OS_ARENA_INFO->hi[id] = newHi;
+}
+
+/** OS_SetArenaLo in the public NitroSDK arena source: stores the new low
+ * bound of arena `id`; the OS owns the arena-info block. */
+void func_0200708c(u32 id, void *newLo)
+{
+    OS_ARENA_INFO->lo[id] = newLo;
 }

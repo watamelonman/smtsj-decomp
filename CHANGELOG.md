@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T821: match NitroSDK cartridge/card bus allocate/free helpers (EXMEMCNT) and `OS_SetArenaLo` in `libs/NitroSDK/sdk_02005c80.c`; document two CP15 functions and one hand-written call sequence on the hard list.
 - M2-T820: match NitroSDK `OSi_IdleThreadProc`, `OS_GetArenaHi`, `OS_GetArenaLo` and `OS_SetArenaHi` in `libs/NitroSDK/sdk_02005c80.c`; document four CP15-only cache/protection-unit functions on the hard list.
 - M2-T819: match four NitroSDK spin-lock owner, thread priority/destructor and final-ROM emulator helpers in `libs/NitroSDK/sdk_02005c80.c`; document the four CP15 and fixed-register thunk functions on the hard list.
 - libs/CRI/cri_020881d0: matched synthesis window phases 7-14 (func_02088ddc..func_02089664).
