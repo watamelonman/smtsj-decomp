@@ -72,14 +72,50 @@ typedef struct Unk058a1cCopyState {
     u32 unk_30; /* +0x30: transfer size in bytes */
 } Unk058a1cCopyState;
 
+/** 60-byte slot in the data_02169974 table; the +0x38 word is the busy marker. */
+typedef struct Unk058a1cSlot {
+    u8 pad_00[0x38];
+    u32 unk_38; /* +0x38 */
+} Unk058a1cSlot;
+
+/** Object prefix for the release helper: +0x28 allocation, +0x38 cleared with it. */
+typedef struct Unk058a1cE7c {
+    u8 pad_00[0x28];
+    void *unk_28; /* +0x28: allocation released by func_02053000 */
+    u8 pad_2c[0x0c];
+    u32 unk_38; /* +0x38: cleared after the release */
+} Unk058a1cE7c;
+
+/** Object prefix filled by func_02058b78; two halfword flags sit at +0x34/+0x36. */
+typedef struct Unk058a1cB78 {
+    u32 unk_00;
+    u32 unk_04;
+    u32 unk_08;
+    u32 unk_0c;
+    u32 unk_10;
+    u32 unk_14;
+    u32 unk_18;
+    u32 unk_1c;
+    u32 unk_20;
+    u8 pad_24[0x10];
+    u16 unk_34;
+    u16 unk_36;
+} Unk058a1cB78;
+
 extern Unk058a1cPool data_0216a0f4;
 extern Unk058a1cGlobal data_0216a0fc;
+extern Unk058a1cSlot data_02169974[32];
 extern u8 data_0216a100[];
 extern Unk058a1cResult data_02169968;
 extern Unk058a1cQueue data_02143bb0;
+extern void func_02007e94(void);
 extern void func_02008644(u32 value, void *dest, u32 size);
 extern void func_02008848(void *dest, s32 value, u32 size);
 extern void func_02008904(const void *src, void *dest, u32 size);
+extern void *func_02052fe0(u32 size);
+extern void func_02053000(void *block);
+extern Unk058a1cPool *func_0205a990(void);
+extern void func_0205aa78(void *object, u32 *out, u32 a, u32 b, u32 c);
 
 /* Stores the three-word result block; the caller owns the values. */
 void func_02059cd8(u32 first, u32 second, u32 third)
@@ -184,4 +220,97 @@ void func_02059ea8(Unk058a1cCopyState *state, const void *src)
 void func_02059ec8(Unk058a1cCopyState *state, u32 value)
 {
     func_02008644(value, state->unk_14->unk_10, state->unk_30);
+}
+
+/* Returns the index of the first free (null +0x00) entry of a 128-entry table. */
+s32 func_02058a64(Unk058a1cEntry *entries)
+{
+    s32 i;
+
+    for (i = 0; i < 128; i++) {
+        if (entries[i].records == 0) return i;
+    }
+    return -1;
+}
+
+/*
+ * Fills the object prefix from seven caller values. The +0x0c/+0x10 words both
+ * receive the fourth argument and the two halfword flags at +0x34/+0x36 are set
+ * to one; the original stmib groups the +0x04/+0x08 stores.
+ */
+void func_02058b78(Unk058a1cB78 *object, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6)
+{
+    object->unk_00 = a1;
+    object->unk_04 = a2;
+    object->unk_08 = a3;
+    object->unk_0c = a4;
+    object->unk_10 = a4;
+    object->unk_14 = a5;
+    object->unk_18 = a6;
+    object->unk_1c = 0;
+    object->unk_20 = 0;
+    object->unk_34 = 1;
+    object->unk_36 = 1;
+}
+
+/* Clears the busy marker of all 32 slots in the data_02169974 table. */
+void func_02059d04(void)
+{
+    s32 i;
+
+    for (i = 0; i < 32; i++) {
+        data_02169974[i].unk_38 = 0;
+    }
+}
+
+/* Returns the index of the first free slot in the data_02169974 table. */
+s32 func_02059d2c(void)
+{
+    s32 i;
+
+    for (i = 0; i < 32; i++) {
+        if (data_02169974[i].unk_38 == 0) return i;
+    }
+    return -1;
+}
+
+/* Releases the object's +0x28 allocation, clears it and the +0x38 word, returns 1. */
+u32 func_02059e7c(Unk058a1cE7c *object)
+{
+    if (object != 0 && object->unk_28 != 0) {
+        func_02053000(object->unk_28);
+        object->unk_28 = 0;
+        object->unk_38 = 0;
+    }
+    return 1;
+}
+
+/* Returns record `index` of the pool; out-of-range indices terminate via OS_Terminate. */
+void *func_0205a99c(u32 index)
+{
+    if (index >= data_0216a0f4.count) func_02007e94();
+    return (u8 *)data_0216a0f4.records + index * 92;
+}
+
+/* Resizes the pool: allocates count 92-byte records, clears them and stores the count. */
+void func_0205a9d0(u32 count)
+{
+    Unk058a1cPool *pool = func_0205a990();
+    u32 size = count * 92;
+
+    pool->records = func_02052fe0(size);
+    func_02008848(pool->records, 0, size);
+    pool->count = count;
+}
+
+/*
+ * Calls func_0205aa78 on the object's +0x0c region with a scratch word and returns
+ * the +0x1c member advanced by the length the callee reports at that scratch word.
+ */
+void *func_0205acd4(void *object)
+{
+    u32 offset;
+
+    func_0205aa78((u8 *)object + 12, &offset, 0, 0, 0);
+    return (u8 *)object + 28 + offset;
 }
