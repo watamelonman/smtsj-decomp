@@ -26,7 +26,7 @@ typedef struct Unk061798ResultB {
     u32 unk_0018;
     u32 unk_001c;
     u32 unk_0020;
-    u8 pad_0024[4];
+    u32 unk_0024;
     u32 unk_0028;
     u8 pad_002c[0x20];
     u32 unk_004c;
@@ -101,7 +101,7 @@ struct Unk061798Object {
     u8 pad_0040[4];
     u32 unk_0044;
     u32 unk_0048;
-    u16 unk_004c;
+    s16 unk_004c;
     u16 unk_004e;
     u32 unk_0050;
     u8 pad_0054[8];
@@ -114,7 +114,8 @@ struct Unk061798Object {
     s8 unk_0081;
     u8 pad_0082[2];
     u32 unk_0084;
-    u8 pad_0088[8];
+    u32 unk_0088;
+    u8 pad_008c[4];
     u8 unk_0090;
 };
 
@@ -295,4 +296,19 @@ void func_02063308(Unk061798Object *object);
  * payloads; the typed candidate remains on the hard list until the
  * func_02062208/func_02062264 symbol split is corrected. */
 u32 func_02062208(const u16 *text);
+/* True when the slot holds code 0x8001, the threshold is not -1, the second
+ * slot read is not 0x8002 and the +0x50 mode is nonzero. */
+s32 func_02062350(Unk061798Object *object);
+/* Advances the object's cursor, or its text processing once the cursor is full. */
+void func_02062948(Unk061798Object *object);
+/* Starts a forced advance or drains the text; returns 1 when it did either. */
+s32 func_02063610(Unk061798Object *object);
+/* Returns a status code 0..5 for an object in mode 2 (0 for other modes). */
+s32 func_020642bc(Unk061798Object *object);
+/* Sets the alpha from a 0..16 fade level and draws a full-screen 256x192 quad. */
+void func_020643b4(s32 level);
+/* True when no singleton exists, or both of its +0x38/+0x44 words are idle. */
+s32 func_020654cc(void);
+/* Registers two message arguments for `id` and shows message 0x50 or 0x51. */
+void func_02065b10(s32 kind, s32 id);
 #endif

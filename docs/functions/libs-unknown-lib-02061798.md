@@ -511,7 +511,78 @@ array indexing for the return reproduce the original register allocation;
 loop strength reduction and rotation are disabled locally. See DEC-031.
 Objdiff: 100%.
 
+## M2-T1067 matches
+
+No matching public SDK/MSL source was identified for these game-text helpers, so they use neutral names.
+
+## func_02062350 — 104 bytes
+
+Returns nonzero only when the slot at +0x14 reads code 0x8001, the signed byte at +0x34 is not -1, the second reader of the slot does not return 0x8002, and the +0x50 word is nonzero.
+
+## func_02062948 — 100 bytes
+
+Per-step update: clears +0x44 and stops if +0x48 is 1. While the signed halfword at +0x4c is below the unsigned one at +0x4e it only increments it; otherwise state 1 at +0x10 runs `func_02063308`, and +0x8 is incremented. The empty cases 0 and 3 keep the original compare sequence. +0x4c is now typed `s16` (`ldrsh`).
+
+## func_02063610 — 104 bytes
+
+With +0x50 nonzero: returns 0 if +0x88 is set, else sets +0x84 to 1 and the threshold to -1 and returns 1. Otherwise state 1 at +0x10 calls `func_020621c0` until it returns nonzero and returns 1; other states return 0.
+
+## func_020642bc — 96 bytes
+
+Status code for +0x50 mode 2 (else 0): 1 if `func_0206557c` is false, 2 while the +0x68 countdown is positive, 4 if +0x8 is 5, else 5 or 3 by whether +0x5c is nonzero.
+
+## func_020643b4 — 92 bytes
+
+Passes `level * 24 / 16` (as u8) to `func_02057e18`, calls `func_02057fd8`, draws through `func_02057d54(0, 0, 0, 256, 192, 17)` and restores 31. The fade/alpha reading rests on those arguments and the other callers passing 31 to `func_02057e18`.
+
+## func_020654cc — 96 bytes
+
+Returns 1 without a singleton and 0 for +0x8 states 3 and 4; otherwise 1 only when both `func_0206433c` and `func_0206431c` hold.
+
+## func_02065b10 — 100 bytes
+
+Passes id 13 to `Unk0a0ce4_Unk_0a0da4`, sets message arguments 6 = `id` and 7 = byte +2 of `func_020a1428(id)`, shows message 0x51 for kind 1 or 0x50 otherwise through `func_0206597c`, and sets singleton +0x24.
+
+## func_020617c8 — 96 bytes — hard list (M2-T1067)
+
+Not in the source; the delink still provides it. It scans the four 56-byte font
+records for `id` at +0x20, zeroes the first match with
+`func_02008848(entry, 0, 56)` and stores -1 in its id. The target keeps an `mla`
+loop with the table base in `ip` and recomputes the entry address after the call.
+Tried:
+
+- Plain `-O4` indexed, local-pointer and byte-offset loops: 84 or 92 bytes (the
+  compiler strength-reduces or reuses the offset).
+- The DEC-029 loop pragmas: 96 bytes, but the index lands in `lr` and the offset
+  is saved across the call.
+- `#pragma optimization_level 1` with an inline entry accessor: 96 bytes, closest
+  result. Differences: the base is in `r3` rather than `ip`, and -1 is built as
+  `sub r0, r0, #57` rather than `mvn r1, #0`.
+
+Closest candidate, for a human decomp.me scratch:
+
+```c
+static inline Unk061798Font *At(u32 i) { return &data_0216b4c0[i]; }
+
+#pragma push
+#pragma optimization_level 1
+void func_020617c8(u32 id)
+{
+    u32 i;
+    for (i = 0; i < 4; i++) {
+        if (id == At(i)->unk_0020) {
+            func_02008848(At(i), 0, 56);
+            At(i)->unk_0020 = -1;
+            return;
+        }
+    }
+}
+#pragma pop
+```
+
 ## Hard list
+
+- `func_020617c8` (M2-T1067): see its section above for attempts and the closest candidate.
 
 - `func_02062264` (4 bytes): the original instruction is only
   `pop {r3, r4, r5, r6, r7, pc}` (0xe8bd80f8). It is the unreachable trailing

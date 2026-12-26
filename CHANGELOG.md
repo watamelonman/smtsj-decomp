@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- M2-T1067: match seven text-library update, status, fade-quad and message
+  helpers at 100% objdiff; `func_020617c8` stays delinked and is on the unit's
+  hard list.
 - M2-T1066: match seven text-library lookup, letter conversion and state helpers
   at 100% objdiff; verify the full 96-byte `func_02062208` candidate against the
   ROM, and keep the eight-function goal blocked on the documented human-owned

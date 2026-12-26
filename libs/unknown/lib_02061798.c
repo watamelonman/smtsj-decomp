@@ -894,3 +894,129 @@ void func_02063308(Unk061798Object *object)
 }
 
 #pragma pop
+
+/* Display-list and polygon-attribute providers used by the fade quad; the six
+ * arguments of func_02057d54 are x, y, z, width, height and 17. */
+extern void func_02057e18(u32 alpha);
+extern void func_02057fd8(void);
+extern void func_02057d54(s32 x, s32 y, s32 z, s32 width, s32 height, s32 last);
+/* Second reader of the same slot that Unk0d297c_Unk_0d32ac reads. */
+extern u32 Unk0d297c_Unk_0d32c0(void **slot);
+/* Sound-effect request, table lookup and message-argument setter. */
+extern void Unk0a0ce4_Unk_0a0da4(s32 se);
+extern u8 *func_020a1428(s32 id);
+extern void func_0204faf0(s32 group, s32 value);
+
+/* Tests the two consecutive slot codes 0x8001/0x8002 against the threshold
+ * byte and reports whether the +0x50 mode is active. */
+s32 func_02062350(Unk061798Object *object)
+{
+    if (Unk0d297c_Unk_0d32ac(&object->unk_0014) != 0x8001) return 0;
+    if (object->unk_0034 == -1) return 0;
+    if (Unk0d297c_Unk_0d32c0(&object->unk_0014) == 0x8002) return 0;
+    return object->unk_0050 != 0;
+}
+
+/* Per-step update: clears +0x44, then advances the +0x4c counter toward +0x4e;
+ * once it gets there, state 1 runs func_02063308 and +8 is incremented. */
+void func_02062948(Unk061798Object *object)
+{
+    object->unk_0044 = 0;
+    if (object->unk_0048 == 1) return;
+    if (object->unk_004c < object->unk_004e) {
+        object->unk_004c++;
+        return;
+    }
+    switch (object->unk_0010) {
+    case 0:
+        break;
+    case 1:
+        func_02063308(object);
+        break;
+    case 3:
+        break;
+    }
+    object->unk_0008++;
+}
+
+/* In +0x50 mode, raises the +0x84 flag and sets the threshold to -1 unless
+ * +0x88 is set; otherwise, in state 1, steps the text until setup reports a
+ * stop. */
+s32 func_02063610(Unk061798Object *object)
+{
+    if (object->unk_0050 != 0) {
+        if (object->unk_0088 != 0) return 0;
+        object->unk_0084 = 1;
+        func_02063584(object, -1);
+        return 1;
+    }
+    if (object->unk_0010 == 1) {
+        while (func_020621c0(object) == 0) {
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* Status code for mode 2: 1 when func_0206557c is false, 2 while the countdown
+ * runs, 4 for +8 state 5, else 5 or 3 by the +0x5c word. */
+s32 func_020642bc(Unk061798Object *object)
+{
+    if (object->unk_0050 != 2) return 0;
+    if (func_0206557c() == 0) return 1;
+    if (func_020642a8(object) != 0) return 2;
+    if (object->unk_0008 == 5) return 4;
+    return object->unk_005c != 0 ? 5 : 3;
+}
+
+/* Scales level by 24/16 into the polygon alpha, draws a 256x192 quad and then
+ * restores alpha 31. */
+void func_020643b4(s32 level)
+{
+    func_02057e18((u8)(level * 24 / 16));
+    func_02057fd8();
+    func_02057d54(0, 0, 0, 256, 192, 17);
+    func_02057e18(31);
+}
+
+/* Reports the singleton as idle: absent is idle, +8 states 3 and 4 are not,
+ * and otherwise both func_0206433c and func_0206431c must hold. */
+s32 func_020654cc(void)
+{
+    Unk061798ResultB *result = func_02063a50();
+    u32 state;
+    if (result == 0) return 1;
+    state = result->unk_0008;
+    switch (state) {
+    case 2:
+        break;
+    case 3:
+    case 4:
+        return 0;
+    }
+    if (func_0206433c((Unk061798Object *)result) == 0) return 0;
+    return func_0206431c((Unk061798Object *)result) != 0;
+}
+
+/* Sets message arguments 6 (id) and 7 (byte +2 of the record for id), shows
+ * message 0x51 for kind 1 or 0x50 otherwise, and sets the singleton's +0x24. */
+void func_02065b10(s32 kind, s32 id)
+{
+    Unk061798ResultB *result = func_02063a60();
+    s32 message;
+    u8 value;
+    Unk0a0ce4_Unk_0a0da4(13);
+    value = func_020a1428(id)[2];
+    func_0204faf0(6, id);
+    func_0204faf0(7, value);
+    message = 0x50;
+    switch (kind) {
+    case 0:
+        break;
+    case 1:
+        message = 0x51;
+        break;
+    }
+    func_0206597c(message);
+    result->unk_0024 = 1;
+}
