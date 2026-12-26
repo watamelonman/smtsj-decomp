@@ -1,8 +1,9 @@
-/* NitroSystem sound archive and sound heap helpers. The implementations follow
- * the public reconstruction in ctrl-cheeb-del/pokeheartgold
- * lib/NitroSystem/src/{snd_arc,snd_heap,snd_arc_loader,snd_fader}.c. The delinked object keeps the
- * original linker names because config/arm9/symbols.txt is human-owned, so the
- * descriptive names live in the comments. */
+/* NitroSystem sound archive, heap, loader, player and stream helpers. The
+ * implementations follow the public reconstruction in
+ * ctrl-cheeb-del/pokeheartgold lib/NitroSystem/src/{snd_arc,snd_heap,
+ * snd_arc_loader,snd_arc_loader_wave,snd_arc_player,snd_fader,snd_arc_strm}.c.
+ * The delinked object keeps the original linker names because
+ * config/arm9/symbols.txt is human-owned, so descriptive names live in comments. */
 #include "libs/unknown/lib_0202b124.h"
 #include "libs/NitroSDK/sdk_020090c4.h"
 
@@ -45,10 +46,14 @@ extern void func_0202c8cc(Unk02b124ArcStrmPlayer *player);
 /** snd_arc_loader.c NNSi_SndArcLoadBank: load or fetch a bank. */
 extern int func_0202bcf8(int bankNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAddress,
     void **pData);
-/** snd_arc_loader.c LoadWaveArcTable: load a wave archive header and table. */
-extern void *func_0202c114(u32 fileId, Unk02b124SndHeap *heap, int setAddress);
 /** snd_arc.c NNS_SndArcReadFile: read a file into a buffer. */
 extern int func_0202b624(u32 fileId, void *buffer, int size, u32 offset);
+/** snd_arc_loader.c LoadWaveArcTable: load a single-load wave archive table. */
+extern Unk02b124WaveArcTable *func_0202c114(u32 fileId, Unk02b124SndHeap *heap,
+    int setAddress);
+/** snd_heap.c NNS_SndHeapAlloc: allocate a block with header and callback. */
+extern void *func_0202b8ac(Unk02b124SndHeap *heap, u32 size,
+    Unk02b124DisposeFunc callback, u32 data1, u32 data2);
 /** DC_StoreRange: flush a CPU-written range to main memory. */
 extern void func_02006c78(void *address, u32 size);
 /** NNS_FndFreeToFrmHeap: release allocations back to a frame heap mark. */
@@ -58,14 +63,17 @@ extern void func_02006a8c(Unk020090c4_Object *object);
 extern void func_02006b10(Unk020090c4_Object *object);
 /** NNS_SndStrmStop: stop a stream. */
 extern void func_0202ab84(void *stream);
+/** NNS_SndStrmStart and NNS_SndStrmSetVolume on an embedded stream. */
+extern void func_0202ab30(void *stream);
+extern void func_0202aba0(void *stream, int volume);
+/** Decibel lookup table shared with the sequence player update. */
+extern const s16 data_0212a510[];
 /** NNS_SndPlayerSetPlayableSeqCount, SetAllocatableChannel and CreateHeap. */
 extern void func_02029ff8(int playerNo, int seqCount);
 extern void func_0202a018(int playerNo, u32 chBitFlag);
 extern int func_0202a030(int playerNo, void *heap, u32 size);
 /** SND_GetNextInstData: advance to the next instrument in a bank. */
 extern int func_0200a0fc(const void *bank, void *instData, SdkInstrumentPosition *instPos);
-/** LoadSingleWave: load one wave of a wave archive. */
-extern int func_0202c364(void *table, int index, u32 fileId, Unk02b124SndHeap *heap);
 /** StartSeqArc: start a sequence from a sequence archive. */
 extern int func_0202c634(Unk02b124SndHandle *handle, int playerNo, int bankNo, int playerPrio,
     const Unk02b124SeqArcSeqInfo *seqInfo, void *seqArc, int seqArcNo, int index);
@@ -507,6 +515,43 @@ typedef struct Unk02b124InstData {
     u16 waveArcIdx;
     u8 unknown[4];
 } Unk02b124InstData;
+
+/** snd_arc_loader_wave.c LoadSingleWave: load wave `index` of the wave
+ * archive file unless it is already cached. The wave size spans from its
+ * offset to the next offset, or to the archive file size for the last wave.
+ * Allocates a heap block with the single-wave dispose callback, reads the
+ * wave bytes, flushes them and records the address in the table. Returns
+ * false for a null heap, allocation or read failure, or true on success. */
+int func_0202c364(Unk02b124WaveArcTable *table, int index, u32 fileId,
+    Unk02b124SndHeap *heap)
+{
+    u32 start, end, size, waveCount;
+    void *data;
+
+    start = (u32)func_0200a2e8((const Unk020090c4_Counted *)table, index);
+    if (start) {
+        return 1;
+    }
+    waveCount = func_0200a2ac((Unk020090c4_Counted *)table);
+    start = table->offsets[table->waveCount + index];
+    end = index < waveCount - 1 ? (&table->offsets[table->waveCount + index])[1] :
+        ((Unk02b124BinaryFileHeader *)table)->fileSize;
+    size = end - start;
+    if (!heap) {
+        return 0;
+    }
+    data = func_0202b8ac(heap, size + 32, (Unk02b124DisposeFunc)func_0202c31c,
+        (u32)table, index);
+    if (!data) {
+        return 0;
+    }
+    if (func_0202b624(fileId, data, size, start) != (int)size) {
+        return 0;
+    }
+    func_02006c78(data, size);
+    func_0200a2b4((Unk020090c4_Counted *)table, index, data);
+    return 1;
+}
 
 /** snd_arc_loader_wave.c LoadSingleWaves: walk the bank's instruments and
  * load every PCM wave that belongs to the given wave-archive slot. Returns
@@ -993,6 +1038,58 @@ void func_0202c8cc(Unk02b124ArcStrmPlayer *player)
         func_0202c954(&data_0215d0b0.threadWork->commandList, player);
     }
     func_0202c808((Unk02b124FlagOwner *)player);
+}
+
+/* Keep the reference's fade + initial operand order in the decibel sum. */
+static inline int AddDecibels(int fade, int init)
+{
+    return fade + init;
+}
+
+/** snd_arc_strm.c NNSi_SndArcStrmMain: update the four archive stream
+ * players once per frame. Invalid players are force-stopped; prepared ready
+ * streams start; started streams advance their fader, combine the initial,
+ * extra and fade decibel values (extra + (fade + initial)) and submit a
+ * changed volume; a completed fade-out force-stops the player. */
+void func_0202c6f8(void)
+{
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        Unk02b124ArcStrmPlayer *player = &data_0215d74c[i];
+
+        if (player->isActive) {
+            if (!player->isValid) {
+                func_0202c834(player);
+            } else {
+                if (player->isPrepared && player->isReady) {
+                    func_0202ab30(player);
+                    player->isStarted = 1;
+                    player->isPrepared = 0;
+                }
+                if (player->isStarted) {
+                    int volume;
+
+                    func_0202caa4(&player->fader);
+                    volume = data_0212a510[player->initVolume];
+                    {
+                        int fadeVolume = func_0202ca70(&player->fader) >> 8;
+                        int extVolume = player->extVolume;
+
+                        volume = data_0212a510[extVolume] +
+                            AddDecibels(data_0212a510[fadeVolume], volume);
+                    }
+                    if (volume != player->volume) {
+                        func_0202aba0(player, volume);
+                        player->volume = volume;
+                    }
+                    if (player->isFadeOut && func_0202cabc(&player->fader)) {
+                        func_0202c834(player);
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** FS_SeekFile and FS_ReadFile on the archive's open FSFile. */

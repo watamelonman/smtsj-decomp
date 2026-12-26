@@ -1,6 +1,6 @@
 # libs/unknown/lib_0202b124
 
-The fifty-six matched functions below reach 100% with the configured mwccarm
+The sixty-three matched functions below reach 100% with the configured mwccarm
 2.0/sp1p5. They are NitroSystem sound archive, heap, stream-player, loader and
 fade helpers from `snd_arc.c`, `snd_heap.c`, `snd_arc_loader.c`,
 `snd_arc_loader_wave.c`, `snd_arc_player.c`, `snd_fader.c` and
@@ -48,10 +48,18 @@ define the layouts:
   (`func_0202c0a8`). `NNSi_SndArcLoadFile` (`func_0202bec4`) allocates
   `size + 32` payload bytes, reads the whole file, stores the
   range and returns it.
-- `snd_arc_loader_wave.c` — `LoadSingleWaves` (`func_0202c42c`) walks the
-  bank's instruments with `SND_GetFirstInstDataPos` (`func_0200a0dc`) and
-  `SND_GetNextInstData` (`func_0200a0fc`), loading each PCM wave whose
-  wave-archive slot matches through `LoadSingleWave` (`func_0202c364`).
+- `snd_arc_loader_wave.c` — `LoadSingleWave` (`func_0202c364`) returns true
+  for an already cached wave, otherwise reads the wave's start/end offsets from
+  the table (the next offset, or the archive file size at +0x08 for the last
+  wave), allocates `size + 32` with `SingleWaveDisposeCallback` (`func_0202c31c`),
+  reads the wave through `func_0202b624`, flushes it through `func_02006c78`
+  and stores it with `func_0200a2b4`. Using
+  `(&table->offsets[table->waveCount + index])[1]` makes mwcc reuse the shared
+  base register and emit the original paired conditional loads.
+  `LoadSingleWaves` (`func_0202c42c`) walks the bank's instruments with
+  `SND_GetFirstInstDataPos` (`func_0200a0dc`) and `SND_GetNextInstData`
+  (`func_0200a0fc`), loading each PCM wave whose wave-archive slot matches
+  through `LoadSingleWave` (`func_0202c364`).
 - `snd_arc_player.c` — `NNS_SndArcPlayerSetup` (`func_0202c4ec`) applies the
   player-info entry's seqMax (+0) and allocChBitFlag (+2), then creates one
   sequence heap per sequence when heapSize (+4) and a heap are supplied.
@@ -61,9 +69,16 @@ define the layouts:
 - `snd_heap.c` — `NNS_SndHeapClear` (`func_0202b7f0`) releases every block
   newest-first through its disposal callback, removes the sections, frees the
   whole frame heap and starts a fresh section.
-- `snd_arc_strm.c` — `FreeChannel` (`func_0202c930`), `FreePlayer`
-  (`func_0202c808`), `ForceStopStrm__SndArc` (`func_0202c834`) and
-  `ShutdownPlayer__SndArc` (`func_0202c8cc`).
+- `snd_arc_strm.c` — `NNSi_SndArcStrmMain` (`func_0202c6f8`) loops over the
+  four players at `data_0215d74c`: inactive players with `isValid` false are
+  force-stopped; prepared ready streams start (`func_0202ab30`) and set the
+  started/prepared flags; started streams advance the fader at +0xe8, read the
+  initial, extra and fade decibel-table entries at +0x154/+0x158/+0x15c (the
+  source keeps `extra + (fade + initial)` operand order via the inline
+  `AddDecibels`), submit changed volumes through `func_0202aba0`, and stop a
+  completed fade-out. It also contains `FreeChannel` (`func_0202c930`),
+  `FreePlayer` (`func_0202c808`), `ForceStopStrm__SndArc` (`func_0202c834`)
+  and `ShutdownPlayer__SndArc` (`func_0202c8cc`).
   `SndArcStrmPlayer` places the signed state bitfield at +0x110, the channel
   reference count at +0x120, the optional handle at +0x14c, `disposeFunc` at
   +0x168 and `stopFunc` at +0x170. `ForceStopStrm__SndArc` locks the global
@@ -150,8 +165,10 @@ the "0 reads the whole file at once" contract.
 | `func_0202bb10` | 260 | `NNSi_SndArcLoadGroup` loads each group item (0 sequence, 1 bank, 2 wave archive, 3 sequence archive) with its own load flags and address caching; returns 1 for a missing group or the first loader error. |
 | `func_0202bcf8` | 320 | `NNSi_SndArcLoadBank` loads or fetches the bank, then each of its four wave archives (0xffff = unused), loading single-load archives' waves through 0x0202c42c and linking every archive to the bank via 0x02009f30. |
 | `func_0202c634` | 196 | `StartSeqArc` allocates a sequence player, loads its bank without caching (flags 6) and, on failure, frees the player; otherwise starts the archive entry and sets volume, channel priority and archive id/index. |
+| `func_0202c364` | 200 | `LoadSingleWave` returns the cached wave or reads one wave with the table's start/end offsets into a `size + 32` heap block using `func_0202c31c`, flushes it and records its address in the wait table. |
+| `func_0202c6f8` | 272 | `NNSi_SndArcStrmMain` updates four archive stream players: force-stops invalid players, starts prepared ready streams, combines decibel values for a changed volume and force-stops finished fade-outs. |
 
-Five more functions are matched above (sixty-one in total). Three remain unmatched and form the hard list for a human decomp.me scratch (tools/decompme.py): `func_0202c114` (LoadWaveArcTable; mwcc reuses the table size where the ROM recomputes it, leaving 4 bytes and the register order off), `func_0202c364` (LoadSingleWave; the ROM shares one base address for the two offset-table loads and uses conditional loads, every if/ternary form branches instead) and `func_0202c6f8` (archive stream per-frame update; only the operand order of the volume-table sum differs).
+Two more functions are matched above (sixty-three in total). One remains unmatched and is the hard list for a human decomp.me scratch (tools/decompme.py): `func_0202c114` (`LoadWaveArcTable`). Its body matches instruction-for-instruction at 63 instructions, including the `(s32)sizeof + (s32)offsetsSize` comparison that yields the original register allocation, but the ROM object has three literal words: two separate `R_ARM_ABS32` relocations to `data_0215d074` plus the callback relocation. mwccarm 2.0/sp1p5 (and every 2.0 and 1.2 release tried) merges the two identical `data_0215d074` literals into one, producing 260 bytes instead of 264. Any C reference to the same global reuses that pool entry; a second symbol alias (or a linker-level alias) would be needed, which cannot be created in this unit because the authoritative symbol list is human-owned. Implementing it as-is does not reach 100%, so it is left out rather than faked.
 The borrowed views in the header (`Unk02b124ArcInfo`, `Unk02b124SeqInfo`,
 `Unk02b124SeqArcSeqInfo`, `Unk02b124WaveArcInfo`, `Unk02b124PlayerInfo`,
 `Unk02b124ArcStrmPlayer`, `Unk02b124ArcStrmWork`, `Unk02b124ArcStrmCommand`,
