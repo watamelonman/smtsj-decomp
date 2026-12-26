@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M2-T954: match the ACSSVR_Finish, ACSSND_AttachAhx/DetachAhx and ACSSND_ApplyAllVol bodies, the ACSFDR record reset and the five internal start/command/slot dispatch helpers in `libs/CRI/cri_0208aba0.c`.
+- M2-T967: match the NitroSDK 02058a1c scaled-value step, the two matrix-bracketed descriptor submits, the record halfword selector, the halfword table lookup/insert, the guarded text forwarder, the packed texel reader and the pool-record binder in `libs/NitroSDK/sdk_02058a1c.c`.
 - M2-T953: match the ACSSND Pause/SetOutVol bodies, the provider owner update and per-entry update, the entry teardown, the slot re-arm, the play-slot advance and the ACSFDR record configure in `libs/CRI/cri_0208aba0.c`.
 - M2-T966: match the NitroSDK 02058a1c descriptor prefix writers, animation-link release, scaled-value clamp, provider packet submit, free pool-record scan, transfer binder and path-separator append in `libs/NitroSDK/sdk_02058a1c.c`.
 - M2-T952: match the ACSSND StartFname/Stop/GetStat/GetAdxt/GetAixp bodies, the all-slots-idle query, ACSFDR_Create and the sample-step helper in `libs/CRI/cri_0208aba0.c`.

@@ -41,13 +41,23 @@ original ARM instructions.
 | `func_0205aa08` | Scans the 92-byte pool records for the first one whose +0x58 byte is clear, returns that record, and returns null when all are in use. | 100% |
 | `func_0205ac68` | Binds a transfer: stores the two caller words at +0x0c/+0x10, copies 16 bytes to +0x18, parses the two halfword results at +0x28/+0x2a, and marks +0x58. | 100% |
 | `func_0205ad2c` | Copies at most 127 bytes of source into `data_0216a100` (strncpy) and appends a `/` when the resulting last character is not a separator (strlen evidence in the MSL/NitroSDK providers). | 100% |
+| `func_02058a90` | Advances entry `index`'s state value by 0x1000 and applies the same bound clamp as `func_02058b14` (one-shot wrap to zero, otherwise one page under the bound plus the +0x15 flag). | 100% |
+| `func_02058e9c` | Builds a `func_02058b78` descriptor on the stack and submits it through `func_02058f84` with the `func_0205ad8c` work, bracketed by geometry MTX_PUSH (`0x04000444`) and MTX_POP of one level (`0x04000448`). | 100% |
+| `func_02058f10` | Same submission with the `func_02058bf8` descriptor. | 100% |
+| `func_02059c70` | Returns halfword `field` 0..5 of the `func_02059c4c` record (jump table), zero for other fields. | 100% |
+| `func_02059ee8` | Finds `value` in the halfword table at state->+0x14->+0x10 (state->+0x30 bytes, entry 0 skipped); when absent, stores it in the first slot equal to entry 0 and returns that index, else -1. A separate second-loop counter reproduces the original registers. | 100% |
+| `func_02059f70` | Returns early unless `func_0205b36c` accepts the state, calls `func_020598ac(state->+0x14, flag bit 19 ? 0 : 1)`, then forwards to `func_02059ff0` with a zero third argument. | 100% |
+| `func_0205a18c` | Reads texel (x, y) with row width `8 << params->+0x10`: format 2 is 2-bit, 3 is 4-bit (low nibble first), 1/4/6 are bytes, others zero; numbering follows GX_TEXFMT. Declaring the width before the data pointer reproduces the original registers. | 100% |
+| `func_0205adb4` | Takes a free pool record (`func_0205aa08`), parses the data's two halfwords into +0x28/+0x2a, copies 16 bytes to +0x18, copies an optional source's +0x08/+0x0c/+0x00 to +0x0c/+0x10/+0x54, sets +0x58 and clears +0x59; null when no record is free. | 100% |
 
 No new module boundary was added: the borrowed global, table and object views live in the source
 file, and the original linker symbols keep their relocation targets. The new functions add a
 92-byte pool-record view and two entry/state views for the scaled-value and transfer helpers.
+The latest functions add a texture/parameter view for the texel reader and a caller source view
+for the record binder, and extend the record view with the +0x54 word and +0x59 byte.
 
 ## Hard list
 
-None. All thirty-two functions have C definitions whose instructions are identical to the delinked
+None. All forty functions have C definitions whose instructions are identical to the delinked
 original; objdiff reports 100% for each. No tests were added because this card uses instruction
 matching and the ROM checksum as its oracle.
