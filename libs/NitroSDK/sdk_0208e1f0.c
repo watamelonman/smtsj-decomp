@@ -9,6 +9,17 @@ extern void func_0208ef28(void);
 extern u32 func_0208fa54(Sdk0208e1f0Work *work);
 extern void func_0208f8d4(Sdk0208e1f0Work *work);
 extern void func_0201fb2c(void *block);
+extern u32 func_0208fa78(Sdk0208e1f0Work *work);
+extern u32 func_0208fbb0(Sdk0208e1f0Work *work);
+extern u32 func_0208fc94(Sdk0208e1f0Work *work);
+extern u32 func_0208fe18(Sdk0208e1f0Work *work);
+extern u32 func_0208fe68(Sdk0208e1f0Work *work);
+extern u32 func_0208f328(void *object, void *source, u32 context);
+/* Local declaration: the provider header declares func_02000b9c with no
+ * parameters, but the call at 0208f050 passes the build identifier pointer in
+ * r0, so this unit declares the callee with the observed argument (See
+ * DEC-545). The provider's own header and empty body are unchanged. */
+extern void func_02000b9c(const char *version);
 
 /** Returns the address of the module work area. Evidence: the literal pool
  *  word data_02175ce8 loaded into r0 at 0208e1f0..0208e1f8; every function in
@@ -190,4 +201,96 @@ Sdk0208e1f0Work *func_0208f314(Sdk0208e1f0Work *work)
 {
     func_0208f8d4(work);
     return work;
+}
+
+/** Release a work area after its cleanup. Evidence: the original tests the
+ *  pointer twice, `movs r4, r0` then conditional `cmpne r4, #0` at
+ *  0208f17c..0208f184, and only then calls the cleanup wrapper func_0208f314
+ *  and the release wrapper func_0208f2d8. The second test is kept to preserve
+ *  that control flow (See DEC-545). */
+void func_0208f168(Sdk0208e1f0Work *work)
+{
+    if (work == 0) {
+        return;
+    }
+    if (work != 0) {
+        func_0208f314(work);
+        func_0208f2d8(work);
+    }
+}
+
+/** Report whether func_0208fa78 returns exactly one. Evidence: the null test
+ *  at 0208f1e8..0208f1ec and the `cmp r0, #1` select at 0208f1fc..0208f204. */
+u32 func_0208f1e8(Sdk0208e1f0Work *work)
+{
+    if (work == 0) {
+        return 0;
+    }
+    return func_0208fa78(work) == 1;
+}
+
+/** Report whether func_0208fbb0 returns exactly one. Evidence: the same
+ *  null test and `cmp r0, #1` select as func_0208f1e8 at 0208f20c..0208f228. */
+u32 func_0208f20c(Sdk0208e1f0Work *work)
+{
+    if (work == 0) {
+        return 0;
+    }
+    return func_0208fbb0(work) == 1;
+}
+
+/** Report whether func_0208fc94 returns exactly one. Evidence: the same
+ *  null test and `cmp r0, #1` select as func_0208f1e8 at 0208f230..0208f24c. */
+u32 func_0208f230(Sdk0208e1f0Work *work)
+{
+    if (work == 0) {
+        return 0;
+    }
+    return func_0208fc94(work) == 1;
+}
+
+/** Report whether func_0208fe18 returns exactly one. Evidence: the same
+ *  null test and `cmp r0, #1` select as func_0208f1e8 at 0208f254..0208f270. */
+u32 func_0208f254(Sdk0208e1f0Work *work)
+{
+    if (work == 0) {
+        return 0;
+    }
+    return func_0208fe18(work) == 1;
+}
+
+/** Report whether func_0208fe68 returns exactly one. Evidence: the same
+ *  null test and `cmp r0, #1` select as func_0208f1e8 at 0208f290..0208f2ac. */
+u32 func_0208f290(Sdk0208e1f0Work *work)
+{
+    if (work == 0) {
+        return 0;
+    }
+    return func_0208fe68(work) == 1;
+}
+
+/** Select a 0/0x80/0x100 value from the work words at +0x20 and +0x28.
+ *  Evidence: 0208fa54 loads +0x20 and returns zero when it is zero; otherwise
+ *  it loads +0x28 and returns 0x80 when non-zero and 0x100 when zero. */
+u32 func_0208fa54(Sdk0208e1f0Work *work)
+{
+    if (work->unk_20 == 0) {
+        return 0;
+    }
+    if (work->unk_28 != 0) {
+        return 0x80;
+    }
+    return 0x100;
+}
+
+/** Log the module version string, then build one object from source and
+ *  context. Evidence: 0208f050..0208f078 loads the literal 0x02000bdc (the
+ *  Mobiclip identifier at BuildInfo + 0x3c) into r0 before calling the empty
+ *  provider func_02000b9c, then forwards its three arguments to func_0208f328
+ *  and returns that call's result. The literal has no relocation in the
+ *  original object, so it stays a plain address (See DEC-028, DEC-545). */
+u32 func_0208f050(void *object, void *source, u32 context)
+{
+    func_02000b9c((const char *)0x02000bdc);
+    return func_0208f328(object, source, context);
 }
