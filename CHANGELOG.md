@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T918: Match eight more `libs/unknown/lib_02049bac.c` helpers: the table +4 lookup, the flag-5/state predicate, the entry reset, the resource-work init/release pair, the allocation replacement, the context-mode-2 dispatch and the origin-relative coordinate forwarder. The entry now embeds the 64-byte resource work at +0x294 and the global context has a typed prefix.
 - M2-T917: Match eight more `libs/unknown/lib_02049bac.c` helpers: the 27-entry table lookup, the indexed flag-bit clear, the mode-one limit store/resolve pair, the mode-one and mode-zero increment wrappers, the MTBL key lookup and the global-context state predicate.
 - M2-T941: match eight more NitroSystem G3D routines in `libs/NitroSDK/sdk_0202546c.c`: resource default release, NSBCA/NSBMA animation-object initialization, the model translation/scale fallbacks, the interpolated joint translation track and the material-color/alpha track evaluators.
 - M2-T916: Match eight more `libs/unknown/lib_02049bac.c` helpers: the state-6 value predicate, the clamped table lookup, the six-ID scan, the indexed flag-bit test, the two-block clear, the mode-one bound check, the CampStatus kind/tier fallback and the header installation.

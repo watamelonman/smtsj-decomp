@@ -36,7 +36,7 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204a160` | Reads the word at +0x184 with a 24-byte stride. Unit 020ea208 passes indices 0 and 1. Null returns zero. |
 | `func_0204a178` | Reads the unsigned byte at +0x18a with the same 24-byte stride. Null returns zero. |
 | `func_0204a230` | Returns zero for null or the signed halfword at +0x1b4 extended to a word. |
-| `func_0204a870` | Returns 1 if the word at +0x2a8 is nonzero and 0 otherwise. Unit 02044904 checks for null first. |
+| `func_0204a870` | Returns 1 if the inner-work pointer at +0x2a8 (resource work +0x294, field +0x14) is nonzero and 0 otherwise. Unit 02044904 checks for null first. |
 | `func_0204b504` | Stores 1 at data_0215eea4 +4. The relocation addresses the global storage directly, beside the context pointer used by lib_0204d1bc. |
 | `func_02049cb8` | Stores the three incoming vector words at +0x1c, paired with the copy out by func_02049cd4. |
 | `func_0204b4c4` | Returns the context pointer at data_0215eea4 unless the flag at +4 equals one, in which case it returns null. |
@@ -78,5 +78,13 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204ab58` | For a non-null entry, marks flag bit 2 when the value is nonzero, validates through func_0204abd8, adds the value to the +0x284 limit and returns the validation result. |
 | `func_0204b3cc` | Resolves the first MTBL child of the resource at work +0x10 and looks up the supplied key; a null work or resource returns zero. Unit 0203aae8 passes a kind-0 object and a key. |
 | `func_0204b710` | Returns one when the global context is absent, zero when its first word is nonzero, otherwise whether its second word is nonzero. Units 02030240 and 0202f2a8 gate transitions on the result. |
+| `func_02049f6c` | Returns the +4 word of the 12-byte record selected by an index in 0..26 at table +0x30; an out-of-range index or null table returns zero. Same guards as `func_02049f24`. |
+| `func_0204a254` | Returns one when flag 5 (`func_0204a7f4`) is clear and the `func_0204a244` state is 1, 2, 5, 7 or 11 (jump table over 0..11); otherwise zero. |
+| `func_0204a884` | Resets an entry: when an inner work is installed, releases and re-initialises the resource work at +0x294, then clears all 0x2e0 bytes and the slots at +0x170/+0x17c through `func_020497ac`/`func_020497fc`. |
+| `func_0204ae84` | Clears the 64-byte resource work, sets +8 to -1 and +0x18 to one, clears +0/+0x20/+0x28/+0x2c and calls `func_0204ae74`; null is ignored. |
+| `func_0204af80` | Releases an installed inner work through `Unk039774_Unk_039b10`, clears the +0xc halfword, releases the allocation (`func_0204b3a0`) and frees the +4 file when the +0 word is set; returns one, null returns zero. |
+| `func_0204b344` | Between `func_02052f58(0)` and `func_02052f68`, frees the +0x10 allocation and replaces it with `func_02095a60(source, +0xc)`; returns one on success, zero for null work or failure. |
+| `func_0204b678` | In global context mode 2 with `func_0204ca1c` returning -1, passes the signed halfwords at +0xc/+0xe to `Unk04bb9c_Unk_04c404` when both are non-negative, otherwise sets the mode to zero. |
+| `func_0204b74c` | Subtracts the origin bytes (+8/+9 of the GameState body's +0x23c record) from x/y as 16-bit values and calls `func_0204b7a8` when both are non-negative. |
 
-All 72 documented functions match the original instructions. Hard list: none.
+All 80 documented functions match the original instructions. Hard list: none.

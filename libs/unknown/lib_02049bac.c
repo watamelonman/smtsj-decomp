@@ -17,8 +17,39 @@ typedef struct Unk02049bacRecord {
     u16 unk_016;
 } Unk02049bacRecord;
 
-/** Borrowed entry prefix covering the state word, ID list and mode limits used
- * by units 02047788, 02044904, 020aa118 and 020b0b5c. */
+/** Borrowed work selected through the pointer at +0x14. The +0xe8 word is the
+ * manager alias installed by func_0204af70; callers retain both objects. */
+typedef struct Unk02049bacInnerWork {
+    u8 pad_000[0xe8];
+    void *manager;
+} Unk02049bacInnerWork;
+
+/** Borrowed resource work used by units 02095560, 02047c8c and 020ba678.
+ * The +0x14 word selects the inner work, +0x20 is the active state and the two
+ * words at +0x38 are cleared together during initialization. The 64-byte
+ * size is the length cleared by func_0204ae84. */
+typedef struct Unk02049bacWork {
+    u32 unk_000;
+    const u8 *file;
+    u32 unk_008;
+    u16 unk_00c;
+    u8 pad_00e[2];
+    void *allocation;
+    Unk02049bacInnerWork *inner;
+    u32 unk_018;
+    u8 pad_01c[4];
+    s32 state;
+    u8 pad_024[4];
+    u32 unk_028;
+    u32 unk_02c;
+    u8 pad_030[8];
+    u32 unk_038;
+    u32 unk_03c;
+} Unk02049bacWork;
+
+/** Borrowed 0x2e0-byte entry (the size func_0204a884 clears) covering the
+ * state word, ID list, mode limits and the embedded resource work at +0x294
+ * used by units 02047788, 02044904, 020aa118 and 020b0b5c. */
 typedef struct Unk02049bacEntry {
     u8 pad_000[0x170];
     s32 state;
@@ -53,9 +84,8 @@ typedef struct Unk02049bacEntry {
     s32 modeOneLimit;
     s32 modeOneBase;
     u8 pad_290[4];
-    u8 stateStart;
-    u8 pad_295[0x13];
-    u32 unk_2a8;
+    Unk02049bacWork work;
+    u8 pad_2d4[0xc];
 } Unk02049bacEntry;
 
 /** Borrowed pointer pair returned by func_0204a44c and filled by
@@ -81,32 +111,6 @@ typedef struct Unk02049bacPairSource {
     Unk02049bacPosition positions[2];
 } Unk02049bacPairSource;
 
-/** Borrowed work selected through the pointer at +0x14. The +0xe8 word is the
- * manager alias installed by func_0204af70; callers retain both objects. */
-typedef struct Unk02049bacInnerWork {
-    u8 pad_000[0xe8];
-    void *manager;
-} Unk02049bacInnerWork;
-
-/** Borrowed resource work used by units 02095560, 02047c8c and 020ba678.
- * The +0x14 word selects the inner work, +0x20 is the active state and the two
- * words at +0x38 are cleared together during initialization. */
-typedef struct Unk02049bacWork {
-    u32 unk_000;
-    const u8 *file;
-    u32 unk_008;
-    u32 unk_00c;
-    void *allocation;
-    Unk02049bacInnerWork *inner;
-    u8 pad_018[0x08];
-    s32 state;
-    u8 pad_024[4];
-    u32 unk_028;
-    u8 pad_02c[12];
-    u32 unk_038;
-    u32 unk_03c;
-} Unk02049bacWork;
-
 /** Borrowed resource prefix for the word passed to func_0204f158 by unit_0209ee4c. */
 typedef struct Unk02049bacResource {
     u8 pad_000[0x28];
@@ -131,11 +135,12 @@ typedef struct Unk02049bacStateSlots {
     Unk02049bacStateSlot slots[2];
 } Unk02049bacStateSlots;
 
-/** One 12-byte record of the table read by func_02049f24; only the leading
- * word is read. Callers treat the value as a per-index count. */
+/** One 12-byte record of the table read by func_02049f24 (leading word) and
+ * func_02049f6c (+4 word). Callers treat the value as a per-index count. */
 typedef struct Unk02049f24Record {
     s32 value;
-    u8 pad_004[8];
+    s32 unk_004;
+    u8 pad_008[4];
 } Unk02049f24Record;
 
 /** Borrowed prefix of the 27-entry table at +0x30; units 0204d1bc and
@@ -200,7 +205,7 @@ u32 func_0204aa18(const Unk02049bacResource *resource)
 /** Borrow the embedded state used by lib_020ba678. The entry must be present. */
 void *func_0204acdc(Unk02049bacEntry *entry)
 {
-    return &entry->stateStart;
+    return &entry->work;
 }
 
 /** Pass the ID from Unk04bb9c_GetCtxUnka20 through to the context handler. */
@@ -358,12 +363,22 @@ s32 func_0204a230(const Unk02049bacEntry *entry)
 /** Test the word at +0x2a8. Unit 02044904 checks the entry before calling. */
 int func_0204a870(const Unk02049bacEntry *entry)
 {
-    return entry->unk_2a8 != 0;
+    return entry->work.inner != 0;
 }
+
+/** Borrowed prefix of the 0xa24-byte context allocated by func_0204b4e0. Only
+ * the words at +0/+4/+8 and the signed halfwords at +0xc/+0xe are read here. */
+typedef struct Unk02049bacContext {
+    u32 unk_000;
+    u32 unk_004;
+    s32 unk_008;
+    s16 unk_00c;
+    s16 unk_00e;
+} Unk02049bacContext;
 
 /** The global context pointer and its adjacent flag share one BSS symbol. */
 typedef struct Unk02049bacGlobals {
-    u32 *context;
+    Unk02049bacContext *context;
     u32 flag;
 } Unk02049bacGlobals;
 
@@ -382,7 +397,7 @@ void func_02049cb8(Unk02049bacPairSource *source, Unk02049bacPosition position)
 }
 
 /** Borrow the context unless the adjacent flag is exactly one. */
-u32 *func_0204b4c4(void)
+Unk02049bacContext *func_0204b4c4(void)
 {
     return data_0215eea4.flag == 1 ? 0 : data_0215eea4.context;
 }
@@ -390,9 +405,9 @@ u32 *func_0204b4c4(void)
 /** Set the context's leading word to one when a context is installed. */
 void func_0204b6f4(void)
 {
-    u32 *context = data_0215eea4.context;
+    Unk02049bacContext *context = data_0215eea4.context;
     if (context != 0) {
-        *context = 1;
+        context->unk_000 = 1;
     }
 }
 
@@ -895,12 +910,183 @@ void *func_0204b3cc(Unk02049bacWork *work, s32 key)
  * nonzero. Units 02030240 and 0202f2a8 gate transitions on this result. */
 int func_0204b710(void)
 {
-    u32 *context = data_0215eea4.context;
+    Unk02049bacContext *context = data_0215eea4.context;
     if (context == 0) {
         return 1;
     }
-    if (context[0] != 0) {
+    if (context->unk_000 != 0) {
         return 0;
     }
-    return context[1] != 0;
+    return context->unk_004 != 0;
+}
+
+/** Read the +4 word of a 27-entry table record; an out-of-range index or null
+ * table returns zero. Companion of func_02049f24 with the same guards. */
+s32 func_02049f6c(const Unk02049f24Table *table, s32 index)
+{
+    u32 ok = index >= 0;
+    if (ok == 0) {
+        return 0;
+    }
+    ok = index < 27;
+    if (ok == 0) {
+        return 0;
+    }
+    if (table == 0) {
+        return 0;
+    }
+    return table->records[index].unk_004;
+}
+
+/** Report whether the entry's state (func_0204a244) is 1, 2, 5, 7 or 11 while
+ * flag 5 (func_0204a7f4) is clear. */
+int func_0204a254(Unk02049bacEntry *entry)
+{
+    if (func_0204a7f4((const Unk02049bacFlagSet *)entry, 5) == 0) {
+        switch (func_0204a244(entry)) {
+        case 1:
+        case 2:
+        case 5:
+        case 7:
+        case 11:
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/** Clear the 64-byte resource work and set its defaults (+8 = -1, +0x18 = 1). */
+void func_0204ae84(Unk02049bacWork *work)
+{
+    if (work == 0) {
+        return;
+    }
+    func_02008848(work, 0, sizeof(*work));
+    work->unk_000 = 0;
+    work->unk_008 = -1;
+    work->unk_018 = 1;
+    work->state = 0;
+    work->unk_028 = 0;
+    work->unk_02c = 0;
+    func_0204ae74(work);
+}
+
+/** Release the inner work installed by func_0204af3c. */
+extern void Unk039774_Unk_039b10(Unk02049bacInnerWork *work);
+
+/** Release the resource work at +0x294.
+ * Clears an installed inner work, the allocation (func_0204b3a0) and, when the
+ * +0 word marks the file as owned, the file. A null work returns zero. */
+int func_0204af80(Unk02049bacWork *work)
+{
+    if (work == 0) {
+        return 0;
+    }
+    if (work->inner != 0) {
+        Unk039774_Unk_039b10(work->inner);
+        work->inner = 0;
+    }
+    work->unk_00c = 0;
+    func_0204b3a0(work);
+    if (work->unk_000 != 0 && work->file != 0) {
+        func_02053000((void *)work->file);
+        work->file = 0;
+    }
+    return 1;
+}
+
+/** Reset an entry: release its resource work when an inner work is installed,
+ * clear all 0x2e0 bytes, then clear the 12-byte slot at +0x170 and the 6-byte
+ * slot at +0x17c through the lib_02049620 helpers. */
+void func_0204a884(Unk02049bacEntry *entry)
+{
+    if (func_0204a870(entry) != 0) {
+        func_0204af80(&entry->work);
+        func_0204ae84(&entry->work);
+    }
+    func_02008848(entry, 0, sizeof(*entry));
+    func_020497ac((Unk049620Slot12 *)&entry->state);
+    func_020497fc((Unk049620Slot6 *)&entry->packed);
+}
+
+/** Called with 0 before the allocation is replaced; paired with func_02052f68. */
+extern void func_02052f58(s32 value);
+/** Called on both exits of func_0204b344 after func_02052f58. */
+extern void func_02052f68(void);
+/** Produce the new allocation from the caller's source and the +0xc size. */
+extern void *func_02095a60(void *source, u32 size);
+
+/** Replace the work's allocation with one built from source; returns one on
+ * success and zero for a null work or a failed build. */
+int func_0204b344(Unk02049bacWork *work, void *source)
+{
+    void *allocation;
+    func_02052f58(0);
+    if (work != 0) {
+        func_02053000(work->allocation);
+        work->allocation = 0;
+        allocation = func_02095a60(source, work->unk_00c);
+        work->allocation = allocation;
+        if (allocation != 0) {
+            func_02052f68();
+            return 1;
+        }
+    }
+    func_02052f68();
+    return 0;
+}
+
+/** Returns -1 when no request is pending (only that case proceeds). */
+extern s32 func_0204ca1c(void);
+extern void Unk04bb9c_Unk_04c404(int x, int y);
+
+/** In context mode 2 with nothing pending, pass the signed halfwords at
+ * +0xc/+0xe to Unk04bb9c_Unk_04c404 when both are non-negative; otherwise
+ * drop the mode to 0. */
+void func_0204b678(void)
+{
+    Unk02049bacContext *context;
+    s32 x;
+    s32 y;
+    if (data_0215eea4.context->unk_008 != 2) {
+        return;
+    }
+    if (func_0204ca1c() != -1) {
+        return;
+    }
+    context = data_0215eea4.context;
+    x = context->unk_00c;
+    if (x < 0 || (y = context->unk_00e) < 0) {
+        context->unk_008 = 0;
+        return;
+    }
+    Unk04bb9c_Unk_04c404(x, y);
+}
+
+/** Borrowed origin record: the bytes at +8/+9 are subtracted from x/y. */
+typedef struct Unk02049bacOrigin {
+    u8 pad_000[8];
+    u8 x;
+    u8 y;
+} Unk02049bacOrigin;
+
+/** Borrowed GameState body prefix; only the origin pointer at +0x23c is read. */
+typedef struct Unk02049bacBody {
+    u8 pad_000[0x23c];
+    Unk02049bacOrigin *origin;
+} Unk02049bacBody;
+
+extern Unk02049bacBody *GameState_GetBody(void);
+extern void func_0204b7a8(s16 x, s16 y, s32 value);
+
+/** Convert x/y to coordinates relative to the body's origin and forward them
+ * with value to func_0204b7a8 when both are non-negative. */
+void func_0204b74c(s32 x, s32 y, s32 value)
+{
+    s16 dx = x - GameState_GetBody()->origin->x;
+    s16 dy = y - GameState_GetBody()->origin->y;
+    if (dx < 0 || dy < 0) {
+        return;
+    }
+    func_0204b7a8(dx, dy, value);
 }
