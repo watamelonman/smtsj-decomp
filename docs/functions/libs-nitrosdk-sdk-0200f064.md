@@ -95,5 +95,40 @@ All eight entries match at 100% in objdiff.
 | func_020104b4 | 44 | CARD_pullOut.c CARD_InitPulledOutCallback installs func_020104e0 on tag 14 and clears the user callback at +4. |
 | func_02010630 | 80 | CARDi_SendtoPxi delays by the supplied loop count between unsuccessful tag-14 sends. |
 
+## CARD lock, ROM and pull-out helpers
+
+The eight entries below also follow pret/pokediamond's
+[NitroSDK source](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src);
+each keeps the target's `func_` symbol and cites the public routine in its comment.
+All eight match at 100% in objdiff.
+
+| Function | Bytes | Evidence and behavior |
+| --- | ---: | --- |
+| func_0200f0a0 | 132 | CARD_common.c CARDi_LockResource: saves interrupts, waits on the lock queue until the owner is `OS_LOCK_ID_ERROR` (-3), then records owner/target and increments the reference count. |
+| func_0200f124 | 140 | CARD_common.c CARDi_UnlockResource: terminates on a bad owner/target, decrements the reference count and wakes the queue when it reaches zero. |
+| func_0200fc74 | 96 | CARD_rom.c CARDi_SetRomOp: waits for `CARD_START` to clear, writes master control `0xc0`, then stores the eight command bytes. |
+| func_0200fcd4 | 84 | CARD_rom.c CARDi_SetCardDma: starts the 512-byte card DMA from `0x04100010` into the current destination, programs the page-read command and publishes the saved control word. |
+| func_02010074 | 92 | CARD_rom.c CARDi_ReadRomIDCore: issues the ROM ID command, masks the latency bits from the cached header control word, polls `CARD_DATA_READY` and returns `0x04100010`. |
+| func_02010260 | 100 | CARD_rom.c CARD_Init: runs once, clears the DMA/callback fields, clears `cardi_rom_base`, calls CARDi_InitCommon, installs the ROM accessor and then installs the pulled-out callback. |
+| func_020104e0 | 84 | CARD_pullOut.c CARDi_PulledOutCallback: only accepts command 17, sets the pulled-out flag once, consults the user hook and terminates when requested. |
+| func_020105d0 | 96 | CARD_pullOut.c CARDi_CheckPulledOutCore: reads the boot card ID through `0x027ffc10` and reports removal through the callback when it differs. |
+
+## M2-T782 — CARD requests and reads
+
+Compared with [pret/pokediamond's NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src).
+The original object establishes the 96-byte command size and the byte limit
+on transfers from the card data port.
+
+| Function | Bytes | Evidence and behavior |
+| --- | ---: | --- |
+| func_0200f1b0 | 272 | CARD_common.c initializes the shared command, lock and queues, starts a priority-4 worker with a 1024-byte stack and registers the FS FIFO handler. Multiboot children skip the header copy and enable call. |
+| func_0200f974 | 232 | CARD_backup.c records the stream, retries and callback. Asynchronous submissions return immediately, synchronous ones check the command result. |
+| func_0200fbe8 | 140 | CARD_rom.c copies at most the remaining bytes of a cached page and returns whether more data is needed. |
+| func_0200fd28 | 208 | CARD_rom.c stops DMA on each page interrupt. The final page clears the interrupt and completes the request. |
+| func_0200ff84 | 240 | CARD_rom.c reads aligned pages directly and stages partial or unaligned reads through the cache at +0x20. |
+| func_020100d0 | 152 | CARD_rom.c checks the cache before dispatching through the accessor, verifies the card ID and releases waiters before calling back. |
+| func_02010168 | 248 | CARD_rom.c adds the ROM base to the source offset, tries DMA and selects worker or caller for the fallback. |
+| func_02010544 | 140 | CARD_pullOut.c stops four DMA channels, retries power-off while busy on a closed lid and sends the termination command unless power-off succeeded. |
+
 ## Hard list
-None.
+None. All eight functions match at 100% in objdiff.
