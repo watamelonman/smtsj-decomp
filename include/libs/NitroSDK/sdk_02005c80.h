@@ -125,6 +125,45 @@ typedef struct Unk05c80_Cell {
     struct Unk05c80_Cell *next;   /* +0x04 */
 } Unk05c80_Cell;
 
+/** Borrowed os_alloc.c HeapDesc prefix: size at +0, free-list head at +4 and
+ *  allocated-list head at +8. OS_FreeToHeap unlinks the cell from allocated
+ *  and inserts it into free; the heap subsystem owns the descriptors. */
+typedef struct Unk05c80_HeapDesc {
+    s32 size;                     /* +0x00 */
+    Unk05c80_Cell *free;          /* +0x04 */
+    Unk05c80_Cell *allocated;     /* +0x08 */
+} Unk05c80_HeapDesc;
+
+/** Borrowed os_alloc.c OSHeapInfo prefix: current heap handle at +0 and heap
+ *  descriptor array at +0x10. The arena allocator owns the storage. */
+typedef struct Unk05c80_HeapInfo {
+    s32 currentHeap;              /* +0x00 */
+    s32 numHeaps;                 /* +0x04 */
+    void *arenaStart;             /* +0x08 */
+    void *arenaEnd;               /* +0x0c */
+    Unk05c80_HeapDesc *heapArray; /* +0x10 */
+} Unk05c80_HeapInfo;
+
+/** Borrowed arena initialization flags at data_021524dc: initialized at +0 and
+ *  OSi_MainExArenaEnabled at +4 (read by OS_InitArenaEx and the arena getters). */
+typedef struct Unk05c80_ArenaState {
+    u32 initialized;              /* +0x00 */
+    s32 mainExArenaEnabled;       /* +0x04 */
+} Unk05c80_ArenaState;
+
+/** OSExceptionHandler signature for the exception subsystem callbacks. */
+typedef void (*Unk05c80_ExceptionHandler)(u32 exinfo, void *stack);
+
+/** Borrowed exception-subsystem globals at data_02152508: debugger hook at +0,
+ *  user handler argument at +4 and user handler at +8. The OS exception code
+ *  owns these slots; OS_InitException replaces the debugger hook and clears
+ *  the user handler. */
+typedef struct Unk05c80_ExceptionState {
+    Unk05c80_ExceptionHandler debuggerHandler; /* +0x00 */
+    void *userExceptionHandlerArg;             /* +0x04 */
+    Unk05c80_ExceptionHandler userExceptionHandler; /* +0x08 */
+} Unk05c80_ExceptionState;
+
 /** OSThreadState values used by the scheduler helpers. */
 #define OS_THREAD_STATE_WAITING 0
 #define OS_THREAD_STATE_READY 1
@@ -263,6 +302,40 @@ Unk05c80_SwitchThreadCallback func_020066c4(Unk05c80_SwitchThreadCallback callba
 /** DLExtract equivalent: unlinks `cell` from the doubly linked heap list and
  *  returns the new list head (or cell->next when the removed cell was head). */
 Unk05c80_Cell *func_020070a0(Unk05c80_Cell *list, Unk05c80_Cell *cell);
+
+/** OS_GetLockID equivalent: allocates the next ARM9 lock id from the shared
+ *  lock-id bitmap at 0x027fffb0 and returns it, or OS_LOCK_ID_ERROR. */
+s32 func_02005d6c(void);
+
+/** OSi_InsertLinkToQueue equivalent: inserts `thread` into `queue` ordered by
+ *  priority, returning early if it is already queued. */
+void func_02005e34(Unk05c80_ThreadQueue *queue, Unk05c80_Thread *thread);
+
+/** OS_WakeupThread equivalent: marks every queued thread READY, clears its
+ *  queue and queue links, and reschedules with interrupts disabled. */
+void func_02006478(Unk05c80_ThreadQueue *queue);
+
+/** OS_InitContext equivalent: initializes a fresh ARM/Thumb context for
+ *  `newpc` with stack pointer derived from `newsp` (reserving the SVC stack),
+ *  mode/state bits from the PC low bit, and zeroed general registers. */
+void func_0200676c(Unk05c80_Context *context, u32 newpc, u32 newsp);
+
+/** OS_InitArenaEx equivalent: initializes the MAINEX arena bounds and, for the
+ *  4MB console configuration, sets protection regions 1 and 2. */
+void func_02006e58(void);
+
+/** OS_FreeToHeap equivalent: unlinks the allocated cell for `ptr` from the
+ *  selected heap's allocated list and inserts it into its free list with
+ *  interrupts disabled. */
+void func_02007170(s32 id, s32 heap, void *ptr);
+
+/** OS_InitException equivalent: installs the exception vectors unless a
+ *  debugger hook was supplied, and clears the user exception handler. */
+void func_02007230(void);
+
+/** OSi_DisplayExContext final-ROM body equivalent: invokes the user exception
+ *  handler with the saved exception context if one is installed. */
+void func_020073c8(void);
 
 /** DC_FlushRange equivalent: cleans and invalidates each 0x20-byte cache line
  *  covering [startAddr, startAddr + nBytes). The caller owns the range; the
