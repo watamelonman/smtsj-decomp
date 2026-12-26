@@ -21,11 +21,11 @@ typedef struct {
     u32 unk_24_rest : 20;
 } Unk05c3fc_Entry;
 
-/** Borrowed prefix whose +8 word is the record count; other fields are not read here. */
+/** Borrowed selection with a resource-relative byte offset and a record count. */
 typedef struct {
     u32 unk_00_flag : 1;  /* selects whether a finished work reconfigures itself */
     u32 unk_00_rest : 31;
-    u32 pad_04;
+    u32 recordOffset;
     s32 unk_08;
 } Unk05c3fc_Prefix;
 
@@ -59,7 +59,7 @@ typedef struct {
     u32 unk_10;
     s32 unk_14;
     s32 unk_18;
-    u32 pad_1c[4];
+    u32 unk_1c, unk_20, unk_24, unk_28;
     u32 unk_2c;
     u32 unk_30;
     u32 unk_34;
@@ -91,7 +91,7 @@ typedef struct {
 void func_0205c3fc(Unk05c3fc_Work *work, u32 unk_30, u32 unk_00);
 /** Stores the value at +0x0c and tail-calls func_0205c41c with zero. */
 void func_0205c408(Unk05c3fc_Work *work, u32 value);
-/** Configuration routine called by func_0205c408; it receives zero as its value. */
+/** Seeds eight tracks from a valid selection and seeks to value. */
 void func_0205c41c(Unk05c3fc_Work *work, u32 value);
 /** Stores two in the work word at +0x34. */
 void func_0205c6e0(Unk05c3fc_Work *work);
@@ -142,9 +142,12 @@ void func_0205cce8(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel);
 s32 func_0205d2b0(Unk05c3fc_Work *work);
 /** Applies the kind-specific transition for the current +0x74 record; always returns 1. */
 s32 func_0205d46c(Unk05c3fc_Work *work);
-/** Advances one track with `mask`; defined in the next card. */
+/** Publishes the held or interpolated transform for masks 8 through 64. */
 void func_0205d880(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel);
-/** Advances one track with `mask` and publishes its payload; defined in the next card. */
+/** Publishes the held or interpolated word for mask 2, 4 or 128. */
 void func_0205d654(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel);
+
+/** Brackets the work position on a transform track with a valid starting record. */
+void func_0205cf3c(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel);
 
 #endif

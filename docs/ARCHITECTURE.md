@@ -84,7 +84,10 @@ the independent 320-byte buffer is caller-owned. These helpers depend only on
 base types and existing copy, fill, allocation, and resource-release providers.
 `include/libs/NitroSDK/sdk_0205c3fc.h` exposes a borrowed work area with eight
 28-byte `Unk05c3fc_Channel` tracks at +0x40 through +0x11f and four
-`Unk05c3fc_Pair` points at +0x120. The tracks cache pointers into the 40-byte
+`Unk05c3fc_Pair` points at +0x120. The handle at +0 supplies a borrowed resource base. Its 12-byte selection
+table starts at resource +0x14 and each selection stores a resource-relative
+record offset at +4. Transform outputs occupy work +0x1c through +0x28.
+The tracks cache pointers into the 40-byte
 record table at +0x08. Each record packs kind:3, mask:8 and flag:1 at +0x24.
 The borrowed `Unk05c3fc_Sprite` handle supplies the table and transforms for
 the submission providers declared in `libs/NitroSDK/sdk_0205de1c.h`. The

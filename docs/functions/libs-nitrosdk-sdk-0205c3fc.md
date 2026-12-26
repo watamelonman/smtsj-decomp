@@ -32,8 +32,12 @@ are retained. All contracts below come from the original ARM instructions.
 | `func_0205ce88` | If the +0x3c position is before the current +0x58 record's +4 value, sets status +0x54 to 1. Otherwise steps +0x58 with `func_0205cb38(work, 1, prev)` until `prev+4 <= pos <= cur+4`, then caches both +4 bounds (+0x40/+0x44) and +0 payloads (+0x48/+0x4c), clears +0x54, and copies the record's bit-11 flag into +0x50. Status 5 if the table runs out. | 100% |
 | `func_0205d218` | Turns status 4 into 5 and returns at 5. When the +0x44 bound is at or before the position, it shifts the cached bound and payload and steps +0x58 (mask 1), setting status 4 if there is no next record. Unless the status is 5, it publishes the +0x48 payload at +0x10. | 100% |
 | `func_0205d5c0` | For a +0x90 record of kind 0 or 3 (four-entry jump table), steps +0x90 with mask 4 and caches its +0x0c and +4 words at +0x84/+0x7c, clears +0x8c/+0x88, and sets +0x88 from bit 11. Status 5 at +0x8c if there is no next record. Always returns 1. | 100% |
+| `func_0205c41c` | Dereferences the handle at +0, selects a 12-byte prefix at resource +0x14 by index +0xc and resolves its +4 byte offset. Seeds all eight tracks from record zero, clears track 6's previous payload, seeks and samples, then restores the requested position after the update. | 100% |
+| `func_0205cf3c` | Searches for enclosing bounds with `func_0205cb38`. Masks 8/16/32/64 select record offsets +0x10/+0x14/+0x1c/+0x18. Status 1 precedes the first bound, 0 indicates a cached pair, and 5 indicates exhaustion. | 100% |
+| `func_0205d654` | Steps once at the current bound. Publishes the previous payload when held, otherwise the result of `func_02050190`, at work +0x14/+0x18/+0x2c for masks 2/4/128. Exhaustion sets status 4 for a final sample before retirement at 5. | 100% |
+| `func_0205d880` | Uses the same end-of-track transition with `func_020501d0` for interpolation. The two store dispatches map masks 8/16/32/64 to work +0x1c/+0x20/+0x28/+0x24 for both held and interpolated values. | 100% |
 
-The header names the work fields the helpers touch (+0x00 to +0x10, +0x30 to
+The header names the work fields the helpers touch (+0x00 to +0x34 and
 +0x3c), the eight 28-byte interpolation tracks at +0x40..+0x11f, and the four
 +0x120 point pairs. It also names the 40-byte record's +0, +4, +8, +0xc and
 +0x10..+0x20 words and its +0x24 bitfield (kind:3, mask:8, flag:1). Everything
