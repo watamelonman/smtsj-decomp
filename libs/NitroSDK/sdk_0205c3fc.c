@@ -565,3 +565,286 @@ void func_0205cce8(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel)
         }
     }
 }
+
+/** Select a scalar word, retaining the full mask dispatch. See DEC-549. */
+static inline u32 readScalar(u32 mask, const Unk05c3fc_Entry *record)
+{
+    switch (mask) {
+    case 2:
+        return record->unk_08;
+    case 4:
+        return record->unk_0c;
+    case 128:
+        return record->unk_20;
+    case 1:
+    case 8:
+    case 16:
+    case 32:
+    case 64:
+    default:
+        return 0;
+    }
+}
+
+/** Publish only masks belonging to this group. See DEC-549. */
+static inline void publishScalar(Unk05c3fc_Work *work, u32 mask, u32 value)
+{
+    switch (mask) {
+    case 2:
+        work->unk_14 = value;
+        break;
+    case 4:
+        work->unk_18 = value;
+        break;
+    case 128:
+        work->unk_2c = value;
+        break;
+    case 1:
+    case 8:
+    case 16:
+    case 32:
+    case 64:
+    default:
+        break;
+    }
+}
+
+/** Select a transform word, retaining the full mask dispatch. See DEC-549. */
+static inline u32 readTransform(u32 mask, const Unk05c3fc_Entry *record)
+{
+    switch (mask) {
+    case 8:
+        return record->unk_10;
+    case 16:
+        return record->unk_14;
+    case 32:
+        return record->unk_1c;
+    case 64:
+        return record->unk_18;
+    case 1:
+    case 2:
+    case 4:
+    case 128:
+    default:
+        return 0;
+    }
+}
+
+/** Publish only masks belonging to this group. See DEC-549. */
+static inline void publishTransform(Unk05c3fc_Work *work, u32 mask, u32 value)
+{
+    switch (mask) {
+    case 8:
+        work->unk_1c = value;
+        break;
+    case 16:
+        work->unk_20 = value;
+        break;
+    case 32:
+        work->unk_28 = value;
+        break;
+    case 64:
+        work->unk_24 = value;
+        break;
+    case 1:
+    case 2:
+    case 4:
+    case 128:
+    default:
+        break;
+    }
+}
+
+/** Seek a transform track, caching the enclosing bounds and the end record hold bit. */
+void func_0205cf3c(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel)
+{
+    Unk05c3fc_Entry *cur = channel->record;
+    Unk05c3fc_Entry *prev;
+    Unk05c3fc_Entry *record;
+    u32 payload;
+
+    if (work->unk_3c < cur->unk_04) {
+        channel->status = 1;
+        return;
+    }
+    for (;;) {
+        prev = cur;
+        cur = channel->record = func_0205cb38(work, mask, prev);
+        if (cur != 0) {
+            if (prev->unk_04 <= work->unk_3c && work->unk_3c <= cur->unk_04) {
+                channel->prevBound = prev->unk_04;
+                channel->curBound = channel->record->unk_04;
+                payload = readTransform(mask, prev);
+                channel->prevPayload = payload;
+                record = channel->record;
+                payload = readTransform(mask, record);
+                channel->curPayload = payload;
+                channel->status = 0;
+                channel->flag = 0;
+                if (channel->record->unk_24_flag) {
+                    channel->flag = 1;
+                }
+                return;
+            }
+        } else {
+            channel->status = 5;
+            return;
+        }
+    }
+}
+
+/** Advance the borrowed scalar track. Status 4 allows one last publication before retirement. */
+void func_0205d654(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel)
+{
+    u32 value;
+
+    if (channel->status == 4) {
+        channel->status = 5;
+    }
+    if (channel->status == 5) {
+        return;
+    }
+    if (channel->curBound <= work->unk_3c) {
+        channel->prevPayload = channel->curPayload;
+        channel->prevBound = channel->curBound;
+        channel->record = func_0205cb38(work, mask, channel->record);
+        if (channel->record != 0) {
+            channel->curPayload = readScalar(mask, channel->record);
+            channel->curBound = channel->record->unk_04;
+            channel->status = 0;
+            channel->flag = 0;
+            if (channel->record->unk_24_flag) {
+                channel->flag = 1;
+            }
+        } else {
+            channel->status = 4;
+        }
+    }
+    if (channel->status != 5) {
+        if (channel->flag == 0) {
+            value = func_02050190(channel->prevPayload, channel->curPayload,
+                                  channel->curBound - channel->prevBound,
+                                  work->unk_3c - channel->prevBound);
+            publishScalar(work, mask, value);
+        } else {
+            publishScalar(work, mask, channel->prevPayload);
+        }
+    }
+}
+
+/** Advance the borrowed transform track. Status 4 allows one last publication before retirement. */
+void func_0205d880(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel)
+{
+    u32 value;
+
+    if (channel->status == 4) {
+        channel->status = 5;
+    }
+    if (channel->status == 5) {
+        return;
+    }
+    if (channel->curBound <= work->unk_3c) {
+        channel->prevPayload = channel->curPayload;
+        channel->prevBound = channel->curBound;
+        channel->record = func_0205cb38(work, mask, channel->record);
+        if (channel->record != 0) {
+            channel->curPayload = readTransform(mask, channel->record);
+            channel->curBound = channel->record->unk_04;
+            channel->status = 0;
+            channel->flag = 0;
+            if (channel->record->unk_24_flag) {
+                channel->flag = 1;
+            }
+        } else {
+            channel->status = 4;
+        }
+    }
+    if (channel->status != 5) {
+        if (channel->flag == 0) {
+            value = func_020501d0(channel->prevPayload, channel->curPayload,
+                                  channel->curBound - channel->prevBound,
+                                  work->unk_3c - channel->prevBound);
+            publishTransform(work, mask, value);
+        } else {
+            publishTransform(work, mask, channel->prevPayload);
+        }
+    }
+}
+
+/** Bind the selected resource table and sample all eight tracks at the requested position. */
+void func_0205c41c(Unk05c3fc_Work *work, u32 value)
+{
+    u8 *base = *(u8 **)work->unk_00;
+
+    work->unk_04 = &((Unk05c3fc_Prefix *)(base + 20))[work->unk_0c];
+    work->unk_08 = (Unk05c3fc_Entry *)(base + work->unk_04->recordOffset);
+    work->unk_3c = 0;
+
+    work->ch[0].record = work->unk_08;
+    work->ch[0].prevPayload = work->unk_08->unk_00;
+    work->ch[0].curPayload = work->unk_08->unk_00;
+    work->ch[0].curBound = work->unk_08->unk_04;
+    work->ch[0].status = 1;
+    work->ch[0].flag = 1;
+
+    work->ch[1].record = work->unk_08;
+    work->ch[1].prevPayload = work->unk_08->unk_08;
+    work->ch[1].curPayload = work->unk_08->unk_08;
+    work->ch[1].curBound = work->unk_08->unk_04;
+    work->ch[1].status = work->unk_08->unk_24_kind;
+    work->ch[1].flag = 1;
+
+    work->ch[2].record = work->unk_08;
+    work->ch[2].prevPayload = work->unk_08->unk_0c;
+    work->ch[2].curPayload = work->unk_08->unk_0c;
+    work->ch[2].curBound = work->unk_08->unk_04;
+    work->ch[2].status = work->unk_08->unk_24_kind;
+    work->ch[2].flag = 1;
+
+    work->ch[3].record = work->unk_08;
+    work->ch[3].prevPayload = work->unk_08->unk_10;
+    work->ch[3].curPayload = work->unk_08->unk_10;
+    work->ch[3].curBound = work->unk_08->unk_04;
+    work->ch[3].status = work->unk_08->unk_24_kind;
+    work->ch[3].flag = 1;
+
+    work->ch[4].record = work->unk_08;
+    work->ch[4].prevPayload = work->unk_08->unk_14;
+    work->ch[4].curPayload = work->unk_08->unk_14;
+    work->ch[4].curBound = work->unk_08->unk_04;
+    work->ch[4].status = work->unk_08->unk_24_kind;
+    work->ch[4].flag = 1;
+
+    work->ch[5].record = work->unk_08;
+    work->ch[5].prevPayload = work->unk_08->unk_18;
+    work->ch[5].curPayload = work->unk_08->unk_18;
+    work->ch[5].curBound = work->unk_08->unk_04;
+    work->ch[5].status = work->unk_08->unk_24_kind;
+    work->ch[5].flag = 1;
+
+    work->ch[6].record = work->unk_08;
+    work->ch[6].prevPayload = work->unk_08->unk_1c;
+    work->ch[6].curPayload = work->unk_08->unk_1c;
+    work->ch[6].curBound = work->unk_08->unk_04;
+    work->ch[6].status = work->unk_08->unk_24_kind;
+    work->ch[6].flag = 1;
+
+    work->ch[7].record = work->unk_08;
+    work->ch[7].prevPayload = work->unk_08->unk_20;
+    work->ch[7].curPayload = work->unk_08->unk_20;
+    work->ch[7].curBound = work->unk_08->unk_04;
+    work->ch[7].status = work->unk_08->unk_24_kind;
+    work->ch[7].flag = 1;
+
+    work->ch[6].prevPayload = 0;
+    work->unk_3c = value;
+    func_0205cbc0(work);
+    func_0205ce88(work);
+    func_0205cf3c(work, 8, &work->ch[3]);
+    func_0205cf3c(work, 16, &work->ch[4]);
+    func_0205cf3c(work, 32, &work->ch[6]);
+    func_0205cf3c(work, 64, &work->ch[5]);
+    func_0205cce8(work, 128, &work->ch[7]);
+    func_0205d0fc(work);
+    work->unk_3c = value;
+}
