@@ -1021,6 +1021,93 @@ void *func_0208adc8(Cri0208aba0Entry *entry, s32 index)
  * (`moveq r0,#0; popeq`), otherwise loads the context at +0x30 and the mode at
  * +0x34 and calls them with `blx r2`, then returns 1. Caller 0208c92c in
  * func_0208c8ec passes the provider record that func_0208ca00 fills in. */
+/* M2-T955: ACSSVR setup, entry allocation, entry reset, record update and
+ * slot restart helpers; the targets they call are declared here. */
+extern const char data_02148de0[];
+extern const char data_02148df0[];
+extern const char data_02148e5c[];
+extern const char data_02148e8c[];
+extern const char data_02148ec8[];
+extern void func_0207c4fc(void);
+extern void func_02082464(s32 id, s32 sub, int (*callback)(void), void *arg,
+    const char *name);
+extern void *func_020119c0(void *destination, int value, u32 size);
+extern AcsvhlWork *func_0208d1fc(AcsvhlWork *work, u32 size);
+extern s32 func_0208d258(AcsvhlWork *self);
+extern void func_0208d328(AcsvhlWork *self, void *value);
+extern s32 func_0208b4fc(Cri0208aba0Entry *entry, s32 argument, u8 *buffer,
+    u32 size);
+extern s32 func_0208cb00(Cri0208aba0Record *record);
+
+/** ACSSVR_Init body: the failure message at data_02148df0 reads
+ * "E2003053001 ACSSVR_Init : Failed to initialize VHL.", and the server task
+ * registered through func_02082464(2, 4, func_0208b46c, entry, ...) is
+ * labelled "adxcs_exec_svr" (data_02148de0). On the first call (not yet
+ * initialised and +0x78 clear) it resets the state, sets the +0x78 setup flag,
+ * builds the ACSVHL work in the +0x14 area (0x60 bytes) and keeps its pointer
+ * at +0x10; a failing func_0208d258 logs, tears down with func_0208af40 and
+ * returns 0. Every successful call bumps the +0x74 reference count that
+ * func_0208af40 (ACSSVR_Finish) drops, and returns 1. */
+s32 func_0208ae80(Cri0208aba0Entry *entry)
+{
+    if (func_0208b458(entry) == 0 && entry->unk_078 == 0) {
+        func_0208b420(entry);
+        entry->unk_078 = 1;
+        func_0207c4fc();
+        func_02082464(2, 4, (int (*)(void))func_0208b46c, entry,
+            data_02148de0);
+        entry->unk_010 = (s32)func_0208d1fc((AcsvhlWork *)&entry->unk_014,
+            0x60);
+        if (func_0208d258((AcsvhlWork *)entry->unk_010) == 0) {
+            func_0208b494(data_02148df0);
+            func_0208af40(entry);
+            return 0;
+        }
+        func_0208d328((AcsvhlWork *)entry->unk_010, entry);
+        entry->unk_078 = 0;
+    }
+    entry->unk_074++;
+    return 1;
+}
+
+/** ACSSVR_CreatSnd body: its three messages are data_02148e5c
+ * "E2003053002 ACSSVR_CreatSnd : Not initialized.", data_02148e8c
+ * "... Can't create sound any more." and data_02148ec8 "... Failed to create
+ * sound.". It takes the first free of the owner's four +0x00 slots, carves a
+ * 0xe0-byte entry from the caller's buffer through func_0208b4a0 and hands the
+ * rest of the buffer to func_0208b4fc. On either failure the entry is released
+ * with func_0208b0c4 and 0 is returned; otherwise the new entry. */
+Cri0208aba0Entry *func_0208afe8(Cri0208aba0Entry *owner, s32 argument,
+    u8 *buffer, u32 size)
+{
+    s32 i;
+    Cri0208aba0Entry *entry = 0;
+
+    if (func_0208b458(owner) == 0) {
+        func_0208b494(data_02148e5c);
+        return entry;
+    }
+    for (i = 0; i < 4; i++) {
+        if (owner->unk_000[i] == 0) {
+            entry = owner->unk_000[i] =
+                func_0208b4a0((Cri0208aba0Entry *)buffer, size);
+            buffer += 0xe0;
+            size -= 0xe0;
+            break;
+        }
+    }
+    if (i == 4) {
+        func_0208b494(data_02148e8c);
+        func_0208b0c4(owner, entry);
+        return 0;
+    }
+    if (func_0208b4fc(entry, argument, buffer, size) != 0)
+        return entry;
+    func_0208b494(data_02148ec8);
+    func_0208b0c4(owner, entry);
+    return 0;
+}
+
 s32 func_0208cf3c(Cri0208aba0Record *record)
 {
     if (record->unk_02c == 0)
@@ -1472,6 +1559,108 @@ void func_0208bac8(Cri0208aba0Entry *entry, s32 volume)
  * then it saves the index at +0x14, increments +0x10 and wraps it at the slot
  * count +0xa8, and refreshes the previous (+0x0c) and current (+0x08) object
  * pointers from the slot array. */
+/** Returns a sound entry to its initial empty state: clears the slot table,
+ * both play slots byte by byte (12 `strb` per slot in the original), the +0x30
+ * start block and the +0x80 hook block (func_020119c0 memset, 40 bytes each)
+ * and every word up to +0xdc, except that +0xb0 starts at 30 and +0xc0 at 60.
+ * Callers func_0208b4a0 (entry creation) and func_0208b4e8 (release). */
+void func_0208be60(Cri0208aba0Entry *entry)
+{
+    s32 i;
+    u8 *bytes;
+
+    entry->unk_000[2] = 0;
+    entry->unk_000[3] = 0;
+    entry->unk_010 = 0;
+    entry->unk_014 = 0;
+    bytes = (u8 *)entry->unk_018;
+    for (i = 0; i < 2; i++) {
+        entry->unk_000[i] = 0;
+        bytes[0] = 0;
+        bytes[1] = 0;
+        bytes[2] = 0;
+        bytes[3] = 0;
+        bytes[4] = 0;
+        bytes[5] = 0;
+        bytes[6] = 0;
+        bytes[7] = 0;
+        bytes[8] = 0;
+        bytes[9] = 0;
+        bytes[10] = 0;
+        bytes[11] = 0;
+        bytes += 12;
+    }
+    func_020119c0(&entry->unk_030, 0, sizeof(entry->unk_030));
+    entry->unk_058 = 0;
+    entry->unk_05c = 0;
+    entry->unk_060 = 0;
+    entry->unk_064 = 0;
+    entry->unk_068 = 0;
+    entry->unk_06c = 0;
+    entry->unk_070 = 0;
+    entry->unk_074 = 0;
+    entry->unk_078 = 0;
+    entry->unk_07c = 0;
+    func_020119c0(&entry->unk_080, 0, 40);
+    entry->unk_0a8 = 0;
+    entry->unk_0ac = 0;
+    entry->unk_0b0 = 30;
+    entry->unk_0b4 = 0;
+    entry->unk_0b8 = 0;
+    entry->unk_0bc = 0;
+    entry->unk_0c0 = 60;
+    entry->unk_0c4 = 0;
+    entry->unk_0c8 = 0;
+    entry->unk_0cc = 0;
+    entry->unk_0d0 = 0;
+    entry->unk_0dc = 0;
+    entry->unk_0d4 = 0;
+    entry->unk_0d8 = 0;
+}
+
+/** Starts one play slot. Sets the +0xac flag; if the slot's object is the
+ * current (+0x08) object it unpauses it through the +0x20 method when not
+ * paused and +0x6c is 1, and clears +0x6c. When the slot object's +0x28
+ * status is 2 and the entry is not paused, the slot's record is configured
+ * from -960 with +0xb0/+0xc0 and the caller's value; otherwise it is
+ * configured with zeros, reset through func_0208c8c8 and the object's +0x1c
+ * method runs. Both paths install func_0208c7b0 as the mode 0/3 callbacks,
+ * then the slot state becomes 1 and +5 takes the caller's mode. */
+void func_0208c260(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot,
+    s32 value, s32 mode)
+{
+    Cri0208aba0Record *record = slot->unk_008;
+    Cri0208aba0Object *object;
+
+    func_0208c41c(entry, 1);
+    object = (Cri0208aba0Object *)entry->unk_000[2];
+    if (slot->unk_000 == object) {
+        if (entry->unk_068 == 0 && entry->unk_06c == 1)
+            ((Cri0208aba0ObjectVtable *)object->vtable)->unk_020(object, 0);
+        entry->unk_06c = 0;
+    }
+    object = slot->unk_000;
+    if (((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object) == 2
+        && entry->unk_068 == 0) {
+        func_0208c850(record, -960, entry->unk_0b0, value, entry->unk_0c0);
+        func_0208ca00((Cri0208aba0Callback *)record,
+            (void (*)(void *))func_0208c7b0, entry, 0);
+        func_0208ca10((Cri0208aba0Callback *)record,
+            (void (*)(void *))func_0208c7b0, entry, 3);
+    } else {
+        func_0208c850(record, -960, 0, 0, 0);
+        func_0208ca00((Cri0208aba0Callback *)record,
+            (void (*)(void *))func_0208c7b0, entry, 0);
+        func_0208ca10((Cri0208aba0Callback *)record,
+            (void (*)(void *))func_0208c7b0, entry, 3);
+        func_0208c8c8(record);
+        object = slot->unk_000;
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_01c(object);
+    }
+    slot->unk_004 = 1;
+    slot->unk_005 = mode;
+}
+
 void func_0208c4c4(Cri0208aba0Entry *entry)
 {
     Cri0208aba0Object *object;
@@ -1510,4 +1699,50 @@ void func_0208c850(Cri0208aba0Record *record, s32 start, s32 divisor,
     }
     record->unk_000 = 2;
     func_0208c838(record, start);
+}
+
+/** Per-frame step of an ACSFDR record (the counterpart of func_0208c850).
+ * State 0 is idle. Every step advances the +0x08 frame counter; nothing more
+ * happens until it reaches the +0x10 delay. State 1 then enters state 2 and
+ * fires the first callback (func_0208cf3c). State 2 adds the +0x04 step to the
+ * +0x20 accumulator, clamps it to 0..0x316938, recomputes the +0x1c level with
+ * func_0208cb00 and, once the level reaches the +0x24 target in the step's
+ * direction (or the step is 0), applies the target, records the frame in
+ * +0x0c and enters state 3. State 3 waits +0x14 frames, then returns to
+ * state 0 and fires the second callback (func_0208cf68). Caller
+ * func_0208c548. */
+void func_0208c8ec(Cri0208aba0Record *record)
+{
+    s32 state = func_0208c828(record);
+
+    if (state == 0)
+        return;
+    if (++record->unk_008 < record->unk_010)
+        return;
+    if (state == 1) {
+        state = 2;
+        record->unk_000 = state;
+        func_0208cf3c(record);
+    }
+    if (state == 2) {
+        record->unk_020 += record->unk_004;
+        record->unk_020 = record->unk_020 <= 0 ? 0 : record->unk_020;
+        record->unk_020 = record->unk_020 >= 0x316938 ? 0x316938
+                                                      : record->unk_020;
+        record->unk_01c = func_0208cb00(record);
+        if ((record->unk_004 > 0 && record->unk_01c >= record->unk_024)
+            || (record->unk_004 < 0 && record->unk_01c <= record->unk_024)
+            || record->unk_004 == 0) {
+            func_0208c838(record, record->unk_024);
+            record->unk_00c = record->unk_008;
+            state = 3;
+            record->unk_000 = state;
+        }
+    }
+    if (state != 3)
+        return;
+    if (record->unk_008 - record->unk_00c < record->unk_014)
+        return;
+    record->unk_000 = 0;
+    func_0208cf68(record);
 }

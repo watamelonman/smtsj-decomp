@@ -98,10 +98,11 @@ typedef struct Cri0208aba0Entry {
     Cri0208aba0StartArgs unk_030; /* +0x30 start-parameter block */
     s32 unk_058;    /* state flag: 0 before setup, 1 after func_0208b4fc */
     s32 unk_05c;    /* second state flag, cleared with +0x58 by func_0208b868 */
-    u8 pad_060[8];
+    s32 unk_060;    /* cleared by func_0208be60 */
+    s32 unk_064;    /* cleared by func_0208be60 */
     s32 unk_068;    /* pause flag stored by func_0208b9ac, tested by func_0208c4c4 */
     s32 unk_06c;    /* word compared with 1 by func_0208c4c4 */
-    u8 pad_070[4];
+    s32 unk_070;    /* cleared by func_0208be60 */
     s32 unk_074;    /* AHX work-buffer base in func_0208bb60 (advanced by 0x1800
                      * per slot); on the process-wide state the same word is the
                      * ACSSVR reference count of func_0208ae80/func_0208af40,
@@ -142,7 +143,8 @@ typedef struct Cri0208aba0Entry {
                      * sub-block position and func_0208bd98 accumulates into it */
     s32 unk_0d0;    /* word set to 1 by func_0208bd98 and cleared by
                      * func_0208bdb0; func_0208bdc0 tests it before updating a slot */
-    u8 pad_0d4[8];
+    s32 unk_0d4;    /* cleared by func_0208be60 */
+    s32 unk_0d8;    /* cleared by func_0208be60 */
     Cri0208aba0Handler unk_0dc; /* handler invoked by func_0208c7b0 */
 } Cri0208aba0Entry;
 

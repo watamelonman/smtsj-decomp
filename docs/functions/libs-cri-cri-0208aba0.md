@@ -360,6 +360,22 @@ error string and no public caller, so they keep the neutral names. They are
 defined in address order ahead of `func_0208c7b0` so the already matched
 `func_0208bdc0`/`func_0208c5f8` callers keep their relocation shape.
 
+## M2-T955: ACSSVR setup, sound creation, entry reset and slot steps
+
+| Function | Size | Notes |
+| --- | --- | --- |
+| `func_0208ae80` | 192 | ACSSVR_Init body (string `data_02148df0` "E2003053001 ACSSVR_Init : Failed to initialize VHL."). First call resets the state, sets +0x78, registers server task `func_0208b46c` as "adxcs_exec_svr" (`data_02148de0`) via `func_02082464(2,4,...)`, builds the 0x60-byte ACSVHL work at +0x14 (pointer kept at +0x10); VHL failure logs, runs `func_0208af40` and returns 0. Each success increments the +0x74 reference count and returns 1. |
+| `func_0208afe8` | 220 | ACSSVR_CreatSnd body (strings `data_02148e5c`/`data_02148e8c`/`data_02148ec8`: "Not initialized.", "Can't create sound any more.", "Failed to create sound."). Takes the first free of four owner slots, carves a 0xe0-byte entry with `func_0208b4a0`, passes the rest of the buffer to `func_0208b4fc`; failures release the entry with `func_0208b0c4` and return 0. The entry must be assigned as `entry = owner->unk_000[i] = f()` so the store uses r0. |
+| `func_0208be60` | 244 | Entry reset: clears the slot table, both 12-byte play slots with explicit byte stores (the original has 12 `strb` per slot; a byte loop compiles to a real loop), the +0x30 and +0x80 40-byte blocks through `func_020119c0`, and every word to +0xdc; +0xb0 starts at 30 and +0xc0 at 60. Named the former `pad_060`/`pad_070`/`pad_0d4` gaps `unk_060`/`unk_064`/`unk_070`/`unk_0d4`/`unk_0d8` in the header. |
+| `func_0208c260` | 316 | Slot start: sets +0xac, unpauses the current object and clears +0x6c when the slot object is current; if the object's +0x28 status is 2 and not paused, configures the record from -960 with +0xb0/+0xc0/value, otherwise with zeros plus `func_0208c8c8` and the object's +0x1c method. Callbacks modes 0/3, then state 1 and the mode byte. |
+| `func_0208c8ec` | 276 | ACSFDR record step: frame counter +0x08 against delay +0x10; state 1 -> 2 fires `func_0208cf3c`; state 2 accumulates +0x04 into +0x20 clamped to 0..0x316938, recomputes +0x1c via `func_0208cb00`, and at the +0x24 target enters state 3; state 3 waits +0x14 frames, then state 0 and `func_0208cf68`. |
+
+`func_0208c0fc`, `func_0208c548` and `func_0208c5f8` from this card's list
+were already matched by M2-T954 (entries above). The ACSSVR strings would
+support descriptive names for `func_0208ae80`/`func_0208afe8`, but renaming
+needs a `config/arm9/symbols.txt` change, which is outside this card, so the
+names are cited in the comments only.
+
 ## Validation
 
 Every function defined in this unit matches the delinked object byte for byte
