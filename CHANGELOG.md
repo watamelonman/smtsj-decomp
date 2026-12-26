@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M2-T824: match six more NitroSDK `sdk_02005c80.c` thread/heap helpers: `OSi_RemoveLinkFromQueue`, `OSi_RemoveMutexLinkFromQueue`, `OS_WakeupThreadDirect`, `OS_SelectThread`, `OS_SetSwitchThreadCallback` and `DLExtract`; document `DC_FlushRange` and `DC_StoreAll` on the hard list.
+- M2-T854: Match NitroSystem sound heap clear, sequence/wave-archive/file loaders, single-wave loading, archive player setup/start and archive-stream force-stop helpers in `libs/unknown/lib_0202b124.c`.
 - M2-T789: Match NitroSDK affine inversion, 4x3 and 4x4 matrix multiplication and orthographic projection in `sdk_0200101c.c`.
 - M2-T782: Match eight NitroSDK CARD initialization, backup stream, ROM read, DMA and removal routines in `sdk_0200f064.c`.
 - M2-T781: match eight NitroSDK CARD lock, ROM command/DMA/ID, init and pull-out helpers in `libs/NitroSDK/sdk_0200f064.c`.
