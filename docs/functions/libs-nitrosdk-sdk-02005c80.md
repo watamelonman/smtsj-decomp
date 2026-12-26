@@ -1,18 +1,8 @@
 # NitroSDK thread, emulator and spin-lock helpers (0x02005c80)
 
-Thirteen functions in this unit match the original ARM instructions at **100%**
-in objdiff using mwccarm 2.0/sp1p5 (four from M2-T819, four from M2-T820, five
-from M2-T821). Six more from M2-T822 (the four bus helpers, the two card-lock
-wrappers, the thread-id allocator, the rescheduler, the final-ROM console-type
-query and the mutex initialiser) and six from M2-T823 (the two cartridge-lock
-wrappers, `OS_ExitThread`, the sleep-alarm callback and the two held-mutex
-queue helpers) bring the total to twenty-five. Fifteen functions stay on the
-hard list: ten are CP15-only bodies, two more are the cache-range loops, one
-is a hand-written tail-call thunk with a fixed scratch register, one is a
-hand-written interworking call sequence and one is the hand-written VCOUNT
-spin. They continue to link from the delinked object, and the
-original `func_` symbols are retained for objdiff and linking. This TU remains
-linked from the delink until a human marks it `complete`.
+Thirty-five functions match at 100% in objdiff with mwccarm 2.0/sp1p5.
+Twenty-one remain on the hard list. The unit uses its original symbols and links
+from the delink until a human marks it complete.
 
 ## Public source evidence
 
@@ -39,6 +29,16 @@ dependency pinned by pret/pokeplatinum:
 - `libraries/os/src/os_mutex.c`: `OS_InitMutex` (clears the wait queue, owner
   and count) and the static `OSi_EnqueueTail` / `OSi_DequeueItem` helpers for
   the list of mutexes a thread holds.
+- `libraries/os/src/os_thread.c`: `OSi_RemoveLinkFromQueue`,
+  `OSi_RemoveMutexLinkFromQueue`, `OS_WakeupThreadDirect`, `OS_SelectThread`
+  and `OS_SetSwitchThreadCallback`. The observed thread offsets follow the
+  public `OSThread` layout: state +0x64, next +0x68, id +0x6c, priority +0x70,
+  queue +0x78, link prev/next +0x7c/+0x80. The thread-info block supplies the
+  list at +0x2c, the switch callback at +0x30 and the next id at +0x20.
+- `libraries/os/src/os_alloc.c`: the static `DLExtract` helper, which unlinks a
+  heap `Cell` (prev +0, next +4) from its doubly linked list.
+- `libraries/os/src/os_cache.c`: `DC_StoreAll` and `DC_FlushRange` (hard list;
+  both are `asm` bodies with CP15 cache maintenance).
 - `libraries/os/src/os_reset.c`: `OSi_WaitVCount0` (hard list).
 - `libraries/os/src/os_arena.c`: `OS_GetArenaHi`, `OS_GetArenaLo`,
   `OS_SetArenaHi`, `OS_SetArenaLo`.
@@ -57,9 +57,11 @@ field, and the exit path at `func_02006394` reads the +0xb4 destructor field tha
 
 `OSLockWord` and the borrowed `Unk05c80_Thread` prefix view live in
 `include/libs/NitroSDK/sdk_02005c80.h`; the same header adds the borrowed
-`Unk05c80_ThreadState` view for data_02152260+0x20 and the `Unk05c80_Mutex`
-prefix used by OS_InitMutex. The thread, mutex and lock words are owned by the
-OS subsystem; these helpers only read or write the observed fields.
+`Unk05c80_ThreadState` view for data_02152260 (next id, current thread, list
+and switch callback), the `Unk05c80_Mutex` prefix, the thread/mutex queue heads
+and tails, and the `Unk05c80_Cell` heap link prefix. The thread, mutex, queue,
+heap-cell and lock storage are owned by the OS subsystem; these helpers only
+read or write the observed fields.
 
 ## Function entries
 
@@ -90,6 +92,14 @@ OS subsystem; these helpers only read or write the observed fields.
 | `func_020066a4` | `OSi_SleepAlarmCallback` | Takes the thread out of the alarm's slot, clears the slot and the thread's sleep alarm (+0xb0), then tail-calls `OS_WakeupThreadDirect` (`func_020064e0`). | 100% (32 bytes) |
 | `func_02006ba8` | `OSi_EnqueueTail` | Appends a mutex to the thread's held-mutex list (head +0x88, tail +0x8c) through the mutex links at +0x10/+0x14. | 100% (36 bytes) |
 | `func_02006bcc` | `OSi_DequeueItem` | Unlinks a mutex from the thread's held-mutex list and patches the head/tail at the ends. | 100% (36 bytes) |
+| `func_02005eac` | `OSi_RemoveLinkFromQueue` | Pops the head thread of a queue (head +0, tail +4); clears the tail and the thread's queue pointer (+0x78) when empty, else fixes next->link.prev (+0x7c). | 100% (52 bytes) |
+| `func_02005f34` | `OSi_RemoveMutexLinkFromQueue` | Pops the head mutex of a mutex queue (head +0, tail +4); clears the tail when empty, else fixes next->prev (+0x14) through the mutex link next (+0x10). | 100% (48 bytes) |
+| `func_020064e0` | `OS_WakeupThreadDirect` | Disables interrupts, sets thread state (+0x64) to READY, reschedules (`func_0200600c`) and restores the interrupt mode. | 100% (40 bytes) |
+| `func_02006508` | `OS_SelectThread` | Walks the thread list (+0x2c) through thread->next (+0x68), returning the first thread whose state (+0x64) is READY. | 100% (40 bytes) |
+| `func_020066c4` | `OS_SetSwitchThreadCallback` | Swaps the switch callback at data_02152260+0x30 with interrupts disabled and returns the previous callback. | 100% (40 bytes) |
+| `func_020070a0` | `DLExtract` | Unlinks a heap cell (prev +0, next +4); returns cell->next when it was the head, otherwise the incoming list pointer. | 100% (40 bytes) |
+| `func_02006c94` | `DC_FlushRange` | `asm` body: drains the write buffer and writes CP15 c7,c14,1 per 0x20-byte cache line over the range. | hard list |
+| `func_02006bfc` | `DC_StoreAll` | `asm` body: writes CP15 c7,c10,2 over every cache line for the four 0x40000000 regions. | hard list |
 | `func_02006cd0` | `IC_InvalidateRange` | Aligns the start down to a cache line, then writes CP15 c7,c5,1 per 0x20-byte line until the range end. | hard list |
 | `func_02006cec` | `OSi_WaitVCount0` | With IME masked (it stores 0x04000000, bit 0 clear), spins until VCOUNT reads 0, then restores IME. | hard list |
 | `func_020071d8` | `OS_GetDTCMAddress` | Reads CP15 c9,c1,0 (DTCM region) and masks it with a literal-pool base mask. | hard list |
@@ -106,18 +116,121 @@ OS subsystem; these helpers only read or write the observed fields.
 | `func_02007220` | `OS_SetProtectionRegion1` | Writes the argument to CP15 c6,c1,0. | hard list |
 | `func_02007228` | `OS_SetProtectionRegion2` | Writes the argument to CP15 c6,c2,0. | hard list |
 
+## M2-T824 attempt 2: the two CP15 bodies
+
+The two remaining M2-T824 targets, `func_02006c94` (`DC_FlushRange`) and
+`func_02006bfc` (`DC_StoreAll`), are still required by the card's acceptance
+list but cannot be defined in C under the card's own rules:
+
+- `func_02006c94` at 0x02006c94 is 36 bytes: `mov ip, #0` (`e3a0c000`),
+  `add r1, r1, r0`, `bic r0, r0, #31`, then a loop of `mcr p15, 0, ip, c7,
+  c10, 4` (`ee07cf9a`), `mcr p15, 0, r0, c7, c14, 1` (`ee070f3e`), `add r0,
+  r0, #32`, `cmp`, `blt`, and `bx lr`.
+- `func_02006bfc` at 0x02006bfc is 44 bytes: two nested loops whose only
+  meaningful operation is `mcr p15, 0, r2, c7, c10, 2` (`ee072f5a`), with the
+  outer address accumulator stepping by 0x40000000 and the inner by 32.
+
+The public NitroSDK revision pinned by pret/pokeplatinum spells both as
+`asm void` bodies in `libraries/os/src/os_cache.c`, and the delinked object
+contains the same instructions. mwccarm 2.0/sp1p5 has no C-level CP15
+intrinsic: a probe of `__mcr(15, 0, r2, 7, 10, 2)` compiles to an external call
+to `__mcr`, not to an `mcr` instruction (the same probe result is recorded for
+`func_02007ea4` in `docs/functions/libs-nitrosdk-sdk-02007444.md`). Inline
+assembly and `asm` function bodies are rejected by the anticheat gate, so a C
+definition can only produce a call sequence and objdiff would report it below
+100%. There is therefore no compliant matching C implementation; the two
+functions remain supplied by the delinked object and are declared with their
+observed typed parameters in `include/libs/NitroSDK/sdk_02005c80.h`.
+
+With `-proc arm946e -lang c99`, mwccarm 2.0/sp1p5 reports false for
+`__has_intrinsic` on `__mcr`, `__MCR`, `_mcr`, `__arm_mcr` and
+`__builtin_arm_mcr`. The same check returns true for the positive control
+`__builtin_constant_p`.
+
+In `build/report.json`, the six other M2-T824 functions have
+`fuzzy_match_percent` equal to 100. Neither cache function has a match
+score. The match gate checks only compiled definitions, and the checksum
+uses the delinked unit. Passing both gates leaves the eight-function
+requirement unmet unless the task owner approves the hard-list exception.
+
+## M2-T825
+
+The following entries use the same NitroSDK revision under `libraries/os/src`.
+
+- `func_02005fc4` matches `os_thread.c` OSi_RemoveThreadFromList. The caller
+  guarantees membership. Removal updates the preceding link or the list head.
+- `func_02006394` matches OSi_ExitThread in the same file. It clears the
+  current thread's destructor before calling it and disables interrupts again
+  after the callback, then enters the destruction routine.
+- `func_02006730` matches OS_EnableScheduler. It returns the prior depth
+  and avoids decrementing zero with interrupts masked.
+- `func_02006b6c` matches `os_mutex.c` OSi_UnlockAllMutex. For each held
+  mutex it clears recursion and ownership before waking the embedded queue.
+
 ## Validation
 
 The card sets `tests_required = false`; the original object is the executable
-reference. The match gate verifies the twenty-five compiled bodies, the checksum gate
-verifies the linked image, and the anticheat and unit-test gates pass.
+reference. The match gate verifies the thirty-five compiled bodies, the checksum
+gate verifies the linked image, and the anticheat and unit-test gates pass.
 
 ## Hard list
+
+### C matching work for M2-T825
+
+- `func_020066fc` is OS_DisableScheduler in `os_thread.c`. The target
+  loads the depth at +4 into r3 and only copies it to r4 with `movlo r4,r3`.
+  At UINT32_MAX the return comes from incoming r4. The SDK's uninitialized
+  local matched but reading it on saturation is undefined in C. Initializing
+  from the field and storing count + 1 below saturation scored 91.07692%
+  (unconditional load into r4). Initializing to UINT32_MAX before the guarded
+  postincrement scored 97.30769% (unconditional `mvn r4,#0`). Neither
+  preserves incoming r4, so the original stays linked.
+- `func_02005dd4` is OS_ReleaseLockID in `os_spinLock.c`. The SDK's
+  SP1P3 workaround uses three branch pairs (`bpl/b`, `bpl/b`, `bmi/b`)
+  after one `cmp r0,#0x60`. It selects 0x027fffb0 or the next word and
+  subtracts 0x40 or 0x60 from the ID. The tail is `lsr r1,r1,r0`,
+  `ldr r2,[r3]`, `orr r2,r2,r1`, `str r2,[r3]`. It sets a free bit,
+  most significant first, without interrupt calls. All trials used a
+  volatile word pointer and preserved that operation.
+
+  | ID | C variant | objdiff |
+  | --- | --- | ---: |
+  | u16 | if/else adjusting pointer and ID, high bit shifted right | 21.38889% |
+  | s32 | same, avoiding halfword narrowing | 53.27778% |
+  | u16 | index (id - 64) >> 5, 1U << (31 - (id & 31)) | 2.3333333% |
+  | u16 | same index, 1U << (31 - id % 32) | 0% (score omitted) |
+  | u16 | precompute high bit shifted by id & 31, then select word | 44.666668% |
+  | s32 | three independent guards with signed bit index | 57.444443% |
+  | u16 | three independent guards with u32 bit index | 57.444443% |
+
+  The last trial emitted `cmp/addhs`, `cmp/subhs`, `cmp/ldr/sublo`
+  and `orr r0,r1,r0,lsr r3`. MWCC repeated the comparison, predicated
+  the arithmetic and folded the shift into OR. Rebuild the checked local
+  scratch with `python3 tools/decompme.py --dry-run scratch func_02005dd4 --check --write build/scratch825`.
+  Public upload requires maintainer opt-in.
+
+### Assembly-only routines
+
+- `func_0200683c` is OS_LoadContext from `os_context.c`. After restoring
+  coprocessor state from +0x48 it writes CPSR and SPSR, loads banked registers
+  and returns with `subs pc, lr, #4`. An ordinary C return cannot restore
+  the processor mode and register bank.
+- `func_02006c28` is DC_FlushAll from `os_cache.c`. The four-way loop
+  drains the write buffer and cleans and invalidates each indexed cache line.
+  Both CP15 transfers require assembly on this compiler (see DEC-547).
 
 - `func_02006bf0` (`DC_InvalidateAll`): the target is `mov r0, #0 ; mcr p15, 0,
   r0, c7, c6, 0 ; bx lr`. The public source is an `asm void` body. mwccarm has
   no C-level CP15 write intrinsic, and inline assembly is forbidden, so no C
   body can emit the `mcr`.
+- `func_02006c94` (`DC_FlushRange`): the target is the public `asm void` body
+  `mov ip, #0 ; add r1, r1, r0 ; bic r0, r0, #31 ; @1 mcr c7,c10,4 ;
+  mcr c7,c14,1 ; add r0,#32 ; cmp ; blt @1 ; bx lr`. Both cache operations are
+  CP15 transfers with no C intrinsic, so this stays linked from the delink.
+- `func_02006bfc` (`DC_StoreAll`): the target is the public `asm void` body
+  that loops `mcr c7,c10,2` over every 0x20-byte cache line for the four
+  0x40000000 regions. It contains only a CP15 transfer and cannot be written
+  in C without inline assembly, so it stays linked from the delink.
 - `func_02006c5c` (`DC_InvalidateRange`) and `func_02006c78` (`DC_StoreRange`):
   the public source writes `mcr p15, 0, r0, c7, c6, 1` or `c7, c10, 1` inside a
   line loop and is an `asm` body. The same missing CP15 write intrinsic rules
