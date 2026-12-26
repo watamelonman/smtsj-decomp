@@ -1057,6 +1057,18 @@ In func_0200f2f8 the original branches directly to the single flag test at
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
 
+## DEC-544 — CARD lock loop rotation and DMA pointer schedule
+
+The original CARDi_LockResource loop at 0200f0a0 tests the owner at the loop
+latch, while MWCC rotates the ordinary `while` form into a duplicated first
+test. Writing the wait as explicit labels reproduces the target branch layout
+without changing behaviour. In CARDi_SetCardDma at 0200fcd4 the provider
+pointer must stay live across the DMA setup; a null guard on that global
+address, which is always false, keeps MWCC from rematerialising the address
+after the call. The lock routine is also defined at the end of the file so the
+forward call from 0200f390 keeps the delink's branch placeholder and objdiff
+reports the caller at 100%. All three choices are code-generation constraints,
+not new runtime contracts.
 ## DEC-544 — Reference sdk_0208e1f0's work singleton as external storage
 
 **Date:** 2026-12-25 · **Status:** Active
@@ -1093,3 +1105,13 @@ and this entry record the public mapping rather than renaming protected symbols.
 **What would make us revisit.** A configured symbol/name table that identifies
 the FS library for this unit, allowing the public names to replace the neutral
 ones.
+
+## DEC-546 — Preserve CARD lock and page update order
+
+The CARD initializer writes the shared lock owner and reference count in
+order before publishing its command. A local volatile view keeps that order
+without changing accesses in existing lock helpers. The DMA interrupt and
+CPU read loops advance the same three fields by one page. Separate inline
+helpers preserve the unsigned pending flag in the interrupt handler and the
+direct branch on remaining length in the polling loop. With a single signed
+helper MWCC folds the interrupt handler's flag into the branch.
