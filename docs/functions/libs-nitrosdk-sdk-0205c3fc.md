@@ -22,8 +22,8 @@ are retained. All contracts below come from the original ARM instructions.
 | `func_0205c748` | Converts the Q12 angle to the provider's 16-bit turn unless bit 23 of `flags` is set, scales the handle's fixed-point +0x1c/+0x20/+0x28 words by 1/4096, and forwards the handle's +0x10 index, +0x14/+0x18 offsets, +0x24 angle and +0x2c depth to `func_0205de40`. Evidence: the 0xb60b60b60b multiply, three 4096.0f divisions and the 0205de40 call at 0205c834. | 100% |
 | `func_0205c848` | Same conversion and scaling as `func_0205c748`, forwarded to `func_0205dee8` (ascending range without a state reset). | 100% |
 | `func_0205c948` | Same conversion and scaling as `func_0205c748`, forwarded to `func_0205df90` (descending range). | 100% |
-| `func_0205cbc0` | Advances the primary track (mask 2) until the +0x3c position is bracketed, then, for a kind-1 or kind-2 record, advances the secondary track (mask 4). The kind is captured before the first advance. Evidence: the mask-2/mask-4 calls and the kind test at 0205cc7c. | not matched (hard list) |
-| `func_0205cce8` | Advances one track by `mask` until the +0x3c position is bracketed, caches the previous/current payloads selected by the mask (2 -> +8, 4 -> +0xc, 128 -> +0x20), clears status, and copies bit 11. Evidence: the two mask dispatches at 0205cd50/0205cdd4. | not matched (hard list) |
+| `func_0205cbc0` | Advances the primary track (mask 2) until the +0x3c position is bracketed, then, for a kind-0 or kind-3 record, advances the secondary track (mask 4); kinds 1 and 2 skip the second step. The kind is captured before the first advance. Evidence: the mask-2/mask-4 calls and the kind test at 0205cc7c. | 100% |
+| `func_0205cce8` | Advances one track by `mask` until the +0x3c position is bracketed, caches the previous/current payloads selected by the mask (2 -> +8, 4 -> +0xc, 128 -> +0x20), clears status, and copies bit 11. Evidence: the two mask dispatches at 0205cd50/0205cdd4. | 100% |
 | `func_0205d0fc` | Runs `func_0205d218`, `func_0205d2b0`, the five secondary tracks (masks 8/16/32/64/128), publishes +0x110 at +0x2c, and when all six checked tracks have status 5 either reconfigures via `func_0205c41c` or enters the done state. Otherwise increments +0x3c. Evidence: the six status tests and the +0x04 bit-0 branch at 0205d1cc..0205d214. | 100% |
 | `func_0205d2b0` | Publishes the interpolated value for the two primary tracks. Each track advances when its current bound is reached, then either copies the cached payload (flag set) or interpolates/rotates by status (0 linear, 3 rotation through `func_02050224`). Evidence: the paired status/flag blocks and the 02050190/0200219c/02050224 calls. | 100% |
 | `func_0205d46c` | Applies the kind-specific transition for the current primary record: kind 0/3 advances the primary track with mask 2, kind 2 seeds the three +0x120 points, advances both tracks and copies the new record's payloads, kind 1 is a no-op. Evidence: the four-entry jump table at 0205d484 and the 0205cadc/0205cb38 calls. | 100% |
@@ -52,17 +52,9 @@ referenced tables.
   reload in `func_0205cb38`. A `volatile` read reproduces the bound reload, but
   it breaks the pre-check CSE, so the original source was not volatile and that
   form was not used. These two need a decomp.me scratch.
-- `func_0205cbc0`: matches except for one register in the first payload load.
-  The ROM stores `prev->unk_08` from r0 (`ldr r0,[r5,#8]; str r0,[work,#0x64]`)
-  while every source form tried makes mwcc use r1 and schedule the
-  `mov r0,work` call setup earlier. Forms tried: direct field stores, a local
-  `u32 payload` assigned before/after the bound store, `register` locals,
-  reordered stores, a `volatile` field cast, and `#pragma
-  opt_optimizecontrolflow off`. The rest of the function (including the
-  kind-1/kind-2 return chain) is byte-identical. Needs a decomp.me scratch.
-- `func_0205cce8`: the mask dispatch is a 9-entry jump table (0..8) plus
-  `cmp #16`/`cmp #64`/`cmp #128` in the ROM. mwcc 2.0/sp1p5 (all service packs
-  tested) either emits a compare chain for cases 2/4/128 or extends the table
-  to 0..16 when case 16 is added. A nested `if (mask <= 32)` plus an inner
-  switch reproduces the table and the `cmp #16` block, but the table bound is
-  16 instead of 8. Needs a decomp.me scratch.
+
+The two codegen-sensitive forms that now match are recorded in DEC-544:
+`func_0205cbc0` uses direct
+`work->ch[]` field access (a local channel pointer changes the first payload
+register), and `func_0205cce8` lists the no-op mask values as fallthrough cases
+so mwcc emits the original 0..8 jump table instead of a compare chain.

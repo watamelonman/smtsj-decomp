@@ -134,7 +134,7 @@ void func_0205c748(u32 flags, Unk05c3fc_Sprite *sprite, s32 x, s32 y, float sx, 
 void func_0205c848(u32 flags, Unk05c3fc_Sprite *sprite, s32 x, s32 y, float sx, float sy, s32 angle, float alpha, u32 depth);
 /** Same range as func_0205c748, submitted in descending order. */
 void func_0205c948(u32 flags, Unk05c3fc_Sprite *sprite, s32 x, s32 y, float sx, float sy, s32 angle, float alpha, u32 depth);
-/** Advances the two primary tracks and dispatches kind-specific record setup. */
+/** Advances the primary track and, for kinds 0/3, the secondary track. */
 void func_0205cbc0(Unk05c3fc_Work *work);
 /** Advances one track by `mask`, caches the bracketing payloads, and clears status. */
 void func_0205cce8(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel);

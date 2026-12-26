@@ -418,3 +418,148 @@ s32 func_0205d0fc(Unk05c3fc_Work *work)
     work->unk_3c++;
     return 1;
 }
+
+/**
+ * Advances the primary track (mask 2) until the +0x3c position is bracketed,
+ * then, for a kind-0 or kind-3 record, advances the secondary track (mask 4).
+ * The kind is captured before the primary advance so the secondary step can be
+ * skipped for kinds 1 and 2. Evidence: the mask-2/mask-4 calls and the kind
+ * test at 0205cc7c. See DEC-544 for the direct `work->ch[]` form.
+ */
+void func_0205cbc0(Unk05c3fc_Work *work)
+{
+    Unk05c3fc_Entry *cur = work->ch[1].record;
+    s32 kind = 0;
+    Unk05c3fc_Entry *prev;
+
+    if (work->unk_3c < cur->unk_04) {
+        work->ch[1].status = 1;
+    } else {
+        for (;;) {
+            prev = cur;
+            cur = work->ch[1].record = func_0205cb38(work, 2, prev);
+            if (cur != 0) {
+                if (prev->unk_04 <= work->unk_3c && work->unk_3c <= cur->unk_04) {
+                    work->ch[1].prevBound = prev->unk_04;
+                    work->ch[1].prevPayload = prev->unk_08;
+                    work->ch[2].prevBound = prev->unk_04;
+                    work->ch[2].prevPayload = prev->unk_08;
+                    work->ch[1].record = prev;
+                    kind = work->ch[1].record->unk_24_kind;
+                    func_0205d46c(work);
+                    break;
+                }
+            } else {
+                work->ch[1].status = 5;
+                break;
+            }
+        }
+    }
+    cur = work->ch[2].record;
+    if (work->unk_3c < cur->unk_04) {
+        work->ch[2].status = 1;
+        return;
+    }
+    if (kind == 2) {
+        return;
+    }
+    if (kind == 1) {
+        return;
+    }
+    for (;;) {
+        prev = cur;
+        cur = work->ch[2].record = func_0205cb38(work, 4, prev);
+        if (cur != 0) {
+            if (prev->unk_04 <= work->unk_3c && work->unk_3c <= cur->unk_04) {
+                work->ch[2].prevBound = prev->unk_04;
+                work->ch[2].prevPayload = prev->unk_0c;
+                work->ch[2].record = prev;
+                func_0205d5c0(work);
+                return;
+            }
+        } else {
+            work->ch[2].status = 5;
+            return;
+        }
+    }
+}
+
+/**
+ * Advances one track by `mask` until the +0x3c position is bracketed, caches
+ * the previous/current bounds and the payload selected by the mask (2 -> +8,
+ * 4 -> +0xc, 128 -> +0x20), clears status and copies the record's bit-11 flag.
+ * Evidence: the two mask dispatches at 0205cd50/0205cdd4. See DEC-544 for the
+ * no-op mask fallthrough cases that reproduce the jump table.
+ */
+void func_0205cce8(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel)
+{
+    Unk05c3fc_Entry *cur = channel->record;
+    Unk05c3fc_Entry *prev;
+    Unk05c3fc_Entry *record;
+    u32 payload;
+
+    if (work->unk_3c < cur->unk_04) {
+        channel->status = 1;
+        return;
+    }
+    for (;;) {
+        prev = cur;
+        cur = channel->record = func_0205cb38(work, mask, prev);
+        if (cur != 0) {
+            if (prev->unk_04 <= work->unk_3c && work->unk_3c <= cur->unk_04) {
+                channel->prevBound = prev->unk_04;
+                channel->curBound = channel->record->unk_04;
+                switch (mask) {
+                case 2:
+                    payload = prev->unk_08;
+                    break;
+                case 4:
+                    payload = prev->unk_0c;
+                    break;
+                case 128:
+                    payload = prev->unk_20;
+                    break;
+                case 1:
+                case 8:
+                case 16:
+                case 32:
+                case 64:
+                default:
+                    payload = 0;
+                    break;
+                }
+                channel->prevPayload = payload;
+                record = channel->record;
+                switch (mask) {
+                case 2:
+                    payload = record->unk_08;
+                    break;
+                case 4:
+                    payload = record->unk_0c;
+                    break;
+                case 128:
+                    payload = record->unk_20;
+                    break;
+                case 1:
+                case 8:
+                case 16:
+                case 32:
+                case 64:
+                default:
+                    payload = 0;
+                    break;
+                }
+                channel->curPayload = payload;
+                channel->status = 0;
+                channel->flag = 0;
+                if (channel->record->unk_24_flag) {
+                    channel->flag = 1;
+                }
+                return;
+            }
+        } else {
+            channel->status = 5;
+            return;
+        }
+    }
+}
