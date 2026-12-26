@@ -1057,6 +1057,17 @@ In func_0200f2f8 the original branches directly to the single flag test at
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
 
+## DEC-544 — Keep NitroSDK divider and square-root operand stores coalesced
+
+The 64-bit divider numerator/denominator and square-root parameter registers in
+`sdk_0200101c.c` use plain typed views rather than `volatile` views. With
+`volatile` 64-bit accesses mwccarm 2.0/sp1p5 splits the adjacent stores and
+schedules the square-root high-word shift before the first store, differing
+from the delinked `func_02001e48` (332 bytes) and `func_020023e0` (280 bytes).
+The busy flags in the wait loops and the results remain volatile, so the writes
+stay ordered ahead of polling; the plain operand views reproduce the original
+coalesced stores and instruction order at 100%. This is a code-generation
+constraint, not a synchronization contract.
 ## DEC-544 — CARD lock loop rotation and DMA pointer schedule
 
 The original CARDi_LockResource loop at 0200f0a0 tests the owner at the loop
