@@ -111,7 +111,7 @@ void func_02086108(Unk02085b80Record *record, u32 count)
     *ime = previous;
 }
 
-extern u32 data_02175580;
+extern void (*data_02175580)(Unk02085b80Record *, void *);
 extern u8 data_02147608[];
 extern void func_0202ab84(void *context);
 extern s16 *func_02086448(Unk02085b80Record *record, const s16 *source, s32 count);
@@ -300,8 +300,7 @@ void func_02085e14(s32 mode, void *unused1, void *unused2, u32 count, void *unus
                 if (record->unk_010 - record->unk_00c >= 0x80000000) notify = 1;
             }
             if (notify) {
-                void (*hook)(Unk02085b80Record *, void *) =
-                    (void (*)(Unk02085b80Record *, void *))data_02175580;
+                void (*hook)(Unk02085b80Record *, void *) = data_02175580;
                 if (hook != 0) hook(record, data_02147608);
                 record->unk_01a = record->unk_00c % 0x1800;
                 record->unk_010 = record->unk_00c;
