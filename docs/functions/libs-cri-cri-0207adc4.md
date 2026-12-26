@@ -1,10 +1,12 @@
 # CRI unit 0207adc4
 
-The [3s-decomp ADX error routines](https://github.com/crowded-street/3s-decomp/blob/be9b9bc69dc19822a8eca9ce3e72ba560d5a3835/src/anniversary/cri/libadxe/adx_errs.c)
-provide a parallel for the callbacks and decimal formatter. The DS reporters
-also check for null inputs and pass explicit buffer capacities. Linker names
-are retained. All 24 functions match at 100% in objdiff. The unit still links
-from the delink.
+The [3s-decomp ADX error routines](https://github.com/crowded-street/3s-decomp/blob/be9b9bc69dc19822a8eca9ce3e72ba560d5a3835/src/anniversary/cri/libadxe/adx_errs.c),
+[ADX decoder](https://github.com/crowded-street/3s-decomp/blob/be9b9bc69dc19822a8eca9ce3e72ba560d5a3835/src/anniversary/cri/libadxe/adx_dcd.c)
+and [ADXT init](https://github.com/crowded-street/3s-decomp/blob/be9b9bc69dc19822a8eca9ce3e72ba560d5a3835/src/anniversary/cri/libadxe/adx_inis.c)
+provide a parallel for the header readers, the decimal formatter and the
+library init/finish pair. The DS reporters also check for null inputs and pass
+explicit buffer capacities. Linker names are retained. All 32 functions match
+at 100% in objdiff. The unit still links from the delink.
 
 | Function | Evidence and contract |
 | --- | --- |
@@ -25,11 +27,19 @@ from the delink.
 | `func_0207c720` | Calls 0207c734 between the empty hooks 0207ae2c and 0207ae30. |
 | `func_0207c734` | Reads data_02172d88. If the hook at +0x08 is set, it calls it with +0x04. Then it calls 0208d670. If the hook at +0x00 is set, it calls it with +0x0c. |
 | `func_0207af80` | Scans complete halfwords at even byte offsets for 0x0080. Stores the first byte offset as a halfword and returns zero, or stores zero and returns -1. |
+| `func_0207afe0` | Parallels `ADX_DecodeInfo`. Requires 16 bytes and the 0x8000 marker (-1/-2 otherwise). Reads the header size (+4), signed encoding/block/bitdepth/channel bytes and the 32-bit sample rate and total sample count. Samples per block is `(block_size - 2) * 8 / bitdepth`, or 0 when the depth is 0. |
+| `func_0207b0d0` | Parallels `ADX_DecodeInfoExADPCM2`. Requires 18 bytes, the 0x8000 marker and a signed header length of at least 14; stores the byte-swapped halfword at offset 16. |
 | `func_0207b160` | Requires 20 bytes, big-endian marker 0x8000 and signed length at least 16. Copies bytes 18 and 19 for the caller in cri_02079ea0. |
+| `func_0207b1e4` | Parallels `ADX_DecodeInfoExIdly`. Takes version/flags from 0207b160; version 4 needs 32 bytes and stores the four byte-swapped halfwords at 24, 26, 28 and 30, older versions clear all four outputs. |
 | `func_0207b70c` | Requires 16 bytes and big-endian marker 0x8001. Stores the swapped signed length and adds four for the prefix. Both readers return -2 for a wrong marker and -1 for short input. |
+| `func_0207c0dc` | Decoder dispatcher for the caller at 02080a7c. Chooses 0207bd48 or 0207b934 by the word at data_02175c38, forwards the first four register arguments unchanged, and passes the seven stack arguments with the four halfword ones sign-extended. Returns the decoder result. |
 | `func_0207c1e0` | Copies up to 255 bytes into data_02172948, calls the optional callback with its context, then reports the copy. Null goes straight to the reporter with data_02145d78. |
 | `func_0207c23c` | Appends a second part before dispatching the shared message. Either null argument reports data_02145d80 directly. |
+| `func_0207c2b4` | Parallels `ADXERR_ItoA`. Stores `value % 10` bytes least-significant first (32 digits max), then copies at most `base - 1` bytes of data_02172928 reversed over the front and terminates. The DS `strlen` is 02015118. |
 | `func_0207c360` | Formats two decimal values around data_02145d88. As in ADXERR_ItoA2, the second conversion receives four minus the current length. |
+| `func_0207c3e0` | Runs the ADXT work stages on data_02172a48. A nonzero state at +0x10 only calls 0207ae20 and aborts; otherwise it stores stages 1, 3, 4, 5, 6, 7, 9, 0 around 0207e748/0207e6d8/0208d644/0207e768. The optional +0x08 hook takes +0x04, the final +0x00 hook takes +0x14. |
+| `func_0207c4fc` | Parallels `ADXT_Init`. Rewrites the build pointer at data_02145d90, then on a zero +0x10 count runs the subsystem init calls, registers callbacks (0208396c/0208d660), clears the 784-byte four-record table at data_02172a78 (`__builtin__clear`, 24 unrolled `stmia`), registers server ids 4 and 5, stores 60 fps and closes the platform hook. Always increments +0x10 afterwards. |
+| `func_0207c644` | Parallels `ADXT_Finish`. A nonpositive +0x10 count reports data_02145dc8; otherwise the decrement to zero runs the shutdown calls, unregisters server ids 2, 4 and 5 and calls 0208228c/0207ebb0 for each occupied 0xc4-byte record at data_02172a78. |
 | `func_0207c774` | At count zero calls 0207a0dc and clears four 180-byte records at data_02172dac (see cri_0207c82c). Then increments the count at data_02172d98+12. |
 | `func_0207c7d4` | Decrements and reloads the count, clearing the same 720 bytes only on transition to zero. |
 

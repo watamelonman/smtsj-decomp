@@ -82,12 +82,16 @@ regions and manager remain owned by the GFD VRAM manager.
 wrapper's flag distinguishes a borrowed resource from one released at teardown;
 the independent 320-byte buffer is caller-owned. These helpers depend only on
 base types and existing copy, fill, allocation, and resource-release providers.
-`include/libs/NitroSDK/sdk_0205c3fc.h` defines a borrowed work view and a
-40-byte record view. The record's +0x24 bitfield holds kind:3, mask:8 and
-flag:1. The record-stepping helpers only read the table that the work's +0x04
-prefix and +0x08 pointer reference, and they cache record pointers at
-+0x58/+0x90. The provider owns the work area and the table.
-
+`include/libs/NitroSDK/sdk_0205c3fc.h` exposes a borrowed work area with eight
+28-byte `Unk05c3fc_Channel` tracks at +0x40 through +0x11f and four
+`Unk05c3fc_Pair` points at +0x120. The handle at +0 supplies a borrowed resource base. Its 12-byte selection
+table starts at resource +0x14 and each selection stores a resource-relative
+record offset at +4. Transform outputs occupy work +0x1c through +0x28.
+The tracks cache pointers into the 40-byte
+record table at +0x08. Each record packs kind:3, mask:8 and flag:1 at +0x24.
+The borrowed `Unk05c3fc_Sprite` handle supplies the table and transforms for
+the submission providers declared in `libs/NitroSDK/sdk_0205de1c.h`. The
+provider retains ownership of the work area, records, sprite and sprite table.
 `include/libs/unknown/lib_0205f1d8.h` defines borrowed FBIN resource header,
 size-table and 12-byte file-locator views for the resource container helpers.
 The payload offset and entry sizes are read from the file header; the helpers
@@ -100,7 +104,7 @@ helpers; callers retain the lock storage and the OS boot state owns it.
 
 `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
 module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
-+0x1e, the word at +0x20 and the VRAM selector at +0x54, plus accessor and heap/teardown thunk prototypes.
++0x1e, the words at +0x20 and +0x28 and the VRAM selector at +0x54, plus accessor and heap/teardown thunk prototypes.
 The provider owns the work storage; the helpers depend only on base types and
 existing NitroSDK/CRI providers.
 The same header exposes a separate borrowed record with two words at +0x88 and
