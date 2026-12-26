@@ -463,10 +463,11 @@ EORS, EORMI and BMI without saving registers.
   relocation at `0x0201de34` needs human configuration review.
 
 Both functions have typed prototypes and comments in
-`include/libs/MSL/msl_02017850.h` and a recorded decision in DEC-549. The card's
-eight-function acceptance bullet conflicts with its hard-list fallback rule;
-approval needs a human scope revision, a per-function assembly exception, the
-missing `__fsub_start` relocation, or a CLZ-capable compiler path.
+`include/libs/MSL/msl_02017850.h`, are recorded in DEC-552 and on the shared
+hard list in `docs/hard_functions.md`. Per the card's hard-function fallback
+rule they stay delinked until a human opens a decomp.me scratch or revises the
+card scope; matching them would instead need a per-function assembly exception,
+the missing `__fsub_start` relocation and a CLZ-capable compiler path.
 
 ### M2-T1101 validation
 

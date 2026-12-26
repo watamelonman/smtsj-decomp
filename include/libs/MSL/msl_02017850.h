@@ -131,13 +131,13 @@ double func_020186d4(double value);
 /** Compute square root of a binary64 value. The body is the precompiled MSL
  * runtime assembly `_dsqrt` at 0x0201d8c4 (it needs inline CLZ normalization),
  * so it stays in the delink until a human resolves the compiler limit.
- * See DEC-549 and `docs/functions/libs-msl-msl-02017850.md`. */
+ * See DEC-552 and `docs/functions/libs-msl-msl-02017850.md`. */
 double func_0201d8c4(double value);
 
 /** Add two binary32 values. The body is the precompiled MSL runtime assembly
  * `_fadd` at 0x0201de2c; it branches into _fsub + 12 in another delink unit
  * without a relocation, so it stays in the delink pending human configuration
- * resolution. See DEC-549 and `docs/functions/libs-msl-msl-02017850.md`. */
+ * resolution. See DEC-552 and `docs/functions/libs-msl-msl-02017850.md`. */
 float _fadd(float left, float right);
 
 #endif

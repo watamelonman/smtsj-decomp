@@ -1261,7 +1261,7 @@ helpers preserve the unsigned pending flag in the interrupt handler and the
 direct branch on remaining length in the polling loop. With a single signed
 helper MWCC folds the interrupt handler's flag into the branch.
 
-## DEC-549 — Leave the two MSL runtime assembly bodies on the delink hard list
+## DEC-552 — Leave the two MSL runtime assembly bodies on the delink hard list
 
 **Date:** 2026-12-26 · **Status:** Active
 **Context.** `func_0201d8c4` (`_dsqrt`, 412 bytes) and `_fadd`
@@ -1281,9 +1281,9 @@ protected relocation/symbol configuration has no entry for it.
 prototypes and comments in `include/libs/MSL/msl_02017850.h`. The six remaining
 card functions match at 100% in objdiff. Following the card's hard-list
 fallback rule, both bodies are documented in
-`docs/functions/libs-msl-msl-02017850.md` for a human decomp.me scratch or an
-acceptance-scope revision; the eight-function acceptance bullet conflicts with
-that fallback rule.
+`docs/functions/libs-msl-msl-02017850.md` and on the shared hard list in
+`docs/hard_functions.md` for a human decomp.me scratch or an acceptance-scope
+revision.
 **Cost accepted.** The card stays incomplete until the owner either revises the
 scope, allows a per-function assembly exception, or adds the missing
 `__fsub_start` relocation and a CLZ-capable intrinsic/compiler path.
