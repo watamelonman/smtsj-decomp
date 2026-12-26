@@ -202,10 +202,12 @@ integer-distance check depend only on base types and the existing touch-panel,
 integer-distance and GX providers. The table and calibration storage remain
 provider-owned; this unit allocates and releases nothing.
 
-`include/libs/unknown/lib_0205f70c.h` exposes the borrowed callback-state words
-at +0x14 (text slot) and +0x44 (poll flag). The creation thunk and polling
-callback depend only on existing library providers and base types; the provider
-retains ownership of state and text, and the unmatched renderer stays delinked.
+`include/libs/unknown/lib_0205f70c.h` exposes the borrowed renderer and
+callback-state words from +0x04 through +0xa8 (flags, mode, text slot, font,
+color, signed limits, dirty word, redraw flag and destination). The creation
+thunk, pixel copier, text renderer and polling callback depend only on existing
+library providers and base types; the provider retains ownership of state,
+font, text and destination storage.
 `include/libs/unknown/lib_020b8ac8.h` exposes borrowed provider and command
 prefixes for the script wrappers. Only the provider word and command fields
 observed in the original loads/stores are described; providers retain storage
