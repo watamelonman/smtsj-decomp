@@ -864,6 +864,13 @@ void func_02061e44(u32 id, u16 *out, s32 letter)
     }
 }
 
+/* func_02062208 (92 bytes) is intentionally still provided by the delink.
+ * Its configured symbol excludes the unreachable four-byte register-pop
+ * epilogue at 0x02062264, so the otherwise matching C body compiles to 96
+ * bytes and cannot reach 100% in objdiff. The verified candidate and the
+ * required human symbol-split correction are in
+ * docs/functions/libs-unknown-lib-02061798.md (hard list). */
+
 /* Advances once beyond the signed +0x34 threshold, or repeatedly while it
  * is -1; a nonzero setup result stops the loop (0x02063310..0x0206335c). See DEC-541. */
 

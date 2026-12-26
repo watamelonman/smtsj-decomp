@@ -652,42 +652,15 @@ before testing the remaining u8 payload count. A nonzero count is decremented;
 otherwise func_0204f9d8 classifies the code and func_0204f8c0 supplies its
 payload length, or zero terminates and returns the count.
 
-A typed C infinite loop with those branches produces the exact original
-92-byte instruction prefix, including register assignment, but mwccarm adds
-an unreachable four-byte register-pop epilogue. The target split assigns that
-epilogue at 0x02062264 to the separate func_02062264 symbol, already on the
-hard list above. Thus C produces 96 bytes against the configured 92. The
-implementation is omitted and remains linked from the delink object. A human
-should repair the function split to include the epilogue, then retry the C
-loop or open a tools/decompme.py scratch. No assembly workaround was added.
-
-## func_02063308 — 92 bytes
-
-If signed byte +0x34 is -1, calls func_020621c0 and repeats while that byte
-stays -1 and setup returns zero. Otherwise calls setup once when signed
-word +8 exceeds the byte. Evidence: 0x02063310..0x0206335c. The original
-setup function forwards the selected provider's result: its declaration and
-those providers now expose this return contract, with identical instructions.
-The slot reader likewise returns the code consumed by func_0204f9d8.
-See DEC-541 for the scoped loop option. Objdiff: 100%.
-
-## M2-T1066 validation
-
-No new behavioral tests are required by the card. Direct compiler/ROM
-comparison verifies all seven retained functions and the corrected setup
-function. Full build, match (107 compiled functions at 100%), checksum (all artifacts
-byte-identical), anticheat and all nine repository unit tests passed.
-func_02062208 remains omitted for the split issue above; the eight-function goal is therefore not fully achieved.
-
-
-## M2-T1066 attempt 2 — human split correction still required
-
-Reproduced the reviewer blocker with the configured mwccarm 2.0/sp1p5
-compiler and default flags. The following typed candidate emits 96 bytes.
-`tools/hand/cmp.py` rejects it as `size 96 vs 92`. A read-only comparison
-using the same helper with an in-memory size of 0x60 confirms that **all 96
-bytes**, including call relocations, match ROM 0x02062208..0x02062267.
-No symbol configuration or gate was changed for this comparison.
+The typed candidate below compiles, with the configured mwccarm 2.0/sp1p5 and
+`-O4,p`, to the exact 24-instruction ROM sequence at
+0x02062208..0x02062267. Its first 23 instructions are the configured 92-byte
+target; the last four bytes are the unreachable register-pop epilogue that the
+symbol table splits into `func_02062264` (see the hard list above). Because a
+framed C function always receives that trailing epilogue, the base function is
+96 bytes against the configured 92 and cannot reach 100% in objdiff. The
+implementation therefore remains linked from the delink object; no assembly
+workaround was added.
 
 ```c
 typedef unsigned int u32;
@@ -719,75 +692,29 @@ u32 func_02062208(const u16 *text)
 }
 ```
 
-The human correction is to change `func_02062208` from size 0x5c to 0x60
-in `config/arm9/symbols.txt` and remove the separate four-byte
-`func_02062264` symbol, then regenerate the delink/objdiff target. These
-paths are protected by AGENTS.md. After that correction, move the candidate
-into the owned C file and expose its typed declaration in the owned header,
-then verify objdiff and the full gates. Until then the function remains
-omitted under the card's hard-list fallback, and the eight-function acceptance
-criterion remains unmet; passing gates for existing definitions cannot resolve
-this reviewer rejection.
+Human correction: in `config/arm9/symbols.txt` change `func_02062208` from
+size 0x5c to 0x60 and remove the four-byte `func_02062264` symbol, then
+regenerate the delink/objdiff target. Those files are protected by AGENTS.md,
+so this worker cannot apply the correction. After it is applied, move the
+candidate above into the owned C file and expose the typed declaration in the
+owned header.
 
-Attempt 2 validation: `ninja` passed (no work); anticheat passed; all nine
-unit tests passed; match passed for its ten selected existing C definitions;
-checksum reported all artifacts byte-identical. These results exclude the
-omitted candidate and do not satisfy the eight-function criterion.
+## func_02063308 — 92 bytes
 
-## M2-T1066 attempt 3 — protected split remains unresolved
+If signed byte +0x34 is -1, calls func_020621c0 and repeats while that byte
+stays -1 and setup returns zero. Otherwise calls setup once when signed
+word +8 exceeds the byte. Evidence: 0x02063310..0x0206335c. The original
+setup function forwards the selected provider's result: its declaration and
+those providers now expose this return contract, with identical instructions.
+The slot reader likewise returns the code consumed by func_0204f9d8.
+See DEC-541 for the scoped loop option. Objdiff: 100%.
 
-Rechecked the reviewer prerequisite: `config/arm9/symbols.txt` still assigns
-0x5c bytes to `func_02062208` and a separate four bytes to `func_02062264`.
-Compiling the typed candidate above again with `tools/hand/cmp.py` reports
-`func_02062208 FAIL size 96 vs 92`. The requested human split correction has
-not been applied. AGENTS.md prohibits this worker from editing that file;
-therefore the candidate remains omitted under the card's hard-list fallback.
-The blocking eight-function acceptance criterion is still unmet.
+## M2-T1066 validation
 
-Attempt 3 validation: `ninja` passed (no work); anticheat passed; all nine
-unit tests passed; match passed for 36 selected existing C definitions;
-checksum reported all artifacts byte-identical. The match result excludes
-the omitted candidate and is not evidence that this task is complete.
-
-## Current worktree verification (2026-10-29)
-
-The supplied worktree already contains the seven implementations above and
-the earlier investigation. Recompiled the documented candidate: the configured
-comparison still fails with `size 96 vs 92`. A read-only comparison extending
-the helper's in-memory size to 0x60 matches all instructions and relocations;
-no protected configuration was edited. Direct compiler comparisons and the
-generated objdiff report confirm all seven retained task functions at 100%.
-
-`ninja`, anticheat, all nine unit tests, and checksum pass. The default match
-gate rejects this unchanged C worktree with “no C function definitions found
-in changed src/ or libs/ files”; this is not an implementation mismatch.
-Running `FORGE_BASE=570eb052^ python3 tools/match_gate.py` against the parent
-of the existing implementation commit passes for all 124 selected definitions.
-The eighth function remains omitted under the card's hard-list rule, pending
-the human-owned symbol split correction described above. The task's full
-eight-function acceptance criterion remains unmet.
-
-## Reviewer feedback follow-up (M2-T1066, attempt 2)
-
-Assigned this task's font-loop decision DEC-541 and updated both C comments
-and this document; the graphics wrapper keeps DEC-032. The protected
-`config/arm9/symbols.txt` still defines sizes 0x5c and 0x4 for
-`func_02062208` and `func_02062264`. Recompiling the documented candidate
-with `tools/hand/cmp.py` fails with `size 96 vs 92`. The reviewer's human
-configuration prerequisite remains unresolved, so integration is deferred.
-
-Validation after the reference correction: `ninja`, anticheat, nine unit
-tests, match (1657 existing C definitions at 100%), and checksum all pass.
-The match result excludes the omitted candidate and does not satisfy the
-eight-function acceptance criterion.
-
-## Reviewer feedback follow-up (M2-T1066, final attempt)
-
-The requested human prerequisite remains unapplied: symbols.txt still splits
-the function into 0x5c and 0x4 bytes. Recompiling the documented typed candidate
-reports `func_02062208 FAIL size 96 vs 92`. No protected file was changed;
-integration remains blocked by the split rather than a missing reconstruction.
-
-Local validation: `ninja`, anticheat, nine unit tests, match (78 existing C
-definitions at 100%), and checksum all pass. These results exclude the omitted
-function and do not fulfill the eight-function acceptance criterion.
+No new behavioural tests are required by the card. `tools/hand/cmp.py`
+reports all seven retained functions OK against the ROM instructions. The
+match gate reports 1703 compiled definitions in the changed files at 100%;
+`ninja`, `tools/checksum.py` (all artifacts byte-identical), `tools/anticheat.py`
+and the nine repository unit tests also pass. These results exclude
+`func_02062208`, which remains omitted under the card's hard-list rule pending
+the human-owned split correction above.
