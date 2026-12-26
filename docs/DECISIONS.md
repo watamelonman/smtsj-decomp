@@ -1006,3 +1006,82 @@ reproduces the original scheduling at 100%. The restart fill computes its
 byte span by subtracting integer addresses, preserving the original add/sub
 sequence that a constant-size expression folds away. These forms may be
 simplified only if the replacement still matches the original instructions.
+
+## DEC-541 — Preserve CRI nesting counter rereads
+
+The 02081f9c and 02081fc4 instructions store the changed count at 02173d84 +8,
+then load that count again before testing the boundary. The private borrowed
+view marks this word volatile so ordinary C preserves both accesses instead
+of testing the arithmetic result directly. The +4 word needs no volatile
+qualification. This view matches both routines at 100% and introduces no
+synchronization or ownership guarantee. Revisit only if an evidenced shared
+CRI declaration preserves the same instruction sequence.
+
+
+## DEC-542 — Preserve CRI callback nesting and ARM variadic layout
+
+The exit path at 02082168 rereads the count after decrementing it and rereads
+the saved tag after comparing it. Mark both fields volatile in the private
+02173fd4 view to retain these observed accesses; this adds no synchronization
+guarantee. The entry path remains instruction-identical with this view.
+The formatter at 02082220 saves the four argument registers and obtains its
+variadic list from the word-aligned address immediately after its fixed format
+argument. Express that target ABI layout in C, since this repository provides
+no stdarg header. The pointer is consumed only by the existing synchronous
+0208d6fc formatter. This is specific to the configured 32-bit ARM compiler;
+revisit if a matching target stdarg header becomes available.
+## DEC-542 — Keep the read-poller dispatch snapshot separate
+
+The read poller at 02051134 loads the shared block pointer for its state
+switch. Its deferred-copy entry at 020511cc loads the pointer again, including
+when reached from the initial state dispatch. A volatile-qualified state view
+at the switch preserves this access boundary; subsequent accesses retain the
+ordinary private view. Qualifying every block access instead adds loads absent
+from the original. This local view reproduces the original instructions and
+relocations at 100%; it does not establish an interrupt, threading or memory
+ordering contract. The switch interprets the raw state word as signed because
+its -2/-1 comparison order and the write poller's -1..2 jump table require it.
+
+## DEC-543 — CARD busy wait loop layout
+
+In func_0200f2f8 the original branches directly to the single flag test at
+0x0200f314. MWCC at the unit default duplicates the test before the first sleep.
+Select optimization level 2 locally to retain the ordinary while loop and
+restore the previous settings immediately afterwards.
+
+## DEC-544 — Reference sdk_0208e1f0's work singleton as external storage
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_0208e1f0` returns `&data_02175ce8`, the BSS work area at
+0x02175ce8. The delink for `libs/NitroSDK/sdk_0208e1f0.c` owns only `.text`;
+the map attributes the 0x80-byte BSS object to `_dsd_gap@main_3.o`, and
+`config/arm9/relocs.txt` shows the accessor's load as an external `data_02175ce8`
+relocation. Defining the object in this translation unit would add storage the
+original TU does not own and could duplicate or undersize the provider's block.
+**Decision.** Keep only the `extern Sdk0208e1f0Work data_02175ce8` declaration in
+the header and reference it from the accessor. The accessor still emits the
+literal-pool `R_ARM_ABS32 data_02175ce8` relocation and matches the delink.
+**Cost accepted.** The C file cannot stand alone without the original image's
+gap-filled BSS storage; this mirrors the original unit's own dependency.
+**What would make us revisit.** Evidence that this TU owned the singleton in the
+original object, or a delink that assigns the symbol to this unit.
+
+## DEC-545 — Reuse the public NitroSDK FS layouts for 0200a5xx
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** Six helpers in `libs/NitroSDK/sdk_0200a528.c` reproduce
+`FSi_SeekDirDirect`, `FSi_ReadFileCommand`, `FSi_WriteFileCommand`,
+`FS_InitArchive`, `FS_InitFile` and `FS_CloseFile` from the public NitroSDK FS
+sources in pret/pokediamond. Their instruction selection depends on the public
+`FSFile`/`FSArchive` layouts: the command argument unions place the read/write
+destination and length at +0x30/+0x38, the archive function slots sit at
++0x48/+0x4c, and the queue heads/tails follow the documented order.
+**Decision.** Add borrowed `Unk0200a528File`/`Unk0200a528Archive` views with
+those documented fields and write the six routines in the public source form.
+Use chained assignments for the queue initializers because mwcc emits the
+original tail-before-head stores only from the right-to-left assignment form.
+**Cost accepted.** The neutral symbol names stay in `symbols.txt`; the comments
+and this entry record the public mapping rather than renaming protected symbols.
+**What would make us revisit.** A configured symbol/name table that identifies
+the FS library for this unit, allowing the public names to replace the neutral
+ones.
