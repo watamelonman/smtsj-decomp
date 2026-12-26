@@ -316,7 +316,7 @@ void func_02006338(Unk05c80_Thread *thread, void *arg);
 void func_020063cc(void);
 
 /** OS_UnlockMutex equivalent: releases one recursion level of a mutex owned by
- *  the running thread, handing it to the wait queue when the count reaches 0. */
+ *  the running thread, clearing ownership and waking waiters at count zero. */
 void func_02006b10(Unk05c80_Mutex *mutex);
 
 /** OS_Init equivalent: initializes every OS subsystem in the original order. */

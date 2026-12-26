@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Document the ARM9 context-save relocation and clarify that unlocking a mutex wakes waiters without assigning a new owner.
 - Correct the return type of the delinked NitroSDK `OS_SaveContext` and document its direct and resumed return values.
 - M2-T826 matches `OS_Init`, `OS_SleepThread`, `OSi_RemoveSpecifiedLinkFromQueue`, `OSi_InsertThreadToList`, `OSi_ExitThread_ArgSpecified`, `OSi_ExitThread_Destroy` and `OS_UnlockMutex` in NitroSDK `sdk_02005c80.c`; `OS_SaveContext` joins the hard list as an assembly-only register-frame save.
 - M2-T955: match the ACSSVR_Init and ACSSVR_CreatSnd bodies, the entry reset, the slot start and the ACSFDR record step in `libs/CRI/cri_0208aba0.c`.
