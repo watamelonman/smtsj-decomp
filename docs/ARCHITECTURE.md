@@ -225,6 +225,7 @@ color, signed limits, dirty word, redraw flag and destination). The creation
 thunk, pixel copier, text renderer and polling callback depend only on existing
 library providers and base types; the provider retains ownership of state,
 font, text and destination storage.
+
 `include/libs/unknown/lib_020b8ac8.h` exposes borrowed provider and command
 prefixes for the script wrappers. Only the provider word and command fields
 observed in the original loads/stores are described; providers retain storage

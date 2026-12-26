@@ -202,7 +202,6 @@
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
-- M2-T323: match the creation thunk, transparent pixel copier and text polling callback in `libs/unknown/lib_0205f70c.c`; retain the text renderer on the hard list.
 - M2-T224 follow-up: remove the inherited nonmatching chunk-helper candidate and record the unresolved sixth-function investigation.
 
 - M2-T224: match all six stack and scanline-budgeted transfer-ring helpers in `sdk_0205bf18`.

@@ -15,8 +15,8 @@ typedef struct Unk05f70cState {
     void *font;            /* +0x28: provider-owned font handle */
     u32 color;             /* +0x2c: default glyph color */
     u8 pad_0030[7];
-    s8 limit_x;            /* +0x37: signed column limit; drawing stops at or below it */
-    s8 limit_y;            /* +0x38: signed row limit; drawing stops at or below it */
+    s8 limit_x;            /* +0x37: signed column limit; drawing stops once row >= limit_y and column >= limit_x */
+    s8 limit_y;            /* +0x38: signed row limit; drawing stops once row >= limit_y and column >= limit_x */
     u8 pad_0039[3];
     u32 unk_003c;          /* +0x3c: cleared by the 0x8002 control code */
     u8 dirty;              /* +0x40: set after each drawn glyph */

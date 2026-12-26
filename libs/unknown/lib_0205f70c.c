@@ -90,12 +90,12 @@ s32 func_0205f7f4(Unk05f70cState *state, const u16 *text, s32 x, s32 y)
                 state->dirty = 1;
                 if (state->limit_y <= row && state->limit_x <= column) return index + 1;
                 if (high) {
-                    s32 advance = func_02061ae4(&bounds, state->font, high,
-                                               (state->flags & 0x20) == 0);
-                    s32 offset = row * func_02061970(state->font);
-                    func_0205f718(state->destination, x, y + offset, bounds, source, color);
+                    s32 high_advance = func_02061ae4(&bounds, state->font, high,
+                                                    (state->flags & 0x20) == 0);
+                    s32 high_offset = row * func_02061970(state->font);
+                    func_0205f718(state->destination, x, y + high_offset, bounds, source, color);
                     column++;
-                    x += advance;
+                    x += high_advance;
                     state->dirty = 1;
                     if (state->limit_y <= row && state->limit_x <= column) return index + 1;
                 }
