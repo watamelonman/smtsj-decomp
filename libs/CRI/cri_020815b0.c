@@ -104,7 +104,7 @@ extern void func_0208178c(void);
 extern void func_02081804(void);
 extern void func_0208201c(void);
 extern void func_0208208c(void);
-extern void func_020823d8(s32 first, s32 second);
+extern void func_020823d8(s32 index, s32 slot);
 extern s32 func_02081b28(Cri020815b0Object *object, s32 mode);
 extern void func_02081be4(Cri020815b0Object *object, s32 mode, s32 size,
                           Cri020815b0Buffer *output);
@@ -138,6 +138,7 @@ extern const char data_02146a20[], data_02146a2c[], data_02146a48[], data_02146a
 extern const char data_02146ac8[], data_02146ad4[], data_02146af0[], data_02146afc[];
 extern const char data_02146b1c[];
 extern const char data_02146b64[], data_02146b8c[], data_02146b94[];
+extern const char data_02146bc4[], data_02146be4[];
 extern const char data_02146c0c[], data_02146c30[], data_02146c58[], data_02146c90[];
 
 /** Tag-one provider entry; shared state remains provider-owned. */
@@ -737,6 +738,18 @@ s32 func_02082324(s32 index, u32 first, u32 second, const char *label)
     }
     if (slot == 6) { func_0208228c(data_02146b94); return -1; }
     return slot;
+}
+
+/** Clear the registration at category `index` [0,8) and slot [0,6); out-of-range
+ * arguments report through 0208228c instead. Evidence: 020823d8 bounds-checks
+ * both indices and zeroes the three 12-byte row words. */
+void func_020823d8(s32 index, s32 slot)
+{
+    if (slot < 0 || slot >= 6) { func_0208228c(data_02146bc4); return; }
+    if (index < 0 || index >= 8) { func_0208228c(data_02146be4); return; }
+    data_0217403c[index][slot].first = 0;
+    data_0217403c[index][slot].second = 0;
+    data_0217403c[index][slot].label = 0;
 }
 
 /** Set a specified registration, reporting occupied slots before overwriting.

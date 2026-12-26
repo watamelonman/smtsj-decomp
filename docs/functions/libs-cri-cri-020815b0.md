@@ -152,12 +152,11 @@ Tests are exempt for this card; objdiff verifies instructions and relocations.
 
 M2-T698 through M2-T703: none of the forty-eight requested functions remains unmatched.
 
-M2-T704: `func_020823d8` (140 bytes) remains in the delink. Its two signed
-range checks and three zero stores were reconstructed using 12-byte records
-and the three original relocated column bases. Plain, volatile, byte-offset and
-explicit column-pointer variants reached at most 93.14%; register allocation
-and store scheduling still differ. A human can create a decomp.me scratch with
-`tools/decompme.py`; no unmatched C definition is retained.
+M2-T704: none of the eight requested functions remains unmatched. For
+`func_020823d8`, the delink's `data_02174040`/`data_02174044` symbols are just
+`data_0217403c` +4/+8 field relocations. Declaring them as separate column
+arrays changes mwcc's store scheduling. Plain `.first/.second/.label` stores
+on the single registration array match under objdiff.
 
 M2-T703 retry: message registration now uses a typed callback/context pair,
 including the registration parameters. Direct member calls preserve the ARM ABI
@@ -172,7 +171,7 @@ Existing neutral linker names remain; API identities and mode names are unproven
 | Function | Size | Observed contract | objdiff |
 | --- | ---: | --- | --- |
 | `func_02081b28` | 136 | Validate object; mode 1 returns remaining size, mode 0 returns zero; other modes report callback error -3. | 100% |
-| `func_020823d8` | 140 | Validate slot [0,6) and category [0,8), then clear three registration columns. | Hard list; original retained |
+| `func_020823d8` | 140 | Validate slot [0,6) and category [0,8), then clear the registration's two words and label; invalid indices report through 0208228c. | 100% |
 | `func_02081884` | 144 | Acquire first inactive 36-byte pool record, initialize its fields and reset its cursor; return null if all six are active. | 100% |
 | `func_02082324` | 144 | Validate category, fill first free registration with borrowed words/label; return slot or -1 on invalid/full row. | 100% |
 | `func_02081ce4` | 148 | Validate object and descriptor; ignore empty/null buffers and modes 0/1; otherwise clear descriptor and report error -3. | 100% |

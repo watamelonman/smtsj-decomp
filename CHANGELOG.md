@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T704: match seven CRI pool, mode-buffer and registration helpers; document the remaining registration-clear helper for scratch work.
+- M2-T704: match all eight CRI pool, mode-buffer, registration and registration-clear helpers in `cri_020815b0.c` at 100% objdiff.
 
 - Match eight more 020519e8 file-context, state, color and drawing helpers.
 
