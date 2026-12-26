@@ -1,5 +1,23 @@
 # libs/MSL/msl_02017850.c
 
+## M2-T1101 status
+
+Six of the eight card functions match at 100% objdiff (`func_0201b27c`,
+`func_0201b8d4`, `func_0201c648`, `func_0201bc40`, `func_0201b40c`,
+`func_020186d4`). `func_0201d8c4` and `func_0201de2c` (`_fadd`) have no C
+definition; both are on the hard list below and need a human decision
+(decomp.me scratch or an acceptance-scope revision). Note that
+`tools/match_gate.py` only checks definitions present in changed files, so a
+passing gate does not cover the two absent functions.
+
+Public-source identity (pret/pokediamond `b623abef`): both are hand-written
+runtime assembly, not C:
+[`RUNTIME_d_sqrt.s`](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/RUNTIME_d_sqrt.s)
+assembles to exactly the target's 412 bytes, and
+[`RUNTIME_f_add.s`](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/RUNTIME_f_add.s)
+matches `_fadd`'s 540 bytes apart from its branch to `__fsub_start`. These were
+assembled only in `/tmp` for comparison; no assembly was added.
+
 Twenty functions in this delink unit are reconstructed as readable C and match
 the delinked original at 100% with mwccarm 2.0/sp1p5. Twelve further routines
 remain delinked; their individual limits are recorded below. M2-T1100 adds four
@@ -347,3 +365,115 @@ delinked object.
 These twelve are candidates for a decomp.me scratch
 (`FORGE_DECOMPME_OK=1 python3 tools/decompme.py`) or a human-written assembly
 file if the project later allows per-function asm.
+
+## M2-T1101 source evidence and results
+
+Public known sources were checked before implementation. In addition to the
+archived HeartGold assembly cited above, the reconstructed MSL C in zeldaret/tp
+provides [`ansi_fp.c`](https://github.com/zeldaret/tp/blob/main/libs/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common_Embedded/Src/ansi_fp.c)
+and [`e_log10.c`](https://github.com/zeldaret/tp/blob/main/libs/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common_Embedded/Math/Double_precision/e_log10.c).
+Sun's [fdlibm sources](https://www.netlib.org/fdlibm/) provide `s_cos.c`,
+`s_sin.c`, `s_floor.c` and `e_sqrt.c`. Existing ROM symbol names are retained.
+See DEC-541 for why typed calls to `_dadd` implement subtraction here.
+
+### func_0201b27c — cosine, 368 bytes
+
+`double func_0201b27c(double x)` uses the cosine kernel directly within pi/4,
+propagates nonfinite inputs through x minus x, and otherwise reduces by pi/2
+and selects signed sine/cosine by quadrant. Evidence: fdlibm `s_cos.c` and the
+original kernel calls. **100% objdiff.** Initializing a local zero before the
+range branch preserves the original register scheduling.
+
+### func_0201b8d4 — sine, 372 bytes
+
+`double func_0201b8d4(double x)` follows fdlibm `s_sin.c`: direct sine kernel
+for small radians, nonfinite propagation, then quadrant-dependent signed
+kernels after argument reduction. **100% objdiff.**
+
+### func_0201c648 — __num2dec_internal, 384 bytes
+
+`void func_0201c648(MslDecimal *value, double number)` handles signed zero and
+single-character NaN/infinity markers, then decomposes the finite magnitude,
+counts trailing mantissa bits, constructs a decimal power of two, converts the
+integral significand and multiplies. Evidence: archived HeartGold
+`__num2dec_internal` and public MSL `ansi_fp.c`. **100% objdiff.** A separate
+bit-copy of the fraction preserves its register lifetime across the count
+helper. The 32-digit local objects are 38 bytes, established by the original
+stack offsets +12 and +50; the former oversized header buffer is corrected.
+
+### func_0201bc40 — __timesdec, 388 bytes
+
+`void func_0201bc40(MslDecimal *out, const MslDecimal *left,
+const MslDecimal *right)` multiplies numeric magnitudes using a 64-byte digit
+workspace and column carries. It retains 32 digits and rounds ties to even.
+Evidence: public MSL `__timesdec`, which reproduces the original exactly.
+**100% objdiff.** An initial independently reconstructed loop had the correct
+388-byte size but different register allocation; the public C loop's separate
+length temporary and pointer increments resolve it.
+
+### func_0201d8c4 — square root (`_dsqrt`), 412 bytes; hard
+
+Expected signature: `double func_0201d8c4(double x)`. **Not matched.** The
+original uses CLZ normalization, ADCS/SBCS carry chains and RRX rounding.
+Experiments with the project flags: fdlibm `e_sqrt.c` gave 724 bytes; a
+restoring-loop u64 rewrite gave 512 bytes (extra spills, loop normalization).
+No CLZ could be produced: ten candidate intrinsic names (extern calls and
+`__has_intrinsic`) and three C leading-zero idioms (48/84/32 bytes) all
+compiled to ordinary shifts, branches or calls. The two CLZ instructions
+are at 0x0201d9d4 and 0x0201d9ec (low and high word respectively).
+A further normalization probe counting shifts while the signed word was
+positive emitted a 36-byte loop with LSL, CMP, ADD and BGT.
+
+
+### func_0201b40c — floor, 448 bytes
+
+`double func_0201b40c(double x)` rounds toward negative infinity by masking
+fractional bits and propagating a carry for negative inputs. It preserves
+signed zero and handles nonfinite values through addition. Evidence: fdlibm
+`s_floor.c` matches all masks and the large-addition inexact checks.
+**100% objdiff**, using the existing binary64 addition provider.
+
+### func_020186d4 — log10, 472 bytes
+
+`double func_020186d4(double x)` scales subnormals, splits the binary exponent,
+and combines the logarithm with split log10(2) constants. Zero and negative
+inputs set existing errno storage to 33 before exceptional division. Evidence:
+public MSL `e_log10.c`. **100% objdiff.** Reading both words through signed
+integer pointers reproduces the original reloads; a mixed signed/unsigned
+pointer version emitted 464 bytes.
+
+### func_0201de2c / _fadd — binary32 addition, 540 bytes; hard
+
+Expected signature: `float _fadd(float left, float right)`. **Not matched.**
+At `0x0201de34` the original has `bmi 0x0201ed68`, entering `_fsub + 12` in
+`libs/NitroSDK/sdk_0201ed5c` past its sign dispatch. C cannot branch into
+another function's interior, and the delink has no relocation for this branch
+(needs human configuration follow-up). Experiments: promoting to double and
+calling `_dadd` gave 56 bytes of helper calls; an integer-only rewrite gave
+400 bytes with different operand swapping, register use and rounding.
+An isolated sign-dispatch probe with a declared external `__fsub_start`
+and `return __fsub_start(left, -right)` emitted stack saves, TEQ/BPL,
+then BL relocations for both `_fsub` and `__fsub_start`. The target uses
+EORS, EORMI and BMI without saving registers.
+
+### M2-T1101 hard list
+
+- `func_0201d8c4` (`_dsqrt`): CLZ/carry-chain runtime assembly; no C path to CLZ.
+- `func_0201de2c` (`_fadd`): runtime assembly entering `_fsub + 12`; missing
+  relocation at `0x0201de34` needs human configuration review.
+
+Both functions have typed prototypes and comments in
+`include/libs/MSL/msl_02017850.h`, are recorded in DEC-552 and on the shared
+hard list in `docs/hard_functions.md`. Per the card's hard-function fallback
+rule they stay delinked until a human opens a decomp.me scratch or revises the
+card scope; matching them would instead need a per-function assembly exception,
+the missing `__fsub_start` relocation and a CLZ-capable compiler path.
+
+### M2-T1101 validation
+
+Anticheat and all nine unit tests pass. The build reproduces every original
+artifact byte for byte. With the previous documentation-only commit as the
+diff, the default match gate checks nothing and exits 1. Running against
+`FORGE_BASE=00fc9ac0^` includes the earlier C changes and passes for existing
+definitions. Direct `tools/hand/cmp.py` checks confirm six exact matches and
+report sizes 0/412 for `func_0201d8c4` and 0/540 for `_fadd`.
