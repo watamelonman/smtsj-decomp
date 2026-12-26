@@ -86,5 +86,13 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204b344` | Between `func_02052f58(0)` and `func_02052f68`, frees the +0x10 allocation and replaces it with `func_02095a60(source, +0xc)`; returns one on success, zero for null work or failure. |
 | `func_0204b678` | In global context mode 2 with `func_0204ca1c` returning -1, passes the signed halfwords at +0xc/+0xe to `Unk04bb9c_Unk_04c404` when both are non-negative, otherwise sets the mode to zero. |
 | `func_0204b74c` | Subtracts the origin bytes (+8/+9 of the GameState body's +0x23c record) from x/y as 16-bit values and calls `func_0204b7a8` when both are non-negative. |
+| `func_02049ce8` | Returns zero for a selector outside 0..26 or a null entry, otherwise the `func_02049d58` ratio of `func_02049d80(entry, index)` to `func_02049f24(entry, index)`. |
+| `func_0204a3c4` | For a mode in 1..11 that equals the `func_0204a244` state and passes `func_0204a254`, clears the two state slots; always clears the 12-byte slot at +0x170, clears selector 20 when packed field b5 is set, and returns one; a mode outside the range returns zero. |
+| `func_0204a538` | Sets the packed field selected by 15..19: b0/b1/b2 to 2 for 15/16/17 and b3/b4 to 3 for 18/19; other selectors are ignored. |
+| `func_0204a694` | Clears packed b0/b1/b2 when they equal 2 and b3/b4 when they equal 3, leaving other values alone. |
+| `func_0204a968` | Returns one for a null entry, states 1 and 7, states 2/5/11 with a zero value, and otherwise when `func_02049d80(entry, 0)` is nonpositive. |
+| `func_0204abd8` | Validates the mode-zero increment: a null entry returns zero; a completed `func_0204a9ec` or mode-one `func_0204aa98` state accepts only a zero value; otherwise `func_02049d80(entry, 0)` must not exceed the +0x284 limit plus the increment. |
+| `func_0204ae08` | Scans the six ids at +0x1b8, resolves each through `func_020cb21c`, and returns the record with the highest nonzero two-bit rank at +0x26 (first wins ties); a null result means none ranked. |
+| `func_0204aecc` | For a zero mode enters the critical section, releases the work (`func_0204af80`), resolves the source (`func_02051610`) and installs the header/mode through `func_0204af3c`; a null work/source or unresolved header returns zero, and every path calls `func_02052f68`. |
 
-All 80 documented functions match the original instructions. Hard list: none.
+All 88 documented functions match the original instructions. Hard list: none.

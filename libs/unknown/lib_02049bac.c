@@ -1090,3 +1090,224 @@ void func_0204b74c(s32 x, s32 y, s32 value)
     }
     func_0204b7a8(dx, dy, value);
 }
+
+/** Resolve a selector against the packed state at +0x17c. Returns the scaled
+ * ratio of the selector value to the per-index count; out-of-range selectors
+ * or a missing entry return zero. Evidence: the `movs`/`movpl` index guard,
+ * the `cmp #27` bound, then `func_02049d80` and `func_02049f24` feeding
+ * `func_02049d58`. */
+extern s32 func_02049d80(const Unk02049bacEntry *entry, s32 selector);
+
+s32 func_02049ce8(const Unk02049bacEntry *entry, s32 index)
+{
+    u32 ok = index >= 0;
+    s32 value;
+    if (ok == 0) {
+        return 0;
+    }
+    ok = index < 27;
+    if (ok == 0) {
+        return 0;
+    }
+    if (entry == 0) {
+        return 0;
+    }
+    value = func_02049d80(entry, index);
+    return func_02049d58(value, func_02049f24((const Unk02049f24Table *)entry, index));
+}
+
+/** Clear the state slot at +0x170 when the supplied mode is in 1..11 and
+ * matches the entry state while func_0204a254 accepts it. Always clears the
+ * 12-byte slot afterwards and clears selector 20 when the packed b6 field is
+ * set; a mode outside the range returns zero without touching the entry.
+ * Evidence: `cmp r5,#1` / `cmp r5,#11` range guard, `bl func_0204a244`,
+ * `bl func_0204a254`, then `add r4,r6,#0x170` and `bl func_020497ac`. */
+int func_0204a3c4(Unk02049bacEntry *entry, s32 mode)
+{
+    Unk049620Slot12 *slot = 0;
+    if (mode >= 1 && mode <= 11) {
+        slot = (Unk049620Slot12 *)&entry->state;
+        if (func_0204a244(entry) == mode) {
+            if (func_0204a254(entry) != 0) {
+                func_0204ac74((Unk02049bacStateSlots *)entry);
+            }
+        }
+    }
+    if (slot != 0) {
+        func_020497ac(slot);
+        if (entry->packed.b5 != 0) {
+            func_0204a714(entry, 20);
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/** Set the two-bit packed field selected by 15..19 to its "active" value:
+ * selectors 15..17 store 2 in b0..b2, selectors 18 and 19 store 3 in b3/b4.
+ * Other selectors are ignored. Evidence: `sub r1,r1,#15; cmp r1,#4` followed
+ * by a five-entry jump table and the `bic`/`orr` halfword updates at +0x180. */
+void func_0204a538(Unk02049bacEntry *entry, u32 selector)
+{
+    Unk04980cState *packed = &entry->packed;
+    switch (selector) {
+    case 15:
+        packed->b0 = 2;
+        break;
+    case 16:
+        packed->b1 = 2;
+        break;
+    case 17:
+        packed->b2 = 2;
+        break;
+    case 18:
+        packed->b3 = 3;
+        break;
+    case 19:
+        packed->b4 = 3;
+        break;
+    }
+}
+
+/** Clear any packed field still holding its "completed" value: b0..b2 clear
+ * when they equal 2, b3/b4 when they equal 3. Evidence: five independent
+ * halfword read/modify/write blocks at +0x180 comparing 2,2,2,3,3. */
+void func_0204a694(Unk02049bacEntry *entry)
+{
+    Unk04980cState *packed = &entry->packed;
+    if (packed->b0 == 2) {
+        packed->b0 = 0;
+    }
+    if (packed->b1 == 2) {
+        packed->b1 = 0;
+    }
+    if (packed->b2 == 2) {
+        packed->b2 = 0;
+    }
+    if (packed->b3 == 3) {
+        packed->b3 = 0;
+    }
+    if (packed->b4 == 3) {
+        packed->b4 = 0;
+    }
+}
+
+/** Decide whether the entry accepts the supplied mode value. A null entry
+ * returns one. States 1 and 7 accept unconditionally, states 2, 5 and 11
+ * accept only a zero value, and every other state accepts when the selector-0
+ * value is nonpositive. Evidence: `cmp r0,#11` with a twelve-entry jump table
+ * into three exits and the trailing `bl func_02049d80` compare. */
+int func_0204a968(Unk02049bacEntry *entry, s32 value)
+{
+    if (entry == 0) {
+        return 1;
+    }
+    switch (func_0204a244(entry)) {
+    case 1:
+    case 7:
+        return 1;
+    case 2:
+    case 5:
+    case 11:
+        if (value == 0) {
+            return 1;
+        }
+        break;
+    }
+    return func_02049d80(entry, 0) <= 0;
+}
+
+/** Validate the mode-zero increment against the entry's resolved mode-one
+ * limit. A null entry returns zero; when func_0204a9ec or func_0204aa98
+ * reports a completed state the value must be zero, otherwise the selector-0
+ * value must not exceed the +0x284 limit plus the increment. Evidence:
+ * `bl func_0204a9ec`, `bl func_0204aa98` compare with 1, then
+ * `bl func_02049d80` against `ldr [r5,#0x284]; add; cmp`. */
+int func_0204abd8(Unk02049bacEntry *entry, s32 value)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    if (func_0204a9ec(entry) != 0) {
+        return value == 0;
+    }
+    if (func_0204aa98(entry) == 1) {
+        return value == 0;
+    }
+    return func_02049d80(entry, 0) <= entry->modeZeroLimit + value;
+}
+
+/** Borrowed provider record; only the two-bit rank at +0x26 is observed. */
+typedef struct Unk02049bacRanked {
+    u8 pad_000[0x26];
+    u16 rank : 2;
+    u16 rest : 14;
+} Unk02049bacRanked;
+
+/** Resolve a resource id to its provider record. */
+extern Unk02049bacRanked *func_020cb21c(u32 id);
+
+/** Scan the six ids at +0x1b8 and return the resolved record with the highest
+ * nonzero two-bit rank at +0x26, keeping the first on ties; ids that are zero,
+ * fail to resolve, or rank zero are skipped. A null result means none ranked.
+ * Evidence: the six-iteration `ldrh` loop over +0x1b8, `bl func_020cb21c`, the
+ * `ldrh [r0,#0x26]` masked by `lsl#30`/`lsr#30`, and the `bls` tie break. */
+Unk02049bacRanked *func_0204ae08(Unk02049bacEntry *entry)
+{
+    u16 *ids = &entry->firstId;
+    Unk02049bacRanked *best = 0;
+    s32 i;
+    for (i = 0; i < 6; i++) {
+        Unk02049bacRanked *record;
+        u32 rank;
+        if (ids[i] == 0) {
+            continue;
+        }
+        record = func_020cb21c(ids[i]);
+        if (record == 0) {
+            continue;
+        }
+        rank = record->rank;
+        if (rank == 0) {
+            continue;
+        }
+        if (best != 0) {
+            if (rank <= (u32)best->rank) {
+                continue;
+            }
+        }
+        best = record;
+    }
+    return best;
+}
+
+/** Resolve the supplied source to a borrowed header. */
+extern void *func_02051610(const void *source);
+
+/** Rebuild the resource work from the supplied source. A zero mode enters the
+ * critical section before teardown; the old work is released, the source is
+ * resolved, and func_0204af3c installs the header and mode. Every path leaves
+ * the critical section. A null work/source or an unresolved header returns
+ * zero. Evidence: `movs r4,r2` gating `func_02052f58`, `bl func_0204af80`,
+ * `bl func_02051610`, `str #1,[r6]`, then `func_0204af3c` and the paired
+ * `func_02052f68` on both exits. */
+int func_0204aecc(Unk02049bacWork *work, const void *source, s32 mode)
+{
+    void *header;
+    int result;
+    if (mode == 0) {
+        func_02052f58(0);
+    }
+    if (work != 0 && source != 0) {
+        func_0204af80(work);
+        header = func_02051610(source);
+        if (header != 0) {
+            work->unk_000 = 1;
+            result = func_0204af3c(work, header, mode);
+            func_02052f68();
+            return result;
+        }
+    }
+    func_02052f68();
+    return 0;
+}
