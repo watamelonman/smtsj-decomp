@@ -43,8 +43,9 @@ delinked unit prove:
 - `Cri0208aba0Entry` gained the byte flag at +0xac and the two words at
   +0xbc/+0xc0.
 - `Cri0208aba0Record` is a new borrowed prefix view for the two record
-  accessors. Only its signed byte at +0 and its word at +0x1c are observed, and
-  whether every caller passes the same record type is not established.
+  accessors. In M2-T945 only its signed byte at +0 and its word at +0x1c were
+  observed; later cards added more fields (see the M2-T953 layout list below).
+  Whether every caller passes the same record type is not established.
 - The second register of `func_0208abf8`/`func_0208ac1c` and
   `func_0208ac58`/`func_0208ac7c` was first modelled as an opaque pointer. M2-T953
   showed it is a plain `s32` (the ACSSND_Pause flag and the ACSSND_SetOutVol

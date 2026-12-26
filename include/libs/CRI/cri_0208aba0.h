@@ -31,8 +31,10 @@ typedef struct Cri0208aba0Record Cri0208aba0Record;
  * func_0208b4fc fills an element's +0 word with the play object it also stores
  * in the entry's +0x00 table and its +0x08 word with the ACSFDR record created
  * by func_0208c7cc. func_0208b944 passes the element address to func_0208c260,
- * which reads the record at element +0x08. The word at +0x04 is not touched by
- * any function this unit reconstructs, so it stays unnamed. */
+ * which reads the record at element +0x08. The byte at +0x04 is the signed
+ * slot state: func_0208c39c sets it to 3 and func_0208bac8 compares it with 1
+ * (`ldrsb`). The byte at +0x05 is copied from func_0208c39c's fourth argument.
+ * The two bytes at +0x06 are not observed. */
 typedef struct Cri0208aba0Slot {
     Cri0208aba0Object *unk_000; /* +0x00: play object, also in the entry slot table */
     s8 unk_004;                 /* +0x04: slot state; func_0208c39c sets 3, func_0208bac8 skips 1 */
@@ -58,7 +60,10 @@ typedef struct Cri0208aba0StartArgs {
  * func_0208b4a0.
  *
  * Offsets come from the instructions in this translation unit: +0x00..+0x0f is
- * the four-slot table walked by func_0208b0c4 and cleared by func_0208b420,
+ * the four-slot table walked by func_0208b0c4 and cleared by func_0208b420;
+ * its elements [2] and [3] (+0x08/+0x0c) double as the current and previous
+ * play object, which func_0208c4c4 refreshes from the slot array and
+ * func_0208ba58/func_0208b944 dispatch through,
  * +0x10/+0x14 are the current and previous play-slot indices used by
  * func_0208c4c4 and by the two index queries below, +0x18 holds the two 12-byte
  * play slots that func_0208be60 clears, +0x30 is the start-parameter block, +0x58
@@ -140,13 +145,16 @@ typedef struct Cri0208aba0ObjectVtable {
 } Cri0208aba0ObjectVtable;
 
 /** Borrowed prefix view of the caller-owned CRI record read by the accessors
- * func_0208c828 and func_0208c830.
+ * func_0208c828 and func_0208c830 and configured by func_0208c850.
  *
- * Only two fields are observed in this unit: the signed byte at +0 (compared
- * against 0 and 1, and cleared with a byte store by other code in the unit)
- * and the word at +0x1c (used arithmetically as a length/offset multiplier).
- * Whether every caller passes the same record type is not established, so the
- * fields are not given descriptive names. */
+ * Observed fields: the signed byte at +0 is the record state (compared against
+ * 0 and 1 by callers of func_0208c828, and set to 1 or 2 by func_0208c850);
+ * +0x04 is derived by func_0208cab8 in func_0208c850; +0x08/+0x0c are cleared
+ * and +0x10/+0x14 store the two trailing arguments of func_0208c850; +0x1c is
+ * used arithmetically as a length/offset multiplier; func_0208c850 saves the
+ * old +0x24 into +0x28 before storing the new start; +0x2c..+0x40 hold the two
+ * callback triples. Whether every caller passes the same record type is not
+ * established, so the fields are not given descriptive names. */
 typedef struct Cri0208aba0Record {
     s8 unk_000;     /* signed status byte returned by func_0208c828 */
     u8 pad_001[3];
