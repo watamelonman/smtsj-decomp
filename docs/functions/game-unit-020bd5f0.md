@@ -272,3 +272,61 @@ functions in the TU at 100%), anticheat passes, all nine unit tests pass, and
 checksum reports all artifacts byte-identical. No new tests were required by
 the card. Seven of eight card targets are implemented; `func_020c1990` remains
 unmatched in the original delink.
+
+## M1-T1140
+
+Four functions match at 100%. The four callbacks on the hard list still link from the delinked object.
+
+- `func_020bd630` (100%): init callback of the kind-0 list screen (installed by
+  `func_020bd9c4`). Publishes the object in `data_02176bb0`, loads its resources,
+  clears the state, creates the text objects, counts the valid work-area mappings
+  and fills the two lists with the mapped record ids.
+- `func_020c2110` (100%): init callback of the kind-3 select screen (installed by
+  `func_020c2578`). Publishes the object in `data_02176bb4`, creates the text and
+  animation objects, sizes the cursor from `func_020c7cdc` (or the group-12 table
+  count minus 99) and passes `Unk0986ac_Unk_098990` a value chosen by the first
+  set flag among 0x712..0x70e.
+- `func_020c760c` (100%): collects the listed ids in `[first, last]` into a temporary
+  `{id, key}` row array (key taken from the per-category record of the
+  `Unk09974c` lookups by id range: 51..110, 111..210, 211..410, 411..900,
+  901..1120, 1121..1340, 1341..1460), sorts it with `Unk0bd5f0_Unk_0c75a8` when
+  the whole range is 411..900 and `Unk0bd5f0_Unk_0c7588` otherwise, then skips
+  `skip` rows and writes up to 8 ids, clearing `flags[k]` for rejected rows.
+  Returns the count written. The collector follows the `func_020c7b30` and
+  `func_020c7bc8` helpers, before the message callback block. Its caller
+  `func_020c7428` also matches at 100%.
+  The neutral name stays because the id categories are not identified. Its
+  `(last - first) * 4` allocation is one row short for the inclusive loop; that
+  is the original behaviour and is documented at the allocation.
+- `func_020c6888` (100%): kind-3 message callback (descriptor +0x20, installed by
+  `func_020c2578`). Kinds 0..4 update state, selection and transition words;
+  kind 3 dispatches the selected id, restores/pushes the selection stack and
+  posts a kind-3 input descriptor. The only remaining scheduling difference was
+  the address of the selected id versus the output-object load in the
+  `value == 12` non-25 arm; an early `return` after that arm's
+  `func_020e7f44(0, 0, 9, 12)` (equivalent to the shared tail return, because
+  the arm's `box.value` is not 7) reproduces the original schedule exactly.
+
+### Hard list for M1-T1140
+
+These callbacks remain in the delink for follow-up in a decomp.me scratch.
+
+- `func_020c0d48` (1,740 bytes): kind-0 message callback. The best draft has the
+  ROM's size and every instruction except one adjacent kind-6 pair: the ROM
+  stores `p->unk_000c = 37` before materialising `&tmp`, while MWCC emits the
+  address first. Getter, value-slot, address-expression, volatile, block and
+  `opt_*` trials did not change that order.
+- `func_020c5dc0` (2,528 bytes): kind-3 drawing callback. The complete draft has
+  the correct size and reached 99.80%; the remaining 21 differences are register
+  choices in the visible-row loop (ROM: index r7 and row/coordinates r4/r5/r6;
+  MWCC: index r4 and r5/r6/r7). Counter, pointer, coordinate, loop-form, scope
+  and declaration trials did not remove them.
+- `func_020bf240` (2,972 bytes): kind-0 update callback. A complete draft has the
+  original size and 552-byte frame and reaches 99.45491%. The remaining
+  difference is the state-8 global-load / state-store / fade-store schedule.
+  Local pointer/value, access-order, global-array-type and volatile variants
+  did not reproduce it.
+- `func_020c5094` (3,372 bytes): kind-3 update callback. A complete draft reaches
+  98.30605% at 3,328 bytes with a 724-byte local frame. The ROM keeps eleven
+  four-byte setter temporaries that the candidate eliminates, shifting the frame
+  and descriptor/buffer offsets. Typed pointer setters did not restore them.

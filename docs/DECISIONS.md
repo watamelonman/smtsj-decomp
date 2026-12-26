@@ -527,6 +527,39 @@ symbol, unlike the neighboring state and callee literals. Retain a typed
 absolute data read rather than invent an unresolved external symbol. The
 address is data consumed by the wrapper, not encoded instructions.
 
+## DEC-541 — Keep MSL qsort delinked pending symbol-boundary correction
+
+Seven of the eight M2-T1055 targets have 100% matching C definitions.
+Only `func_02013c68` remains omitted: its reconstructed heapsort includes the
+frame restore at `func_02013dc4`, which the current symbol configuration splits
+into a separate eight-byte function. The reconstruction is byte-identical to
+the 348-byte qsort body and adds only that default epilogue, so objdiff scores
+85 of 87 instructions (97.70115%): objdiff subtracts insertions from the
+matched count, and only an 87-instruction function reaches 100%.
+
+The extra block cannot be removed from C with the pinned toolchain. MWCC
+2.0/sp1p5 appends a default epilogue to every framed function whose control
+flow ends in a loop, even when all returns already use conditional pops; every
+`opt_*` pragma (none yields 348 bytes), all 26 bundled mwccarm versions
+(none yields 348 bytes) and `__declspec(noreturn)` were tried. No B/BL in
+`extract/arm9/arm9.bin` targets 0x02013dc4, so the block is unreachable and
+belongs to qsort.
+
+A human must review the boundary in `config/arm9/symbols.txt`, merge the
+348-byte qsort body and its eight-byte restore into one 356-byte function if
+confirmed, regenerate the delink, and then revalidate the C reconstruction.
+The worker cannot edit this protected configuration. The reconstruction is
+not retained as a C definition; its hard-list entry records the prerequisite
+and the verified source.
+
+The implemented integer parsers also borrow classification and uppercase
+tables at 0x0212b01c and 0x0212af9c. Their external declarations reproduce the
+original literal loads, but those addresses currently lack linker symbols.
+A human must define the existing table symbols before linking this TU from C.
+The matching object alone does not prove that the TU can replace the delink.
+Keep the unit incomplete until the boundary, symbols, all eight matches and
+checksum have been validated together.
+
 ## DEC-029 — Keep the 02061798 registry loop indexed
 
 Scope `opt_strength_reduction off` and `opt_rotateloops off` to
@@ -1057,6 +1090,18 @@ In func_0200f2f8 the original branches directly to the single flag test at
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
 
+## DEC-549 — 0205c3fc track helpers depend on MWCC register and switch lowering
+
+`func_0205cbc0` must address the work tracks through `work->ch[]` directly.
+Using local `Unk05c3fc_Channel *` aliases makes MWCC keep the first cached
+payload in r1 and hoist the `mov r0,work` call setup; the direct form keeps it
+in r0 exactly as the ROM does. `func_0205cce8` must list the no-op mask values
+(1, 8, 16, 32, 64) as fallthrough cases to the zero payload. Without those
+labels MWCC emits a compare chain; with them it emits the original 0..8 jump
+table plus the 16/32/64/128 decision tree. Both forms are ordinary C and match
+the original instructions at 100%; they encode compiler behaviour, not a new
+runtime contract.
+
 ## DEC-547 — Leave the two sdk_02005c80 CP15 cache bodies on the hard list
 
 `func_02006c94` (`DC_FlushRange`) and `func_02006bfc` (`DC_StoreAll`) are
@@ -1207,3 +1252,83 @@ CPU read loops advance the same three fields by one page. Separate inline
 helpers preserve the unsigned pending flag in the interrupt handler and the
 direct branch on remaining length in the polling loop. With a single signed
 helper MWCC folds the interrupt handler's flag into the branch.
+
+## DEC-549 — The +0x74/+0x78 word pair serves both the ACSSVR counters and AHX buffer bases
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** In `libs/CRI/cri_0208aba0.c` the process-wide state
+`data_02148da8` uses +0x74 as the ACSSVR reference count: `func_0208ae80`
+increments it after setting up the voice work and `func_0208af40` decrements
+it, rejects a negative count with "Too many Finish was called." and uses +0x78
+as its setup flag. The same translation unit also stores buffer addresses in
+those words for a provider entry: `func_0208b4fc` writes `r7+r5` into +0x74
+and +0x78 of an entry, `func_0208bb60` advances +0x74 by 0x1800 per slot, and
+`func_0208b458` tests +0x74 > 0 on both objects. The delinked instructions
+place both uses at the same offsets, so the two objects genuinely share one
+layout.
+**Decision.** Keep one `Cri0208aba0Entry` view with `s32 unk_074`/`s32
+unk_078` and document both meanings on the fields, exactly like the +0x10
+overlap recorded in DEC-548, instead of splitting the structs or adding a
+union.
+**Why.** A second view would have to be threaded through the already matched
+accessors and would not change a single instruction; the neutral field names
+plus the per-use comments keep every observed offset.
+**Cost accepted.** A reader must know whether the pointer is the state or an
+entry to interpret +0x74/+0x78. `func_0208bb60` also casts the integer base to
+`void *` for `func_02087f20`.
+**What would make us revisit.** A public CRI source or a caller that passes
+the same object to both the ACSSVR and AHX paths.
+
+## DEC-550 — Keep the discarded AHX query result in AttachAhx/DetachAhx
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_0208bb60` (ACSSND_AttachAhx) and `func_0208bc08`
+(ACSSND_DetachAhx) choose between `func_0208bd34` (AHX mode, +0x9c == 1) and
+`func_0208bc98` (otherwise) and then pass the object to `func_02087f20` or
+`func_02088040`. The delinked instructions call the AHX query and jump straight
+to the shared call, while only the non-AHX path stores the result:
+`bl func_0208bd34; b join; bl func_0208bc98; mov r5,r0; join: mov r0,r5`.
+Writing the natural `object = cond ? query(...) : query(...)` makes mwcc
+duplicate the shared call (and gives 136/140 bytes instead of the original
+144/168), so the original source cannot have been that form.
+**Decision.** Write the two bodies with the AHX query as a discarded call and
+the non-AHX query assigned to the local, which reproduces the original bytes
+exactly. The comments state that the AHX path therefore passes the
+uninitialized local, which is what the original instructions do.
+**Why.** The card requires byte-identical functions and forbids faking a
+match; every alternative source form tested (assignment in both branches,
+ternary, pre-initialised local, `switch`, `continue`, both-calls-in-branches)
+produced a different instruction sequence on mwccarm 2.0/sp1p5 and on every
+other installed 2.0 build.
+**Cost accepted.** The code reads like a missing assignment. It is the
+original's behaviour, not a new defect: the AHX branch never writes the object
+register in the ROM either.
+**What would make us revisit.** A public CRI source showing the intended
+`object = func_0208bd34(...)` form together with a compiler build that folds it
+into the original sequence.
+
+## DEC-551 — Clear the ACSFDR callback area with explicit byte stores
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_0208ca20` returns an ACSFDR record to its empty state. The
+delinked instructions zero the scalar fields with word/byte stores and then
+emit 24 consecutive `strb` instructions for the callback area at +0x2c..+0x43.
+A loop over a byte pointer compiles to a loop (80 bytes) and a memset call adds
+a `bl`, so neither reproduces the original.
+**Decision.** Clear the callback area with 24 explicit `callbacks[i] = 0;`
+statements through a `u8 *` view of the record. The surrounding word/byte
+stores are ordinary field assignments.
+**Why.** This is the only form tested that emits the original's 24 `strb`
+instructions and reaches 100% in objdiff.
+**Cost accepted.** The function is 24 lines longer than a loop would be. The
+comment names the original byte-store form so a reader knows why.
+**What would make us revisit.** A struct layout in which the callback area is a
+`u8` array field, which would let one `memset`-shaped assignment produce the
+same stores.
+## DEC-547 — Preserve the two active range reads in the display allocator
+
+In `func_02057fd8` the original reads the signed index at +0xfc before
+counting requests and again after exhausting the 64 flags. MWCC reuses
+the first load when both expressions name the same struct member. Reading
+the initial index through the byte offset preserves the second load and
+matches the original without making all state accesses volatile.
