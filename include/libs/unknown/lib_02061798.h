@@ -20,22 +20,39 @@ typedef struct Unk061798ResultB {
     Unk061798Object *unk_0004;
     u32 unk_0008;
     u32 unk_000c;
-    u8 pad_0010[0x0c];
+    s16 unk_0010;
+    s16 unk_0012;
+    s32 unk_0014;
+    u32 unk_0018;
     u32 unk_001c;
     u32 unk_0020;
-    u8 pad_0024[4];
+    u32 unk_0024;
     u32 unk_0028;
-    u8 pad_002c[0x20];
+    u32 unk_002c;
+    u8 unk_0030;
+    u8 pad_0031;
+    s16 unk_0032;
+    s16 unk_0034;
+    u8 pad_0036[2];
+    u32 unk_0038;
+    u32 unk_003c;
+    s8 unk_0040;
+    u8 pad_0041[3];
+    u32 unk_0044;
+    s8 unk_0048;
+    u8 pad_0049[3];
     u32 unk_004c;
     u32 unk_0050;
     u8 unk_0054;
-    s8 unk_0055;
+    u8 unk_0055;
     u8 pad_0056[2];
     u32 unk_0058;
     s32 unk_005c;
     u32 unk_0060;
     u32 unk_0064;
-    u8 pad_0068[8];
+    u8 unk_0068;
+    u8 pad_0069[3];
+    u32 unk_006c;
     u32 unk_0070;
     u8 unk_0074;
 } Unk061798ResultB;
@@ -82,23 +99,28 @@ struct Unk061798Object {
     u32 unk_000c;
     u32 unk_0010;
     void *unk_0014;
-    u8 pad_0018[0x0c];
+    s32 unk_0018;
+    u32 unk_001c;
+    u8 pad_0020[4];
     u32 unk_0024;
     u32 unk_0028;
     u32 unk_002c;
     u32 unk_0030;
-    u8 unk_0034;
+    s8 unk_0034;
     s8 unk_0035;
     s8 unk_0036;
-    u8 pad_0037;
+    s8 unk_0037;
     u32 unk_0038;
     u32 unk_003c;
     u8 pad_0040[4];
     u32 unk_0044;
     u32 unk_0048;
-    u16 unk_004c;
+    s16 unk_004c;
     u16 unk_004e;
-    u8 pad_0050[0x0c];
+    u32 unk_0050;
+    u8 pad_0054[5];
+    u8 unk_0059;
+    u8 pad_005a[2];
     u32 unk_005c;
     u8 pad_0060[8];
     s8 unk_0068;
@@ -108,8 +130,11 @@ struct Unk061798Object {
     s8 unk_0081;
     u8 pad_0082[2];
     u32 unk_0084;
-    u8 pad_0088[8];
+    u32 unk_0088;
+    s32 unk_008c;
     u8 unk_0090;
+    u8 pad_0091[0x1f];
+    s32 unk_00b0;
 };
 
 /* Returns the first borrowed font record with this id, or null if absent. */
@@ -194,10 +219,10 @@ s32 func_0206232c(Unk061798Object *object, s32 count);
 s32 func_02062a3c(Unk061798Object *object);
 /* True when the object's +0x10 word is 2 or 3. */
 s32 func_02062a5c(Unk061798Object *object);
-/* Calls func_02065374 when the object's +0x6c word is 0 or 2. */
-void func_0206541c(Unk061798Object *object);
-/* Calls func_02065374 when the object's +0x6c word is 1 or 2. */
-void func_02065438(Unk061798Object *object);
+/* Calls func_02065374 when the result's +0x6c word is 0 or 2. */
+void func_0206541c(Unk061798ResultB *result);
+/* Calls func_02065374 when the result's +0x6c word is 1 or 2. */
+void func_02065438(Unk061798ResultB *result);
 /* True when the shared result singleton exists. */
 s32 func_0206552c(void);
 /* True when the render object behind the shared singleton has a +0x10 word
@@ -269,6 +294,148 @@ void func_02064370(Unk061798ResultB *result);
 void func_02065454(u32 mode);
 /* Writes vertical metric bounds; count and offset use font metric units. */
 void func_02061ec8(Unk061798Object *object, Unk061798Metrics *out, s32 count, s32 offset);
-/* Prepares the object's slot and chooses initialization by provider state. */
-void func_020621c0(Unk061798Object *object);
+/* Prepares the object's slot and returns the selected setup provider result. */
+s32 func_020621c0(Unk061798Object *object);
+/* Selects terminal state 2/3 from slot classification and object flag 1. */
+s32 func_020632c0(Unk061798Object *object);
+/* Requires an active child, eligible mode and both activity words. */
+s32 func_02064218(Unk061798Object *object);
+/* Sets singleton mode, resetting its signed halfword pair for modes 0/1. */
+void func_020655b4(s32 mode);
+/* Ensures and prepares the singleton, activating its state when idle. */
+void func_02065bc0(void);
+/* Returns a one-based sentinel-table index, or fallback index one. */
+u16 func_02061bd4(u32 id, u16 code);
+/* Writes decoded font indices for the clamped letter selector (1..26). */
+void func_02061e44(u32 id, u16 *out, s32 letter);
+/* Advances past the signed threshold, repeatedly while it equals -1. */
+void func_02063308(Unk061798Object *object);
+/* Counts text halfwords through the zero terminator outside command
+ * payloads; the typed candidate remains on the hard list until the
+ * func_02062208/func_02062264 symbol split is corrected. */
+u32 func_02062208(const u16 *text);
+/* True when the slot holds code 0x8001, the threshold is not -1, the second
+ * slot read is not 0x8002 and the +0x50 mode is nonzero. */
+s32 func_02062350(Unk061798Object *object);
+/* Advances the object's cursor, or its text processing once the cursor is full. */
+void func_02062948(Unk061798Object *object);
+/* Starts a forced advance or drains the text; returns 1 when it did either. */
+s32 func_02063610(Unk061798Object *object);
+/* Returns a status code 0..5 for an object in mode 2 (0 for other modes). */
+s32 func_020642bc(Unk061798Object *object);
+/* Sets the alpha from a 0..16 fade level and draws a full-screen 256x192 quad. */
+void func_020643b4(s32 level);
+/* Returns 1 when no singleton exists. Returns 0 when its +0x8 state is 3 or 4;
+ * otherwise 1 only if both its +0x38 and +0x44 words are idle. */
+s32 func_020654cc(void);
+/* Registers two message arguments for `id` and shows message 0x50 or 0x51. */
+void func_02065b10(s32 kind, s32 id);
+/* Zeroes the first registry record with this id and sets its id to -1. */
+void func_020617c8(u32 id);
+/* Borrowed view of the fields reset by func_02061fac. It is kept apart from
+ * Unk061798Object because the two disagree on the widths at +0x58..+0x80.
+ * The array lengths are the loop bounds of the original. */
+typedef struct Unk061798Setup {
+    u8 pad_0000[0x50];
+    u32 unk_0050;
+    u32 unk_0054;
+    u8 unk_0058;
+    u8 unk_0059;
+    u8 unk_005a;
+    u8 pad_005b;
+    u32 unk_005c[5];
+    u8 unk_0070[5];
+    u8 pad_0075;
+    u16 unk_0076[5];
+    u8 unk_0080;
+    s8 unk_0081;
+    u8 pad_0082[2];
+    u32 unk_0084;
+    u32 unk_0088;
+    u32 unk_008c;
+    u8 pad_0090[2];
+    u8 unk_0092;
+    u8 unk_0093[10];
+    u8 pad_009d[3];
+    s32 unk_00a0;
+    u32 unk_00a4;
+} Unk061798Setup;
+
+/* Borrowed source description of a queued graphics transfer; the word roles
+ * follow the descriptor filled by func_02062140. */
+typedef struct Unk061798Source {
+    u32 unk_0000;
+    u32 unk_0004;
+    u32 unk_0008;
+    u32 unk_000c;
+    u32 unk_0010;
+} Unk061798Source;
+
+/* Borrowed view of the child object: its transfer source and the bounds record
+ * handed to func_0205aa78. */
+typedef struct Unk061798Canvas {
+    u8 pad_0000[0x14];
+    Unk061798Source *unk_0014;
+    u8 unk_0018[1]; /* size not established */
+} Unk061798Canvas;
+
+/* Caller-owned 36-byte record queued through func_0205b234; this unit writes
+ * only the first six words. */
+typedef struct Unk061798Transfer {
+    u32 unk_0000[6];
+    u32 unk_0018[3];
+} Unk061798Transfer;
+
+/* Halfword text and the current index into it. */
+typedef struct Unk061798Cursor {
+    const u16 *unk_0000;
+    u32 unk_0004;
+} Unk061798Cursor;
+
+/* Resets the object's text state, then forwards the first five arguments to
+ * func_020633e0; flags is stored at +0x8c. */
+void func_02061fac(Unk061798Setup *object, s8 value, u32 a, u32 b, u32 c, u32 flags);
+/* Queues a transfer of the child object's source into its bounds. */
+void func_02062140(Unk061798Object *object);
+/* Consumes the next text code and returns one when func_020632c0 stops. */
+s32 func_020623b8(Unk061798Object *object);
+/* Skips count - 1 text entries; on reaching 0xffff, stops at the next 0xfffe. */
+void func_02063364(Unk061798Cursor *cursor, u8 count);
+/* Counts slot codes up to the first one that stops the run. */
+s32 func_020635a4(Unk061798Object *object);
+/* Advances the +0x38 transition countdown and finishes it when it expires. */
+void func_02063e3c(Unk061798ResultB *result);
+/* Advances the +0x44 transition countdown and finishes it when it expires. */
+void func_02063ecc(Unk061798ResultB *result);
+/* Shows message 13 or 12 about id, according to the id's entry type. */
+void func_02065aa4(s32 id, s32 value);
+/* Registers a font record by id in a free registry slot, copies the 32-byte
+ * glyph table and stores the data, header and count fields; returns 1 on
+ * success or 0 when the id exists or no slot is free. */
+s32 func_02061828(u32 id, Unk061798FontData *data, u8 header0, u8 header1,
+                  const void *glyphs, u32 *table2c, u16 *table30, s32 count);
+/* Starts text processing: clears +0x50 and either resets the +0xb0 text state
+ * or falls back to func_020633e0; returns the selected provider result. */
+s32 func_02061f10(Unk061798Object *object, s8 value, u32 a, u32 b,
+                  const u16 *text);
+/* Counts the text halfwords through zero, command payloads and packed
+ * 0xffff..0xfffe byte runs; returns the character count. */
+u32 func_02062268(const u16 *text);
+/* Resets object text/buffer state and returns 1; forwards the text to
+ * func_02062268 and func_02063100 and accumulates the initial count at +0x24. */
+s32 func_020633e0(Unk061798Object *object, s8 value, u32 a, u32 b,
+                  const u16 *text);
+/* Resets the shared result singleton's text/render fields and prepares its
+ * child object; tail-calls func_020ba918. */
+void func_02063a6c(Unk061798ResultB *result);
+/* Draws one 8x4 strip at a y offset of 0..4 chosen by index % 24 for the
+ * shared result singleton. */
+void func_02064410(s32 index);
+/* Runs the active object state: prepares display, calls func_02065078 and
+ * draws the strip selected by +0x28 when func_02064218 accepts. */
+void func_02065374(Unk061798ResultB *result);
+/* Applies mode/value through func_020658b4, then applies flag bits to the
+ * shared result singleton and its providers. */
+void func_020658dc(void *object, s32 mode, u32 value, u32 flags);
+
 #endif
