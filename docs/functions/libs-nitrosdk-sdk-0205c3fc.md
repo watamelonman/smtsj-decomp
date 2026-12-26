@@ -26,7 +26,7 @@ are retained. All contracts below come from the original ARM instructions.
 | `func_0205cce8` | Advances one track by `mask` until the +0x3c position is bracketed, caches the previous/current payloads selected by the mask (2 -> +8, 4 -> +0xc, 128 -> +0x20), clears status, and copies bit 11. Evidence: the two mask dispatches at 0205cd50/0205cdd4. | 100% |
 | `func_0205d0fc` | Runs `func_0205d218`, `func_0205d2b0`, the five secondary tracks (masks 8/16/32/64/128), publishes +0x110 at +0x2c, and when all six checked tracks have status 5 either reconfigures via `func_0205c41c` or enters the done state. Otherwise increments +0x3c. Evidence: the six status tests and the +0x04 bit-0 branch at 0205d1cc..0205d214. | 100% |
 | `func_0205d2b0` | Publishes the interpolated value for the two primary tracks. Each track advances when its current bound is reached, then either copies the cached payload (flag set) or interpolates/rotates by status (0 linear, 3 rotation through `func_02050224`). Evidence: the paired status/flag blocks and the 02050190/0200219c/02050224 calls. | 100% |
-| `func_0205d46c` | Applies the kind-specific transition for the current primary record: kind 0/3 advances the primary track with mask 2, kind 2 seeds the three +0x120 points, advances both tracks and copies the new record's payloads, kind 1 is a no-op. Evidence: the four-entry jump table at 0205d484 and the 0205cadc/0205cb38 calls. | 100% |
+| `func_0205d46c` | Applies the kind-specific transition for the current primary record: kind 0/3 advances the primary track with mask 2, kind 2 seeds the four +0x120 point pairs, advances both tracks and copies the new record's payloads, kind 1 is a no-op. Evidence: the four-entry jump table at 0205d484 and the 0205cadc/0205cb38 calls. | 100% |
 | `func_0205cadc` | Walks the 40-byte table (count at prefix +8) for the given record pointer and returns the next record, or 0 if it is last or absent. | not matched (hard list) |
 | `func_0205cb38` | Scans the table past `after` and returns the first record whose 8-bit mask field (+0x24 bits 3..10) shares no bits with `mask` and whose 3-bit kind (+0x24 bits 0..2) is not 3; 0 if none. | not matched (hard list) |
 | `func_0205ce88` | If the +0x3c position is before the current +0x58 record's +4 value, sets status +0x54 to 1. Otherwise steps +0x58 with `func_0205cb38(work, 1, prev)` until `prev+4 <= pos <= cur+4`, then caches both +4 bounds (+0x40/+0x44) and +0 payloads (+0x48/+0x4c), clears +0x54, and copies the record's bit-11 flag into +0x50. Status 5 if the table runs out. | 100% |
@@ -53,7 +53,7 @@ referenced tables.
   it breaks the pre-check CSE, so the original source was not volatile and that
   form was not used. These two need a decomp.me scratch.
 
-The two codegen-sensitive forms that now match are recorded in DEC-544:
+The two codegen-sensitive forms that now match are recorded in DEC-549:
 `func_0205cbc0` uses direct
 `work->ch[]` field access (a local channel pointer changes the first payload
 register), and `func_0205cce8` lists the no-op mask values as fallthrough cases

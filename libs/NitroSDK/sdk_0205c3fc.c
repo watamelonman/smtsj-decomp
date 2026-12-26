@@ -1,4 +1,6 @@
 #include "libs/NitroSDK/sdk_0205c3fc.h"
+#include "libs/NitroSDK/sdk_0200101c.h"
+#include "libs/NitroSDK/sdk_02050160.h"
 
 /** Stores the second argument at +0x30 and the third at +0; work must be writable. */
 void func_0205c3fc(Unk05c3fc_Work *work, u32 unk_30, u32 unk_00)
@@ -250,7 +252,7 @@ s32 func_0205d2b0(Unk05c3fc_Work *work)
 {
     Unk05c3fc_Channel *primary = &work->ch[1];
     Unk05c3fc_Channel *secondary = &work->ch[2];
-    Unk05c3fc_Pair out;
+    s32 out[2];
     s32 angle;
 
     if (primary->status == 4) {
@@ -277,9 +279,9 @@ s32 func_0205d2b0(Unk05c3fc_Work *work)
                 case 3:
                     angle = func_0200219c(work->unk_3c - primary->prevBound,
                                           primary->curBound - primary->prevBound);
-                    func_02050224(&out, work->unk_120, angle);
-                    work->unk_14 = out.x;
-                    work->unk_18 = out.y;
+                    func_02050224(out, (const s32 *)work->unk_120, angle);
+                    work->unk_14 = out[0];
+                    work->unk_18 = out[1];
                     break;
                 }
             } else {
@@ -424,7 +426,7 @@ s32 func_0205d0fc(Unk05c3fc_Work *work)
  * then, for a kind-0 or kind-3 record, advances the secondary track (mask 4).
  * The kind is captured before the primary advance so the secondary step can be
  * skipped for kinds 1 and 2. Evidence: the mask-2/mask-4 calls and the kind
- * test at 0205cc7c. See DEC-544 for the direct `work->ch[]` form.
+ * test at 0205cc7c. See DEC-549 for the direct `work->ch[]` form.
  */
 void func_0205cbc0(Unk05c3fc_Work *work)
 {
@@ -488,7 +490,7 @@ void func_0205cbc0(Unk05c3fc_Work *work)
  * Advances one track by `mask` until the +0x3c position is bracketed, caches
  * the previous/current bounds and the payload selected by the mask (2 -> +8,
  * 4 -> +0xc, 128 -> +0x20), clears status and copies the record's bit-11 flag.
- * Evidence: the two mask dispatches at 0205cd50/0205cdd4. See DEC-544 for the
+ * Evidence: the two mask dispatches at 0205cd50/0205cdd4. See DEC-549 for the
  * no-op mask fallthrough cases that reproduce the jump table.
  */
 void func_0205cce8(Unk05c3fc_Work *work, u32 mask, Unk05c3fc_Channel *channel)
