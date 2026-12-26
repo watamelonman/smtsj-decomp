@@ -103,9 +103,9 @@ u32 func_02009ae8(void);
 void func_02009c7c(void);
 /** Clears the eight alarm callback records at data_02154120. */
 void func_02009d2c(void);
-/** Invalidates and returns the shared channel status word. */
-u32 func_02009df0(void);
 /** Invalidates and returns the shared player status word. */
+u32 func_02009df0(void);
+/** Invalidates and returns the shared finished command tag. */
 u32 func_02009e1c(void);
 /** Locks the shared object at data_02152628. */
 void func_020095f4(void);
@@ -172,7 +172,7 @@ SndCommand *func_02009800(u32 flags);
 void func_02009a7c(u32 tag);
 /** Registers the sound FIFO receiver and waits for the ARM7 side. */
 void func_02009c1c(void);
-/** Clears and flushes the shared sound work block. */
+/** Initialize caller-owned shared work and flush it for ARM7. */
 void func_02009e44(SdkSharedWork *sw);
 /** Clamps a decibel value and returns the packed channel volume. */
 u16 func_02009ec0(s32 x);

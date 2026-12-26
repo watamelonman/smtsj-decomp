@@ -656,9 +656,9 @@ void func_02009c1c(void)
     } while (!func_0200a47c(7, 1));
 }
 
-/* SNDi_InitSharedWork: public SND_work.c clears the four status words, the
- * sixteen player records (sixteen local variables and a tick counter each),
- * the sixteen global variables, then flushes the 0x280-byte block. */
+/* SNDi_InitSharedWork: public SND_work.c zeros the completion tag, status
+ * fields and player tick counters. Local and global variables start at -1.
+ * Flush the entire 0x280-byte block for ARM7. */
 void func_02009e44(SdkSharedWork *sw)
 {
     s32 i;
@@ -685,7 +685,7 @@ void func_02009e44(SdkSharedWork *sw)
  * [-723, 0], looks up the low volume byte in the ROM table at 0x0212ac10 and
  * selects a 0..3 high byte from the four decibel ranges. The table address is
  * a fixed ROM literal with no relocation, so propagation is disabled to keep
- * it as a literal load. */
+ * it as a literal load. See DEC-022. */
 #pragma push
 #pragma opt_propagation off
 u16 func_02009ec0(s32 x)
