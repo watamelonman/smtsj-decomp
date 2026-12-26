@@ -314,13 +314,69 @@ Layout additions in `include/libs/CRI/cri_0208aba0.h`: slot +4/+5 bytes,
 entry +0x5c/+0x68/+0x6c/+0xc4 words, the +0x80..+0x8c hook/context pairs,
 vtable methods +0x04 and +0x20, and record words +0x04..+0x14 and +0x28.
 
+## M2-T954: owner finish, AHX attach/detach, record reset and slot dispatch
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these
+entry points; no matching public source names them, so the neutral `func_`
+symbols stay. Four of them are named by the ROM's own error strings, referenced
+through the existing global symbols:
+
+- `data_02148e24` = "E2003090800 ACSSVR_Finish : Too many Finish was called."
+- `data_021491a8` / `data_021491d8` = the two ACSSND_AttachAhx messages
+- `data_02149208` / `data_02149238` = the two ACSSND_DetachAhx messages
+- `data_021492fc` = "E2003052915 ACSSND_ApplyAllVol : Not initialized."
+
+Types follow only what the instructions and the call sites prove:
+
+- `Cri0208aba0Entry` gained +0x74/+0x78 (the AHX buffer bases, which are the
+  ACSSVR reference count and setup flag on the process-wide state; DEC-549),
+  +0x8c (the `unk_088` hook argument, also the AHX sub-block count), +0x9c
+  (AHX mode), +0xa0 (AHX availability), +0xc8 (the AHX offset table) and
+  +0xcc/+0xd0 (the AHX position and its dirty word).
+- `Cri0208aba0ObjectVtable` gained the command methods +0x08..+0x18, the
+  +0x1c method used by slot command 2 and the +0x2c/+0x34 position methods.
+- `Cri0208aba0StartArgs` now names the +0x38..+0x54 argument pairs that
+  `func_0208c0fc` forwards.
+- `Cri0208aba0Record` gained the +0x18 mode byte that `func_0208cd30` reads
+  and that `func_0208ca20` clears.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208af40` | 168 | ACSSVR_Finish. `ldr r0,[r4,#0x78]; cmp r0,#0; ldreq r0,[r4,#0x74]; subeq r0,r0,#1; streq r0,[r4,#0x74]` decrements the reference count unless the setup flag is set; a negative count logs `data_02148e24` and returns; `ldrne r0,[r4,#0x78]; cmpne r0,#1; popne` returns while the count is nonzero and the flag is not 1. It then removes the four slot entries with `func_0208b0c4`, releases the +0x10 voice work with `func_0208d2d8`/`func_0208d244`, reports (2,4) and (5,+0x7c) through `func_020823b4`, flushes with `func_0207c644` and clears +0x78. Only caller `func_0208aab0` passes the process-wide state. |
+| `func_0208bb60` | 168 | ACSSND_AttachAhx. A zero +0x58 ready flag logs `data_021491a8`, a zero +0xa0 AHX word logs `data_021491d8`, both return. Per slot it passes the object from `func_0208bd34` (+0x9c == 1) or `func_0208bc98` to `func_02087f20` with the +0x74 base advanced by 0x1800 per slot. The AHX query result is discarded on that path, exactly as the original does (DEC-550). |
+| `func_0208bc08` | 144 | ACSSND_DetachAhx. Same two guards with `data_02149208`/`data_02149238`; per slot it passes the object from `func_0208bd34` or `func_0208bc98` to `func_02088040`. The AHX query result is discarded on that path (DEC-550). |
+| `func_0208bdc0` | 160 | ACSSND_ApplyAllVol. A zero +0x58 logs `data_021492fc` and returns. Otherwise, between `func_0208ae60`/`func_0208ae6c`, it runs `func_0208c548` when the +0xac byte flag is 1, updates every slot whose +4 state byte is nonzero (or every slot when +0xd0 is 1) through `func_0208c6c0`, then finishes with `func_0208c5f8`. |
+| `func_0208c0fc` | 184 | Dispatches the +0x30 start block: `ldr r1,[lr]; cmp r1,#4; addls pc,pc,r1,lsl #2` selects the +0x08 (mode 0, argument +0x04), +0x0c (mode 1, +0x04/+0x20/+0x24), +0x10 (mode 2, +0x08/+0x0c), +0x14 (mode 3, +0x10/+0x14) or +0x18 (mode 4, +0x18/+0x1c) method of the entry's +0x08 play object. Modes above 4 do nothing. |
+| `func_0208c1b4` | 172 | Arms one play slot: `func_0208c41c(entry,1)`, the +0x08 object's +0x20 method with 1, +0x6c = 1, `func_0208c838(record,-960)`, `func_0208c850(record,+0xc4,+0xb4,value,+0xc0)`, the `func_0208c7b0`/entry callback triples with modes 1 and 4, then slot +4 = 2 and slot +5 = the caller's mode. |
+| `func_0208c424` | 160 | Switches on the signed slot command byte +5 (`cmp r1,#3; addls pc,pc,r1,lsl #2`). Command 1 starts the slot through `func_0208c1b4` with the +0xbc-+0xb0 headroom and mode 0 inside the lock pair, then `func_0208c6c0` and `func_0208c0fc`. Command 2 calls the object's +0x1c method, command 3 its +0x20 method with 1. |
+| `func_0208c548` | 176 | Per-frame restart: a +0x68 pause value of 1 returns; with +0x6c == 1 and the current slot record not reporting state 1 through `func_0208c828`, the +0x08 object's +0x28 status must be 2 (otherwise return), then its +0x20 method gets 0 and +0x6c is cleared. Finally every slot whose +4 state byte is nonzero is reset through `func_0208c8ec`. |
+| `func_0208c5f8` | 200 | Per-frame slot pass: a +0xac byte flag other than 1 returns. For every slot it resets the record through `func_0208c8c8` when the +0x00 table object reports status 3, and when the record state is 0 while the slot's +4 byte is nonzero it clears +4 and runs `func_0208c424`. When `func_0208c758` reports 1 the +0xdc handler is called with mode 6 and `func_0208c41c` clears the flag. |
+| `func_0208c6c0` | 152 | Advances a slot position. In AHX mode (+0x9c == 1) it walks the +0x8c sub-blocks, calling the object's +0x34 method with the index and `func_0208c830(record) + table[i] + +0xcc`; otherwise the +0x2c method receives `func_0208c830(record) + +0xcc`. |
+| `func_0208ca20` | 152 | ACSFDR record reset: zeroes byte 0, the words +0x04..+0x14, byte +0x18, stores the original -960 at +0x1c/+0x24/+0x28, clears +0x20 and clears the 24-byte callback area +0x2c..+0x43 with 24 `strb` (DEC-551). Callers `func_0208c7cc` and `func_0208c814`. |
+
+`func_0208c0fc`, `func_0208c1b4`, `func_0208c424`, `func_0208c548`,
+`func_0208c5f8` and `func_0208c6c0` are internal helpers: they have no ROM
+error string and no public caller, so they keep the neutral names. They are
+defined in address order ahead of `func_0208c7b0` so the already matched
+`func_0208bdc0`/`func_0208c5f8` callers keep their relocation shape.
+
 ## Validation
 
-Every function defined in this unit reports 100% in objdiff against the
-delinked object. The full build produces the original image under the checksum
-gate, all repository tests pass, and the anticheat gate passes. The cards do not
-require new behavioral tests: exact instruction matching verifies each
-implementation.
+Every function defined in this unit matches the delinked object byte for byte
+and, with one objdiff-report exception noted below, reports 100% in objdiff.
+The full build produces the original image under the checksum gate, the match
+gate reports all C functions in changed files at 100%, all repository tests
+pass, and the anticheat gate passes. The cards do not require new behavioral
+tests: exact instruction matching verifies each implementation.
+
+The one exception is the objdiff *report* score of `func_0208c1b4`
+(99.88372%). Its instruction words and relocations are identical to the delink
+object (`objdiff-cli diff` reports 100% for it, and `tools/hand/cmp.py`
+compares every word and relocation successfully); only the progress report
+drops 5% on one word. The same report artifact exists for one already matched
+function outside this unit (`func_0200947c` in `sdk_020090c4.c`, 99.73684%),
+and it does not affect the match gate, which reports every C function in the
+changed file at 100%.
 
 ## Hard list
 
