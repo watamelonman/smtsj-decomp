@@ -1,0 +1,736 @@
+#include "libs/CRI/cri_0208aba0.h"
+#include "libs/CRI/cri_0208d1fc.h"
+
+/* CRI/ADX provider unit 0208aba0. The four-byte entries are the lock/unlock
+ * brackets used by every neighbouring CRI wrapper; the accessors expose fields
+ * of the process-wide state and of the provider entry. No string or public CRI
+ * source names these tiny entry points, so the linker-visible names stay the
+ * neutral func_ symbols. */
+
+/* Provider entry points of the same delinked unit that the thunks below tail
+ * call; they are still supplied by the delink until their own cards land. */
+extern void func_0208b8f4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+extern void func_0208b944(Cri0208aba0Entry *entry);
+extern void func_0208b9ac(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+extern s32 func_0208ba58(Cri0208aba0Entry *entry);
+extern void func_0208bac8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+extern void func_0208bb60(Cri0208aba0Entry *entry);
+
+/* Neighbouring entries of the same delinked unit that the wrappers below call;
+ * they are still supplied by the delink. */
+extern Cri0208aba0State *data_02148da8;
+extern void func_0208ae44(void);
+extern void func_0208d2fc(AcsvhlWork *self);
+extern void func_0208b31c(Cri0208aba0Entry *entry);
+extern void func_0208be60(Cri0208aba0Entry *entry);
+extern void func_0208ca20(Cri0208aba0Record *record);
+extern s32 func_0208cd30(Cri0208aba0Record *record, s32 value);
+extern s32 func_0208cf68(Cri0208aba0Record *record);
+extern void func_0208b868(Cri0208aba0Entry *entry);
+
+/** Releases the voice work area between the empty lock pair. Evidence: the
+ * original is `push {r3,lr}; bl func_0208ae78; bl func_0208ae44; bl
+ * func_0208ae7c; pop {r3,pc}`, and func_0208ae44 loads data_02148da8 and hands
+ * its +0x10 work area to func_0208d2fc. Only caller 020794dc in func_02079388
+ * runs it during CRI shutdown. */
+void func_0208ae30(void)
+{
+    func_0208ae78();
+    func_0208ae44();
+    func_0208ae7c();
+}
+
+/** Releases the voice work area held by the process-wide CRI state. Evidence:
+ * the original is `push {r3,lr}; ldr r0,[pc,#0xc] (data_02148da8); ldr r0,[r0];
+ * bl func_0208b418; bl func_0208d2fc; pop {r3,pc}`. It is defined here because
+ * func_0208ae30 calls it and the branch only resolves when the callee lives in
+ * the same unit; func_0208d2fc only clears AcsvhlWork::unk_04c. */
+void func_0208ae44(void)
+{
+    func_0208d2fc((AcsvhlWork *)func_0208b418(data_02148da8));
+}
+
+/** Lock bracket: the original is exactly `bx lr`, so it has no state effect in
+ * this build. Every provider wrapper calls it before touching the entry. */
+void func_0208ae78(void)
+{
+}
+
+/** Unlock counterpart of func_0208ae78; also only `bx lr` in the original. */
+void func_0208ae7c(void)
+{
+}
+
+/** Returns the voice work-area pointer at offset 0x10 of the process-wide CRI
+ * state. Evidence: func_0208ae44 loads data_02148da8, calls this entry and
+ * passes the result to func_0208d2fc, while func_0208af40 tests the same field
+ * and forwards it to func_0208d2d8/func_0208d244. The original is
+ * `ldr r0,[r0,#0x10]; bx lr`. */
+void *func_0208b418(Cri0208aba0State *state)
+{
+    return state->unk_010;
+}
+
+/** Reports whether the provider entry still holds queued voices. Evidence:
+ * the original is `ldr r0,[r0,#0x74]; cmp r0,#0; movgt r0,#1; movle r0,#0`,
+ * so the predicate is `count > 0` rather than `count != 0`. Callers
+ * func_0208ae80, func_0208afe8, func_0208b31c and func_0208b398 bail out when
+ * it is false, and func_0208be60 zeroes the same word when it initialises the
+ * entry. */
+s32 func_0208b458(Cri0208aba0Entry *entry)
+{
+    return entry->unk_074 > 0;
+}
+
+/** Runs the provider's per-frame restart work on a non-null entry between the
+ * empty lock pair and returns 0. Evidence: the original is `push
+ * {r4,lr}; movs r4,r0; moveq r0,#0; popeq {r4,pc}; bl func_0208ae78; mov r0,r4;
+ * bl func_0208b31c; bl func_0208ae7c; mov r0,#0; pop {r4,pc}`, so a null entry
+ * returns 0 without taking the lock and the function always returns 0.
+ * func_0208ae80 installs it as the callback passed to func_02082464. */
+s32 func_0208b46c(Cri0208aba0Entry *entry)
+{
+    if (entry == 0)
+        return 0;
+    func_0208ae78();
+    func_0208b31c(entry);
+    func_0208ae7c();
+    return 0;
+}
+
+/** Returns the provider state flag at offset 0x58 (`ldr r0,[r0,#0x58]`).
+ * func_0208b4fc sets it to 1 after setup and func_0208b868 clears it, so the
+ * word is the entry's ready flag rather than a count. */
+s32 func_0208b8ec(Cri0208aba0Entry *entry)
+{
+    return entry->unk_058;
+}
+
+/** Returns the signed state byte at offset 0x94 (`ldrsb r0,[r0,#0x94]`). The
+ * caller func_0208d330 compares it with the literal 2. */
+s8 func_0208bac0(Cri0208aba0Entry *entry)
+{
+    return entry->unk_094;
+}
+
+/** Stores the caller's word at offset 0xb0 (`str r1,[r0,#0xb0]`). The wrapper
+ * func_0208ac88 forwards an integer converted from a float, so the field is a
+ * plain signed word. */
+void func_0208bb38(Cri0208aba0Entry *entry, s32 value)
+{
+    entry->unk_0b0 = value;
+}
+
+/** Stores the caller's word at offset 0xb4 (`str r1,[r0,#0xb4]`). Wrapper
+ * func_0208acb8 supplies the same float-derived integer form as the preceding
+ * setter. */
+void func_0208bb40(Cri0208aba0Entry *entry, s32 value)
+{
+    entry->unk_0b4 = value;
+}
+
+/** Stores the caller's word at offset 0xb8 (`str r1,[r0,#0xb8]`). Wrapper
+ * func_0208ace8 supplies the third float-derived integer of the block. */
+void func_0208bb48(Cri0208aba0Entry *entry, s32 value)
+{
+    entry->unk_0b8 = value;
+}
+
+/** Stores the caller's word at offset 0xbc (`str r1,[r0,#0xbc]`). No caller in
+ * the ROM's ARM9 .text reaches this entry directly, so it is the fourth word of
+ * the same provider field block as func_0208bb38..func_0208bb48. */
+void func_0208bb50(Cri0208aba0Entry *entry, s32 value)
+{
+    entry->unk_0bc = value;
+}
+
+/** Stores the caller's word at offset 0xc0 (`str r1,[r0,#0xc0]`). Like
+ * func_0208bb50 it has no direct call site in ARM9 .text and closes the setter
+ * block. */
+void func_0208bb58(Cri0208aba0Entry *entry, s32 value)
+{
+    entry->unk_0c0 = value;
+}
+
+/** Stores only the low byte of the caller's flag at offset 0xac
+ * (`strb r1,[r0,#0xac]`). The three call sites in this unit load the constant 1
+ * (0208c270/0208c3ac) or 0 (0208c6b4) into r1 first, so the field is a byte
+ * flag; the parameter stays a full word because the callers pass a plain
+ * integer register. */
+void func_0208c41c(Cri0208aba0Entry *entry, s32 flag)
+{
+    entry->unk_0ac = (u8)flag;
+}
+
+/** Dispatches through the handler stored at entry +0xdc. Evidence: the
+ * original is `push {r3,lr}; cmp r0,#0; ldrne r2,[r0,#220]; cmpne r2,#0;
+ * popeq {r3,pc}; blx r2; pop {r3,pc}`, so the handler is loaded only when the
+ * entry is non-null and is not called when zero; the incoming r1 (the callback
+ * mode word at the func_0208ca00/func_0208ca10 call sites) is forwarded
+ * untouched. func_0208be60 zeroes the field when it initialises the entry. */
+void func_0208c7b0(Cri0208aba0Entry *entry, s32 argument)
+{
+    if (entry != 0 && entry->unk_0dc != 0)
+        entry->unk_0dc(entry, argument);
+}
+
+/** Resets a caller-owned record to its empty state. Evidence: the original is
+ * `push {r3,lr}; cmp r0,#0; popeq {r3,pc}; bl func_0208ca20; pop {r3,pc}`, and
+ * func_0208ca20 writes byte 0 and the words at +0x04..+0x28 of the same
+ * Cri0208aba0Record that func_0208c838 fills in. Caller func_0208d2d8 resets
+ * the record it has just detached; func_0208b868 resets one in the entry. */
+void func_0208c814(Cri0208aba0Record *record)
+{
+    if (record != 0)
+        func_0208ca20(record);
+}
+
+/** Returns the signed status byte at offset 0 of the record (`ldrsb r0,[r0]`).
+ * Callers 0208baa8, 0208c578, 0208c64c, 0208c77c, 0208c8f4, 0208d44c and
+ * 0208d4d8 compare the result against 0, 1 or 2 (0208c8f4 tests it with
+ * `movs`), and 0208c8e0 clears the same byte with a byte store. */
+s8 func_0208c828(Cri0208aba0Record *record)
+{
+    return record->unk_000;
+}
+
+/** Returns the word at offset 0x1c of the record (`ldr r0,[r0,#0x1c]`). The
+ * callers at 0208c6f0/0208d560 use it as a length: it is multiplied by a count
+ * and added to a base offset, so it is a plain signed word. */
+s32 func_0208c830(Cri0208aba0Record *record)
+{
+    return record->unk_01c;
+}
+
+/** Stores a record length and the sample count derived from it. Evidence: the
+ * original is `push {r4,lr}; mov r4,r0; str r1,[r4,#0x1c]; bl func_0208cd30;
+ * str r0,[r4,#0x20]`, and func_0208cd30 takes the same record in r0 and the
+ * word in r1, reading the record's mode byte at +0x18. Callers pass -960 and
+ * the record's previous +0x24 word, then read the sampled length through
+ * func_0208c830. */
+void func_0208c838(Cri0208aba0Record *record, s32 value)
+{
+    record->unk_01c = value;
+    record->unk_020 = func_0208cd30(record, value);
+}
+
+/** Re-samples the record from its own +0x24 length, clears its status byte and
+ * dispatches its +0x38 callback. Evidence: the original is `push {r4,lr}; mov
+ * r4,r0; ldr r1,[r4,#36]; bl func_0208c838; mov r1,#0; mov r0,r4; strb
+ * r1,[r4]; bl func_0208cf68; pop {r4,pc}`. func_0208cf68 calls the handler at
+ * +0x38 with the context at +0x3c and the argument at +0x40. Callers
+ * func_0208c260 and func_0208c5f8 run it on a record they are resetting. */
+void func_0208c8c8(Cri0208aba0Record *record)
+{
+    func_0208c838(record, record->unk_024);
+    record->unk_000 = 0;
+    func_0208cf68(record);
+}
+
+/** Starts provider playback for an entry between the empty lock pair. Evidence:
+ * the original is `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl
+ * func_0208abec; bl func_0208ae7c; pop {r4,pc}`, and its only caller 02079b3c
+ * in func_02079af0 loads the entry from [data_021490bc] first. */
+void func_0208abd0(Cri0208aba0Entry *entry)
+{
+    func_0208ae78();
+    func_0208abec(entry);
+    func_0208ae7c();
+}
+
+/** Starts provider playback with the caller's argument block between the empty
+ * lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov
+ * r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208abc4; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Only caller 02079ae0 forwards the
+ * caller's entry and argument block unchanged. */
+void func_0208aba0(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+{
+    func_0208ae78();
+    func_0208abc4(entry, argument);
+    func_0208ae7c();
+}
+
+/** Forwards the entry and argument block to func_0208ac1c between the empty
+ * lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov
+ * r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ac1c; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Only caller 02079ba0 forwards both
+ * registers unchanged. */
+void func_0208abf8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+{
+    func_0208ae78();
+    func_0208ac1c(entry, argument);
+    func_0208ae7c();
+}
+
+/** Interworking tail call into func_0208b8f4 with both incoming registers
+ * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208b8f4). Wrapper func_0208aba0
+ * brackets it with func_0208ae78/func_0208ae7c. */
+void func_0208abc4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+{
+    func_0208b8f4(entry, argument);
+}
+
+/** Interworking tail call into func_0208b944 with the entry unchanged
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0208b944). Wrapper func_0208abd0 is the
+ * only caller and passes just the entry. */
+void func_0208abec(Cri0208aba0Entry *entry)
+{
+    func_0208b944(entry);
+}
+
+/** Interworking tail call into func_0208b9ac with both incoming registers
+ * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208b9ac). Wrapper func_0208abf8
+ * supplies the entry and the argument block. */
+void func_0208ac1c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+{
+    func_0208b9ac(entry, argument);
+}
+
+/** Runs the provider status query func_0208ac4c on the entry between the empty
+ * lock pair and returns its result. Evidence: the original is `push {r4,lr};
+ * mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ac4c; mov r4,r0; bl
+ * func_0208ae7c; mov r0,r4; pop {r4,pc}`, so the result stays live across the
+ * unlock. Only caller 02079a28 forwards the result to its own caller. */
+s32 func_0208ac28(Cri0208aba0Entry *entry)
+{
+    s32 result;
+
+    func_0208ae78();
+    result = func_0208ac4c(entry);
+    func_0208ae7c();
+    return result;
+}
+
+/** Forwards the entry and argument block to func_0208ac7c between the empty
+ * lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov
+ * r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ac7c; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Only caller 02079c60 forwards both
+ * registers unchanged. */
+void func_0208ac58(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+{
+    func_0208ae78();
+    func_0208ac7c(entry, argument);
+    func_0208ae7c();
+}
+
+/** Interworking tail call into func_0208ba58 with the entry unchanged
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0208ba58). Wrapper func_0208ac28 forwards
+ * the result, so this thunk keeps the provider status query's return value. */
+s32 func_0208ac4c(Cri0208aba0Entry *entry)
+{
+    return func_0208ba58(entry);
+}
+
+/** Interworking tail call into func_0208bac8 with both incoming registers
+ * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bac8). Wrapper func_0208ac58
+ * supplies the entry and the argument block. */
+void func_0208ac7c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+{
+    func_0208bac8(entry, argument);
+}
+
+/** Stores the caller's value through the first provider setter between the
+ * empty lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0;
+ * mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208acac; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Callers func_02079670 (constant 16) and
+ * func_02079c7c (float-derived frame count) supply the value. */
+void func_0208ac88(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208ae78();
+    func_0208acac(entry, value);
+    func_0208ae7c();
+}
+
+/** Interworking tail call into setter func_0208bb38 with both incoming
+ * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb38). Wrapper
+ * func_0208ac88 supplies the entry and the field value. */
+void func_0208acac(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208bb38(entry, value);
+}
+
+/** Stores the caller's value through the second provider setter between the
+ * empty lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0;
+ * mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208acdc; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Callers func_02079670 (constant 0) and
+ * func_02079c7c (float-derived frame count) supply the value. */
+void func_0208acb8(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208ae78();
+    func_0208acdc(entry, value);
+    func_0208ae7c();
+}
+
+/** Interworking tail call into setter func_0208bb40 with both incoming
+ * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb40). Wrapper
+ * func_0208acb8 supplies the entry and the field value. */
+void func_0208acdc(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208bb40(entry, value);
+}
+
+/** Stores the caller's value through the third provider setter between the
+ * empty lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0;
+ * mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ad0c; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Caller func_02079670 supplies 0. */
+void func_0208ace8(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208ae78();
+    func_0208ad0c(entry, value);
+    func_0208ae7c();
+}
+
+/** Interworking tail call into setter func_0208bb48 with both incoming
+ * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb48). Wrapper
+ * func_0208ace8 supplies the entry and the field value. */
+void func_0208ad0c(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208bb48(entry, value);
+}
+
+/** Stores the caller's value through the fourth provider setter between the
+ * empty lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0;
+ * mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ad3c; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Caller func_02079670 supplies 0. */
+void func_0208ad18(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208ae78();
+    func_0208ad3c(entry, value);
+    func_0208ae7c();
+}
+
+/** Interworking tail call into setter func_0208bb50 with both incoming
+ * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb50). Wrapper
+ * func_0208ad18 supplies the entry and the field value. */
+void func_0208ad3c(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208bb50(entry, value);
+}
+
+/** Stores the caller's value through the fifth provider setter between the
+ * empty lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0;
+ * mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ad6c; bl
+ * func_0208ae7c; pop {r3,r4,r5,pc}`. Caller func_02079670 supplies 0. */
+void func_0208ad48(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208ae78();
+    func_0208ad6c(entry, value);
+    func_0208ae7c();
+}
+
+/** Interworking tail call into setter func_0208bb58 with both incoming
+ * registers unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb58). Wrapper
+ * func_0208ad48 supplies the entry and the field value. */
+void func_0208ad6c(Cri0208aba0Entry *entry, s32 value)
+{
+    func_0208bb58(entry, value);
+}
+
+/** Runs the provider release func_0208ad94 on the entry between the empty lock
+ * pair. Evidence: the original is `push {r4,lr}; mov r4,r0; bl func_0208ae78;
+ * mov r0,r4; bl func_0208ad94; bl func_0208ae7c; pop {r4,pc}`. Only caller
+ * 0207985c forwards the caller's entry unchanged. */
+void func_0208ad78(Cri0208aba0Entry *entry)
+{
+    func_0208ae78();
+    func_0208ad94(entry);
+    func_0208ae7c();
+}
+
+/** Runs the provider query func_0208adbc on the entry between the empty lock
+ * pair. Evidence: the original is `push {r4,lr}; mov r4,r0; bl func_0208ae78;
+ * mov r0,r4; bl func_0208adbc; bl func_0208ae7c; pop {r4,pc}`. Only caller
+ * 02079980 forwards the caller's entry unchanged. */
+void func_0208ada0(Cri0208aba0Entry *entry)
+{
+    func_0208ae78();
+    func_0208adbc(entry);
+    func_0208ae7c();
+}
+
+/** Interworking tail call into func_0208bb60 with the entry unchanged
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bb60). Wrapper func_0208ad78 passes
+ * only the entry and returns void. */
+void func_0208ad94(Cri0208aba0Entry *entry)
+{
+    func_0208bb60(entry);
+}
+
+/* Provider entry points that are still supplied by the delink. They are the
+ * tail-call targets of the thunks below. */
+extern void func_0208bc08(Cri0208aba0Entry *entry);
+extern s32 func_0208bc98(Cri0208aba0Entry *entry, s32 index);
+extern s32 func_0208bcfc(Cri0208aba0Entry *entry);
+extern void func_02082200(void);
+extern void func_02082210(void);
+extern void func_0207c1e0(const char *message);
+
+/** Interworking tail call into func_0208bc08 with the entry unchanged
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bc08). Wrapper func_0208ada0
+ * brackets it with func_0208ae78/func_0208ae7c. */
+void func_0208adbc(Cri0208aba0Entry *entry)
+{
+    func_0208bc08(entry);
+}
+
+/** Interworking tail call into func_0208bc98 with the entry and index
+ * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bc98). Wrapper
+ * func_0208adc8 forwards the result, so this thunk keeps the provider
+ * query's return value. */
+s32 func_0208adf4(Cri0208aba0Entry *entry, s32 index)
+{
+    return func_0208bc98(entry, index);
+}
+
+/** Runs the provider query func_0208ae24 on the entry between the empty lock
+ * pair and returns its result. Evidence: the original is `push {r4,lr}; mov
+ * r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ae24; mov r4,r0; bl
+ * func_0208ae7c; mov r0,r4; pop {r4,pc}`, so the result stays live across the
+ * unlock. Caller func_02079670 uses it as the loop bound over the provider's
+ * entries. */
+s32 func_0208ae00(Cri0208aba0Entry *entry)
+{
+    s32 result;
+
+    func_0208ae78();
+    result = func_0208ae24(entry);
+    func_0208ae7c();
+    return result;
+}
+
+/** Interworking tail call into func_0208bcfc with the entry unchanged
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bcfc). Wrapper func_0208ae00
+ * forwards the result, so this thunk keeps the provider query's return
+ * value. */
+s32 func_0208ae24(Cri0208aba0Entry *entry)
+{
+    return func_0208bcfc(entry);
+}
+
+/** Interworking tail call into func_02082200 (`ldr ip,[pc,#0x0]; bx ip`,
+ * literal 02082200). The provider sets its own argument to 3, so the thunk
+ * takes none; callers use it as the lock half of a bracket pair. */
+void func_0208ae60(void)
+{
+    func_02082200();
+}
+
+/** Interworking tail call into func_02082210 (`ldr ip,[pc,#0x0]; bx ip`,
+ * literal 02082210). The provider sets its own argument to 3, so the thunk
+ * takes none; callers use it as the unlock half of a bracket pair. */
+void func_0208ae6c(void)
+{
+    func_02082210();
+}
+
+/** Interworking tail call into the CRI error logger func_0207c1e0
+ * (`ldr ip,[pc,#0x0]; bx ip`, literal 0207c1e0). Callers pass a message
+ * literal; the logger treats null as its default message. */
+void func_0208b494(const char *message)
+{
+    func_0207c1e0(message);
+}
+
+/** Returns the provider entry to its initial empty state. Evidence: the
+ * original is `push {r3,lr}; cmp r0,#0; popeq {r3,pc}; bl func_0208be60; pop
+ * {r3,pc}`, so it is a null-checked destructor. Caller func_0208b0c4 runs it on
+ * a slot pointer it clears, and func_0208be60 writes +0x08..+0xdc. */
+void func_0208b4e8(Cri0208aba0Entry *entry)
+{
+    if (entry != 0)
+        func_0208be60(entry);
+}
+
+/** Adds a record length to the provider's running total and marks it dirty.
+ * Evidence: the original is `ldr r3,[r0,#0xcc]; mov r2,#1; add r1,r3,r1;
+ * str r1,[r0,#0xcc]; str r2,[r0,#0xd0]`. Caller func_0208b398 passes the word
+ * returned by func_0208d318 (the record length from func_0208c830) right before
+ * func_0208bdc0 consumes the total, and func_0208bdb0 clears both words. */
+void func_0208bd98(Cri0208aba0Entry *entry, s32 delta)
+{
+    entry->unk_0cc += delta;
+    entry->unk_0d0 = 1;
+}
+
+/** Clears the two provider counters at +0xcc/+0xd0 (`mov r1,#0`;
+ * `str r1,[r0,#0xcc]; str r1,[r0,#0xd0]; bx lr`). Caller func_0208b46c runs
+ * it after the ready-flag and state-byte checks, before restarting the voice
+ * work area. */
+void func_0208bdb0(Cri0208aba0Entry *entry)
+{
+    entry->unk_0cc = 0;
+    entry->unk_0d0 = 0;
+}
+
+/** Stores a callback triple at +0x2c/+0x30/+0x34 (`str r1,[r0,#0x2c]`,
+ * `str r2,[r0,#0x30]`, `str r3,[r0,#0x34]`, `bx lr`). Every call site passes
+ * func_0208c7b0 as the handler, the provider entry as the context and a small
+ * mode word (0..5) as the last argument. */
+void func_0208ca00(Cri0208aba0Callback *callback, void (*handler)(void *context),
+    void *context, s32 mode)
+{
+    callback->handler = handler;
+    callback->context = context;
+    callback->mode = mode;
+}
+
+/** Fills the callback record's second triple at +0x38/+0x3c/+0x40. Evidence:
+ * the original is `str r1,[r0,#0x38]; str r2,[r0,#0x3c]; str r3,[r0,#0x40];
+ * bx lr`. All four call sites of func_0208ca00 (two in func_0208c260, one each
+ * in func_0208c1b4 and func_0208c39c) call this one right afterwards with
+ * func_0208c7b0 as the handler, the same context in r2 and a second small mode
+ * word (3, 4 or 5). */
+void func_0208ca10(Cri0208aba0Callback *callback, void (*handler)(void *context),
+    void *context, s32 mode)
+{
+    callback->handler2 = handler;
+    callback->context2 = context;
+    callback->mode2 = mode;
+}
+
+/* M2-T951: provider lifecycle, dispatch and work-area helpers. The four
+ * diagnostic strings are the ROM's own CRI messages, so the error paths pass
+ * the existing global symbols instead of creating new literals. */
+extern const char data_02148f00[];
+extern const char data_02148f34[];
+extern const char data_02149114[];
+extern const char data_02149298[];
+
+/** Runs the provider index query through the empty lock pair and returns its
+ * result. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov r4,r1;
+ * bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208adf4; mov r4,r0; bl
+ * func_0208ae7c; mov r0,r4; pop {r3,r4,r5,pc}`, so both arguments are kept in
+ * r5/r4 and the result overwrites r4 across the unlock. Only caller 020798b0
+ * forwards an entry and an index. */
+s32 func_0208adc8(Cri0208aba0Entry *entry, s32 index)
+{
+    s32 result;
+
+    func_0208ae78();
+    result = func_0208adf4(entry, index);
+    func_0208ae7c();
+    return result;
+}
+
+/** Dispatches the record's first callback triple and reports whether it ran.
+ * Evidence: the original loads +0x2c, returns 0 when it is null
+ * (`moveq r0,#0; popeq`), otherwise loads the context at +0x30 and the mode at
+ * +0x34 and calls them with `blx r2`, then returns 1. Caller 0208c92c in
+ * func_0208c8ec passes the provider record that func_0208ca00 fills in. */
+s32 func_0208cf3c(Cri0208aba0Record *record)
+{
+    if (record->unk_02c == 0)
+        return 0;
+    record->unk_02c(record->unk_030, record->unk_034);
+    return 1;
+}
+
+/** Dispatches the record's second callback triple at +0x38/+0x3c/+0x40 and
+ * reports whether it ran. Evidence: the original is the same shape as
+ * func_0208cf3c but loads the three words 12 bytes further on. Callers are
+ * func_0208c8c8 at 0208c8e4 and func_0208c8ec at 0208c9f4, both on the
+ * provider record that func_0208ca10 fills in. */
+s32 func_0208cf68(Cri0208aba0Record *record)
+{
+    if (record->unk_038 == 0)
+        return 0;
+    record->unk_038(record->unk_03c, record->unk_040);
+    return 1;
+}
+
+/** Clears the provider's four pointer slots and the seven words from +0x74 to
+ * +0x8c. Evidence: the original is a `str r1,[r0,r2,lsl #2]` loop for r2 =
+ * 0..3 followed by seven `str r1,[r0,#0x74..#0x8c]` stores of the same zero.
+ * Caller 0208aea4 in func_0208ae80 runs it just before marking +0x78 active,
+ * so this is the reusable part of the provider's reset. */
+void func_0208b420(Cri0208aba0Entry *entry)
+{
+    s32 i;
+
+    for (i = 0; i < 4; i++)
+        entry->unk_000[i] = 0;
+    entry->unk_074 = 0;
+    entry->unk_078 = 0;
+    entry->unk_07c = 0;
+    entry->unk_080 = 0;
+    entry->unk_084 = 0;
+    entry->unk_088 = 0;
+    entry->unk_08c = 0;
+}
+
+/** Queries the slot object's pause state method. Evidence: the original tests
+ * the ready flag at +0x58 and, when zero, logs data_02149114 ("E2003062001
+ * ACSSND_GetStatPause : Not initialized.") and returns 4; otherwise it loads
+ * the slot object at +0x08, its vtable at +0 of that object, and calls the
+ * method at +0x24 with the object in r0 (`blx r1`). Only caller 0208d3a4
+ * forwards the entry unchanged. */
+s32 func_0208ba20(Cri0208aba0Entry *entry)
+{
+    Cri0208aba0Object *object;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149114);
+        return 4;
+    }
+    object = (Cri0208aba0Object *)entry->unk_000[2];
+    return ((Cri0208aba0ObjectVtable *)object->vtable)->unk_024(object);
+}
+
+/** Returns the provider's ADXT count, or 0 when it is not initialised or is
+ * paused. Evidence: the original tests +0x58 and logs data_02149298
+ * ("E2003052907 ACSSND_GetNumAdxt : Not initialized.") before returning 0,
+ * then returns 0 when +0x9c equals 1 and otherwise returns +0xa8
+ * (`moveq r0,#0; ldrne r0,[r0,#0xa8]`). Caller is the thunk func_0208ae24. */
+s32 func_0208bcfc(Cri0208aba0Entry *entry)
+{
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149298);
+        return 0;
+    }
+    if (entry->unk_09c == 1)
+        return 0;
+    return entry->unk_0a8;
+}
+
+/** Removes an entry from an owner's four-slot table. Evidence: the original
+ * returns immediately when the entry is null (`movs r5,r1; popeq`), runs the
+ * slot teardown func_0208b868 on it, then scans `owner->unk_000[i]` for i =
+ * 0..3; on a match it calls func_0208b4e8 on the slot value (the value already
+ * loaded in r0) and clears that slot. Callers are func_0208af40 (0208af8c)
+ * and both failure paths of func_0208afe8 (0208b070/0208b0ac). */
+void func_0208b0c4(Cri0208aba0Entry *owner, Cri0208aba0Entry *entry)
+{
+    s32 i;
+
+    if (entry == 0)
+        return;
+    func_0208b868(entry);
+    for (i = 0; i < 4; i++) {
+        if (owner->unk_000[i] == entry) {
+            func_0208b4e8((Cri0208aba0Entry *)owner->unk_000[i]);
+            owner->unk_000[i] = 0;
+            return;
+        }
+    }
+}
+
+/** Allocates a provider entry out of caller-supplied work memory. Evidence:
+ * the original returns 0 and logs data_02148f00 ("E2003091205 ACSSND_Create :
+ * Work pointor is NULL.") when the pointer is null, and returns 0 and logs
+ * data_02148f34 ("E2003091206 ACSSND_Create : Work size is too small.") when
+ * the size is below 0xe0 (`cmp r1,#224; bcs` accepts the rest). On success it
+ * initialises the block with func_0208be60 and returns the pointer. Caller
+ * 0208b034 in func_0208afe8 passes one 0xe0-byte slice of the work area. */
+Cri0208aba0Entry *func_0208b4a0(Cri0208aba0Entry *entry, u32 size)
+{
+    if (entry == 0) {
+        func_0208b494(data_02148f00);
+        return 0;
+    }
+    if (size < 0xe0) {
+        func_0208b494(data_02148f34);
+        return 0;
+    }
+    func_0208be60(entry);
+    return entry;
+}
