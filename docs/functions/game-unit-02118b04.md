@@ -55,6 +55,23 @@ second argument of `func_020445d0(45, table)`. All table storage is borrowed.
 | `func_02118f30` | 88 B | For signed ids 128 through 217, return table 2 row (id − 128) at stride 6 if below count. Otherwise return null. |
 | `Unk118b04_Unk_118f88` | 80 B | Reverified the existing scan of indices 0 through 105. Every present table 0 row with matching byte +9 must have flag bit 0 set. |
 
+## M1-T566
+
+All seven match at 100% (`tools/match_gate.py`: 30/30 C functions in the TU).
+Table 0 rows are now read through `Unk118b04Entry` (12 bytes: u32 +0, u16 kind +4,
+u16 param +6, u8 +8, u8 +9, u16 +10) and table 2 rows through `Unk118b04Entry2`
+(6 bytes: three u16). `Unk118b04_GetEntry` returns the typed row; codegen is unchanged.
+
+| Symbol | Size | Observed behavior |
+| --- | ---: | --- |
+| `func_02118bec` | 128 B | Range-check bit 0..119 like `func_02118c6c`, then set or clear it in the work bytes at +0. |
+| `func_02118fd8` | 168 B | Count table 0 rows 0..105 with +8 not 0/7 and +4 nonzero, plus table 2 ids 128..217 with +2 == 2; return `done * 100 / total` via `_u32_div_f`. |
+| `func_02119080` | 248 B | For unset rows: kind 3/param 8 sets the flag when the percentage ≥ +0; kind 6/param 5 when every kind-2 table 2 id is set; other kind 6 when `Unk118b04_Unk_118f88(param)`. |
+| `func_02119178` | 480 B | Row predicate. Flag set → 1, no row → 0. Kind 1: work word ≥ +0; kind 2: `Unk0e651c_Unk_0e666c(param)`; kind 3: one of ten counters (param 8 returns 0, unknown params use 0) ≥ +0; kind 4: ids 33..38 return `func_020988bc(n)`, id 63 uses `func_02118e8c`; kind 6 → 0. Case 9 must follow case 4 in source to match block order. |
+| `func_02119390` | 164 B | Set flags for rows satisfying `func_02119178` and ids passing `Unk118b04_Unk_119358`, adding entry 36 around the second pass when absent, then call `func_02119080`. |
+| `func_02119460` | 164 B | Count table 0 rows with byte +8 == group plus table 2 rows with +2 == group. |
+| `func_0211955c` | 228 B | Collect up to max group ids (table 0 index, table 2 index + 128) and sort them with `func_02013c68(out, n, 4, func_02119504)`. `out[n] = i; n++;` is needed (post-increment in the index adds a copy). |
+
 ## Hard list
 
 - M1-T565 — `func_02119504` (88 B, 97.50%, omitted). Compare two pointers to
