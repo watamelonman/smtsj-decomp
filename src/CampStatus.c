@@ -3,7 +3,6 @@
  * lifted from Ghidra output and cleaned; field meanings are not known yet.
  */
 #include "CampStatus.h"
-
 /* Draw the five stat rows (order +4, +8, +5, +6, +7) via CampStatus_Unk_0dab5c, with the add values
  * when add is given. The first time all ten shown values equal unk_0118, set unk_0114 and
  * call func_020bc9f4(3, 0) / func_020bcacc(unk_0014, 0). */
@@ -36,9 +35,7 @@ void CampStatus_Unk_0da0e0(CampStatusWork *work, const CampStatusStats *cur, con
         func_020bcacc(work->unk_0014, 0);
     }
 }
-
 u32 CampStatus_GetUnkField1c(CampStatusWork *work) { return work->unk_001c; }
-
 int CampStatus_GetTableByte(u32 i)
 {
     if (i >= 49) {
@@ -46,13 +43,11 @@ int CampStatus_GetTableByte(u32 i)
     }
     return data_0213c60c[i];
 }
-
 /* Read the cached word at +0x7494 (shape only; purpose not evidenced). */
 u32 CampStatus_GetUnkField7494(CampStatusTableWork *work)
 {
   return work->unk_7494;
 }
-
 /* decompiler-derived */
 int CampStatus_Unk_0d34e4(int *arg0,int arg1)
 {
@@ -61,7 +56,6 @@ int CampStatus_Unk_0d34e4(int *arg0,int arg1)
   }
   return 0;
 }
-
 /* decompiler-derived */
 void CampStatus_Unk_0d3510(int *arg0)
 {
@@ -74,7 +68,6 @@ void CampStatus_Unk_0d3510(int *arg0)
   arg0[2] = 0;
   func_02061424();
 }
-
 /* Start a 12-byte CampStatus_Unk_0d3510 task for obj and return the handle from func_020614b0. */
 u32 CampStatus_Unk_0d353c(void *obj)
 {
@@ -91,7 +84,6 @@ u32 CampStatus_Unk_0d353c(void *obj)
     }
     return handle;
 }
-
 /* Read the current (x, y) offset pair of obj's frame, if it has one. Returns 0 when
  * func_02061698 says obj is not active (outputs stay 0), otherwise 1. */
 int CampStatus_Unk_0d35c0(void *obj, s32 *x, s32 *y)
@@ -110,7 +102,6 @@ int CampStatus_Unk_0d35c0(void *obj, s32 *x, s32 *y)
     }
     return 1;
 }
-
 /* Fill the module's callback table: work size 620, then the six handlers (0x0c..0x20). */
 void CampStatus_Unk_0d3624(CampStatusOps *o)
 {
@@ -123,7 +114,6 @@ void CampStatus_Unk_0d3624(CampStatusOps *o)
     o->fn_1c = CampStatus_Unk_0d6a24;
     o->fn_20 = func_020d3680;
 }
-
 void CampStatus_Unk_0d51cc(void)
 {
     int i;
@@ -133,7 +123,6 @@ void CampStatus_Unk_0d51cc(void)
     func_020ca5a4(0);
     func_020ca5a4(2);
 }
-
 /* Handler 0x0c of the CampStatus_Unk_0d3624 table: per-frame update. Slides the panels in and
  * fades in (unk_0110) until every offset is 0, then starts object [2]; loads and shows the
  * bust-up textures; handles the overlay animation, the top-panel slide and its request, the two
@@ -334,7 +323,6 @@ void CampStatus_Unk_0d5644(CampStatusWork *work)
         }
     }
 }
-
 /* Handler 0x10 of the CampStatus_Unk_0d3624 table: per-frame input. With unk_00e8 set, move
  * the 3x2 cursor unk_00f0 (keys 0x40/0x80 change rows except in modes 1 and 18, 0x20/0x10
  * columns) and confirm with 0x800 or 2; otherwise (unk_01a0 and unk_00f8 set) move between the
@@ -456,9 +444,6 @@ void CampStatus_Unk_0d5d44(CampStatusWork *work)
     Unk0a0ce4_Unk_0a0da4(10);
     Unk0e7ac4_Unk_0e8198();
 }
-
-/* Handler 0x18 of the CampStatus_Unk_0d3624 table: when unk_018c is set and func_020523a8()
- * is 1, draw six grey gradient bars (frame 0, 32 px apart), then run CampStatus_Unk_0d6120. */
 /* Handler 0x14 of the CampStatus_Unk_0d3624 table: draw the screen. Common frame and the two
  * optional tabs (unk_01a8), then the page for the screen mode in unk_0000, then the title text
  * on unk_00b8 (centred in 108 px unless unk_0268 pins it at unk_00fc[9]). */
@@ -627,7 +612,8 @@ void CampStatus_Unk_0d6120(CampStatusWork *work)
     }
     func_02057534();
 }
-
+/* Handler 0x18 of the CampStatus_Unk_0d3624 table: when unk_018c is set and func_020523a8()
+ * is 1, draw six grey gradient bars (frame 0, 32 px apart), then run CampStatus_Unk_0d6120. */
 void CampStatus_Unk_0d6948(CampStatusWork *work)
 {
     int i;
@@ -649,7 +635,6 @@ void CampStatus_Unk_0d6948(CampStatusWork *work)
     }
     CampStatus_Unk_0d6120(work);
 }
-
 /* Handler 0x1c of the CampStatus_Unk_0d3624 table: release everything the screen created
  * (resources, objects, both bust-ups, the six text objects) and unload groups 14, 13, 10. */
 void CampStatus_Unk_0d6a24(CampStatusWork *work)
@@ -748,24 +733,20 @@ void CampStatus_Unk_0d6a24(CampStatusWork *work)
     Unk044394_Unk_044534(13);
     Unk044394_Unk_044534(10);
 }
-
 void CampStatus_Copy12c(void *src)
 {
     func_020119a0((u8 *)data_02176be4 + 300, src, 60);
 }
-
 /* Copy six byte pairs into the shared work at +0x168. */
 void CampStatus_Copy168(const CampStatusPairs6 *src)
 {
     data_02176be4->unk_0168 = *src;
 }
-
 /* Copy five byte pairs into the shared work at +0x176. */
 void CampStatus_Copy176(const CampStatusPairs5 *src)
 {
     data_02176be4->unk_0176 = *src;
 }
-
 /* Load bust-up texture "st_bu_en%03d" (data_021507f4) number n into b->tex and bind it to
  * b->unk_08 (func_0205b444). Always returns 1. */
 u32 CampStatus_Unk_0db338(CampStatusBustUp *b, u32 n)
@@ -776,7 +757,6 @@ u32 CampStatus_Unk_0db338(CampStatusBustUp *b, u32 n)
   func_0205b444(b->unk_08, b->tex);
   return 1;
 }
-
 /* Same for "st_bu_mt%03d" (data_02150824), numbered through CampStatus_GetTableByte(i). */
 u32 CampStatus_Unk_0db394(CampStatusBustUp *b, u32 i)
 {
@@ -786,7 +766,6 @@ u32 CampStatus_Unk_0db394(CampStatusBustUp *b, u32 i)
   func_0205b444(b->unk_08, b->tex);
   return 1;
 }
-
 /* decompiler-derived */
 int CampStatus_Unk_0dd88c(int arg0,int arg1)
 {
@@ -810,7 +789,6 @@ int CampStatus_Unk_0dd88c(int arg0,int arg1)
   }
   return tmp1;
 }
-
 /* decompiler-derived: frames 0x10..0x12 of obj at (x, 0), alpha a. */
 void CampStatus_Unk_0ddd2c(u32 obj, int x, float alpha)
 {
@@ -820,7 +798,6 @@ void CampStatus_Unk_0ddd2c(u32 obj, int x, float alpha)
   func_02057fd8();
   func_0205dee8(2, obj, 0x12, x, 0, 1.0f, 1.0f, 0, alpha, 4);
 }
-
 /* Draw frames 0x2b..0x2f using the shared vertical offset; the final
  * frame uses full opacity and layer 3, as established by the draw calls. */
 void CampStatus_Unk_0d71bc(CampStatusWork *work)
@@ -834,7 +811,6 @@ void CampStatus_Unk_0d71bc(CampStatusWork *work)
   func_0205dee8(2, work->unk_0018, 0x2e, 0, work->unk_00fc[8], 1.0f, 1.0f, 0, work->unk_0110, 2);
   func_0205dee8(2, work->unk_0018, 0x2f, 0, work->unk_00fc[8], 1.0f, 1.0f, 0, 1.0f, 3);
 }
-
 /* Draw frames 5 and 0x41 with the shared horizontal offset and frames
  * 0x21..0x27 with the shared vertical offset and opacity; finish by setting
  * opacity to 0x1f for subsequent draws. Frame IDs and offsets follow the draw calls. */
@@ -853,55 +829,46 @@ void CampStatus_Unk_0d7680(CampStatusWork *work)
   func_0205dee8(2, work->unk_0018, 0x21, 0, work->unk_00fc[8], 1.0f, 1.0f, 0, work->unk_0110, 2);
   func_02057e18(0x1f);
 }
-
 int CampStatus_IsUnkF4F8Set(void)
 {
     CampStatusWork *w = data_02176be4;
     return w->unk_00f4 != 0 && w->unk_00f8 != 0;
 }
-
 /* Read the unidentified word at +0x1a8 in the shared work. */
 u32 CampStatus_GetUnk1a8(void)
 {
     return data_02176be4->unk_01a8;
 }
-
 /* Write the unidentified word at +0x1a8 in the shared work. */
 void CampStatus_SetUnk1a8(u32 value)
 {
     data_02176be4->unk_01a8 = value;
 }
-
 /* Read the unidentified word at +0x258 in the shared work. */
 u32 CampStatus_GetUnk258(void)
 {
     return data_02176be4->unk_0258;
 }
-
 /* Raise the mode flag at +0x260; see CampStatus_ResetAnim for the clear. */
 void CampStatus_SetUnk260(void)
 {
     data_02176be4->unk_0260 = 1;
 }
-
 void CampStatus_ResetAnim(void)
 {
     data_02176be4->unk_0260 = 0;
     data_02176be4->unk_0084[0].obj->unk_0028 = -1;
     data_02176be4->unk_0084[0].obj->scale = 1.0f;
 }
-
 void CampStatus_SetUnk240(u8 a, u8 b)
 {
     data_02176be4->unk_0240 = a;
     data_02176be4->unk_0241 = b;
 }
-
 void CampStatus_GetLinkUnk14(u32 *out)
 {
     *out = data_02176be4->unk_0024[2]->link->unk_0014;
 }
-
 /* Draw the main status panel: frames 5, 7, 8, 12-14 and the eight icons of data_0213c5b0 at
  * x unk_00fc[1], the five row frames 15-19 at x unk_00fc[2..6], frame 33 at y unk_00fc[8], then the
  * five row labels of unk_00b4. */
@@ -935,7 +902,6 @@ void CampStatus_Unk_0d6e10(CampStatusWork *work)
         Unk0ddeb0_Unk_0ddeb0(work->unk_00b4, work->unk_00fc[i + 2] + 4, i * 11 + 82, i, 2, 10);
     }
 }
-
 /* Draw the top panel (frames 53, 50-52 when unk_01a0 is set, else 34-39) at y unk_00fc[8], then,
  * when unk_0004 is set (and not mode 3 with unk_0264 set), frames 26/27 at x unk_00fc[7] and
  * frame 67 when flag 0x706 is set. */
@@ -970,7 +936,6 @@ void CampStatus_Unk_0d730c(CampStatusWork *work)
     }
     func_0205dee8(2, work->unk_0018, 67, work->unk_00fc[7], 0, 1.0f, 1.0f, 0, work->unk_0110, 2);
 }
-
 /* Draw the labels on unk_00c0 (grey when Unk09974c_Unk_0998d8(unk_00d0) is 0), the list on
  * unk_00c4 (CampStatus_Unk_0da710, selection unk_00f0 when unk_00e8 is set, else -1) and, when unk_0008
  * is set, two more labels on unk_00c8. */
@@ -1146,7 +1111,6 @@ void CampStatus_Unk_0d78bc(CampStatusWork *work)
     Unk0ddeb0_Unk_0ddeb0(work->unk_00c8, 13, 168, 0, 23, 10);
     Unk0ddeb0_Unk_0ddeb0(work->unk_00c8, 13, 180, 1, 23, 10);
 }
-
 void CampStatus_Unk_0d8d60(CampStatusWork *work)
 {
     if (Unk09974c_Unk_0998d8(work->unk_00d0) == 0) {
@@ -1164,10 +1128,6 @@ void CampStatus_Unk_0d8d60(CampStatusWork *work)
     Unk0ddeb0_Unk_0ddeb0(work->unk_00c8, 13, 168, 0, 23, 10);
     Unk0ddeb0_Unk_0ddeb0(work->unk_00c8, 13, 180, 1, 23, 10);
 }
-
-/* Record page (mode 3): stats and value bars of record unk_00da, its level line, the eight
- * slot states (or "???" icons while the gauge is below unk_005b), and either the three record
- * entries with the pulsing cursor (unk_01a0 set), the empty grid, or the id grid. */
 /* Max HP for a level and Vi stat (capped at 999). Shared by the unit pages; the formula is
  * read from CampStatus_Unk_0d8e3c / CampStatus_Unk_0d9388 (hpBase + 6 per level + hpRate% of Vi * 3). */
 static inline u16 CampStatus_CalcMaxHp(u8 level, u8 vi, CampStatusBase base)
@@ -1181,7 +1141,6 @@ static inline u16 CampStatus_CalcMaxHp(u8 level, u8 vi, CampStatusBase base)
     }
     return r;
 }
-
 /* Max MP for a level and Ma stat (capped at 999): mpBase + 3 per level + mpRate% of Ma * 2. */
 static inline u16 CampStatus_CalcMaxMp(u8 level, u8 ma, CampStatusBase base)
 {
@@ -1219,7 +1178,6 @@ void CampStatus_Unk_0d8e3c(CampStatusWork *work)
         stats.unk_07 = e->unk_1d;
         stats.unk_08 = e->unk_1e;
         CampStatus_Unk_0da0e0(work, &stats, &stats, 0, 0);
-        /* stored through a pointer: the call result goes to a temporary first, as in the ROM */
         /* stored through a pointer: the call result goes to a temporary first, as in the ROM */
     { CampStatusBase *p = &base; *p = func_020b8804(work->unk_00da); }
         stats.unk_00 = CampStatus_CalcMaxHp(e->unk_03, e->unk_1b, base);
@@ -1266,7 +1224,6 @@ void CampStatus_Unk_0d8e3c(CampStatusWork *work)
     func_02057df8();
     Unk0ddeb0_Unk_0ddeb0(work->unk_00c8, 13, 180, 1, 23, 10);
 }
-
 /* Unit compare page (mode 21): the unit's stats against its saved record (max HP/MP from
  * CampStatus_CalcMaxHp/Mp, current HP/MP clamped to the new maxima), level and exp lines
  * coloured by the change, and the eight slot states (changed ones in orange). */
@@ -1344,7 +1301,10 @@ void CampStatus_Unk_0d9388(CampStatusWork *work, CampStatusUnit *unit)
     func_02057df8();
     Unk0ddeb0_Unk_0ddeb0(work->unk_00c8, 13, 180, 1, 23, 10);
 }
-
+/* Record page (mode 3): stats, HP/MP bars and level line of record unk_00da from
+ * func_020a1740, the eight slot states (slot icons while the gauge is below unk_005b),
+ * and either three record entries with the pulsing cursor (unk_01a0), the empty grid,
+ * or the id grid. */
 void CampStatus_Unk_0d9830(CampStatusWork *work)
 {
     CampStatusRecordSet *rs;
@@ -1441,7 +1401,6 @@ void CampStatus_Unk_0d9830(CampStatusWork *work)
     func_02057df8();
     Unk0ddeb0_Unk_0ddeb0(work->unk_00c8, 13, 180, 1, 23, 10);
 }
-
 /* Draw the 0..100 gauge of record id as a 60-pixel bar (value * 6 / 10) split at the two
  * marks unk_005a/unk_005b (pieces 0x1dc1..0x1dc3, mark ticks 0x1dc4), or the full-gauge frame
  * 32 at 100. With flag 0x706 and Unk02ee5c_GetRecordFlagB(id), add frame 69 and the blinking
@@ -1514,7 +1473,6 @@ void CampStatus_Unk_0d9d54(u16 id)
     func_0205e048(2, data_02176be4->unk_0018, &param, 0, 0, 1.0f, 1.0f, 0, 1.0f, 5, 1);
     func_02057e18(31);
 }
-
 /* Draw two numbers (a at x 24, b at x 86, y 27) with func_020a9fd8, after resetting the colour. */
 void CampStatus_Unk_0da670(u32 a, u32 b)
 {
@@ -1522,7 +1480,6 @@ void CampStatus_Unk_0da670(u32 a, u32 b)
     func_020a9fd8(1, 24, 27, 2, func_020a9e14(1, data_021507cc), 10, data_021507d0, a);
     func_020a9fd8(1, 86, 27, 2, func_020a9e14(1, data_021507d4, 0), 10, data_021507dc, b);
 }
-
 /* Draw the six slots of a 3x2 grid on obj (x 4 + 85 * col, y 140 + 13 * row) with a pulsing
  * cursor at sel when sel >= 0. With ref, each ref id not found in ids is drawn in orange
  * (0xff942100); empty slots are skipped. */
@@ -1565,7 +1522,6 @@ void CampStatus_Unk_0da710(void *obj, const u16 *ids, const u16 *ref, s32 sel)
         }
     }
 }
-
 /* When sel >= 0, draw the pulsing cursor bar at row sel (85 px per row, alpha from the
  * CampStatus_Unk_0db288 ramp); then draw the three slots of obj. */
 void CampStatus_Unk_0da8c4(void *obj, const u16 *ids, s32 sel)
@@ -1583,7 +1539,6 @@ void CampStatus_Unk_0da8c4(void *obj, const u16 *ids, s32 sel)
         Unk0ddeb0_Unk_0ddeb0(obj, i * 85 + 4, 153, i, 8, 10);
     }
 }
-
 /* Draw value b (mode 1) or a (other modes) in slot `slot` with the compare colour from
  * CampStatus_Unk_0db3e0; in mode 1 a bobbing arrow (frame 48 up / 49 down, 24-tick cycle)
  * shows whether b is above or below a. */
@@ -1625,7 +1580,6 @@ void CampStatus_Unk_0da97c(u32 obj, s32 a, s32 b, s32 mode, u8 slot)
     }
     func_02057df8();
 }
-
 /* Draw one stat row (row 0-4, 11 px apart): label frame 20, the value next in the compare colour,
  * and its bar. While unk_0114 is clear the bar animates towards cur/next (steps of a fifth of the
  * distance, at least 3); afterwards mode 2 shows the gain add blinking, mode 3 and the default
@@ -1731,7 +1685,6 @@ void CampStatus_Unk_0dab5c(CampStatusWork *work, s16 cur, s32 next, s32 add, u8 
     func_02058e9c(2, 0x1f00, next, y, 1.0f, 0, 5);
     func_02057e18(31);
 }
-
 /* Triangle-ish ramp over a 120-tick period: 11 rising to 31 over ticks 0..45, hold 31 to 74,
  * then fall back (4.12 fixed point, slope 0x71c). */
 u8 CampStatus_Unk_0db214(s32 t)
@@ -1748,7 +1701,6 @@ u8 CampStatus_Unk_0db214(s32 t)
     v += 0x14000 - (r - 75) * 0x71c;
     return v >> 12;
 }
-
 /* Ramp over a 50-tick period: 31 falling to 16 over ticks 0..40, then back up (4.12 fixed point). */
 u8 CampStatus_Unk_0db288(s32 t)
 {
@@ -2973,4 +2925,75 @@ void CampStatus_Unk_0dde3c(void *obj, u32 a, u32 b, const u32 *ids, u32 n)
         last = func_02063a30(func_0204fed8(tab, ids[i]));
     }
     func_02061f10(obj, -1, 0, 0, last);
+}
+
+/* Draw HP/MP current and maximum values and their 52-pixel gauges. Evidence:
+ * callers pass the first two signed stat halfwords; mode 4 uses alternate text.
+ * All three stat pairs are borrowed; prev may be null, ref and max must exist. */
+void func_020da2cc(s32 hp, s32 mp, const s16 *ref, const s16 *max, const s16 *prev, s32 mode)
+{
+    char *width = func_020a9e14(1, data_021507a8);
+    s16 prevHp; /* See DEC-538 for the asymmetric previous-value locals. */
+    s32 prevMp;
+    u8 bar;
+    u32 icon;
+    if (prev == 0) {
+        prevHp = -1;
+        prevMp = -1;
+    } else {
+        prevHp = prev[0];
+        prevMp = prev[1];
+    }
+    func_02057df8();
+    if (mode == 2 || mode == 3) {
+        CampStatus_Unk_0db3e0(ref[0], max[0], prevHp, mode);
+    }
+    if (hp < max[0] / 5) {
+        func_02057dcc(0xef182100, 0xef182100, 0xef182100, 0xef182100);
+    }
+    if (mode == 4) {
+        func_020a9fd8(1, 19, 37, 0, 0, 10, data_021507ac);
+    } else {
+        func_020a9fd8(1, 19, 37, 2, width, 10, data_021507b0, hp);
+    }
+    func_02057df8();
+    if (mode == 2 || mode == 3) {
+        CampStatus_Unk_0db3e0(ref[1], max[1], prevMp, mode);
+    }
+    if (mode == 4) {
+        func_020a9fd8(1, 83, 37, 0, 0, 10, data_021507b4);
+    } else {
+        func_020a9fd8(1, 83, 37, 2, width, 10, data_021507b8, mp);
+    }
+    if (mode == 4) {
+        func_02057df8();
+        func_020a9fd8(1, 42, 37, 0, 0, 10, data_021507bc);
+        func_020a9fd8(1, 106, 37, 0, 0, 10, data_021507c0);
+    } else {
+        CampStatus_Unk_0db3e0(ref[0], max[0], prevHp, mode);
+        func_020a9fd8(1, 42, 37, 2, width, 10, data_021507c4, max[0]);
+        CampStatus_Unk_0db3e0(ref[1], max[1], prevMp, mode);
+        func_020a9fd8(1, 106, 37, 2, width, 10, data_021507c8, max[1]);
+    }
+    func_02057df8();
+    if (hp > 0) {
+        s32 maximum = max[0];
+        bar = (0x34000 / ((maximum << 12) / hp)) % 53;
+        if (hp < maximum / 5) {
+            icon = 0x1d92;
+        } else {
+            icon = 0x1d90;
+        }
+        if (bar == 0) {
+            bar = 1;
+        }
+        func_02058f10(2, icon, 0, 0, bar, 3, 4);
+    }
+    if (mp > 0) {
+        bar = (0x34000 / ((max[1] << 12) / mp)) % 53;
+        if (bar == 0) {
+            bar = 1;
+        }
+        func_02058f10(2, 0x1d91, 0, 0, bar, 3, 4);
+    }
 }

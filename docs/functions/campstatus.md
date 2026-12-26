@@ -11,6 +11,8 @@
   caller or string evidence describes it.
 
 ## Hard list
+- `func_020d80cc`: the 3220-byte combined unit page is still linked from the delink; see
+  M1-T1132 for the reconstruction attempt and its remaining instruction differences.
 - `CampStatus_Unk_0d34e4`: decompiler-derived
 - `CampStatus_Unk_0d3510`: decompiler-derived
 
@@ -211,3 +213,101 @@ and calls do not establish gameplay identities.
   target register allocation; initializing the translation at its use and setting
   both direction components in case 2 recover the remaining instructions.
   Attempt 2 verified 100%; removed from the hard list.
+
+## M1-T1131 verified matches
+
+Seven targets verify at 100% against the delinked ARM object. Six already had
+matching C bodies at the start of this card; `func_020da2cc` is newly reconstructed.
+Names remain neutral; the descriptions below follow calls and field accesses.
+
+- `CampStatus_Unk_0d730c` (884 B): draws the top-panel frames selected by
+  `unk_01a0`, then optional frames 26/27 and flag-0x706 frame 67.
+- `CampStatus_Unk_0d9d54` (908 B): draws a record's segmented 60-pixel gauge,
+  its two threshold ticks, and the optional 28-tick blinking overlay.
+- `CampStatus_Unk_0dd500` (908 B): combines four equipment-record slot values
+  and an optional replacement, starting at 100 and merging state codes.
+- `func_020da2cc` (932 B): draws current/max HP and MP at y=37, comparison
+  colours, and 52-pixel gauges. Callers pass the first two signed stat
+  halfwords. Reference/max pairs must exist; the previous pair may be null.
+  Mode 4 draws alternate text. The previous HP temporary must be signed
+  16-bit to reproduce the original instruction scheduling; previous MP is
+  signed 32-bit. The original nested fixed-point divisions and modulo 53
+  are retained, including the minimum visible gauge width of one pixel.
+- `CampStatus_Unk_0d6e10` (940 B): draws the main panel, eight icons, five
+  stat-row frames, and their labels using the shared slide offsets.
+- `CampStatus_Unk_0d5d44` (988 B): advances panel transitions, delayed bust-up
+  texture loading, paired animation synchronization, and tab visibility input.
+- `CampStatus_Unk_0dcc00` (1188 B): steps handler 3 of table `0x0213c1d8`: an
+  event state machine at +0x7481, including cancellation state 100, returning
+  one when finished.
+
+### Hard list
+
+- `func_020d51fc` (1096 B): original remains linked from the delink; no C body
+  is retained. Reconstructed a typed `CampStatusWork *` initializer that binds
+  the singleton, loads groups 13/10/14, clears state, acquires the screen
+  resources, configures object sequences 11–18/21 and creates six text objects.
+  A 12-word struct copy reproduces the label table at `data_0213c5d0`.
+  Best candidate reached **99.27007%**. The only instruction difference was
+  after `CampStatus_Unk_0dca50`: target places `str r1, [sl, #276]` immediately
+  after `mov r1, #0`; compiled C schedules that store after `add r0, sl, #280`
+  and `mov r2, #20`. Tried signed/unsigned and narrow loop counters, alternate
+  flag/pointer expressions, argument assignments, signed fill-value typing,
+  and moving the initializer ahead of its reset helper. None matched fully.
+  A human can open a decomp.me scratch with `tools/decompme.py` for scheduling
+  investigation. The remaining body must not be counted as matched.
+
+Validation: instruction comparison through objdiff and the match/checksum gates;
+no behavioral tests are required by this card. Empty lines were removed from the
+existing implementation to keep the expanded TU within the 3000-line policy cap.
+
+## M1-T1132 verified matches
+
+Seven of the eight targets already verified at 100% against the delinked ARM
+object when this card started; their descriptions and comments were checked and
+the two misplaced/duplicated comments were corrected. Names remain neutral
+because the observed fields and calls do not establish gameplay identities.
+
+- `CampStatus_Unk_0d9388` (1192 B): unit compare page (mode 21). Shows the
+  unit's stats against its saved record, clamps current HP/MP to the new maxima,
+  colours the level and experience lines by the change, and marks changed slot
+  states in orange.
+- `CampStatus_Unk_0d9830` (1316 B): record page (mode 3). Copies the record
+  returned by `func_020a1740` into the stat rows, draws the HP/MP bars and level
+  line, shows placeholder slot icons while the gauge is below `unk_005b`, then
+  draws either the three record entries with the pulsing cursor, the empty grid,
+  or the id grid.
+- `CampStatus_Unk_0d8e3c` (1356 B): unit page (mode 20). Uses the unit entry
+  returned by `func_020a1428` (or its saved record), computes the maxima with
+  `CampStatus_CalcMaxHp` / `CampStatus_CalcMaxMp`, and draws the stat rows,
+  HP/MP bars, level line, slot states and id grid.
+- `CampStatus_Unk_0dab5c` (1720 B): one stat row. Draws the label frame, the
+  value in the comparison colour and the bar, animating the bar toward
+  current/next in fifths (minimum step 3), then shows the gain blinking or the
+  change arrow according to the page mode.
+- `CampStatus_Unk_0d5644` (1792 B): handler 0x0c. Per-frame slide-in and fade,
+  bust-up texture loading, paired animation synchronisation, the top-panel
+  request, tab toggles and the random idle animation in modes 6/8.
+- `CampStatus_Unk_0d78bc` (2064 B): player page (modes 1, 14 and 18). Draws the
+  stats and HP/MP against the compared values, level and experience lines with
+  item bonuses, the eight slot states and the id grid.
+- `CampStatus_Unk_0d6120` (2088 B): handler 0x14. Draws the common frame, the
+  two optional tabs, the page selected by `unk_0000`, and the centred title.
+
+### Hard list
+
+- `func_020d80cc` (3220 B): combined unit page for the mode 2/11/15 family. The
+  retained delink still supplies it; no C body is in `src/CampStatus.c`, so the
+  match gate does not count it as matched. A Ghidra reconstruction was written
+  against the typed `CampStatusUnit` / `CampStatusWork` views: it loads the saved
+  record, selects entry or record stats (with the area-record variant when
+  `unk_0174 >= 0`), draws stats, HP/MP and level/experience lines, the eight slot
+  states and the id grid, then the overlay animation and the two text slots.
+  Best candidate compiled to 3224 bytes (target 3220) with matching call
+  sequence and structure, but differed in stack-slot placement (the compiler
+  chose a 156-byte frame instead of 168) and in the order of the mode-11
+  area/stat branches and loop counters. Reordering the locals, swapping the
+  `unk_0174` tests and writing the loops with separate slot counters reduced but
+  did not eliminate the differences; the candidate was not committed because
+  the gate requires exact 100%. A human can open a decomp.me scratch with
+  `tools/decompme.py` for the remaining register/stack allocation work.
