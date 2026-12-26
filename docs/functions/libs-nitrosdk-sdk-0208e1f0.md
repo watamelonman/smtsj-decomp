@@ -1,0 +1,64 @@
+# sdk_0208e1f0 (M2-T887 through M2-T890)
+
+These cards reconstruct thirty-two small functions of the delinked
+`libs/NitroSDK/sdk_0208e1f0.c` range (`0x0208e1f0..0x02090068`). A search of
+this repository and the known public reconstructs (pret/pokeplatinum, zeldaret
+NitroSDK) found no matching source for this unit, so the bodies are written
+from the delinked ARM instructions and relocations. The translation unit stays
+linked from `config/arm9/delinks.txt` until a human marks it `complete`.
+
+The unit operates on the BSS singleton `data_02175ce8`, returned by
+`func_0208e1f0`. `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed
+prefix view with only the members read by the singleton accessors: the word at `+0x18`, the
+halfword count at `+0x1e`, the words at `+0x20` and `+0x28`, and the VRAM
+selector at `+0x54`. The provider owns the
+storage; the accessors add no lifetime guarantee. This delink owns only
+`.text`; the 0x80-byte BSS object is gap-filled by `_dsd_gap@main_3.o`, so the
+header declares it `extern` and the C file must not define it (See DEC-544).
+
+| Function | Contract and instruction evidence |
+| --- | --- |
+| `func_0208e1f0` | Returns the address of the work singleton. Evidence: the literal pool word `data_02175ce8` loaded into `r0` at `0208e1f0..0208e1f8`; every unit member obtains the shared state through it. |
+| `func_0208f008` | Forwards a byte count to the NitroSDK heap allocator `func_02052fe0` and returns its pointer. Evidence: the `ldr ip`/`bx ip` tail branch through the literal `func_02052fe0` at `0208f008..0208f010`; callers pass a size in `r0` (for example `lsl r0, r0, #2` at `0208f580`). |
+| `func_0208f014` | Forwards a pointer to the NitroSDK heap release `func_02053000`. Evidence: the tail branch through the literal `func_02053000` at `0208f014..0208f01c`; the pointer comes from the work's `+0x34` allocation at `0208f910`. |
+| `func_0208f038` | Forwards to the CRI sound subsystem teardown `func_0208dcb0`. Evidence: the tail branch through the literal `func_0208dcb0` at `0208f038..0208f040`; its caller in `unit_02111400` passes no arguments. |
+| `func_0208f2b4` | Empty function. Evidence: the only instruction is `bx lr` at `0208f2b4..0208f2b8`. |
+| `func_0208fa3c` | Returns the word at `+0x20` of the work area. Evidence: `ldr r0, [r0, #0x20]` at `0208fa3c`; `func_0208fa54` tests it against zero and `func_0208e1fc` uses it as the unsigned divisor of `0x00ffb0ff`. |
+| `func_0208fa44` | Returns the halfword at `+0x1e` of the work area. Evidence: `ldrh r0, [r0, #0x1e]` at `0208fa44`; `func_0208f328` uses the same halfword as a loop bound and entry-count multiplier. |
+| `func_0208fa4c` | Returns the word at `+0x18` of the work area. Evidence: `ldr r0, [r0, #0x18]` at `0208fa4c`; `func_0208f1b8` forwards it unchanged to callers that treat the result as a state word. |
+| `func_0208f044` | Forward the three words supplied at 0211151c..02111528 to func_0208e9cc. |
+| `func_0208f154` | Release through func_02090024 and return the saved address in r4, no longer valid for access. |
+| `func_0208f2b8` | Release through func_0201fb2c and return the saved address in r4, no longer valid for access. |
+| `func_0208f2cc` | Request size bytes through the func_0208f008 tail target. |
+| `func_0208f2d8` | Return the allocation to the func_0208f014 tail target. |
+| `func_02090018` | Request size bytes through the func_0208f008 tail target. |
+| `func_02090024` | Return the allocation to the func_0208f014 tail target. |
+| `func_0208fe58` | Read the word at +0x88 selected by the provider index at +0x90 (0 or 1). |
+| `func_0208e554` | Select VRAM bank B only when the singleton word at +0x54 equals one, otherwise bank A. |
+| `func_0208f020` | Set mode zero before CRI teardown and the final call to func_0208ef28. |
+| `func_0208f188` | Return zero for null, otherwise read the +0x20 word through func_0208fa3c. |
+| `func_0208f1a0` | Return zero for null, otherwise read the +0x1e count through func_0208fa44. |
+| `func_0208f1b8` | Return zero for null, otherwise read the +0x18 word through func_0208fa4c. |
+| `func_0208f1d0` | Return zero for null, otherwise read the value selected from +0x20 and +0x28 through func_0208fa54. |
+| `func_0208f278` | Return zero for null, otherwise read the indexed slot through func_0208fe58. |
+| `func_0208f314` | Return the original work address saved in r4 across cleanup by func_0208f8d4. |
+| `func_0208f168` | For a non-null work area, run cleanup `func_0208f314` and release `func_0208f2d8`; a null pointer returns immediately. Evidence: `movs r4, r0` and the conditional `cmpne r4, #0` at `0208f17c..0208f184`, followed by the two calls. The original tests the pointer twice, so the C keeps both tests (See DEC-545). |
+| `func_0208f1e8` | Return `func_0208fa78(work) == 1`, or 0 for a null work area. Evidence: null guard at `0208f1e8..0208f1f4`, then `cmp r0, #1` with `moveq`/`movne` at `0208f1fc..0208f204`. |
+| `func_0208f20c` | Return `func_0208fbb0(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fbb0` at `0208f20c..0208f22c`. |
+| `func_0208f230` | Return `func_0208fc94(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fc94` at `0208f230..0208f250`. |
+| `func_0208f254` | Return `func_0208fe18(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fe18` at `0208f254..0208f274`. |
+| `func_0208f290` | Return `func_0208fe68(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fe68` at `0208f290..0208f2b0`. |
+| `func_0208fa54` | Return 0 when the `+0x20` word is zero; otherwise return 0x80 when the `+0x28` word is non-zero and 0x100 when it is zero. Evidence: `ldr r1, [r0, #0x20]` and the early return at `0208fa54..0208fa60`, then `ldr r0, [r0, #0x28]` with `movne`/`moveq` at `0208fa64..0208fa74`. |
+| `func_0208f050` | Pass the module version string to the empty provider `func_02000b9c`, then forward the three saved arguments to `func_0208f328` and return its result. Evidence: the literal `0x02000bdc` loaded at `0208f058` (BuildInfo + 0x3c, the Mobiclip identifier) before the first call, and the `r6`/`r5`/`r4` restores before the second. The literal has no relocation in the original object, so it stays a plain address (See DEC-028, DEC-545). The file declares `func_02000b9c` locally with the version-string pointer observed at the call site, because the provider's own header declares it with no parameters; the provider stays untouched. |
+
+## Validation
+
+All thirty-two functions report 100% in objdiff against
+`build/delinks/libs/NitroSDK/sdk_0208e1f0.o`. The full checksum gate still
+reports every artifact byte-identical to the original, all repository unit
+tests pass, and no assembly, `INCLUDE_ASM`, pragma instruction selection,
+volatile escape or byte blob was used.
+
+## Hard list
+
+None for this card.
