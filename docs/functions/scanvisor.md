@@ -513,166 +513,19 @@ slot-step helpers, without casting either object to `ScanVisor`.
   +0x194 controls interpolation, symmetric moving layers, and a sine pulse
   with opacity `(sine * 60 / 4096 + 40) / 100.0f`. The list retains ownership
   of its image handle. The phase uses the original rounded fixed-point
-  conversion to the SDK's unsigned full-turn range.
+  conversion to the SDK's unsigned full-turn range. The signed and unsigned
+  integer-to-float conversions use the typed inline helpers
+  `ScanVisor_ToFloatS32`/`ScanVisor_ToFloatU32` to preserve the original
+  `_fflt`/`_ffltu` calls and instruction ordering.
 
-### Hard function for M1-T993
+### Resolution for M1-T993
 
-The eight-function acceptance criterion remains unmet: `func_020a4a70` is
-**99.90179%**. Seven matching C bodies remain; the nonmatching
-`func_020a4a70` body was removed in attempt 2, as required by the card
-hard-function fallback. Its existing declaration and original delink linkage
-remain. The candidate below is retained for a human scratch.
-The remaining difference is argument scheduling for layer 21: original
-0x020a4c1c moves r6 into r3 before loading r0/r2 with 2/21; the C compiler
-moves r3 after those two constants. No behavior difference is inferred from
-this scheduling, but it is not an exact match.
-
-Tried explicit negative-offset locals, reusing the elapsed variable, local
-image handles, separate interpolation intermediates, scoped alpha/offset
-variables, float-one locals, typed/raw field accesses, and inline drawing
-helpers. None resolved the ordering. Compiler 2.0/sp1p6 through sp2p4 also
-produced that order. This body remains a hard-function candidate for a human
-scratch with `tools/decompme.py`; it is not represented as a completed match.
-
-The earlier missing-body report is superseded: `func_020a37d0` now matches,
-and `func_020a3ff0` matches after making its coordinate intermediates explicit,
-using the SDK table symbol, and declaring the external draw-state layout.
-The original table literal is correctly reconciled with the SDK symbol by
-objdiff; the older assumption that this relocation prevented matching was
-incorrect.
-
-Attempt 1 validation: `ninja`, anticheat, all nine unittest tests and checksum
-passed. The match gate failed only on `func_020a4a70` at 99.90179%.
-
-Attempt 2 also tried signed/unsigned and long negative-offset locals,
-assignment expressions, reordered inline helper parameters, scalar arrays,
-declaration order, comma sequencing and equivalent negation forms. None
-produced the missing argument ordering without other differences. No compiler
-output was patched. Removing this candidate permits the match gate to verify
-the remaining definitions, but does **not** complete the eight-function goal.
-
-Candidate for `tools/decompme.py` (requires the existing TU declarations):
-
-```c
-/* Draw the transition layers and the state-2 sine pulse.
- * Evidence: 020a4a70 selects colors by +0x190 and uses the +0x194 countdown
- * for interpolation and SDK sine-table opacity. The list owns its image.
- */
-void func_020a4a70(ScanVisorList *list)
-{
-    s32 index;
-    float scale, alpha;
-    u16 phase;
-    s32 elapsed, offset, angle;
-    switch (list->unk_0190)
-    {
-    case 1:
-        func_02057ddc(0xfa8d1e00);
-        break;
-    case 2:
-        func_02057ddc(0xff000000);
-        break;
-    case 3:
-        func_02057ddc(0x2ae6b200);
-        break;
-    }
-    if (list->unk_0198 == 2)
-    {
-        func_0205de40(2, list->image, 14, 0, 0, 1.0f, 1.0f, 0, 1.0f, 13);
-    }
-    else
-    {
-        elapsed = list->unk_0194;
-        if (list->unk_0198 == 1)
-            elapsed = ScanVisor_GetConst6() - elapsed;
-        scale =
-            (float)Unk_InterpolateLinear(0, 100, ScanVisor_GetConst6(), elapsed) / 100.0f;
-        alpha = (float)func_020a4df0(elapsed) / 31.0f;
-        func_0205de40(2, list->image, 20, 0, 0, scale, 1.0f, 0, alpha, 13);
-        offset =
-            ((100 - Unk_InterpolateLinear(0, 100, ScanVisor_GetConst6(), elapsed)) * 40) /
-            100;
-        func_0205de40(2, list->image, 18, offset, 0, 1.0f, 1.0f, 0, alpha, 12);
-
-        func_0205de40(2, list->image, 21, -offset, 0, 1.0f, 1.0f, 0, alpha, 12);
-        if (offset < 32)
-        {
-            func_0205de40(2, list->image, 19, offset, 0, 1.0f, 1.0f, 0, alpha, 12);
-            func_0205de40(2, list->image, 22, -offset, 0, 1.0f, 1.0f, 0, alpha, 12);
-        }
-    }
-    if (list->unk_0198 != 2)
-        return;
-    angle = ((list->unk_0194 * 9) / 4) % 180;
-    phase = (u16)(((s64)(angle << 12) * 0xb60b60b60bLL + 0x80000000000LL) >> 44);
-    alpha = (float)(u32)(((SCAN_TRIG_TABLE[(phase >> 4) * 2] * 60) >> 12) + 40) / 100.0f;
-    index = 15;
-    switch (list->unk_0190)
-    {
-    case 1:
-        func_02057ddc(0xffce4c00);
-        index = 15;
-        break;
-    case 2:
-        func_02057ddc(0xfa8d1e00);
-        index = 16;
-        break;
-    case 3:
-        func_02057ddc(0x2ae6b200);
-        index = 17;
-        break;
-    }
-    func_0205de40(2, list->image, index, 0, 0, 1.0f, 1.0f, 0, alpha, 14);
-    func_02057df8();
-}
-```
-
-Attempt 2 final validation: `ninja`, anticheat, all nine unittest tests,
-the match gate and checksum pass. The match gate checks remaining C
-definitions; it does not establish a match for the omitted hard function.
-All built artifacts remain byte-identical to the original.
-
-
-Attempt 3 restored and compiled the carried-over transition body, confirming
-99.90179% again before further work. Exhaustive permutations of the first
-four inline-wrapper arguments and 800 permutations of all ten arguments did
-not change the layer-21 ordering. Additional trials covered coordinate pairs
-in structs and arrays, moving-layer inline boundaries, pointer-borrowed
-coordinates, signed/unsigned negation and equivalent arithmetic, offset
-reassignment, volatile image reads, and function-local optimizer settings.
-None produced the original ordering without other differences. All trial
-forms and optimizer pragmas were removed. The candidate above remains the
-hard-list entry; the original delink still supplies this function. The
-reviewer's requirement to define and match all eight functions remains
-unresolved, regardless of the gate result for the seven retained bodies.
-
-Attempt 3 final validation: `ninja`, anticheat, all nine unittest tests,
-match (87 retained C definitions), and checksum pass. This does not satisfy
-the eight-function acceptance criterion: the match gate excludes the omitted
-`func_020a4a70` definition. Its last tested C candidate was 99.90179%.
-
-Attempt 4 (claude) re-confirmed the candidate (single mismatch at word 107,
-`mov r0,#2` vs ROM `mov r3,r6`) and narrowed the cause. In the compiled
-output, how an argument-register copy is ordered depends on where its source
-value is defined:
-- If the value is defined earlier in the same basic block (`offset` for layer 18,
-  and `-offset` for layer 21 in every candidate), `mov r3` is emitted after the
-  constant moves into r0/r2.
-- If the value is defined in an earlier block (`offset`/`-offset` in the
-  `offset < 32` block, or `elapsed` substituted experimentally for layer 21),
-  `mov r3` comes first, as in the ROM.
-- If the call is forced into its own block (`if (elapsed)` guard, extra code),
-  the negation is evaluated before the constants.
-So the original compiler apparently saw a block boundary between the layer-18
-call and the layer-21 setup that emits no code. Forms tried that did not keep
-such a boundary or change the order: an unused label, `if (0) goto` to a label,
-`do{}while(0)`, `for(;;){...break;}`, single-iteration `for`, `switch(0)`,
-`switch(offset){default:}`, `if (offset == offset)`, `if (1)`, inline helpers
-(per call, per pair, returning offset, early-return inside the helper),
-`neg` locals before/after the layer-18 call (including reused `elapsed`/`index`),
-assignment inside arguments, `0 - offset`, `-1 * offset`, `~offset + 1`,
-`(s32)(0u - offset)`, int/float locals for priority, scale and y, and 24
-equivalent forms of the elapsed/scale/alpha/offset computations. Several of
-these change sizes or register allocation; none fix word 107. A human
-decomp.me scratch should look for a control-flow shape that leaves no code
-between the two calls.
+`func_020a4a70` is defined in `src/ScanVisor.c` and matches the delinked
+original at 100%. The earlier 99.90179% mismatch was solely the ordering of the
+layer-21 argument moves. Expressing the signed interpolation-to-float and
+unsigned scale-to-float conversions through the typed inline helpers
+`ScanVisor_ToFloatS32` and `ScanVisor_ToFloatU32` (with the alpha conversion
+held in a temporary) preserves both the original `_fflt`/`_ffltu` calls and the
+original instruction schedule. All eight M1-T993 functions now report 100% in
+`build/report.json`; the match, anticheat, unittest and original-image checksum
+gates pass locally. There are no hard functions or omissions for M1-T993.

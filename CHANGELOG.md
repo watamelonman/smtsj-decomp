@@ -2,10 +2,7 @@
 
 ## Unreleased
 
-- M1-T993 attempt 3: confirm the transition candidate still differs in layer-21 argument scheduling; document additional unsuccessful C reconstructions and retain the original delink fallback.
-
-- M1-T993 attempt 2: retain `func_020a4a70` in the original delink after further scheduling attempts; preserve its C candidate and hard-function details for a human scratch.
-- M1-T993: retain all eight typed ScanVisor C bodies; match neighborhood visibility and camera-relative drawing at 100%, bringing this card to seven matches, with the transition draw still at 99.90179%.
+- M1-T993: match all eight ScanVisor drawing, refresh and interaction functions in `src/ScanVisor.c`, including `func_020a4a70` at 100% via typed integer-to-float conversion helpers.
 - M2-T955: match the ACSSVR_Init and ACSSVR_CreatSnd bodies, the entry reset, the slot start and the ACSFDR record step in `libs/CRI/cri_0208aba0.c`.
 - M2-T943: match the NitroSystem G3D resource default setup and joint SRT result evaluator plus the whole-frame and fixed-point joint rotation track evaluators in `libs/NitroSDK/sdk_0202546c.c`.
 - M2-T942: match seven more NitroSystem G3D routines in `libs/NitroSDK/sdk_0202546c.c`: dictionary lookup by name (data and index), the joint translation/scale track evaluators, the packed rotation-record decoder and the material-color channel evaluator; `getMdlRot_` (`func_02025ea0`) remains on the hard list at 99.23% for a register-allocation permutation.
