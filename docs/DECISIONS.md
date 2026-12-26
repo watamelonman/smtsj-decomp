@@ -590,6 +590,14 @@ DEC-029, scope strength reduction and loop rotation off to retain the indexed
 `mla` loop and forward condition branch; restore options afterward. The stride
 uses `sizeof(Unk061798Font)` so it follows the documented 56-byte layout.
 
+## DEC-541 — Preserve the MSL subtraction relocation name
+
+The current symbol map calls the ARM binary64 subtraction entry `_dadd` at
+0x0201da78. Archived HeartGold MSL names the identical entry `_dsub`; the
+cosine/sine quadrant negations and log10 domain path also establish subtraction.
+Use typed explicit calls to the existing symbol rather than C subtraction,
+which emits a relocation to `_dsub` and fails objdiff. Binary64 addition uses
+`func_0201cff0`. No aliases or changes to protected symbol configuration are needed.
 ## DEC-541 — Preserve indexed font search and text advance loop shapes
 
 `func_02061bd4` uses byte-stride indexing in its sentinel test and array
@@ -1278,6 +1286,35 @@ helpers preserve the unsigned pending flag in the interrupt handler and the
 direct branch on remaining length in the polling loop. With a single signed
 helper MWCC folds the interrupt handler's flag into the branch.
 
+## DEC-552 — Leave the two MSL runtime assembly bodies on the delink hard list
+
+**Date:** 2026-12-26 · **Status:** Active
+**Context.** `func_0201d8c4` (`_dsqrt`, 412 bytes) and `_fadd`
+(`func_0201de2c`, 540 bytes) in `libs/MSL/msl_02017850.c` are the MSL
+precompiled runtime assembly routines reconstructed in pret/pokediamond's
+`RUNTIME_d_sqrt.s` and `RUNTIME_f_add.s`. `_dsqrt` contains two CLZ
+instructions plus ADCS/SBCS/RRX rounding chains. mwccarm 2.0/sp1p5 exposes no
+C intrinsic that emits CLZ: `__has_intrinsic`, `__clz`, `__builtin_clz`,
+`__cntlzw`, `_clz` and the other probed spellings all compile to external
+calls, and the leading-zero loop idioms compile to shifts and branches.
+`_fadd` branches at `0x0201de34` into `_fsub + 12` at `0x0201ed68` in
+`libs/NitroSDK/sdk_0201ed5c` (the original `__fsub_start` label), and the
+delinked object has no relocation for that cross-unit interior branch. A C
+definition cannot emit a branch into another function's interior, and the
+protected relocation/symbol configuration has no entry for it.
+**Decision.** Both functions remain linked from the delinked object with typed
+prototypes and comments in `include/libs/MSL/msl_02017850.h`. The six remaining
+card functions match at 100% in objdiff. Following the card's hard-list
+fallback rule, both bodies are documented in
+`docs/functions/libs-msl-msl-02017850.md` and on the shared hard list in
+`docs/hard_functions.md` for a human decomp.me scratch or an acceptance-scope
+revision.
+**Cost accepted.** The card stays incomplete until the owner either revises the
+scope, allows a per-function assembly exception, or adds the missing
+`__fsub_start` relocation and a CLZ-capable intrinsic/compiler path.
+**What would make us revisit.** A public C source that mwccarm can reproduce,
+a compiler intrinsic for CLZ, or a human change to the protected symbol and
+relocation configuration.
 ## DEC-549 — The +0x74/+0x78 word pair serves both the ACSSVR counters and AHX buffer bases
 
 **Date:** 2026-12-25 · **Status:** Active
