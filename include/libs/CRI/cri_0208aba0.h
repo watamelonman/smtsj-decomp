@@ -375,4 +375,18 @@ void func_0208c5f8(Cri0208aba0Entry *entry);
 void func_0208c6c0(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot);
 void func_0208ca20(Cri0208aba0Record *record);
 
+/* M2-T955 server setup, sound creation, entry reset, slot start and record
+ * step. func_0208ae80 and func_0208afe8 are the ACSSVR_Init and
+ * ACSSVR_CreatSnd bodies (their ROM error strings); func_0208be60 resets an
+ * entry, func_0208c260 starts one play slot and func_0208c8ec advances an
+ * ACSFDR record by one frame. The neutral linker names stay the func_
+ * symbols. See libs/CRI/cri_0208aba0.c. */
+s32 func_0208ae80(Cri0208aba0Entry *entry);
+Cri0208aba0Entry *func_0208afe8(Cri0208aba0Entry *owner, s32 argument,
+    u8 *buffer, u32 size);
+void func_0208be60(Cri0208aba0Entry *entry);
+void func_0208c260(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot, s32 value,
+    s32 mode);
+void func_0208c8ec(Cri0208aba0Record *record);
+
 #endif

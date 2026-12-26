@@ -1016,11 +1016,6 @@ void *func_0208adc8(Cri0208aba0Entry *entry, s32 index)
     return result;
 }
 
-/** Dispatches the record's first callback triple and reports whether it ran.
- * Evidence: the original loads +0x2c, returns 0 when it is null
- * (`moveq r0,#0; popeq`), otherwise loads the context at +0x30 and the mode at
- * +0x34 and calls them with `blx r2`, then returns 1. Caller 0208c92c in
- * func_0208c8ec passes the provider record that func_0208ca00 fills in. */
 /* M2-T955: ACSSVR setup, entry allocation, entry reset, record update and
  * slot restart helpers; the targets they call are declared here. */
 extern const char data_02148de0[];
@@ -1029,8 +1024,8 @@ extern const char data_02148e5c[];
 extern const char data_02148e8c[];
 extern const char data_02148ec8[];
 extern void func_0207c4fc(void);
-extern void func_02082464(s32 id, s32 sub, int (*callback)(void), void *arg,
-    const char *name);
+extern void func_02082464(s32 id, s32 sub,
+    s32 (*callback)(Cri0208aba0Entry *entry), void *arg, const char *name);
 extern void *func_020119c0(void *destination, int value, u32 size);
 extern AcsvhlWork *func_0208d1fc(AcsvhlWork *work, u32 size);
 extern s32 func_0208d258(AcsvhlWork *self);
@@ -1054,7 +1049,7 @@ s32 func_0208ae80(Cri0208aba0Entry *entry)
         func_0208b420(entry);
         entry->unk_078 = 1;
         func_0207c4fc();
-        func_02082464(2, 4, (int (*)(void))func_0208b46c, entry,
+        func_02082464(2, 4, func_0208b46c, entry,
             data_02148de0);
         entry->unk_010 = (s32)func_0208d1fc((AcsvhlWork *)&entry->unk_014,
             0x60);
@@ -1108,6 +1103,11 @@ Cri0208aba0Entry *func_0208afe8(Cri0208aba0Entry *owner, s32 argument,
     return 0;
 }
 
+/** Dispatches the record's first callback triple and reports whether it ran.
+ * Evidence: the original loads +0x2c, returns 0 when it is null
+ * (`moveq r0,#0; popeq`), otherwise loads the context at +0x30 and the mode at
+ * +0x34 and calls them with `blx r2`, then returns 1. Caller 0208c92c in
+ * func_0208c8ec passes the provider record that func_0208ca00 fills in. */
 s32 func_0208cf3c(Cri0208aba0Record *record)
 {
     if (record->unk_02c == 0)
@@ -1554,11 +1554,6 @@ void func_0208bac8(Cri0208aba0Entry *entry, s32 volume)
     func_0208ae6c();
 }
 
-/** Advances to the next play slot. When not paused (+0x68 is 0) and +0x6c is
- * 1 it first calls the current object's (+0x08) vtable +0x20 method with 0;
- * then it saves the index at +0x14, increments +0x10 and wraps it at the slot
- * count +0xa8, and refreshes the previous (+0x0c) and current (+0x08) object
- * pointers from the slot array. */
 /** Returns a sound entry to its initial empty state: clears the slot table,
  * both play slots byte by byte (12 `strb` per slot in the original), the +0x30
  * start block and the +0x80 hook block (func_020119c0 memset, 40 bytes each)
@@ -1661,6 +1656,11 @@ void func_0208c260(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot,
     slot->unk_005 = mode;
 }
 
+/** Advances to the next play slot. When not paused (+0x68 is 0) and +0x6c is
+ * 1 it first calls the current object's (+0x08) vtable +0x20 method with 0;
+ * then it saves the index at +0x14, increments +0x10 and wraps it at the slot
+ * count +0xa8, and refreshes the previous (+0x0c) and current (+0x08) object
+ * pointers from the slot array. */
 void func_0208c4c4(Cri0208aba0Entry *entry)
 {
     Cri0208aba0Object *object;
@@ -1727,6 +1727,8 @@ void func_0208c8ec(Cri0208aba0Record *record)
     if (state == 2) {
         record->unk_020 += record->unk_004;
         record->unk_020 = record->unk_020 <= 0 ? 0 : record->unk_020;
+        /* 0x316938 is the accumulator's full-scale ceiling; the original
+         * loads it from the literal pool (no named constant survives). */
         record->unk_020 = record->unk_020 >= 0x316938 ? 0x316938
                                                       : record->unk_020;
         record->unk_01c = func_0208cb00(record);
