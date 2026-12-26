@@ -128,8 +128,128 @@ diffuse, ambient, emission, specular and polygon-alpha tracks through
 existing bit 15 and the polygon attribute's alpha field. Result storage is
 caller-owned.
 
+## func_020257ec — dictionary data by name (448 bytes)
+
+`NNS_G3dGetResDataByName`. Returns the data record belonging to a 16-byte
+dictionary name. Dictionaries with fewer than 16 entries scan linearly;
+larger dictionaries walk the name-bit tree at `dict->node[0]`. Returns null
+when the name is absent. Evidence: NitroSystem
+`binres/res_struct_accessor.c`; `sdk_02021a10.c` passes texture and palette
+names and uses the borrowed record.
+
+## func_020259ac — dictionary index by name (360 bytes)
+
+`NNS_G3dGetResDictIdxByName`. Same lookup as above but returns the entry index,
+or -1 when the name is absent. Evidence: the material and texture-pattern
+initializers use the index to fill their map tables.
+
+## func_02025ea0 — model rotation fallback (384 bytes) — HARD
+
+`getMdlRot_`. Reads the shared render-state command cursor, resolves the
+current node record, skips translation data when present, then builds the 3x3
+rotation from either the pivot form (two euler values plus `pivotUtil_` slots)
+or the stored matrix. Left in the delink: the best source variant reaches
+99.23% because the compiler swaps the two live callee-saved registers
+(node pointer and pivot index) relative to the original. Tried the public
+source, declaration/type permutations, local aliases, cached flags, dead
+increments and every mwcc 2.0 service pack; all give the same instruction
+sequence with the swapped registers. Needs a decomp.me scratch.
+
+Attempt-1 retry notes (same 99.23% result): the pivot index must be
+`(u32)((flag & 0xf0) >> 4)` (cast outside the shift gives the ROM's `asr`).
+Declaration order, `register`, branch order, caller-side null checks and
+alternative dictionary-lookup inlines do not move the swap. Two lookup shapes
+do give the ROM's allocation (node in r5, pivot index in r4), but they change
+the prologue: a node-info inline with no `info != 0` check (`data = lookup;
+return data ? node : 0;`) is 8 bytes short, because it loses the ROM's second
+`beq`. Initialising `data = 0` before the guarded lookup hoists an extra
+`mov r4,#0`. The ROM shape needs both the info null check and that
+allocation. A scratch should start from these two shapes.
+
+## func_020263d4 — translation track (352 bytes)
+
+`getTransData_`. Evaluates one joint translation track at a whole frame.
+Step-1 tracks sample directly; step-2/4 tracks blend the two neighbouring
+samples with the quarter-frame remainder, in both `fx16` and `fx32` arrays.
+
+## func_02026690 — scale track (360 bytes)
+
+`getScaleData_`. Evaluates one joint scale/inverse-scale pair at a whole frame.
+Each sample holds two values; step-2/4 tracks average the neighbouring samples
+with the same quarter-frame rules as the translation track.
+
+## func_02026884 — scale track extended (404 bytes)
+
+`getScaleDataEx_`. Fixed-point variant of the scale evaluator. The last frame
+uses the end-to-start interpolation option when the resource sets it;
+otherwise step-1/2/4 sampling interpolates with the frame remainder and shifts
+by the step.
+
+## func_02027174 — rotation record decode (364 bytes)
+
+`getRotDataByIdx_`. Decodes one packed rotation record into a 3x3 matrix.
+Pivot records carry two euler values and fill the `pivotUtil_` slots; ordinary
+records pack five 21-bit matrix elements with their low bits spread across the
+fifth word. Returns nonzero for the compact form, matching the original BOOL
+result.
+
+## func_0202546c — resource default setup (568 bytes)
+
+`NNS_G3dResDefaultSetup`. Accepts the NSBMD/NSBTX texture-bearing signatures
+and returns success for the five animation-only signatures. For NSBMD/NSBTX it
+resolves the texture block, allocates texture, 4x4 texture and palette VRAM
+keys through `data_0213d5e4`/`data_0213d5ec` with the required sizes from
+`func_020219e8`, `func_020219fc` and `func_02021b28`, and frees already
+allocated keys in reverse order when any allocation returns zero. On success it
+assigns the keys, loads texture and palette through the kernel helpers, and for
+NSBMD binds the model set through `func_02022194`. Unknown signatures return
+zero. Evidence: NitroSystem `util.c`; the signature tree, key stores and
+allocator call shapes agree with the original instructions.
+
+## func_02026020 — joint SRT result evaluator (948 bytes)
+
+`getJntSRTAnmResult_`. Resolves the joint tag at
+`pJntAnm + sizeof(NNSG3dResJntAnm) + dataIdx * 2` and evaluates the tag's
+translation, rotation and scale tracks into the caller-owned
+`NNSG3dJntAnmResult`. Identity tags set all three result flags and skip track
+reads; per-axis constant fields consume one word and animated fields consume two
+words. Interpolation is selected by object flag bit 0 and frame remainder.
+Rotation constants call `func_02027174` and derive the third matrix row by cross
+product; model fallbacks call `func_02025d78`, `func_02025ea0` and
+`func_02025e10`. The scale callback at render-state +0xe8 is called with the
+six scale/inverse-scale words and the `SCALE_ONE` SRT flag. Evidence: NitroSystem
+`anm/nsbca.c`.
+
+## func_02026a18 — rotation track (1048 bytes)
+
+`getRotData_`. Evaluates one joint rotation track at a whole frame. Step-1/2/4
+sampling blends one or two packed records decoded by `func_02027174` with the
+1/4 vs 3/4 weights chosen by `(frame & 2)`; rows 0 and 1 are normalized through
+`func_020023e0`, while the third row is either cross-product-derived for the
+compact form or blended and normalized separately. Evidence: NitroSystem
+`anm/nsbca.c`; the packed index reads and normalizer calls agree with the
+original instructions.
+
+## func_02026e30 — rotation track extended (836 bytes)
+
+`getRotDataEx_`. Fixed-point variant of the rotation evaluator. It handles the
+last frame separately, blending toward frame zero when the resource sets the
+end-to-start option, and otherwise applies step-1/2/4 interpolation with the
+quarter-frame remainder before the same row normalization/cross-product logic.
+Evidence: NitroSystem `anm/nsbca.c`.
+
+## func_020272e0 — material color value (360 bytes)
+
+`GetMatColAnmValue_`. Evaluates one packed material-color channel track at a
+whole frame. Constant, step-1, step-2 and step-4 sampling are supported; the
+R/B and G fields are averaged separately with `GX_RGB_*` masks so the low alpha
+bit is preserved.
+
 ## Validation and hard list
 
-All sixteen functions match at 100% in objdiff; the checksum gate confirms the
-delink-based image is unchanged. No behavioral tests were added because this
-matching-only card does not require them. Hard list: none.
+Twenty-seven of the twenty-eight functions described here match at 100% in
+objdiff; the checksum gate confirms the delink-based image is unchanged. No
+behavioral tests were added because this matching-only card does not require
+them. Hard list: `func_02025ea0` (`getMdlRot_`, 99.23%, register-allocation
+permutation described above). It stays in the delink until a human resolves it
+with `tools/decompme.py`.

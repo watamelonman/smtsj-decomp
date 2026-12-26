@@ -213,3 +213,4 @@ Local verify/cmp now use `-z`. The project gates (objdump-free objdiff) were nev
   (compiled 2344 vs 3748 bytes), needs call-site reconstruction.
 - `func_02090e60` (M1-T1008): left out; 6 KB jump-table state machine, Ghidra skeleton only,
   needs per-case disassembly for the stack payloads.
+- `func_02025ea0` (M2-T942): 99.23%, getMdlRot_ register-allocation permutation
