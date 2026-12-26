@@ -14,14 +14,22 @@ All contracts below come from the original ARM instructions.
 | --- | --- | --- |
 | `func_02057524` | Loads the 0x0215f05c literal and stores the low byte of the argument at +0x12. Callers pass 0, 4, 6 and 0xff, and the memset-style reset path in func_02057534 passes all ones; there is no range check. | 100% |
 | `func_02057534` | Literal-load tail call (`bx ip`) to func_02057524 with r0 = 0xffffffff. Returns nothing. | 100% |
+| `func_020575f0` | Multiplies the index by 184 (the record stride), adds 0x02168524, stores the second and third arguments at +0xa4 and +0xa8, then compares the signed byte at +0x11 of 0x0215f05c with the index and clears that selection byte to -1 on equality. The index is not bounded here. Writing the clear through a signed byte makes mwcc emit the original `subeq r0, r3, #0xb9`; an unsigned store gives `moveq r0, #0xff`. See DEC-537. | 100% |
+| `func_02057628` | Same record-selection clear as func_020575f0, but writes the second and third arguments to +0xac and +0xb0 of the record. | 100% |
 | `func_02057660` | Multiplies the first argument by 184 (the record stride), adds 0x02168524 and stores the second argument at +0x9c. One caller passes the fixed pair (2, 0); the function itself does not bound the index. | 100% |
 | `func_02057748` | Calls func_020576e8, adds 0x54 to the returned record and forwards `(record + 0x54, argument)` to func_020087f8, the fixed 48-byte copy. The argument is therefore a caller-owned 48-byte destination. | 100% |
+| `func_020577c0` | Packs b, g, r, a as bytes 0..3 of one word and stores it at 0x02168b04[index]. The fifth argument is read with `ldrb`, so it is a byte; the index is not bounded. | 100% |
+| `func_02057830` | Returns immediately unless the argument is zero, then calls func_020041b8(0, 0, 3, 0). That neighbour clears the GX fog register fields (see sdk_02003e3c.c), so the zero path disables fog. | 100% |
+| `func_0205789c` | Calls func_02057dc0, writes 0x60030000 to 0x040004a8, then writes state word 0 with bits 7-6 set, byte +0x54 in bits 24..31 and byte +0x55 in bits 16..23 to 0x040004a4. The locals are assigned low/high in the original order to keep the r1/r2/r3 split (DEC-537). | 100% |
+| `func_02057d94` | Clears state word 0 and byte +0x54, sets byte +0x55 to 31, then calls func_02057df8 (rectangle reset) and func_02058090 (neighbouring display reset in sdk_020580ec.c). | 100% |
 | `func_02057dc0` | Literal-load return of 0x02168b24; the neighbouring helpers use that address as the display state block. | 100% |
 | `func_02057dcc` | Stores the four arguments with `stmib`, which writes them to +4, +8, +12 and +16 of 0x02168b24. | 100% |
 | `func_02057ddc` | Stores one argument to +16, +12, +8 and +4 of 0x02168b24, in that order. Callers use it with 0xff/-1 to reset the rectangle set by func_02057dcc. | 100% |
+| `func_02057df8` | Stores 0xffffffff to +16, +12, +8 and +4 of 0x02168b24. It is the fixed-value form of func_02057ddc, but a separate entry point: the original has no call. | 100% |
 | `func_02057e18` | Compares the argument with 31, selects 31 with `movhi` when it is larger (unsigned comparison), then stores the byte at +0x55 of 0x02168b24. Callers reset with 31 and pass scaled values 1..30. | 100% |
+| `func_02057e30` | Unsigned clamp to 63 (`movhi`), store in state byte +0x54, then set table[value] to 1. The table is the state block's +0x14 byte array, symbolized as 0x02168b38; assigning the table local after the first store keeps the original literal load after the `strb`, and the delinker resolves the +0x14 addend to data_02168b38 (DEC-537). | 100% |
 
-No hard-list entries: all eight functions match at 100%.
+No hard-list entries: all sixteen functions listed above match at 100%.
 
 ## Notes
 
@@ -31,5 +39,9 @@ units. `func_02057ddc` keeps the original descending store order explicitly;
 worth noting because writing the fields in ascending order would let mwcc merge
 them into `stmib` and change the bytes. `func_02057dcc` relies on mwcc's own
 `stmib` merge for four consecutive ascending stores.
+
+The byte table used by `func_02057e30` starts at +0x14 of the display state, so
+its first entry overlaps the state block: 0x02168b38 = 0x02168b24 + 0x14. The C
+keeps the state base and lets the delinker symbolize the +0x14 literal addend.
 
 No assembly stub is added: incomplete TUs link from their original delinks.
