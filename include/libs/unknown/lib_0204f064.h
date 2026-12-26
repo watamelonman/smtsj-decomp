@@ -24,6 +24,13 @@ typedef struct {
     u8 pad_12[2];
     union {
         u32 words[9];
+        struct {
+            u32 selector : 4;
+            u32 flags : 4;
+            u32 enabled : 1;
+            u32 reserved : 23;
+            u32 argument;
+        } request;
         u16 halves[18];
         Unk04f064Pair pairs[9];
         u8 bytes[36];
@@ -54,6 +61,9 @@ void func_0204f108(u32 value, u32 argument, const void *entry, u32 extra);
 void func_0204f188(u32 value, u32 id, u16 code, const char *text, s32 enabled);
 /* Copies four caller-owned halfwords into a type-thirteen payload. */
 void func_0204f1f8(u32 value, u32 value0c, u32 value08, const u16 *values);
+/* Submits type three after provider checks; selector/flags narrow to four bits,
+ * enabled to one bit, matching the original payload stores. */
+void func_0204f24c(u32 value, u32 id, u32 argument, u32 selector, u32 flags, u32 enabled);
 /* Submits type three with payload selector eight and three argument words. */
 void func_0204f304(u32 value, u32 a, u32 b, u32 c);
 /* Submits type five, duplicating the identifier and retaining one payload word. */
