@@ -1,10 +1,17 @@
 # M1-T1140 scratch candidates (non-production)
 
 These are experimental C reconstructions, **not** compiled production code. The
-original delink still supplies all five functions. Each body was reconstructed
-from the ARM instructions, compiled with MWCC 2.0/sp1p5 using the project flags,
-and compared with `build/delinks/src/game/unit_020bd5f0.o`. No assembly or
-instruction data is embedded here.
+original delink still supplies four of the five functions (`func_020c6888` is now
+in the TU; see the main function doc). Each body was reconstructed from the ARM
+instructions, compiled with MWCC 2.0/sp1p5 using the project flags, and compared
+with `build/delinks/src/game/unit_020bd5f0.o`. No assembly or instruction data is
+embedded here.
+
+Note: the `func_020c0d48` block below lost the tail of its `Unk0bd5f0_GetParam`
+helper and the `func_020c5dc0` block lost its opening lines when this artifact was
+rewritten; the `func_020c0d48` body in `wip/c0d48_near.c` is complete, and the
+`func_020c5dc0` first draft was not retained. Blocks 3-5 (`6888`, `bf240`,
+`c5094`) are complete.
 
 Measurements and the failed source-level experiments are summarised in
 [the attempt-2 log](game-unit-020bd5f0-attempt2.md). Use:

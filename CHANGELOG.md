@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Matched the M1-T1140 kind-3 message callback `func_020c6888` at 100% objdiff; an early return after its `value == 12` non-25 arm reproduces the original instruction schedule. Four targets remain deferred on the documented hard list.
 - Split the M1-T1140 candidate bodies into a dedicated scratch artifact, preserved the `func_020c0d48` and `func_020c5dc0` drafts, documented the collector's intentional one-row-short allocation, and labelled the validation comparison bases; five targets remain deferred.
 - Preserved complete M1-T1140 scratch candidates for both state callbacks and the kind-3 message callback, with measured objdiff results and concrete remaining differences; five targets remain deferred.
 - Clarified the allocation and output-buffer contracts of the three retained M1-T1140 C functions; reverified their individual objdiff matches.

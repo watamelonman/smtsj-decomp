@@ -275,8 +275,8 @@ unmatched in the original delink.
 
 ## M1-T1140
 
-Three targets match at 100% with the configured MWCC compiler and objdiff. The
-other five remain original delink code: every complete candidate is below 100%
+Four targets match at 100% with the configured MWCC compiler and objdiff. The
+other four remain original delink code: every complete candidate is below 100%
 and installing one would fail the match gate, so none is in the TU.
 
 - `func_020bd630` (100%): init callback of the kind-0 list screen (installed by
@@ -299,6 +299,14 @@ and installing one would fail the match gate, so none is in the TU.
   The neutral name stays because the id categories are not identified. Its
   `(last - first) * 4` allocation is one row short for the inclusive loop; that
   is the original behaviour and is documented at the allocation.
+- `func_020c6888` (100%): kind-3 message callback (descriptor +0x20, installed by
+  `func_020c2578`). Kinds 0..4 update state, selection and transition words;
+  kind 3 dispatches the selected id, restores/pushes the selection stack and
+  posts a kind-3 input descriptor. The only remaining scheduling difference was
+  the address of the selected id versus the output-object load in the
+  `value == 12` non-25 arm; an early `return` after that arm's
+  `func_020e7f44(0, 0, 9, 12)` (equivalent to the shared tail return, because
+  the arm's `box.value` is not 7) reproduces the original schedule exactly.
 
 ### Hard list for M1-T1140
 
@@ -328,21 +336,16 @@ differences and failed experiments are in
   four-byte setter temporaries that the candidate eliminates, shifting the frame
   and descriptor/buffer offsets. Typed pointer setters did not restore them.
   The body is preserved.
-- `func_020c6888` (2,588 bytes): kind-3 message callback. A complete draft has
-  the original size and reaches 99.659966%. The only difference is one adjacent
-  swap at +0x7b8/+0x7bc: selected-id address calculation versus output-object
-  load. Pointer, temporary, signedness, provider-type, inline-wrapper, volatile
-  and definition-order trials did not remove it. The body is preserved.
 
-These five entries are the hard list for a human scratch via
+These four entries are the hard list for a human scratch via
 `tools/decompme.py`; no public upload was performed. The card's acceptance
 criteria require all eight targets at 100%, while its Notes allow leaving
 unmatched functions out and documenting them. For this card those instructions
 conflict; this delivery follows the Notes, so the human owner must either accept
-a partial 3/8 card or open the five scratches.
+a partial 4/8 card or open the four scratches.
 
-Validation: `FORGE_BASE=b5294d7d python3 tools/match_gate.py` rebuilds and passes
-(49 C functions in the changed file checked at 100% with that comparison base).
-The three retained card targets are individually confirmed at 100% in the
+Validation: `FORGE_BASE=main python3 tools/match_gate.py` rebuilds and passes
+(50 C functions in the changed file checked at 100% with that comparison base).
+The four retained card targets are individually confirmed at 100% in the
 generated report. `checksum` reports all artifacts byte-identical, anticheat
 passes, and all nine unit tests pass. No new tests were required by this card.
