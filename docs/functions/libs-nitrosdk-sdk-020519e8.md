@@ -149,3 +149,56 @@ Validation: objdiff reports all eight functions at 100%. The full build,
 anticheat, Python unit tests and image checksum pass. No new runtime tests are
 required by this card; exact object comparison covers instructions and relocations.
 Hard list: none.
+
+
+## M2-T727 additions
+
+No public NitroSDK source was found for these display/file helpers, so the
+neutral linker names stay. The contracts come from the delinked instructions and
+the hardware register literals they use.
+
+| Symbol | Size | Instruction evidence and behavior | Match |
+| --- | ---: | --- | ---: |
+| `func_020528e4` | 140 | Operation 1 adds step +15 to intensity +12 and saturates at 32; operation 2 subtracts it, saturates at 0 and sets latch +13 to -1. Returns 1 once saturated. | 100% |
+| `func_020529dc` | 180 | Same draw sequence as 02052970, but the rectangle is 256 wide and 7*intensity high, from y=0 (null context) or upward from y=192. | 100% |
+| `func_020520a0` | 184 | Clears POWCNT bit 15 and remaps VRAM banks. When global +0x2c is set it starts DISPCAPCNT 0x80320010, sets the BG modes and BG0/BG1 priority, then calls 02002910(5) and sets sub DISPCNT bit 12. | 100% |
+| `func_02051a44` | 200 | Load state machine on context +0x74. 0: start. 1: read size bytes into buffer +4 at offset +0x78 through file +0x2c, closing it when the read returns zero or a negative value. 2: wait while file status +0x38 bit 0 is set. 3: finish. Returns 0 only in the done state (4). | 100% |
+| `func_02051ef0` | 200 | Sets sub DISPCNT OBJ bitmap mapping bits, clears the 128-entry OAM shadow `data_0215f08c`, lays out a 4x3 grid of 64x64 bitmap OBJs, then flushes and loads the 1024 bytes. | 100% |
+| `func_0205264c` | 220 | Stores operation/mode/value/delay/step. Derives active +4 and latch +13 from the value (operation 1: value >= 31; operation 2: value == 0; operation 0 resets). Clears +16/+17 and applies brightness modes 3 or 4. | 100% |
+| `func_02051dd0` | 228 | Display modes 0..3: applies the named VRAM resource (0-2), sets the `data_021437dc` selector and POWCNT bit 15 per mode, stores the mode at global +0x24 and refreshes both engines. | 100% |
+| `func_020523b8` | 220 | When mode +0x24 is zero, GXSTAT bit 27 is clear and request +0x33 is set, switches display setup, clears the request and toggles the selector. Advances frame counters and gates 0205b154 on +0x20 and VCOUNT 191..213. | 100% |
+
+The private context view now names buffer pointer +4 and file status +0x38. The
+file region at +0x2c is shortened to the 12 bytes before that status word. All
+storage stays provider-owned and no module boundary changes.
+
+Validation: objdiff reports all eight additions at 100% in
+`build/report.json`. match_gate, anticheat, unit tests and checksum all pass.
+
+### Hard list
+
+None.
+
+## M2-T728 additions
+
+No public NitroSDK source was found for these display-frame helpers either, so
+the neutral linker names stay. Each contract below comes from the delinked
+instructions and the hardware register literals they use.
+
+| Symbol | Size | Instruction evidence and behavior | Match |
+| --- | ---: | --- | ---: |
+| `func_02051c2c` | 288 | Runs teardown 02051d4c(mode). In zero mode it resets both display providers and calls 02003ef0. It then clears 04000540, sets viewport 04000580 to 0xbfff0000, sets DISP3DCNT bit 3 and clears bits 4/5, clears global +0x00/+0x04/+0x20/+0x3c and reinitializes the dependent providers in their original order. | 100% |
+| `func_02051fb8` | 232 | The counterpart of 020520a0. It sets POWCNT bit 15. When global +0x2c is set it starts DISPCAPCNT 0x80330010, then configures the sub-engine DISPCNT mode and the BG2 control at 0400100c. | 100% |
+| `func_02052198` | 528 | Per-frame update. Applies a pending colour conversion, then, for display mode +0x24 = 0..3, steps the +0x3c counter (wrap 512) and draws/steps brightness. With IME masked it swaps the 3D buffers (04000540) and notifies 020566d4. Finally it bumps +0x04/+0x38 and stores the tick snapshot +0x08 and the delta from +0x10 at +0x18. | 100% |
+| `func_02052738` | 240 | Brightness stepper for the active operation in data_0215f48c. Waits +0x0e frames. For modes 0..2 it clears the main brightness at the step boundary, then polls 020528e4 and either toggles latch +0x11 or stops. It stops at once when data_0215f05c+4 is set. | 100% |
+
+The private state view now names +0x04 (signed frame count), +0x08 (tick snapshot) and
++0x18 (tick delta). +0x3c is signed because it is compared with `bge`/`blt`. A
+two-word borrowed view of `data_0215f05c` is added. Storage stays provider-owned.
+
+Validation: match_gate reports every C function in the file at 100%. The checksum is
+byte-identical.
+
+### Hard list
+
+None.

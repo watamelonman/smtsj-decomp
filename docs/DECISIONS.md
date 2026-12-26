@@ -1042,6 +1042,14 @@ relocations at 100%; it does not establish an interrupt, threading or memory
 ordering contract. The switch interprets the raw state word as signed because
 its -2/-1 comparison order and the write poller's -1..2 jump table require it.
 
+## DEC-543 — Use indexed record fields in 02085c48
+
+The five stores share a 0x90-byte record stride. Using the indexed record
+keeps the original load order and register allocation. Separate externs for
+each field cause mwccarm to hoist the address loads. The compiled literals
+use offsets 4, 8, 0x18 and 2 from `data_02175584`, equivalent to the delink's
+`data_02175588`, `data_0217558c`, `data_0217559c` and `data_02175586`.
+A fresh build and objdiff report confirm 100% for the indexed form.
 ## DEC-543 — CARD busy wait loop layout
 
 In func_0200f2f8 the original branches directly to the single flag test at
@@ -1061,3 +1069,39 @@ after the call. The lock routine is also defined at the end of the file so the
 forward call from 0200f390 keeps the delink's branch placeholder and objdiff
 reports the caller at 100%. All three choices are code-generation constraints,
 not new runtime contracts.
+## DEC-544 — Reference sdk_0208e1f0's work singleton as external storage
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_0208e1f0` returns `&data_02175ce8`, the BSS work area at
+0x02175ce8. The delink for `libs/NitroSDK/sdk_0208e1f0.c` owns only `.text`;
+the map attributes the 0x80-byte BSS object to `_dsd_gap@main_3.o`, and
+`config/arm9/relocs.txt` shows the accessor's load as an external `data_02175ce8`
+relocation. Defining the object in this translation unit would add storage the
+original TU does not own and could duplicate or undersize the provider's block.
+**Decision.** Keep only the `extern Sdk0208e1f0Work data_02175ce8` declaration in
+the header and reference it from the accessor. The accessor still emits the
+literal-pool `R_ARM_ABS32 data_02175ce8` relocation and matches the delink.
+**Cost accepted.** The C file cannot stand alone without the original image's
+gap-filled BSS storage; this mirrors the original unit's own dependency.
+**What would make us revisit.** Evidence that this TU owned the singleton in the
+original object, or a delink that assigns the symbol to this unit.
+
+## DEC-545 — Reuse the public NitroSDK FS layouts for 0200a5xx
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** Six helpers in `libs/NitroSDK/sdk_0200a528.c` reproduce
+`FSi_SeekDirDirect`, `FSi_ReadFileCommand`, `FSi_WriteFileCommand`,
+`FS_InitArchive`, `FS_InitFile` and `FS_CloseFile` from the public NitroSDK FS
+sources in pret/pokediamond. Their instruction selection depends on the public
+`FSFile`/`FSArchive` layouts: the command argument unions place the read/write
+destination and length at +0x30/+0x38, the archive function slots sit at
++0x48/+0x4c, and the queue heads/tails follow the documented order.
+**Decision.** Add borrowed `Unk0200a528File`/`Unk0200a528Archive` views with
+those documented fields and write the six routines in the public source form.
+Use chained assignments for the queue initializers because mwcc emits the
+original tail-before-head stores only from the right-to-left assignment form.
+**Cost accepted.** The neutral symbol names stay in `symbols.txt`; the comments
+and this entry record the public mapping rather than renaming protected symbols.
+**What would make us revisit.** A configured symbol/name table that identifies
+the FS library for this unit, allowing the public names to replace the neutral
+ones.
