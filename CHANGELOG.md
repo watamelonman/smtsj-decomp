@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- M2-T639: match quad submission, rectangle drawing and display ID range selection and allocation in `sdk_020572f8`.
+- M2-T638: match eight camera projection, selection, display-reset and range-record helpers in `libs/NitroSDK/sdk_020572f8.c`.
+- M2-T234: match the NitroSDK 2x2/3x3/4x3 scale-apply and 3x3 vector-multiply
+  helpers in `libs/NitroSDK/sdk_02000d60.c` from the public FX matrix sources.
+- M2-T233: match the NitroSDK 2x2 and X-axis 3x3 rotation helpers and document
+  the compiled sizes of six unmatched matrix helpers on the hard list.
 - M2-T1055: re-verify the qsort candidate at 97.70% (85/87), record the
   toolchain/pragma sweep showing the 356-byte function cannot be reduced to
   the 348-byte symbol, and keep the card incomplete pending the protected
