@@ -176,8 +176,8 @@ void func_02009c1c(void);
 void func_02009e44(SdkSharedWork *sw);
 /** Clamps a decibel value and returns the packed channel volume. */
 u16 func_02009ec0(s32 x);
-/** Detaches all four wave-archive links from a borrowed bank. */
-void func_02009ffc(SdkSoundBankData *bankData);
+/** Detach all four links. The resource loader passes a borrowed SdkSoundBankData as an opaque pointer. */
+void func_02009ffc(void *bank);
 /** Sends a tag/data/error word through the PXI FIFO. */
 s32 func_0200a4a0(s32 fifotag, u32 data, s32 err);
 

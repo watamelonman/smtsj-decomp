@@ -722,8 +722,9 @@ u16 func_02009ec0(s32 x)
 /* SND_DestroyBank: public SND_bank.c detaches each of the bank's four wave
  * archive links under the sound mutex and publishes the changed link or
  * archive prefix to memory. */
-void func_02009ffc(SdkSoundBankData *bankData)
+void func_02009ffc(void *bank)
 {
+    SdkSoundBankData *bankData = bank;
     s32 i;
 
     func_020095f4();
