@@ -43,12 +43,31 @@ typedef struct Unk0bd5f0WorkArea {
    distance between the copies at +0x20/+0x3c (kind 0) and +0x44/+0x60 (kind 3);
    +8 is the first collected mapping index and +0x10 the selected index. */
 typedef struct Unk0bd5f0SubObj {
-    u8 pad_0000[0x8];
+    u8 pad_0000[0x4];
+    s32 unk_0004; /* Row count used to bound the selection search. */
     u32 unk_0008;
     u8 pad_000c[0x4];
     s32 unk_0010;
     u8 pad_0014[0x8];
 } Unk0bd5f0SubObj;
+
+/* Text object made by func_020629ac; +0 is the handle passed to func_02059ee8. */
+typedef struct Unk0bd5f0Text {
+    void *unk_0000;
+    u8 pad_0004[0x3c];
+    u8 unk_0040; /* set to 2 after drawing */
+} Unk0bd5f0Text;
+
+/* Game object made by Unk065e88_Call_02065fc0; +0 is the animation handle. */
+typedef struct Unk0bd5f0Anim {
+    void *unk_0000;
+    u8 pad_0004[0xc];
+    u32 unk_0010;
+    u8 pad_0014[0x10];
+    u32 unk_0024;
+    u8 pad_0028[0x8];
+    u32 unk_0030;
+} Unk0bd5f0Anim;
 
 /* 352-byte screen object of the kind-0 descriptor (func_020bd9c4); its release
    callback is func_020c0c5c. Kept separate from Unk0bd5f0SelectObj because the
@@ -61,23 +80,45 @@ typedef struct Unk0bd5f0List {
     s32 unk_000c; /* kind: 37 tested */
     void *unk_0010; /* released with func_0205ddb4 */
     void *unk_0014; /* released with func_0205c368 */
-    void *unk_0018[2]; /* released with func_02061424 */
+    Unk0bd5f0Anim *unk_0018[2]; /* released with func_02061424 */
     Unk0bd5f0SubObj unk_0020;
     Unk0bd5f0SubObj unk_003c;
-    u8 pad_0058[0x8];
+    u32 unk_0058;
+    u32 unk_005c;
     s32 unk_0060; /* count of valid mappings */
-    u8 pad_0064[0x48];
+    u32 unk_0064;
+    u32 unk_0068;
+    u8 unk_006c[0x30]; /* filled with 150 at init */
+    u32 unk_009c;
+    u32 unk_00a0;
+    u32 unk_00a4;
+    u32 unk_00a8;
     void *unk_00ac;
     void *unk_00b0;
     void *unk_00b4; /* passed to CampStatus_Unk_0dde3c */
-    u8 pad_00b8[0x80];
-    u8 *unk_0138; /* output; byte +0x40 is set to 2 */
+    u32 unk_00b8; /* first mapping index at init */
+    u32 unk_00bc;
+    u32 unk_00c0;
+    u32 unk_00c4;
+    u8 pad_00c8[0x1c];
+    u32 unk_00e4;
+    u16 unk_00e8;
+    u16 unk_00ea;
+    u16 unk_00ec;
+    u16 unk_00ee[12];
+    u16 unk_0106[12];
+    u16 unk_011e[12];
+    u8 pad_0136[0x2];
+    Unk0bd5f0Text *unk_0138; /* output; byte +0x40 is set to 2 */
     u32 unk_013c;
     u32 unk_0140;
-    u8 *unk_0144; /* output; byte +0x40 is set to 2 */
+    Unk0bd5f0Text *unk_0144; /* output; byte +0x40 is set to 2 */
     u32 unk_0148;
     u32 unk_014c;
-    u8 pad_0150[0x10];
+    u32 unk_0150;
+    u32 unk_0154;
+    u32 unk_0158;
+    u32 unk_015c;
 } Unk0bd5f0List;
 
 /* 448-byte screen object of the kind-3 descriptor (func_020c2578); its release
@@ -85,7 +126,8 @@ typedef struct Unk0bd5f0List {
 typedef struct Unk0bd5f0SelectObj {
     s32 unk_0000; /* state */
     s32 unk_0004; /* next state */
-    u8 pad_0008[0x34];
+    s32 unk_0008; /* Selection flag tested for 0 or 1, cleared before refreshing rows. */
+    u8 pad_000c[0x30];
     void *unk_003c; /* released with func_0205ddb4 */
     void *unk_0040; /* released with func_0205c368 */
     Unk0bd5f0SubObj unk_0044; /* passed to func_020bcfc4 */
@@ -104,19 +146,26 @@ typedef struct Unk0bd5f0SelectObj {
     s32 unk_0120;
     u8 unk_0124; /* stack count */
     u8 pad_0125[0x3];
-    u32 unk_0128[1]; /* stack entries; real length unknown */
-    u8 pad_012c[0x1c];
+    u32 unk_0128[8]; /* stack entries; 32 bytes cleared at init */
     u32 unk_0148[8];
-    u8 pad_0168[0x14];
+    u32 unk_0168;
+    u32 unk_016c;
+    u32 unk_0170;
+    u32 unk_0174;
+    u32 unk_0178;
     u8 unk_017c;
     u8 pad_017d;
     s16 unk_017e;
-    u8 pad_0180[8];
-    void *unk_0188;
-    void *unk_018c[2];
-    u8 pad_0194[0x8];
-    void *unk_019c;
-    u8 pad_01a0[0x18];
+    u32 unk_0180;
+    u32 unk_0184;
+    Unk0bd5f0Anim *unk_0188;
+    Unk0bd5f0Anim *unk_018c[2];
+    u32 unk_0194; /* set when more than one of slots 0-6 pass func_02098860 */
+    u8 pad_0198[0x4];
+    Unk0bd5f0Anim *unk_019c;
+    u32 unk_01a0;
+    u8 unk_01a4;
+    u8 pad_01a5[0x13];
     u32 unk_01b8;
     u8 pad_01bc[4];
 } Unk0bd5f0SelectObj;
@@ -144,7 +193,7 @@ extern void func_020c5094(void *);
 extern void func_020c25d0(void *);
 extern void func_020c5dc0(void *);
 extern void func_020c67a0(void *);
-extern void func_020c6888(void *);
+extern void func_020c6888(void *, const void *);
 extern u32 *func_020445f4(u32 group, u32 selector);
 extern void func_02063920(void);
 extern const u16 *func_0204fed8(u32 *table, u32 index);
@@ -173,6 +222,113 @@ u32 Unk0bd5f0_Unk_0bd614(int arg0)
 {
   func_02057ddc(*(u32 *)(((int)data_0213c4d4) + arg0 * 4));
   return 0;
+}
+
+extern Unk0bd5f0List *data_02176bb0;
+extern u8 data_02150538[];
+extern u8 data_02150548[];
+void *func_0205dcd4(const void *name, u32 flag);
+void *func_0205c2c4(const void *name);
+void func_02008644(u32 value, void *dest, u32 bytes);
+void func_020086a0(u32 value, void *dest, u32 bytes);
+void *func_020629ac(u32 a, u32 b, u32 c, u32 d);
+void func_02061e98(void *text, u32 a, u32 b);
+u32 func_02059ee8(void *handle, u32 id);
+void Unk0bcef4_Unk_0bcef4(void *obj, u32 a, u32 b, u32 c);
+void func_020c1414(Unk0bd5f0List *obj, void *text);
+void CampStatus_Unk_0dde3c(void *obj, u32 a, u32 b, const u32 *ids, u32 n);
+void func_020c1cd0(Unk0bd5f0List *obj, const u32 *ids);
+Unk0bd5f0Anim *Unk065e88_Call_02065fc0(void *a, void *b, u32 c, u16 d);
+void func_0205c408(void *anim, int seq);
+void func_0205c6f8(void *anim);
+void Unk065e88_SetFlag3a(Unk0bd5f0Anim *obj, int on);
+
+/* Init callback of the kind-0 list screen (installed by func_020bd9c4): publishes the object
+   in data_02176bb0, loads its resources, clears the state, creates the text objects, counts
+   the valid work-area mappings and fills the two lists with the mapped record ids.
+   Borrows a writable 352-byte descriptor allocation; the published pointer remains
+   live until the release callback clears it. */
+void func_020bd630(Unk0bd5f0List *p)
+{
+    Unk0bd5f0WorkArea *w;
+    u32 ids[6];
+    u32 start;
+    u32 i;
+    u32 end;
+    s32 j;
+
+    data_02176bb0 = p;
+    p->unk_0010 = func_0205dcd4(data_02150538, 1);
+    p->unk_0014 = func_0205c2c4(data_02150548);
+    p->unk_0058 = 0;
+    p->unk_005c = 0;
+    p->unk_0060 = 0;
+    p->unk_00bc = 0;
+    p->unk_00c0 = 0;
+    p->unk_00c4 = 0;
+    p->unk_0150 = 0;
+    p->unk_0154 = 0;
+    p->unk_0158 = 0;
+    p->unk_015c = 0;
+    p->unk_00e4 = 1;
+    p->unk_00e8 = 0;
+    p->unk_00ea = 0;
+    p->unk_00ec = 0;
+    func_02008644(0, p->unk_00ee, 24);
+    func_02008644(0, p->unk_0106, 24);
+    func_02008644(0, p->unk_011e, 24);
+    func_020086a0(150, p->unk_006c, 48);
+    p->unk_0064 = 0;
+    p->unk_0068 = 0;
+    p->unk_009c = 0;
+    p->unk_00a0 = 0;
+    p->unk_00a4 = 0;
+    p->unk_00a8 = 0;
+    p->unk_00ac = func_020629ac(3, 3, 0, 0);
+    p->unk_00b4 = func_020629ac(3, 3, 0, 0);
+    p->unk_00b0 = func_020629ac(3, 1, 1, 1);
+    func_02061e98(p->unk_00ac, 16, 1);
+    func_02061e98(p->unk_00b4, 16, 1);
+    func_02061e98(p->unk_00b0, 16, 1);
+    p->unk_0138 = func_020629ac(3, 3, 0, 0);
+    p->unk_013c = func_02059ee8(p->unk_0138->unk_0000, 0x7fff);
+    p->unk_0140 = func_02059ee8(p->unk_0138->unk_0000, 31);
+    p->unk_0144 = func_020629ac(3, 3, 0, 0);
+    p->unk_0148 = func_02059ee8(p->unk_0144->unk_0000, 0x7fff);
+    p->unk_014c = func_02059ee8(p->unk_0144->unk_0000, 31);
+    w = (Unk0bd5f0WorkArea *)Unk02e000_GetWorkArea();
+    p->unk_0060 = 0;
+    for (j = 0; j < w->unk_0357; j++) {
+        if (w->unk_0348[j] >= 0) p->unk_0060++;
+    }
+    Unk0bcef4_Unk_0bcef4(&p->unk_0020, 4, 4, 0);
+    Unk0bcef4_Unk_0bcef4(&p->unk_003c, 6, ((Unk0bd5f0WorkArea *)Unk02e000_GetWorkArea())->unk_0357, 0);
+    func_020c1414(p, p->unk_00ac);
+    func_02008644(0, ids, sizeof(ids));
+    start = p->unk_003c.unk_0008;
+    i = start;
+    end = start + 6;
+    while (i < end) {
+        s32 index = w->unk_0348[i];
+        if (index < 0) break;
+        ids[i] = w->unk_0078[index].unk_0032;
+        i++;
+    }
+    CampStatus_Unk_0dde3c(p->unk_00b4, 18, 1, ids, i - start);
+    func_020c1cd0(p, ids);
+    ids[0] = 200;
+    CampStatus_Unk_0dde3c(p->unk_00b0, 12, 0, ids, 1);
+    p->unk_00b8 = start;
+    p->unk_0018[0] = Unk065e88_Call_02065fc0(p->unk_0010, p->unk_0014, 0, 0);
+    p->unk_0018[1] = Unk065e88_Call_02065fc0(p->unk_0010, p->unk_0014, 0, 0);
+    func_0205c408(p->unk_0018[0]->unk_0000, 0);
+    func_0205c6f8(p->unk_0018[0]->unk_0000);
+    Unk065e88_SetFlag3a(p->unk_0018[0], 0);
+    p->unk_0018[0]->unk_0024 = 21;
+    func_0205c408(p->unk_0018[1]->unk_0000, 1);
+    func_0205c6f8(p->unk_0018[1]->unk_0000);
+    Unk065e88_SetFlag3a(p->unk_0018[1], 0);
+    p->unk_0018[1]->unk_0024 = 21;
 }
 
 void func_020c8008(s32 index, const u32 *ids, s32 count, s32 flag);
@@ -217,15 +373,142 @@ void Unk0bd5f0_Unk_0c1ad8(void)
   func_020c8008(0,0,0,0);
 }
 
-extern u32 data_02176bb0[];
 void func_020c1b94(Unk0bd5f0List *p);
 /* Calls func_020c1b94 on the object stored in data_02176bb0 when that pointer is non-null. */
 void Unk0bd5f0_Unk_0c20f0(void)
 {
-  if (*data_02176bb0 == 0) {
+  if (data_02176bb0 == 0) {
     return;
   }
-  func_020c1b94((Unk0bd5f0List *)*data_02176bb0);
+  func_020c1b94(data_02176bb0);
+}
+
+extern Unk0bd5f0SelectObj *data_02176bb4;
+extern u8 data_02150570[];
+extern u8 data_02150580[];
+extern s32 func_020c7cdc(void *obj);
+extern s32 func_0204ff64(const u32 *table);
+extern void Unk0bcef4_Unk_0bd29c(void *dest, const void *source);
+extern void func_020bd1a8(void *dest, const void *source, const u32 *values, u32 flag);
+void Unk044394_Unk_044428(u32 id);
+extern s32 Unk0e651c_Unk_0e666c(u32 id);
+void Unk0986ac_Unk_098990(u32 value);
+s32 func_02098860(s32 slot);
+
+/* Init callback of the kind-3 select screen (installed by func_020c2578): publishes the
+   object in data_02176bb4, clears its state, creates the text and animation objects, sizes
+   the cursor from func_020c7cdc (or the group-12 table count minus 99), and picks a value
+   for Unk0986ac_Unk_098990 from the first set flag among 0x712..0x70e.
+   Borrows a writable 448-byte descriptor allocation, retained through the global
+   pointer until its release callback. */
+void func_020c2110(Unk0bd5f0SelectObj *p)
+{
+    u32 rows[8];
+    s32 override;
+    s32 count;
+    u32 i;
+    s32 j;
+    s32 n;
+
+    data_02176bb4 = p;
+    p->unk_0000 = 0;
+    p->unk_0118 = -110;
+    p->unk_0114 = -110;
+    p->unk_0120 = 0;
+    p->unk_011c = 0;
+    p->unk_01a0 = 0;
+    p->unk_0110 = 1;
+    func_020086a0(1, p->unk_00c0, 32);
+    func_020086a0(0, p->unk_0148, 32);
+    p->unk_0168 = 0;
+    p->unk_016c = 0;
+    p->unk_0170 = 0;
+    p->unk_0174 = 0;
+    p->unk_0178 = 0;
+    p->unk_0194 = 0;
+    p->unk_0180 = 0;
+    p->unk_0184 = 0;
+    p->unk_017c = 0;
+    p->unk_017e = 0;
+    p->unk_01a4 = 0;
+    p->unk_01b8 = 0;
+    p->unk_0124 = 0;
+    func_020086a0(0, p->unk_0128, 32);
+    p->unk_003c = func_0205dcd4(data_02150570, 1);
+    p->unk_0040 = func_0205c2c4(data_02150580);
+    /* Created through locals: assigning the calls directly schedules the argument moves
+       differently from the ROM. */
+    {
+        void *text = func_020629ac(4, 1, 1, 1);
+        p->unk_0100 = text;
+    }
+    {
+        void *text = func_020629ac(4, 4, 1, 1);
+        p->unk_0104 = text;
+    }
+    p->unk_0108 = func_020629ac(5, 2, 1, 1);
+    p->unk_010c = func_020629ac(4, 1, 1, 1);
+    func_02061e98(p->unk_0100, 16, 1);
+    func_02061e98(p->unk_0104, 16, 1);
+    func_02061e98(p->unk_0108, 16, 1);
+    func_02061e98(p->unk_010c, 16, 1);
+    override = func_020c7cdc(p);
+    count = func_0204ff64(func_020445f4(12, p->unk_0110)) - 99;
+    if (override > 0) count = override;
+    Unk0bcef4_Unk_0bcef4(&p->unk_0044, count, count, 1);
+    Unk0bcef4_Unk_0bd29c(p->unk_0060, &p->unk_0044);
+    func_020bd1a8(p->unk_0060, &p->unk_0044, p->unk_00c0, 1);
+    func_020c72a4(p->unk_0100, p->unk_0110, 0);
+    for (i = 0; i < 8; i++) {
+        if (p->unk_00e0[i] == 0) rows[i] = 10;
+        else rows[i] = i + 1;
+    }
+    CampStatus_Unk_0dde3c(p->unk_0104, 12, p->unk_0110, rows, count);
+    if (p->unk_00e0[p->unk_0044.unk_0010] == 0) {
+        func_020c72a4(p->unk_0108, p->unk_0110, 10);
+    } else {
+        func_020c72a4(p->unk_0108, p->unk_0110, (u8)(p->unk_0044.unk_0010 + 100));
+    }
+    p->unk_0188 = Unk065e88_Call_02065fc0(p->unk_003c, p->unk_0040, 0, 0);
+    func_0205c408(p->unk_0188->unk_0000, 21);
+    func_0205c6f8(p->unk_0188->unk_0000);
+    Unk065e88_SetFlag3a(p->unk_0188, 0);
+    p->unk_0188->unk_0030 = 2;
+    p->unk_0188->unk_0024 = 3;
+    for (j = 0; j < 2; j++) {
+        p->unk_018c[j] = Unk065e88_Call_02065fc0(p->unk_003c, p->unk_0040, 0, 0);
+        func_0205c408(p->unk_018c[j]->unk_0000, j + 22);
+        func_0205c6f8(p->unk_018c[j]->unk_0000);
+        Unk065e88_SetFlag3a(p->unk_018c[j], 0);
+        p->unk_018c[j]->unk_0030 = 6;
+        p->unk_018c[j]->unk_0024 = 10;
+    }
+    p->unk_019c = Unk065e88_Call_02065fc0(p->unk_003c, p->unk_0040, 0, 0);
+    func_0205c408(p->unk_019c->unk_0000, 24);
+    func_0205c6f8(p->unk_019c->unk_0000);
+    Unk065e88_SetFlag3a(p->unk_019c, 0);
+    p->unk_019c->unk_0030 = 6;
+    p->unk_019c->unk_0024 = 11;
+    p->unk_019c->unk_0010 = 13;
+    Unk044394_Unk_044428(30);
+    if (Unk0e651c_Unk_0e666c(0x712)) {
+        Unk0986ac_Unk_098990(15);
+    } else if (Unk0e651c_Unk_0e666c(0x711)) {
+        Unk0986ac_Unk_098990(14);
+    } else if (Unk0e651c_Unk_0e666c(0x710)) {
+        Unk0986ac_Unk_098990(13);
+    } else if (Unk0e651c_Unk_0e666c(0x70f)) {
+        Unk0986ac_Unk_098990(12);
+    } else if (Unk0e651c_Unk_0e666c(0x70e)) {
+        Unk0986ac_Unk_098990(11);
+    } else {
+        Unk0986ac_Unk_098990(10);
+    }
+    n = 0;
+    for (j = 0; j < 7; j++) {
+        if (func_02098860(j)) n++;
+    }
+    if (n > 1) p->unk_0194 = 1;
 }
 
 
@@ -465,7 +748,7 @@ void func_020c2578(Unk0bd5f0Descriptor *p)
     p->unk_0014 = 0;
     p->unk_0018 = func_020c5dc0;
     p->unk_001c = func_020c67a0;
-    p->unk_0020 = func_020c6888;
+    p->unk_0020 = (void (*)(void *))func_020c6888;
 }
 
 /* Uses group 12 and the supplied selector; only indices below table word +12
@@ -656,7 +939,7 @@ void func_020c0c5c(void *obj)
     if (p->unk_00b4) p->unk_00b4 = 0;
     func_020629c4(p->unk_00b0);
     if (p->unk_00b0) p->unk_00b0 = 0;
-    *data_02176bb0 = 0;
+    data_02176bb0 = 0;
 }
 
 /* Releases the kind-3 object's resource slots after signaling 30.
@@ -715,7 +998,7 @@ void func_020c1b94(Unk0bd5f0List *p)
                           w->unk_0078[index].unk_001c, (u8)(i + 1), p->unk_013c, p->unk_0140);
         }
     }
-    p->unk_0138[0x40] = 2;
+    p->unk_0138->unk_0040 = 2;
 }
 
 /* Refreshes six borrowed ids from matching 60-byte records and marks output +64. */
@@ -735,7 +1018,7 @@ void func_020c1cd0(Unk0bd5f0List *p, const u32 *ids)
             }
         }
     }
-    p->unk_0144[0x40] = 2;
+    p->unk_0144->unk_0040 = 2;
 }
 
 /* Converts the base text and three mapped ids, substituting an empty halfword. */
@@ -875,7 +1158,7 @@ void func_020c1618(s32 a, s32 b, const s16 *maximum, u32 x, u8 slot)
 
 extern void func_020086a0(u32 value, void *destination, u32 size);
 
-extern u32 func_020c760c(u32 first, u32 last, u32 mode, u32 *ids, u32 *flags);
+u32 func_020c760c(s32 first, s32 last, s32 skip, u32 *ids, u32 *flags);
 
 /* Rebuilds range-backed selection rows, optionally refreshing the secondary output.
    Borrows a live kind-3 object; inclusive range bounds use the existing id helpers. */
@@ -1041,4 +1324,368 @@ s32 func_020c7cdc(void *obj)
         break;
     }
     return count;
+}
+
+/* One sortable row built by func_020c760c: an id and its per-category sort key. */
+typedef struct Unk0bd5f0SortRow {
+    u16 id;
+    u16 key;
+} Unk0bd5f0SortRow;
+
+/* Lookup records returned by the Unk09974c id helpers; only the id and the
+   sort-key fields read here are named. */
+typedef struct Unk0bd5f0RecC60 {
+    u16 id;
+    u8 unk_0002; /* Kind discriminator. Kinds 3 and 4 use the lookup helper. */
+    u8 pad_0003;
+    u32 unk_0004; /* Bits 10..19 hold the id for other kinds. */
+    u8 pad_0008[0x3e];
+    u16 unk_0046 : 14; /* sort key; upper 2 bits unused here */
+    u16 unk_0046_hi : 2;
+} Unk0bd5f0RecC60;
+
+typedef struct Unk0bd5f0RecBfc {
+    u16 id;
+    u8 pad_0002[0x2];
+    u8 unk_0004;
+} Unk0bd5f0RecBfc;
+
+typedef struct Unk0bd5f0RecD14 {
+    u8 pad_0000[0x20];
+    u16 id;
+    u8 pad_0022[0xc];
+    u8 unk_002e;
+} Unk0bd5f0RecD14;
+
+typedef struct Unk0bd5f0RecD78 {
+    u16 id;
+    u8 pad_0002[0x4];
+    u16 unk_0006 : 8; /* sort key; upper byte unused here */
+    u16 unk_0006_hi : 8;
+} Unk0bd5f0RecD78;
+
+typedef struct Unk0bd5f0RecHalf4 {
+    u16 id;
+    u8 pad_0002[0x2];
+    u16 unk_0004;
+} Unk0bd5f0RecHalf4;
+
+typedef struct Unk0bd5f0RecE68f0 {
+    u16 id;
+    u8 pad_0002[0x6];
+    u16 unk_0008;
+} Unk0bd5f0RecE68f0;
+
+/* Four ids, one per 50-id range starting at 211, that the ranged pass rejects. */
+typedef struct Unk0bd5f0RangeIds {
+    u16 unk_0000[4];
+} Unk0bd5f0RangeIds;
+
+void *func_02052fe0(u32 size);
+void func_020516d0(void *obj);
+void func_02008848(void *dest, u32 value, u32 bytes);
+void func_02013c68(void *items, u32 count, u32 stride, int (*compare)(u16 *, u16 *));
+Unk0bd5f0RangeIds *Unk02e000_Thunk_0202e788(void);
+extern int func_0209a158(u32 id);
+Unk0bd5f0RecC60 *Unk09974c_Unk_099c60(s32 id);
+Unk0bd5f0RecBfc *Unk09974c_Unk_099bfc(s32 id);
+Unk0bd5f0RecD14 *Unk09974c_Unk_099d14(s32 id);
+Unk0bd5f0RecHalf4 *Unk09974c_Unk_099ddc(s32 id);
+Unk0bd5f0RecHalf4 *Unk09974c_Unk_099e40(s32 id);
+Unk0bd5f0RecE68f0 *func_020e68f0(u16 id);
+int Unk09974c_Unk_099ea4(u32 id);
+int Unk09974c_Unk_09a0c0(u32 id);
+int Unk09974c_Unk_09a090(u32 id);
+
+/* Collects every listed id in [first, last] into a temporary row array keyed by a
+   per-category field, sorts it (Unk0bd5f0_Unk_0c75a8 for the 411..900 range, else
+   Unk0bd5f0_Unk_0c7588), then skips `skip` rows and copies up to 8 ids to `ids`,
+   clearing `flags[k]` (preset to 1) for rows the availability checks reject.
+   Returns the number of ids written. Both output arrays borrow eight writable
+   words; skip is a nonnegative row count and the inclusive id range must be
+   one supported by the category lookups below. */
+u32 func_020c760c(s32 first, s32 last, s32 skip, u32 *ids, u32 *flags)
+{
+    Unk0bd5f0SortRow *rows;
+    u32 n;
+    u16 skipped;
+    Unk0bd5f0RangeIds *taken;
+    s32 i;
+    u32 j;
+    u16 out;
+    u32 size;
+
+    func_020086a0(1, flags, 32);
+    /* The inclusive id loop can visit last - first + 1 rows, so this allocation
+       is one row short at the upper bound. That is the original behaviour; the
+       candidate must keep it to stay instruction-identical. */
+    size = (last - first) * 4;
+    rows = func_02052fe0(size);
+    func_02008848(rows, 0, size);
+    out = 0;
+    skipped = 0;
+    taken = Unk02e000_Thunk_0202e788();
+    n = 0;
+    for (i = first; i <= last; i++) {
+        if (!((i >= 411 && i <= 900 && func_0209a158(i) != 0) || Unk09974c_Unk_0998d8(i) != 0))
+            continue;
+        if (ids == 0) continue;
+        if (i >= 211 && i <= 410) {
+            Unk0bd5f0RecC60 *r = Unk09974c_Unk_099c60(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_0046;
+            n++;
+        } else if (i >= 1341 && i <= 1460) {
+            Unk0bd5f0RecBfc *r = Unk09974c_Unk_099bfc(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_0004;
+            n++;
+        } else if (i >= 51 && i <= 110) {
+            Unk0bd5f0RecD14 *r = Unk09974c_Unk_099d14(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_002e;
+            n++;
+        } else if (i >= 901 && i <= 1120) {
+            Unk0bd5f0RecHalf4 *r = Unk09974c_Unk_099ddc(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_0004;
+            n++;
+        } else if (i >= 1121 && i <= 1340) {
+            Unk0bd5f0RecHalf4 *r = Unk09974c_Unk_099e40(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_0004;
+            n++;
+        } else if (i >= 111 && i <= 210) {
+            Unk0bd5f0RecD78 *r = Unk09974c_Unk_099d78(i);
+            if (Unk09974c_HasFlagsMid(r) != 0) {
+                rows[n].id = r->id;
+                rows[n].key = r->unk_0006;
+                n++;
+            }
+        } else if (i >= 411 && i <= 900) {
+            Unk0bd5f0RecE68f0 *r = func_020e68f0(i);
+            rows[n].id = r->id;
+            rows[n].key = r->unk_0008;
+            n++;
+        }
+    }
+    if (first >= 411 && last <= 900)
+        func_02013c68(rows, n, 4, Unk0bd5f0_Unk_0c75a8);
+    else
+        func_02013c68(rows, n, 4, Unk0bd5f0_Unk_0c7588);
+    for (j = 0; j < n; j++) {
+        if (skipped >= skip) {
+            u32 id;
+            ids[out] = rows[j].id;
+            id = rows[j].id;
+            if (id >= 211 && id <= 260) {
+                if (taken->unk_0000[0] == id) flags[out] = 0;
+                if (Unk09974c_Unk_099ea4(rows[j].id) == 0) flags[out] = 0;
+            } else if (id >= 261 && id <= 310) {
+                if (taken->unk_0000[1] == id) flags[out] = 0;
+                if (Unk09974c_Unk_099ea4(rows[j].id) == 0) flags[out] = 0;
+            } else if (id >= 311 && id <= 360) {
+                if (taken->unk_0000[2] == id) flags[out] = 0;
+                if (Unk09974c_Unk_099ea4(rows[j].id) == 0) flags[out] = 0;
+            } else if (id >= 361 && id <= 410) {
+                if (taken->unk_0000[3] == id) flags[out] = 0;
+                if (Unk09974c_Unk_099ea4(rows[j].id) == 0) flags[out] = 0;
+            } else if (id >= 411 && id <= 900) {
+                if (Unk09974c_Unk_0998d8(id) == 0) flags[out] = 0;
+            } else if (Unk09974c_Unk_09a0c0(id) == 0 || Unk09974c_Unk_09a090(rows[j].id) == 0) {
+                flags[out] = 0;
+            }
+            if (++out < 8) continue;
+            break;
+        } else {
+            skipped++;
+        }
+    }
+    func_020516d0(rows);
+    return out;
+}
+
+/* Shared helpers for the kind-3 select-screen message callback. */
+/* Incoming slots are readable even when their mask bit is clear. */
+typedef struct MsgParams { u8 mask[2]; u8 pad[2]; u32 value[16]; } MsgParams;
+typedef struct Msg { u32 kind; MsgParams params; } Msg;
+static inline int getParam(const MsgParams *p, int bit, u32 *out)
+{
+    u32 value;
+    if (!p) return 0;
+    value = p->value[bit];
+    return (p->mask[bit / 8] & (1 << (bit % 8))) ? (*out = value, 1) : 0;
+}
+static inline void clearDesc(Unk0bd5f0InputDescriptor *d)
+{
+    int i;
+    for (i = 0; i < 2; i++) d->flags[i] = 0;
+    for (i = 0; i < 16; i++) d->slots[i] = 0;
+}
+static inline void setDesc(Unk0bd5f0InputDescriptor *d, int bit, u32 value)
+{
+    d->slots[bit] = value;
+    d->flags[bit / 8] |= 1 << (bit % 8);
+}
+void Unk02cad4_GetUnk00(void);
+void func_020525cc(u32 value);
+void func_020e7f44(u32 a, u32 b, u32 c, u32 d);
+void Unk0bc1a8_SetFlag1Inv(void *obj, u32 value);
+void Unk0bc1a8_Unk_0bc504(void *obj, u32 value);
+void Unk0bc1a8_Unk_0bc928(u32 a, u32 b, Unk0bd5f0InputDescriptor *params);
+u32 Unk09974c_Unk_099cc4(void *record);
+void func_0204faf0(u32 slot, u32 value);
+static inline void restoreRow(Unk0bd5f0SelectObj *p)
+{
+    func_020bcfc4(&p->unk_0044, p->unk_0128[--p->unk_0124]);
+}
+static inline void refreshRows(Unk0bd5f0SelectObj *p)
+{
+    Unk0bcef4_Unk_0bd29c(p->unk_0060, &p->unk_0044);
+    func_020bd1a8(p->unk_0060, &p->unk_0044, p->unk_00c0, 1);
+}
+void func_020bc9f4(u32 kind, Unk0bd5f0InputDescriptor *d);
+s32 func_02052728(void);
+
+/* Descriptor +0x20 message callback; masks guard optional incoming values.
+   The borrowed screen and message remain live throughout synchronous dispatch. */
+void func_020c6888(void *obj, const void *input)
+{
+    const Msg *message = input;
+    Unk0bd5f0SelectObj *p = obj;
+    Unk0bd5f0InputDescriptor desc;
+    const MsgParams *params;
+    u32 value;
+    clearDesc(&desc);
+    params = &message->params;
+    switch (message->kind) {
+    case 0:
+        p->unk_0000 = 22;
+        if (getParam(params, 3, &value) && value == 1) return;
+        Unk02cad4_GetUnk00();
+        return;
+    case 3:
+        if (p->unk_0184) p->unk_0184 = 0;
+        if (getParam(params, 0, &value) && p->unk_0000 == 22 && value == 11) {
+            func_020c7304(p);
+            func_020525cc(0);
+            p->unk_0000 = 20; p->unk_0004 = 24;
+            p->unk_0118 = -110; p->unk_0114 = -110;
+            p->unk_0120 = 0; p->unk_011c = 0;
+            func_020e7f44(0, 0, 9, 12);
+            restoreRow(p);
+            func_020c72a4(p->unk_0108, p->unk_0110, (u8)(p->unk_0044.unk_0010 + 100));
+        } else if (p->unk_0000 == 9) p->unk_0000 = 10;
+        else if (p->unk_0000 == 13) p->unk_0000 = 14;
+        else if (p->unk_0000 == 17) p->unk_0000 = 18;
+        else if (p->unk_0000 == 6) {
+            func_020525cc(0);
+            if (p->unk_0110 == 21) p->unk_0110 = 14;
+            else p->unk_0110 = 18;
+            func_020c7304(p);
+            restoreRow(p);
+            func_020c72a4(p->unk_0108, p->unk_0110, (u8)(p->unk_0044.unk_0010 + 100));
+            func_020e7f44(0, 0, 9, 12);
+        } else if (p->unk_0000 == 4) {
+            p->unk_0000 = 24;
+            p->unk_0124--;
+            refreshRows(p);
+        } else p->unk_0000 = 24;
+        if (!getParam(params, 3, &value)) return;
+        if (value == 9) {
+            if (p->unk_0110 == 3) {
+                refreshRows(p); restoreRow(p);
+                func_020e7f44(0, 0, 9, 12);
+                setDesc(&desc, 1, 1); func_020bcbc4(3, &desc);
+            } else if (p->unk_0110 == 9) {
+                if (p->unk_0008 == 0) {
+                    p->unk_0110 = 1; func_020c7304(p); restoreRow(p);
+                    func_020c72a4(p->unk_0108, p->unk_0110, (u8)(p->unk_0044.unk_0010 + 100));
+                    func_020e7f44(0, 14, 9, 12);
+                    setDesc(&desc, 1, 1); func_020bcbc4(3, &desc);
+                } else if (p->unk_0008 == 1) {
+                    p->unk_0008 = 0; refreshRows(p); restoreRow(p);
+                    func_020e7f44(0, 0, 9, 12);
+                    if (p->unk_0118 == -110) {
+                        p->unk_0114 = 0; p->unk_0118 = 0;
+                        p->unk_011c = 20; p->unk_0120 = 0x3f800000;
+                    }
+                    if (p->unk_017e < 0) setDesc(&desc, 1, 1);
+                    else { setDesc(&desc, 1, 2); setDesc(&desc, 7, p->unk_017e); }
+                    func_020bcbc4(3, &desc);
+                }
+            } else if (p->unk_0110 == 25) {
+                p->unk_0110 = 24; func_020c7304(p); restoreRow(p);
+                func_020c72a4(p->unk_0108, p->unk_0110, (u8)(p->unk_0044.unk_0010 + 100));
+                Unk0bd5f0_Unk_0c20f0(); func_020e7f44(0, 0, 9, 12);
+            }
+        } else if (value == 10) {
+            if (p->unk_0110 != 3) return;
+            func_02008644(0, p->unk_0148, 32);
+            { s32 count = func_020c7b30(51, 110);
+              if (count) {
+                u32 n = func_020c760c(51, 110, 0, p->unk_0148, p->unk_00c0);
+                CampStatus_Unk_0dde3c(p->unk_0104, 6, 0, p->unk_0148, n);
+                CampStatus_Unk_0dde3c(p->unk_0108, 7, 0, p->unk_0148, 1);
+                Unk0bcef4_Unk_0bcef4(&p->unk_0044, 8, count, 1);
+                refreshRows(p); p->unk_0124--;
+              } else { p->unk_0110 = 2; func_020c84c0(p); }
+            }
+            func_020e7f44(0, 0, 9, 12);
+            setDesc(&desc, 1, 1); func_020bcbc4(3, &desc);
+        } else if (value == 12) {
+            if (p->unk_0110 == 25) {
+                Unk0bd5f0RecC60 *record;
+                setDesc(&desc, 1, 18);
+                setDesc(&desc, 7, p->unk_0148[p->unk_0044.unk_0010 - p->unk_0044.unk_0008]);
+                func_020bcbc4(3, &desc);
+                record = Unk09974c_Unk_099c60(p->unk_0148[p->unk_0044.unk_0010 - p->unk_0044.unk_0008]);
+                if (record->unk_0002 == 3 || record->unk_0002 == 4) func_0204faf0(1, Unk09974c_Unk_099cc4(record));
+                else func_0204faf0(1, (record->unk_0004 << 12) >> 22);
+                CampStatus_Unk_0dde3c(p->unk_0108, 7, 0, &p->unk_0148[p->unk_0044.unk_0010 - p->unk_0044.unk_0008], 1);
+                func_020e7f44(0, 8, 9, 12);
+            } else {
+                s32 i;
+                for (i = 0; i < p->unk_0044.unk_0004; i++) {
+                    if (p->unk_00c0[i] && p->unk_0044.unk_0010 - p->unk_0044.unk_0008 == 0) {
+                        func_020bcfc4(&p->unk_0044, i); break;
+                    }
+                }
+                func_0204faf0(10, p->unk_0148[p->unk_0044.unk_0010 - p->unk_0044.unk_0008]);
+                CampStatus_Unk_0dde3c(p->unk_0108, 10, 1, &p->unk_0148[p->unk_0044.unk_0010 - p->unk_0044.unk_0008], 1);
+                func_020e7f44(0, 0, 9, 12);
+                return;
+            }
+        }
+        return;
+    case 2:
+        if (getParam(params, 2, &value) && value == 1) Unk0bc1a8_SetFlag1Inv(p, 0);
+        if (getParam(params, 3, &value) && value == 2) {
+            p->unk_0004 = p->unk_0000 == 6 ? 6 : 22;
+            p->unk_0000 = 20;
+        } else if (p->unk_0000) p->unk_0000 = 22;
+        return;
+    case 1: Unk0bc1a8_Unk_0bc504(p, 0); return;
+    case 4:
+        if (!getParam(params, 7, &value)) return;
+        if (value == 1) {
+            p->unk_0000 = 20; p->unk_0004 = 22;
+            p->unk_0118 = -110; p->unk_0114 = -110;
+            p->unk_0120 = 0; p->unk_011c = 0;
+        } else if (value == 2) {
+            p->unk_0000 = 20; p->unk_0004 = 24;
+            p->unk_0118 = -110; p->unk_0114 = -110;
+            p->unk_0120 = 0; p->unk_011c = 0;
+        } else if (value == 3) {
+            Unk0bd5f0InputDescriptor next;
+            p->unk_016c = 1; func_020525cc(0);
+            p->unk_0110 = 21; func_020e7f44(6, 8, 0, 12);
+            clearDesc(&next); setDesc(&next, 3, 3);
+            Unk0bc1a8_Unk_0bc928(6, 2, &next);
+            Unk0bd5f0_Unk_0c8510((Unk0bd5f0Obj *)p, 22);
+        } else if (value == 4) p->unk_0170 = 1;
+        else if (value == 5) { p->unk_0174 = 1; p->unk_0178 = 1; }
+        else if (value == 6) p->unk_0174 = 1;
+        return;
+    }
 }
