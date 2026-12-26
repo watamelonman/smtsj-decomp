@@ -106,13 +106,191 @@ as `void func_0207c1e0(const char *message)` in `cri_0207adc4.c`, and
 | `func_0208bdb0` | 16 | `mov r1,#0; str r1,[r0,#0xcc]; str r1,[r0,#0xd0]; bx lr`: clears the two provider counters. Caller `func_0208b46c` runs it after the ready-flag and state-byte checks, before restarting the voice work area. |
 | `func_0208ca00` | 16 | `str r1,[r0,#0x2c]; str r2,[r0,#0x30]; str r3,[r0,#0x34]; bx lr`: stores a callback triple. Every call site (0208c1b4, 0208c260, 0208c39c) passes `func_0208c7b0` as the handler, the provider entry as the context and a small mode word (0..5) as the last argument, so `Cri0208aba0Callback` names those three words. |
 
+## M2-T948: provider predicates, wrappers, total/record setters and a second
+## callback triple
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these
+entry points; no matching public source names them, so the neutral `func_`
+symbols stay. Types follow only what the instructions and the call sites in
+this delinked unit prove:
+
+- `Cri0208aba0Entry` gained the word at +0x74 (read by `func_0208b458`).
+  `func_0208be60`, which initialises the whole entry, zeroes it.
+- `Cri0208aba0Record` gained the word at +0x20 (the sampled length derived by
+  `func_0208c838` from the caller's word at +0x1c).
+- `Cri0208aba0Callback` gained the second callback triple at +0x38/+0x3c/+0x40,
+  which is exactly 12 bytes after the first triple at +0x2c.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208ca10` | 16 | `str r1,[r0,#0x38]; str r2,[r0,#0x3c]; str r3,[r0,#0x40]; bx lr`: stores the second callback triple. All four call sites of `func_0208ca00` (0208c230, 0208c310, 0208c354, 0208c3ec in `func_0208c1b4`/`func_0208c260`/`func_0208c39c`) call this one right after with `func_0208c7b0` in r1, the same context in r2 and a second mode word (3, 4 or 5) in r3. |
+| `func_0208ae30` | 20 | `push {r3,lr}; bl func_0208ae78; bl func_0208ae44; bl func_0208ae7c; pop {r3,pc}`: releases the voice work area between the empty lock pair. Only caller 020794dc in `func_02079388` runs it while shutting CRI down. |
+| `func_0208b458` | 20 | `ldr r0,[r0,#0x74]; cmp r0,#0; movgt r0,#1; movle r0,#0; bx lr`: returns `field > 0`. Callers `func_0208ae80`, `func_0208afe8`, `func_0208b31c` and `func_0208b398` bail out when it is false. |
+| `func_0208b4e8` | 20 | `push {r3,lr}; cmp r0,#0; popeq {r3,pc}; bl func_0208be60; pop {r3,pc}`: null-checked `func_0208be60`, i.e. returns the entry to its initial empty state. Caller `func_0208b0c4` runs it on a slot pointer it then clears. |
+| `func_0208c814` | 20 | `push {r3,lr}; cmp r0,#0; popeq {r3,pc}; bl func_0208ca20; pop {r3,pc}`: null-checked record reset through `func_0208ca20`, which clears byte 0 and the words at +0x04..+0x28 of the same `Cri0208aba0Record`. Callers 0208b8a4 (`func_0208b868`) and 0208d2ec (`func_0208d2d8`) reset a detached record. |
+| `func_0208bd98` | 24 | `ldr r3,[r0,#0xcc]; mov r2,#1; add r1,r3,r1; str r1,[r0,#0xcc]; str r2,[r0,#0xd0]`: adds the caller's word to the running total and marks it updated. Caller `func_0208b398` passes the record length from `func_0208d318`; `func_0208bdb0` clears both words. |
+| `func_0208c838` | 24 | `push {r4,lr}; mov r4,r0; str r1,[r4,#0x1c]; bl func_0208cd30; str r0,[r4,#0x20]; pop {r4,pc}`: stores the caller's length, then the sampled count that `func_0208cd30(record, value)` derives from it (it reads the record mode byte at +0x18). Callers pass -960 (`func_0208c1b4`) or the record's +0x24 word (`func_0208c850`, `func_0208c8c8`, `func_0208c8ec`). |
+| `func_0208abd0` | 28 | `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208abec; bl func_0208ae7c; pop {r4,pc}`: starts provider playback inside the empty lock pair. Only caller 02079b3c in `func_02079af0` loads the entry from `[data_021490bc]` first. |
+
+`func_0208ae44` (28 bytes) is not one of the card's entry points, but it is now
+also implemented in this unit: `func_0208ae30` calls it, and objdiff reports a
+`DIFF_ARG_MISMATCH` on that `bl` while the callee is still an undefined asm
+symbol of the same target unit (the blind spot noted in
+`tools/hand/README.md`). The C form is `ldr r0,[pc] (data_02148da8);
+ldr r0,[r0]; bl func_0208b418; bl func_0208d2fc`, i.e. it clears the voice work
+area's +0x4c word. Matching it in the same unit removes the argument mismatch
+and leaves `func_0208ae30` at 100%.
+
+## M2-T949: provider wrappers, a null-checked dispatch and the shared release
+## helper
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these
+entry points; no matching public source names them, so the neutral `func_`
+symbols stay. Three wrappers forward a provider entry point between the empty
+`func_0208ae78`/`func_0208ae7c` lock pair, exactly like the wrappers matched in
+the earlier sections. The entry gains its handler pointer at +0xdc, typed as
+`Cri0208aba0Handler` (context plus second argument) because `func_0208c7b0`
+loads it and calls it with r0/r1 unchanged.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208aba0` | 36 | `push {r3,r4,r5,lr}; mov r5,r0; mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208abc4; bl func_0208ae7c; pop {r3,r4,r5,pc}`: starts playback with the caller's argument block inside the lock pair. Only caller 02079ae0. |
+| `func_0208abf8` | 36 | Same shape as `func_0208aba0` but tail-calls `func_0208ac1c`; only caller 02079ba0. |
+| `func_0208ac28` | 36 | `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ac4c; mov r4,r0; bl func_0208ae7c; mov r0,r4; pop {r4,pc}`: returns the provider query result, which stays in r4 across the unlock. Only caller 02079a28. |
+| `func_0208ac58` | 36 | Same shape as `func_0208aba0` but tail-calls `func_0208ac7c` with the argument block; only caller 02079c60. |
+| `func_0208ad78` | 28 | `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ad94; bl func_0208ae7c; pop {r4,pc}`: runs the provider release on the entry; only caller 0207985c. |
+| `func_0208ada0` | 28 | Same shape as `func_0208ad78` but tail-calls the query `func_0208adbc`; only caller 02079980. |
+| `func_0208c7b0` | 28 | `push {r3,lr}; cmp r0,#0; ldrne r2,[r0,#220]; cmpne r2,#0; popeq {r3,pc}; blx r2; pop {r3,pc}`: invokes the entry's +0xdc handler only when both the entry and the handler are non-null, forwarding r0/r1 unchanged. Every `func_0208ca00`/`func_0208ca10` call site stores this address as the handler. |
+| `func_0208ae44` | 28 | Already implemented under M2-T948 because `func_0208ae30` calls it: `push {r3,lr}; ldr r0,[pc,#12] (data_02148da8); ldr r0,[r0]; bl func_0208b418; bl func_0208d2fc; pop {r3,pc}` releases the voice work area held by the process-wide state. |
+
+## M2-T950: five setter wrappers, a query wrapper, a record reset and the
+## per-frame restart callback
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these
+entry points; no matching public source names them, so the neutral `func_`
+symbols stay. Types follow only what the instructions and the call sites in
+this delinked unit prove:
+
+- `Cri0208aba0Record` gained the word at +0x24 (the length `func_0208c8c8`
+  feeds back into `func_0208c838`) and the second callback triple at
+  +0x38/+0x3c/+0x40 that `func_0208cf68` dispatches. This is the same object
+  that `func_0208c8ec` passes to `func_0208cf68`, so the record and the callback
+  record are overlapping borrowed views of one provider-owned object.
+- `func_0208b31c` is still supplied by the delink; it is declared with the
+  entry view its instructions dereference. `func_0208cf68` is now matched in
+  this unit under M2-T951.
+
+The five setter wrappers repeat the `func_0208aba0` shape: save both incoming
+registers, take the empty lock, forward through the matching `func_0208acac`
+family thunk, unlock and return. `func_0208ae00` repeats the `func_0208ac28`
+shape and keeps the query result live across the unlock.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208ac88` | 36 | `push {r3,r4,r5,lr}; mov r5,r0; mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208acac; bl func_0208ae7c; pop {r3,r4,r5,pc}`: stores a value through the first provider setter inside the lock pair. Callers `func_02079670` (16) and `func_02079c7c` (float-derived frame count). |
+| `func_0208acb8` | 36 | Same shape as `func_0208ac88` but tail-calls `func_0208acdc`; callers `func_02079670` (0) and `func_02079c7c` (float-derived frame count). |
+| `func_0208ace8` | 36 | Same shape but tail-calls `func_0208ad0c`; caller `func_02079670` (0). |
+| `func_0208ad18` | 36 | Same shape but tail-calls `func_0208ad3c`; caller `func_02079670` (0). |
+| `func_0208ad48` | 36 | Same shape but tail-calls `func_0208ad6c`; caller `func_02079670` (0). |
+| `func_0208ae00` | 36 | `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl func_0208ae24; mov r4,r0; bl func_0208ae7c; mov r0,r4; pop {r4,pc}`: returns the provider query result across the unlock. Caller `func_02079670` uses it as the loop bound over the provider's entries. |
+| `func_0208c8c8` | 36 | `push {r4,lr}; mov r4,r0; ldr r1,[r4,#36]; bl func_0208c838; mov r1,#0; mov r0,r4; strb r1,[r4]; bl func_0208cf68; pop {r4,pc}`: re-samples the record from its +0x24 length, clears the status byte and dispatches the +0x38 callback. Callers `func_0208c260` and `func_0208c5f8`. |
+| `func_0208b46c` | 40 | `push {r4,lr}; movs r4,r0; moveq r0,#0; popeq {r4,pc}; bl func_0208ae78; mov r0,r4; bl func_0208b31c; bl func_0208ae7c; mov r0,#0; pop {r4,pc}`: null-checked per-frame restart between the lock pair, always returning 0. `func_0208ae80` installs it as the callback passed to `func_02082464`. |
+
+## M2-T951: provider lifecycle, dispatch, pause/count queries and slot removal
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these entry
+points; no matching public source names them, so the neutral `func_` symbols
+stay. Types follow only what the instructions and the call sites in this
+delinked unit prove:
+
+- `Cri0208aba0Entry` now exposes the four-slot pointer table at +0x00, the seven
+  words +0x74..+0x8c cleared by `func_0208b420`, and the pause state/value pair
+  +0x9c/+0xa8 read by `func_0208bcfc`. The old opaque prefix was split at the
+  same offsets; every previously matched accessor keeps its offset.
+- `Cri0208aba0Record` now also exposes the first callback triple at
+  +0x2c/+0x30/+0x34 that `func_0208cf3c` dispatches, matching the second triple
+  already used by `func_0208cf68`.
+- `Cri0208aba0Object`/`Cri0208aba0ObjectVtable` are borrowed views of the slot
+  object reached through entry +0x08 and its method table; only the call at
+  vtable +0x24 is observed.
+
+The four diagnostic strings (`data_02148f00`, `data_02148f34`,
+`data_02149114`, `data_02149298`) are the ROM's own `ACSSND_*` messages. The
+error paths reference those existing symbols so the original `R_ARM_ABS32`
+literals are reproduced without adding new `.rodata`.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208adc8` | 44 | `push {r3,r4,r5,lr}; mov r5,r0; mov r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208adf4; mov r4,r0; bl func_0208ae7c; mov r0,r4; pop {r3,r4,r5,pc}`: runs the index query between the empty lock pair and keeps the result across the unlock. Only caller 020798b0. |
+| `func_0208cf3c` | 44 | `push {r3,lr}; mov r1,r0; ldr r2,[r1,#44]; cmp r2,#0; moveq r0,#0; popeq; ldr r0,[r1,#48]; ldr r1,[r1,#52]; blx r2; mov r0,#1; pop`: dispatches the first callback triple and returns 1 when it ran, 0 when the handler is null. Caller 0208c92c. |
+| `func_0208cf68` | 44 | Same shape as `func_0208cf3c` but loads +0x38/+0x3c/+0x40: dispatches the second callback triple. Callers 0208c8e4 (`func_0208c8c8`) and 0208c9f4 (`func_0208c8ec`). |
+| `func_0208b420` | 56 | `mov r2,#0; mov r1,r2; str r1,[r0,r2,lsl #2]; add r2,r2,#1; cmp r2,#4; blt` then seven `str r1,[r0,#0x74..#0x8c]`: clears the four slot pointers and the seven state words. Caller 0208aea4 in `func_0208ae80`. |
+| `func_0208ba20` | 56 | Tests +0x58; a zero logs `data_02149114` and returns 4, otherwise loads the slot object at +0x08, its vtable at +0, and calls the method at vtable +0x24 with the object in r0. Caller 0208d3a4. |
+| `func_0208bcfc` | 56 | Tests +0x58; a zero logs `data_02149298` and returns 0, otherwise returns 0 when +0x9c equals 1 and the word at +0xa8 otherwise (`moveq r0,#0; ldrne r0,[r0,#0xa8]`). Caller is the `func_0208ae24` thunk. |
+| `func_0208b0c4` | 72 | `push {r4,r5,r6,lr}; movs r5,r1; mov r6,r0; popeq`: null-checked slot removal. It tears down the entry through `func_0208b868`, scans the owner's four slots, calls `func_0208b4e8` on the matching slot value and clears that slot. Callers 0208af8c, 0208b070 and 0208b0ac. |
+| `func_0208b4a0` | 72 | `push {r4,lr}; movs r4,r0; bne`; null logs `data_02148f00` and returns 0; `cmp r1,#224; bcs`; too-small logs `data_02148f34` and returns 0; otherwise `bl func_0208be60; mov r0,r4; pop`: initialises one 0xe0-byte work slice and returns it. Caller 0208b034 in `func_0208afe8`. |
+
+## M2-T952: StartFname/Stop/stat bodies, the ACSFDR create and two helpers
+
+The same public CRI/ADX Nintendo DS reconstructions were checked for these entry
+points; no matching public source names them, so the neutral `func_` symbols
+stay. The purposes come from the ROM's own error strings, referenced through the
+existing global symbols:
+
+- `data_02149088` = "E2003052810 ACSSND_StartFname : Not initialized."
+- `data_021490bc` = "E2003052901 ACSSND_Stop : Not initialized."
+- `data_02149148` = "E2003060200 ACSSND_GetStat : Not initialized."
+- `data_02149268` = "E2003052906 ACSSND_GetAdxt : Not initialized."
+- `data_021492cc` = "E2003052909 ACSSND_GetAixp : Not initialized."
+- `data_0214935c` / `data_02149390` = the two ACSFDR_Create work-pointer and
+  work-size messages.
+
+Types follow only what the instructions and the call sites prove:
+
+- `Cri0208aba0Slot` is a new borrowed view of the two 12-byte play slots at
+  entry +0x18: `func_0208be60` clears exactly two of them, `func_0208b4fc`
+  stores the play object at +0 and the ACSFDR record at +0x08, `func_0208b944`
+  passes the element address to `func_0208c260` (which reads +0x08), and
+  `func_0208ba58`/`func_0208c758` read the +0x08 record. The word at +0x04 is
+  not touched by any reconstructed function.
+- `Cri0208aba0StartArgs` is the 40-byte block at +0x30: `func_0208b8f4` clears
+  +0x30 and copies the file name into the 0x100-byte buffer pointed at by +0x34,
+  then hands the block to `func_0208bf54`. `func_0208be60` clears all 40 bytes.
+- `Cri0208aba0ObjectVtable` gained the methods at +0x28 (called by
+  `func_0208b944`/`func_0208ba58`, results compared with 0 and 3) and +0x40
+  (called by `func_0208bc98`/`func_0208bd34`, result forwarded as the provider
+  context that `func_02087f20`/`func_02088040` consume).
+- Entry +0x10/+0x14 are the current/previous play-slot indices used by
+  `func_0208c4c4`, `func_0208b4fc`, `func_0208b944`, `func_0208ba58` and
+  `func_0208bf54`. `func_0208ae80` stores the ACSVHL work pointer in the same
+  +0x10 word and `func_0208b31c` reads it back as that pointer, so the original
+  uses one word for two purposes; the overlap is recorded as DEC-548 and this
+  unit names the field neutrally.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208b8f4` | 80 | `push {r4,lr}`; zero +0x58 logs `data_02149088` and returns; otherwise `str r0,[r4,#0x30]`, then `func_0208d69c(entry+0x34 word, 256, incoming r1, 256)` and `func_0208bf54(entry, entry+0x30)`. The string copy tail-calls `func_020151fc`. |
+| `func_0208b944` | 104 | `push {r4,lr}`; zero +0x58 logs `data_021490bc` and returns; otherwise it calls the +0x08 object's vtable method at +0x28 and returns when it reports 0, else brackets `func_0208c260(entry, entry+0x18+12*+0x10, 0, 2)` with `func_0208ae60`/`func_0208ae6c`. |
+| `func_0208ba58` | 104 | `push {r3,r4,r5,lr}`; zero +0x58 logs `data_02149148` and returns 4; otherwise the +0x08 object's +0x28 method yields the status, and a status of 3 becomes 2 when the current slot's +0x08 record reports a nonzero byte through `func_0208c828`. |
+| `func_0208bc98` | 100 | `push {r3,lr}`; zero +0x58 logs `data_02149268` and returns 0; +0x9c == 1 returns 0; a negative index or one at/above +0xa8 returns 0; otherwise forwards `entry->unk_000[index]`'s vtable method at +0x40. |
+| `func_0208bd34` | 100 | Same shape as `func_0208bc98` but returns 0 when +0x9c is 0 (`cmp r2,#0`) and logs `data_021492cc`, the AIXP counterpart. |
+| `func_0208c758` | 88 | Walks the slots while the +0xa8 count is positive, calls `func_0208c828` on each +0x18+12*i+8 record and stops at the first nonzero byte; returns 1 exactly when the loop reached the count. Caller 0208c68c then invokes the +0xdc handler with mode 6. |
+| `func_0208c7cc` | 72 | `push {r4,lr}; movs r4,r0`: null logs `data_0214935c` and returns 0; a size below 0x44 logs `data_02149390` and returns 0; otherwise `func_0208ca20` clears the record and the same pointer is returned. `func_0208d258` stores it as the ACSFDR handle. |
+| `func_0208cab8` | 72 | `push {r3,r4,r5,r6,r7,lr}`: a divisor that is not positive returns the fixed `0x00316938` word (`ldrle r0,[pc,#40]; pople`); otherwise returns `(func_0208cd30(record,to) - func_0208cd30(record,from)) / divisor` through `_s32_div_f`. Caller `func_0208c850` passes +0x1c as `from` and its own third argument as the divisor. |
+
+`func_0208adc8` and `func_0208adf4` now return the provider context as `void *`
+because `func_0208bc98`'s result is handed to `func_02087f20` as its context;
+the instruction stream is unchanged. `func_0208aba0`/`func_0208abc4` take the
+file name as `const char *` because `func_0208b8f4` forwards that register to
+the string copy.
+
 ## Validation
 
-All thirty-two compiled functions in this unit report 100% in objdiff against
-the delinked object. The full build produces the original image under the
-checksum gate, all repository tests pass, and the anticheat gate passes. The
-cards do not require new behavioral tests: exact instruction matching verifies
-each implementation.
+Every function defined in this unit reports 100% in objdiff against the
+delinked object. The full build produces the original image under the checksum
+gate, all repository tests pass, and the anticheat gate passes. The cards do not
+require new behavioral tests: exact instruction matching verifies each
+implementation.
 
 ## Hard list
 
