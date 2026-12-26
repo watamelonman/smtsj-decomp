@@ -4,9 +4,12 @@
  * NitroSDK reference and remain in the delink; see
  * docs/functions/libs-nitrosdk-sdk-02000d60.md for the hard list. */
 
+enum { FX_ONE = 1 << 12 };
+
 #pragma thumb on
 
-/* MTX_Rot22_: caller supplies Q12 sine and cosine (FX_mtx22.c). */
+/* MTX_Rot22_: write a caller-owned 2x2 rotation from Q12 sine and cosine
+ * in the order used by NitroSDK FX_mtx22.c. */
 void func_02000d78(s32 *m, s32 sine, s32 cosine)
 {
     m[0] = cosine;
@@ -14,10 +17,12 @@ void func_02000d78(s32 *m, s32 sine, s32 cosine)
     m[2] = -sine;
     m[3] = cosine;
 }
-/* MTX_RotX33_: Q12 sine/cosine build the X rotation (FX_mtx33.c). */
+
+/* MTX_RotX33_: write a caller-owned 3x3 X rotation from Q12 sine and cosine.
+ * NitroSDK FX_mtx33.c places the positive sine in row 2, column 3. */
 void func_02000ec0(s32 *m, s32 sine, s32 cosine)
 {
-    m[0] = 4096;
+    m[0] = FX_ONE;
     m[1] = 0;
     m[2] = 0;
     m[3] = 0;

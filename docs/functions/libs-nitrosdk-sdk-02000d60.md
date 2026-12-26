@@ -38,7 +38,7 @@ the others are ARM, as recorded in `config/arm9/symbols.txt`.
 
 | Function | Best result | What was tried |
 | --- | --- | --- |
-| `func_02000d60` | No matching C body; the delink supplies it. | The target needs two `stmia r0!` stores of register pairs built from immediates. Scalar assignments, pair locals, compound literals, `u64` stores, local aggregates and static-const copies all produced scalar `str`, a pool load plus `ldm/stm`, or stack copies. mwccarm 2.0/sp1p5 has no C form that emits the two register-only writeback stores. |
+| `func_02000d60` | No matching C body; the delink supplies it. | The target needs two `stmia r0!` stores of register pairs built from immediates. Scalar assignments, pair locals, compound literals, `u64` stores, local aggregates and static-const copies all produced scalar `str`, a pool load plus `ldm/stm`, or stack copies. The pair compound literals compiled to 44 bytes instead of 24 with mwccarm 2.0/sp1p5. |
 | `func_02000ddc` | No matching C body; the delink supplies it. | Same paired-writeback issue as `func_02000d60`, plus the original stores entry 8 before the four pairs. Scalar and pair-aggregate attempts changed the store order and used scalar stores or stack temporaries. |
 | `func_02000edc` | Closest C body has the same operations but differs in register colouring and schedule. | The original keeps sine in r1, negates it into r2 after the cosine stores, uses r3 for zero and the unit, and stores sine after materialising the unit. Store-order permutations, local variables and register hints were tried; all compiler 2.0 service packs produce the same two alternative schedules, neither byte-identical. |
 | `func_02000ef8` | No matching C body; the delink supplies it. | The target mixes a one-register `stmia r0!` with two-register `stmia` pairs and a scalar tail. C scalar stores never merge into Thumb writeback stores; pair-struct copies added stack temporaries and scalar stores. |
@@ -49,6 +49,17 @@ The six hard-list functions are handwritten assembly in the public reference;
 the delinked object is the instruction oracle. A decomp.me scratch
 (`tools/decompme.py`, platform `nds_arm9`) can focus on the exact register
 allocation and writeback-store selection for these entries.
+
+### Additional compiler checks
+
+With the project flags, two and three iterations of a loop assigning pairs
+of Q12 entries produced 96 and 88 bytes for the 3x3 and 4x3 identities,
+respectively. A loop assigning widened rows with a separate final row
+produced 124 bytes for the copy. For the Z rotation, incrementing the
+destination after each of the first five assignments still produced
+offset stores (28 bytes). The Y rotation reached 28 bytes, but the compiler
+reused the cosine register for zero and negated sine in place. Varying
+which stores used volatile access did not recover the target sequence.
 
 ## Validation
 
