@@ -275,9 +275,7 @@ unmatched in the original delink.
 
 ## M1-T1140
 
-Four targets match at 100% with the configured MWCC compiler and objdiff. The
-other four remain original delink code: every complete candidate is below 100%
-and installing one would fail the match gate, so none is in the TU.
+Four functions match at 100%. The four callbacks on the hard list still link from the delinked object.
 
 - `func_020bd630` (100%): init callback of the kind-0 list screen (installed by
   `func_020bd9c4`). Publishes the object in `data_02176bb0`, loads its resources,
@@ -294,8 +292,9 @@ and installing one would fail the match gate, so none is in the TU.
   901..1120, 1121..1340, 1341..1460), sorts it with `Unk0bd5f0_Unk_0c75a8` when
   the whole range is 411..900 and `Unk0bd5f0_Unk_0c7588` otherwise, then skips
   `skip` rows and writes up to 8 ids, clearing `flags[k]` for rejected rows.
-  Returns the count written. It sits at the end of the file: defined directly
-  after its caller `func_020c7428`, objdiff dropped that caller to 99.94%.
+  Returns the count written. The collector follows the `func_020c7b30` and
+  `func_020c7bc8` helpers, before the message callback block. Its caller
+  `func_020c7428` also matches at 100%.
   The neutral name stays because the id categories are not identified. Its
   `(last - first) * 4` allocation is one row short for the inclusive loop; that
   is the original behaviour and is documented at the allocation.

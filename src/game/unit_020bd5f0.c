@@ -43,7 +43,8 @@ typedef struct Unk0bd5f0WorkArea {
    distance between the copies at +0x20/+0x3c (kind 0) and +0x44/+0x60 (kind 3);
    +8 is the first collected mapping index and +0x10 the selected index. */
 typedef struct Unk0bd5f0SubObj {
-    u8 pad_0000[0x8];
+    u8 pad_0000[0x4];
+    s32 unk_0004; /* Row count used to bound the selection search. */
     u32 unk_0008;
     u8 pad_000c[0x4];
     s32 unk_0010;
@@ -125,7 +126,8 @@ typedef struct Unk0bd5f0List {
 typedef struct Unk0bd5f0SelectObj {
     s32 unk_0000; /* state */
     s32 unk_0004; /* next state */
-    u8 pad_0008[0x34];
+    s32 unk_0008; /* Selection flag tested for 0 or 1, cleared before refreshing rows. */
+    u8 pad_000c[0x30];
     void *unk_003c; /* released with func_0205ddb4 */
     void *unk_0040; /* released with func_0205c368 */
     Unk0bd5f0SubObj unk_0044; /* passed to func_020bcfc4 */
@@ -1334,7 +1336,10 @@ typedef struct Unk0bd5f0SortRow {
    sort-key fields read here are named. */
 typedef struct Unk0bd5f0RecC60 {
     u16 id;
-    u8 pad_0002[0x44];
+    u8 unk_0002; /* Kind discriminator. Kinds 3 and 4 use the lookup helper. */
+    u8 pad_0003;
+    u32 unk_0004; /* Bits 10..19 hold the id for other kinds. */
+    u8 pad_0008[0x3e];
     u16 unk_0046 : 14; /* sort key; upper 2 bits unused here */
     u16 unk_0046_hi : 2;
 } Unk0bd5f0RecC60;
@@ -1593,13 +1598,13 @@ void func_020c6888(void *obj, const void *input)
                 func_020e7f44(0, 0, 9, 12);
                 setDesc(&desc, 1, 1); func_020bcbc4(3, &desc);
             } else if (p->unk_0110 == 9) {
-                if (*(s32 *)((u8 *)p + 8) == 0) {
+                if (p->unk_0008 == 0) {
                     p->unk_0110 = 1; func_020c7304(p); restoreRow(p);
                     func_020c72a4(p->unk_0108, p->unk_0110, (u8)(p->unk_0044.unk_0010 + 100));
                     func_020e7f44(0, 14, 9, 12);
                     setDesc(&desc, 1, 1); func_020bcbc4(3, &desc);
-                } else if (*(s32 *)((u8 *)p + 8) == 1) {
-                    *(s32 *)((u8 *)p + 8) = 0; refreshRows(p); restoreRow(p);
+                } else if (p->unk_0008 == 1) {
+                    p->unk_0008 = 0; refreshRows(p); restoreRow(p);
                     func_020e7f44(0, 0, 9, 12);
                     if (p->unk_0118 == -110) {
                         p->unk_0114 = 0; p->unk_0118 = 0;
@@ -1635,13 +1640,13 @@ void func_020c6888(void *obj, const void *input)
                 setDesc(&desc, 7, p->unk_0148[p->unk_0044.unk_0010 - p->unk_0044.unk_0008]);
                 func_020bcbc4(3, &desc);
                 record = Unk09974c_Unk_099c60(p->unk_0148[p->unk_0044.unk_0010 - p->unk_0044.unk_0008]);
-                if ((u8)(((u8 *)record)[2] + 253) <= 1) func_0204faf0(1, Unk09974c_Unk_099cc4(record));
-                else func_0204faf0(1, (*(u32 *)((u8 *)record + 4) << 12) >> 22);
+                if (record->unk_0002 == 3 || record->unk_0002 == 4) func_0204faf0(1, Unk09974c_Unk_099cc4(record));
+                else func_0204faf0(1, (record->unk_0004 << 12) >> 22);
                 CampStatus_Unk_0dde3c(p->unk_0108, 7, 0, &p->unk_0148[p->unk_0044.unk_0010 - p->unk_0044.unk_0008], 1);
                 func_020e7f44(0, 8, 9, 12);
             } else {
                 s32 i;
-                for (i = 0; i < *(s32 *)((u8 *)p + 0x48); i++) {
+                for (i = 0; i < p->unk_0044.unk_0004; i++) {
                     if (p->unk_00c0[i] && p->unk_0044.unk_0010 - p->unk_0044.unk_0008 == 0) {
                         func_020bcfc4(&p->unk_0044, i); break;
                     }
