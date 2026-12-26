@@ -5,7 +5,12 @@
 
 struct Unk05c80_Mutex;
 struct Unk05c80_ThreadQueue;
-struct Unk05c80_MutexQueue;
+/** Borrowed OSMutexQueue: head at +0 and tail at +4. The queue storage is
+ *  caller-owned; OSi_RemoveMutexLinkFromQueue (func_02005f34) pops its head. */
+typedef struct Unk05c80_MutexQueue {
+    struct Unk05c80_Mutex *head;         /* +0x00 */
+    struct Unk05c80_Mutex *tail;         /* +0x04 */
+} Unk05c80_MutexQueue;
 struct Unk05c80_Cell;
 
 /** Borrowed OSThread prefix. The state, next, id, priority, profiler, queue and
@@ -27,8 +32,7 @@ typedef struct Unk05c80_Thread {
     struct Unk05c80_Thread *linkPrev;   /* +0x7c */
     struct Unk05c80_Thread *linkNext;   /* +0x80 */
     u8 pad_0084[0x4];
-    struct Unk05c80_Mutex *mutexHead; /* +0x88 */
-    struct Unk05c80_Mutex *mutexTail; /* +0x8c */
+    Unk05c80_MutexQueue mutexQueue; /* +0x88 */
     u8 pad_0090[0x20];
     void *alarmForSleep;          /* +0xb0 */
     void (*destructor)(void *);   /* +0xb4 */
@@ -53,7 +57,10 @@ typedef void (*Unk05c80_SwitchThreadCallback)(Unk05c80_Thread *from, Unk05c80_Th
  *  read by func_02006318, func_02006508 and func_020066c4. The rest of the
  *  block is owned by the OS thread subsystem. */
 typedef struct Unk05c80_ThreadState {
-    u8 pad_0000[0x20];
+    u8 pad_0000[4];
+    u32 rescheduleCount;          /* +0x04: scheduler disable nesting */
+    Unk05c80_Thread **currentSlot; /* +0x08: indirect current thread */
+    u8 pad_000c[0x14];
     u32 nextThreadId;             /* +0x20 */
     u8 pad_0024[0x4];
     Unk05c80_Thread *current;     /* +0x28: running thread (OS_ExitThread) */
@@ -67,20 +74,12 @@ typedef struct Unk05c80_ThreadState {
  *  chain the mutexes a thread holds (func_02006ba8/func_02006bcc) and are also
  *  read by OSi_RemoveMutexLinkFromQueue (func_02005f34). */
 typedef struct Unk05c80_Mutex {
-    void *queueHead;              /* +0x00 */
-    void *queueTail;              /* +0x04 */
+    Unk05c80_ThreadQueue queue;   /* +0x00 */
     void *thread;                 /* +0x08 */
     s32 count;                    /* +0x0c */
     struct Unk05c80_Mutex *next;  /* +0x10 */
     struct Unk05c80_Mutex *prev;  /* +0x14 */
 } Unk05c80_Mutex;
-
-/** Borrowed OSMutexQueue: head at +0 and tail at +4. The queue storage is
- *  caller-owned; OSi_RemoveMutexLinkFromQueue (func_02005f34) pops its head. */
-typedef struct Unk05c80_MutexQueue {
-    Unk05c80_Mutex *head;         /* +0x00 */
-    Unk05c80_Mutex *tail;         /* +0x04 */
-} Unk05c80_MutexQueue;
 
 /** Borrowed os_alloc.c Cell prefix: prev at +0 and next at +4. Only the list
  *  links are accessed here; the heap owns the size field that follows. */
@@ -231,5 +230,32 @@ void func_02006c94(const void *startAddr, u32 nBytes);
  *  regions. It takes no arguments and owns no storage; the original body is a
  *  CP15 cache-maintenance loop and stays in the delink (See DEC-547). */
 void func_02006bfc(void);
+
+/** Remove a member of the scheduler list without freeing its storage. */
+void func_02005fc4(Unk05c80_Thread *thread);
+
+/** Pass the borrowed exit argument to the current thread's optional destructor. */
+void func_02006394(void *arg);
+
+/** Return the previous disable depth. Callers must avoid unsigned overflow. */
+u32 func_020066fc(void);
+
+/** Return the prior disable depth, leaving zero unchanged. */
+u32 func_02006730(void);
+
+/** Release all held mutexes before destroying the supplied thread. */
+void func_02006b6c(Unk05c80_Thread *thread);
+
+/** OS_ReleaseLockID returns an allocated ARM9 ID to the shared bitmap. */
+void func_02005dd4(u16 lockID);
+
+/** Opaque SDK register state owned by the thread being resumed. */
+typedef struct Unk05c80_Context Unk05c80_Context;
+
+/** OS_LoadContext resumes execution from a saved register frame. */
+void func_0200683c(Unk05c80_Context *context);
+
+/** DC_FlushAll cleans and invalidates the whole ARM9 data cache. */
+void func_02006c28(void);
 
 #endif

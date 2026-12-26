@@ -1,21 +1,8 @@
 # NitroSDK thread, emulator and spin-lock helpers (0x02005c80)
 
-Thirty-one functions in this unit match the original ARM instructions at
-**100%** in objdiff using mwccarm 2.0/sp1p5 (four from M2-T819, four from
-M2-T820, five from M2-T821). Six more from M2-T822 (the four bus helpers, the
-two card-lock wrappers, the thread-id allocator, the rescheduler, the final-ROM
-console-type query and the mutex initialiser) and six from M2-T823 (the two
-cartridge-lock wrappers, `OS_ExitThread`, the sleep-alarm callback and the two
-held-mutex queue helpers) bring the total to twenty-five. Six more from M2-T824
-(`OSi_RemoveLinkFromQueue`, `OSi_RemoveMutexLinkFromQueue`,
-`OS_WakeupThreadDirect`, `OS_SelectThread`, `OS_SetSwitchThreadCallback` and
-`DLExtract`) bring the total to thirty-one. Seventeen functions stay on the
-hard list: fourteen are CP15-only bodies (including the four cache-range and
-cache-flush/store-all loops), one is a hand-written tail-call thunk with a fixed
-scratch register, one is a hand-written interworking call sequence and one is
-the hand-written VCOUNT spin. They continue to link from the delinked object,
-and the original `func_` symbols are retained for objdiff and linking. This TU
-remains linked from the delink until a human marks it `complete`.
+Thirty-six functions match at 100% in objdiff with mwccarm 2.0/sp1p5.
+Twenty remain on the hard list. The unit uses its original symbols and links
+from the delink until a human marks it complete.
 
 ## Public source evidence
 
@@ -166,13 +153,41 @@ score. The match gate checks only compiled definitions, and the checksum
 uses the delinked unit. Passing both gates leaves the eight-function
 requirement unmet unless the task owner approves the hard-list exception.
 
+## M2-T825
+
+The following entries use the same NitroSDK revision under `libraries/os/src`.
+
+- `func_02005fc4` matches `os_thread.c` OSi_RemoveThreadFromList. The caller
+  guarantees membership. Removal updates the preceding link or the list head.
+- `func_02006394` matches OSi_ExitThread in the same file. It clears the
+  current thread's destructor before calling it and disables interrupts again
+  after the callback, then enters the destruction routine.
+- `func_020066fc` matches OS_DisableScheduler. The protected increment stops
+  at UINT32_MAX, where the SDK leaves the return value unspecified.
+- `func_02006730` matches OS_EnableScheduler. It returns the prior depth
+  and avoids decrementing zero with interrupts masked.
+- `func_02006b6c` matches `os_mutex.c` OSi_UnlockAllMutex. For each held
+  mutex it clears recursion and ownership before waking the embedded queue.
+
 ## Validation
 
 The card sets `tests_required = false`; the original object is the executable
-reference. The match gate verifies the thirty-one compiled bodies, the checksum
+reference. The match gate verifies the thirty-six compiled bodies, the checksum
 gate verifies the linked image, and the anticheat and unit-test gates pass.
 
 ## Hard list
+
+- `func_02005dd4` is OS_ReleaseLockID from `os_spinLock.c`. The SDK's
+  SP1P3 workaround branches three times on flags from one comparison with
+  0x60. A C bitmap update with a u16 ID and two subtraction paths scored
+  21.39%. MWCC inserted halfword narrowing and combined the shift with OR.
+- `func_0200683c` is OS_LoadContext from `os_context.c`. After restoring
+  coprocessor state from +0x48 it writes CPSR and SPSR, loads banked registers
+  and returns with `subs pc, lr, #4`. An ordinary C return cannot restore
+  the processor mode and register bank.
+- `func_02006c28` is DC_FlushAll from `os_cache.c`. The four-way loop
+  drains the write buffer and cleans and invalidates each indexed cache line.
+  Both CP15 transfers require assembly on this compiler (see DEC-547).
 
 - `func_02006bf0` (`DC_InvalidateAll`): the target is `mov r0, #0 ; mcr p15, 0,
   r0, c7, c6, 0 ; bx lr`. The public source is an `asm void` body. mwccarm has

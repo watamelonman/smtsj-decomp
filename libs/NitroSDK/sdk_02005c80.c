@@ -286,7 +286,7 @@ u32 func_02006888(void)
  * mutex at data_02152628, so the four cleared words are those fields. */
 void func_02006a74(Unk05c80_Mutex *mutex)
 {
-    mutex->queueHead = mutex->queueTail = 0;
+    mutex->queue.head = mutex->queue.tail = 0;
     mutex->thread = 0;
     mutex->count = 0;
 }
@@ -296,16 +296,16 @@ void func_02006a74(Unk05c80_Mutex *mutex)
  * mutex's next/prev fields. Both objects stay owned by their callers. */
 void func_02006ba8(Unk05c80_Thread *thread, Unk05c80_Mutex *mutex)
 {
-    Unk05c80_Mutex *prev = thread->mutexTail;
+    Unk05c80_Mutex *prev = thread->mutexQueue.tail;
 
     if (prev == 0) {
-        thread->mutexHead = mutex;
+        thread->mutexQueue.head = mutex;
     } else {
         prev->next = mutex;
     }
     mutex->prev = prev;
     mutex->next = 0;
-    thread->mutexTail = mutex;
+    thread->mutexQueue.tail = mutex;
 }
 
 /** OSi_DequeueItem in the public NitroSDK mutex source: unlinks `mutex` from
@@ -316,12 +316,12 @@ void func_02006bcc(Unk05c80_Thread *thread, Unk05c80_Mutex *mutex)
     Unk05c80_Mutex *prev = mutex->prev;
 
     if (next == 0) {
-        thread->mutexTail = prev;
+        thread->mutexQueue.tail = prev;
     } else {
         next->prev = prev;
     }
     if (prev == 0) {
-        thread->mutexHead = next;
+        thread->mutexQueue.head = next;
     } else {
         prev->next = next;
     }
@@ -369,5 +369,81 @@ Unk05c80_Cell *func_020070a0(Unk05c80_Cell *list, Unk05c80_Cell *cell)
     } else {
         cell->prev->next = cell->next;
         return list;
+    }
+}
+
+extern void func_020063cc(void);
+extern void func_02006478(Unk05c80_ThreadQueue *queue);
+
+/** os_thread.c OSi_RemoveThreadFromList requires a member of the OS list.
+ * The predecessor's +0x68 link or the global head bypasses that member. */
+void func_02005fc4(Unk05c80_Thread *thread)
+{
+    Unk05c80_Thread *cursor = data_02152260.list;
+    Unk05c80_Thread *previous = 0;
+
+    while (cursor && cursor != thread) {
+        previous = cursor;
+        cursor = cursor->next;
+    }
+    if (!previous) {
+        data_02152260.list = thread->next;
+    } else {
+        previous->next = thread->next;
+    }
+}
+
+/** os_thread.c OSi_ExitThread clears the +0xb4 destructor before calling it
+ * with the exit argument, preventing a second invocation during teardown. */
+void func_02006394(void *arg)
+{
+    Unk05c80_Thread *thread = *data_02152260.currentSlot;
+    void (*destructor)(void *) = thread->destructor;
+
+    if (destructor) {
+        thread->destructor = 0;
+        destructor(arg);
+        func_02007a58();
+    }
+    func_020063cc();
+}
+
+/** os_thread.c OS_DisableScheduler increments the nesting count at +4.
+ * As in the SDK, the previous count is defined only below saturation. */
+u32 func_020066fc(void)
+{
+    u32 state = func_02007a58();
+    u32 count;
+
+    if (data_02152260.rescheduleCount < 0xffffffffU) {
+        count = data_02152260.rescheduleCount++;
+    }
+    func_02007a6c(state);
+    return count;
+}
+
+/** os_thread.c OS_EnableScheduler releases one disable level at +4 and
+ * returns the prior depth, including zero if already enabled. */
+u32 func_02006730(void)
+{
+    u32 state = func_02007a58();
+    u32 count = 0;
+
+    if (data_02152260.rescheduleCount > 0) {
+        count = data_02152260.rescheduleCount--;
+    }
+    func_02007a6c(state);
+    return count;
+}
+
+/** os_mutex.c OSi_UnlockAllMutex drains the held queue at +0x88 during
+ * thread destruction, clearing ownership before waking each wait queue. */
+void func_02006b6c(Unk05c80_Thread *thread)
+{
+    while (thread->mutexQueue.head) {
+        Unk05c80_Mutex *mutex = func_02005f34(&thread->mutexQueue);
+        mutex->count = 0;
+        mutex->thread = 0;
+        func_02006478(&mutex->queue);
     }
 }
