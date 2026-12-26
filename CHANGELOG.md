@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T942: match seven more NitroSystem G3D routines in `libs/NitroSDK/sdk_0202546c.c`: dictionary lookup by name (data and index), the joint translation/scale track evaluators, the packed rotation-record decoder and the material-color channel evaluator; `getMdlRot_` (`func_02025ea0`) remains on the hard list at 99.23% for a register-allocation permutation.
 - M2-T941: match eight more NitroSystem G3D routines in `libs/NitroSDK/sdk_0202546c.c`: resource default release, NSBCA/NSBMA animation-object initialization, the model translation/scale fallbacks, the interpolated joint translation track and the material-color/alpha track evaluators.
 - M2-T916: Match eight more `libs/unknown/lib_02049bac.c` helpers: the state-6 value predicate, the clamped table lookup, the six-ID scan, the indexed flag-bit test, the two-block clear, the mode-one bound check, the CampStatus kind/tier fallback and the header installation.
 - M2-T890: Match the work-area release wrapper, five guarded predicates, the 0/0x80/0x100 selector and the version-logging builder in `sdk_0208e1f0.c`.

@@ -128,8 +128,72 @@ diffuse, ambient, emission, specular and polygon-alpha tracks through
 existing bit 15 and the polygon attribute's alpha field. Result storage is
 caller-owned.
 
+## func_020257ec — dictionary data by name (448 bytes)
+
+`NNS_G3dGetResDataByName`. Returns the data record belonging to a 16-byte
+dictionary name. Dictionaries with fewer than 16 entries scan linearly;
+larger dictionaries walk the name-bit tree at `dict->node[0]`. Returns null
+when the name is absent. Evidence: NitroSystem
+`binres/res_struct_accessor.c`; `sdk_02021a10.c` passes texture and palette
+names and uses the borrowed record.
+
+## func_020259ac — dictionary index by name (360 bytes)
+
+`NNS_G3dGetResDictIdxByName`. Same lookup as above but returns the entry index,
+or -1 when the name is absent. Evidence: the material and texture-pattern
+initializers use the index to fill their map tables.
+
+## func_02025ea0 — model rotation fallback (384 bytes) — HARD
+
+`getMdlRot_`. Reads the shared render-state command cursor, resolves the
+current node record, skips translation data when present, then builds the 3x3
+rotation from either the pivot form (two euler values plus `pivotUtil_` slots)
+or the stored matrix. Left in the delink: the best source variant reaches
+99.23% because the compiler swaps the two live callee-saved registers
+(node pointer and pivot index) relative to the original. Tried the public
+source, declaration/type permutations, local aliases, cached flags, dead
+increments and every mwcc 2.0 service pack; all give the same instruction
+sequence with the swapped registers. Needs a decomp.me scratch.
+
+## func_020263d4 — translation track (352 bytes)
+
+`getTransData_`. Evaluates one joint translation track at a whole frame.
+Step-1 tracks sample directly; step-2/4 tracks blend the two neighbouring
+samples with the quarter-frame remainder, in both `fx16` and `fx32` arrays.
+
+## func_02026690 — scale track (360 bytes)
+
+`getScaleData_`. Evaluates one joint scale/inverse-scale pair at a whole frame.
+Each sample holds two values; step-2/4 tracks average the neighbouring samples
+with the same quarter-frame rules as the translation track.
+
+## func_02026884 — scale track extended (404 bytes)
+
+`getScaleDataEx_`. Fixed-point variant of the scale evaluator. The last frame
+uses the end-to-start interpolation option when the resource sets it;
+otherwise step-1/2/4 sampling interpolates with the frame remainder and shifts
+by the step.
+
+## func_02027174 — rotation record decode (364 bytes)
+
+`getRotDataByIdx_`. Decodes one packed rotation record into a 3x3 matrix.
+Pivot records carry two euler values and fill the `pivotUtil_` slots; ordinary
+records pack five 21-bit matrix elements with their low bits spread across the
+fifth word. Returns nonzero for the compact form, matching the original BOOL
+result.
+
+## func_020272e0 — material color value (360 bytes)
+
+`GetMatColAnmValue_`. Evaluates one packed material-color channel track at a
+whole frame. Constant, step-1, step-2 and step-4 sampling are supported; the
+R/B and G fields are averaged separately with `GX_RGB_*` masks so the low alpha
+bit is preserved.
+
 ## Validation and hard list
 
-All sixteen functions match at 100% in objdiff; the checksum gate confirms the
-delink-based image is unchanged. No behavioral tests were added because this
-matching-only card does not require them. Hard list: none.
+Twenty-three of the twenty-four functions described here match at 100% in
+objdiff; the checksum gate confirms the delink-based image is unchanged. No
+behavioral tests were added because this matching-only card does not require
+them. Hard list: `func_02025ea0` (`getMdlRot_`, 99.23%, register-allocation
+permutation described above). It stays in the delink until a human resolves it
+with `tools/decompme.py`.
