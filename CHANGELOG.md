@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T1101: match six MSL functions in `libs/MSL/msl_02017850.c` (cosine, sine, floor, log10, `__timesdec`, `__num2dec_internal`); `func_0201d8c4` (`_dsqrt`) and `_fadd` remain unmatched hand-written runtime assembly on the hard list.
+- M2-T1101: match six MSL functions in `libs/MSL/msl_02017850.c` (cosine, sine, floor, log10, `__timesdec`, `__num2dec_internal`); `func_0201d8c4` (`_dsqrt`) and `_fadd` remain unmatched hand-written runtime assembly on the hard list, with typed prototypes and DEC-549 recording the compiler/config blockers.
 - M2-T1055: re-verify the qsort candidate at 97.70% (85/87), record the
   toolchain/pragma sweep showing the 356-byte function cannot be reduced to
   the 348-byte symbol, and keep the card incomplete pending the protected
@@ -172,10 +172,6 @@
 - Matched all three M1-T552 `game/unit_020a5680` targets, including the `func_020a59f4` entry search; the TU no longer links that function from the delink.
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
-
-
-
-
 
 - M2-T1055 review: correct DEC-541 and record the protected configuration handoff; card remains incomplete pending qsort and table-symbol validation.
 - M2-T1055: match seven of eight targeted MSL functions, including public-source strcpy and unsigned 32/64-bit scanners; document the qsort split epilogue and character-table symbol prerequisite.

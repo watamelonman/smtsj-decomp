@@ -1248,3 +1248,33 @@ CPU read loops advance the same three fields by one page. Separate inline
 helpers preserve the unsigned pending flag in the interrupt handler and the
 direct branch on remaining length in the polling loop. With a single signed
 helper MWCC folds the interrupt handler's flag into the branch.
+
+## DEC-549 — Leave the two MSL runtime assembly bodies on the delink hard list
+
+**Date:** 2026-12-26 · **Status:** Active
+**Context.** `func_0201d8c4` (`_dsqrt`, 412 bytes) and `_fadd`
+(`func_0201de2c`, 540 bytes) in `libs/MSL/msl_02017850.c` are the MSL
+precompiled runtime assembly routines reconstructed in pret/pokediamond's
+`RUNTIME_d_sqrt.s` and `RUNTIME_f_add.s`. `_dsqrt` contains two CLZ
+instructions plus ADCS/SBCS/RRX rounding chains. mwccarm 2.0/sp1p5 exposes no
+C intrinsic that emits CLZ: `__has_intrinsic`, `__clz`, `__builtin_clz`,
+`__cntlzw`, `_clz` and the other probed spellings all compile to external
+calls, and the leading-zero loop idioms compile to shifts and branches.
+`_fadd` branches at `0x0201de34` into `_fsub + 12` at `0x0201ed68` in
+`libs/NitroSDK/sdk_0201ed5c` (the original `__fsub_start` label), and the
+delinked object has no relocation for that cross-unit interior branch. A C
+definition cannot emit a branch into another function's interior, and the
+protected relocation/symbol configuration has no entry for it.
+**Decision.** Both functions remain linked from the delinked object with typed
+prototypes and comments in `include/libs/MSL/msl_02017850.h`. The six remaining
+card functions match at 100% in objdiff. Following the card's hard-list
+fallback rule, both bodies are documented in
+`docs/functions/libs-msl-msl-02017850.md` for a human decomp.me scratch or an
+acceptance-scope revision; the eight-function acceptance bullet conflicts with
+that fallback rule.
+**Cost accepted.** The card stays incomplete until the owner either revises the
+scope, allows a per-function assembly exception, or adds the missing
+`__fsub_start` relocation and a CLZ-capable intrinsic/compiler path.
+**What would make us revisit.** A public C source that mwccarm can reproduce,
+a compiler intrinsic for CLZ, or a human change to the protected symbol and
+relocation configuration.

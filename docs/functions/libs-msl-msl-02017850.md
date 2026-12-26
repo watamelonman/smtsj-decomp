@@ -462,6 +462,12 @@ EORS, EORMI and BMI without saving registers.
 - `func_0201de2c` (`_fadd`): runtime assembly entering `_fsub + 12`; missing
   relocation at `0x0201de34` needs human configuration review.
 
+Both functions have typed prototypes and comments in
+`include/libs/MSL/msl_02017850.h` and a recorded decision in DEC-549. The card's
+eight-function acceptance bullet conflicts with its hard-list fallback rule;
+approval needs a human scope revision, a per-function assembly exception, the
+missing `__fsub_start` relocation, or a CLZ-capable compiler path.
+
 ### M2-T1101 validation
 
 Anticheat and all nine unit tests pass. The build reproduces every original
