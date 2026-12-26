@@ -215,6 +215,13 @@ Local verify/cmp now use `-z`. The project gates (objdump-free objdiff) were nev
   needs per-case disassembly for the stack payloads.
 - `func_02025ea0` (M2-T942): 99.23%, getMdlRot_ register-allocation permutation
 
+## M2-T1066 (libs/unknown/lib_02061798)
+
+- `func_02062208` (M2-T1066): left out; the verified C candidate matches the ROM
+  instructions but is 96 bytes because mwcc appends the unreachable `pop` at
+  `0x02062264`; protected `config/arm9/symbols.txt` splits that epilogue into
+  `func_02062264`. A maintainer must merge it (0x5c -> 0x60) and regenerate the delink.
+
 ## M2-T1101 (libs/MSL/msl_02017850)
 
 - `func_0201d8c4` (`_dsqrt`, 412 B): left out; the body is the MSL hand-written

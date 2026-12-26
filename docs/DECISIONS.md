@@ -598,6 +598,16 @@ cosine/sine quadrant negations and log10 domain path also establish subtraction.
 Use typed explicit calls to the existing symbol rather than C subtraction,
 which emits a relocation to `_dsub` and fails objdiff. Binary64 addition uses
 `func_0201cff0`. No aliases or changes to protected symbol configuration are needed.
+## DEC-541 — Preserve indexed font search and text advance loop shapes
+
+`func_02061bd4` uses byte-stride indexing in its sentinel test and array
+indexing in its comparison, with loop strength reduction and rotation
+locally disabled. This retains both observed halfword loads and the original
+register assignment; a shared array expression merges the two loads.
+`func_02063308` locally disables loop rotation and explicitly tests its
+signed threshold before each iteration. This retains the original forward
+exit and backward branch without folding the first threshold test into the
+preceding setup-result test. Both scopes restore compiler options afterward.
 ## DEC-032 — Preserve graphics wrapper address and temporary allocation
 
 Scope `opt_propagation off` separately to `func_02058420` and `func_020584d4`,
@@ -999,6 +1009,21 @@ order at 100%, without compiler overrides or assembly.
 **Cost accepted.** A switch is longer than a boolean expression.
 **What would make us revisit.** A shorter readable C expression that also
 matches both instruction order and register allocation.
+
+## DEC-552 — Read the context +0x34 flags through 1-bit fields
+
+**Date:** 2026-10-29 · **Status:** Active
+**Context.** In `func_020aadcc`, the two tests at 0x020aadcc read bits 2 and 3 of
+the context word at +0x34. Writing `(word << 29) >> 31` as ordinary shifts makes
+mwccarm keep the word in r1 and shift into r0, giving 99.91% and a persistent
+one-register mismatch. The original keeps the word in r0 and shifts into r1.
+**Decision.** Give `Unk0aa118Context::unk_0034` a union with two 1-bit fields
+(`f2`, `f3`) over the raw word and test those fields. Bitfield extraction emits
+the original `ldr r0; lsl r1; lsr r1` / `lsl r0` sequence and matches at 100%.
+**Cost accepted.** The union makes the flags layout explicit; other users read
+`unk_0034.raw` and remain byte-identical.
+**What would make us revisit.** A plain shift expression that reproduces the
+same source/destination register pairing.
 
 ## DEC-538 — Preserve CampStatus previous-value local widths
 
