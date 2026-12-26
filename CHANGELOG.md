@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T637: match eight camera, display-record, fog and rectangle helpers in `libs/NitroSDK/sdk_020572f8.c`.
 - M2-T636: match eight record-field setters, a packed-byte store, a fog-disable guard, display-register writers and a clamped flag helper in `libs/NitroSDK/sdk_020572f8.c`.
 - M2-T343: match eight script-result wrappers for selectors 3 and 5–11 in
   `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
