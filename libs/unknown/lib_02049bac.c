@@ -406,8 +406,8 @@ int func_0204a870(const Unk02049bacEntry *entry)
 }
 
 /** Borrowed prefix of the 0xa24-byte context allocated by func_0204b4e0. The
- * two 225-byte (45 columns by 5 rows of bits, guessed from the 45 stride used
- * by func_0204b414) bitmaps at +0x6f2 and +0x7d3 are the only large members
+ * two 225-byte (45 cells per row over 40 rows = 1800 bits; the 45 stride is
+ * used by func_0204b414 and func_0204b7a8, the 40 rows match rows[40]) bitmaps at +0x6f2 and +0x7d3 are the only large members
  * read here; the 64- and 32-byte blocks after them are reset by func_0204b518. */
 typedef struct Unk02049bacContext {
     u32 unk_000;
@@ -1150,7 +1150,8 @@ void func_0204b74c(s32 x, s32 y, s32 value)
 
 /** Return the running count of record `selector` (0..26) adjusted for the entry's
  * state: selectors 8..25 are doubled in state 2, scaled by 3/2 in state 4 and
- * divided by 3 in state 7, then halved while flag bit 0 of +0x280 is set.
+ * divided by 3 in state 7, and (again only selectors 8..25) halved while flag
+ * bit 0 of +0x280 is set.
  * Selectors 0 and 1 are further limited by func_02049f24. Evidence: the
  * `cmp #27` index guard, the 12-byte stride from +0x2c, the func_0204a244
  * state compares and the 0x55555556/0x51eb851f division constants. */
@@ -1227,8 +1228,6 @@ s32 func_02049ce8(const Unk02049bacEntry *entry, s32 index)
     return func_02049d58(value, func_02049f24((const Unk02049f24Table *)entry, index));
 }
 
-int func_0204b3a0(Unk02049bacWork *work);
-int func_0204b710(void);
 extern int func_020654cc(void);
 extern int func_02065cd0(void);
 extern void func_02065c80(void);
@@ -1922,13 +1921,15 @@ static inline int Unk02049bac_CellKind(s16 x, s16 y)
     return cell != 0 ? *cell : 0;
 }
 
-/** Mark the cell (x, y) (body-relative, 45 cells per row) as visited in the
- * context's bitmapA and, unless its kind is excluded by
- * Unk04bb9c_IsKind02Or32to34, record it: the per-row ordinal of the cell among
- * cells of the same group (or of ungrouped cells) selects a bit in the bitmap
- * returned by Unk02e000_Call_02e4dc / func_0202e4dc; a newly set bit is
- * reported through func_020352f4. Evidence: the 45-wide index into
- * context +0x6f2, the row counts at +0x12/+0x62 and the call sequence. */
+/** Record a visit to the body-relative cell (x, y). If Unk04bb9c_IsKind02Or32to34
+ * excludes the cell's kind, return at once without touching bitmapA. Otherwise
+ * mark the cell in the context's bitmapA (45 cells per row), raise the kind's
+ * flag (func_0204ca38) through Unk02f078_SetFlag380, then record the cell: the
+ * per-row ordinal of the cell among cells of the same group (or of ungrouped
+ * cells) selects a bit in the bitmap returned by Unk02e000_Call_02e4dc /
+ * func_0202e4dc, and a newly set bit is reported through func_020352f4.
+ * Evidence: the 45-wide index into context +0x6f2, the row counts at
+ * +0x12/+0x62 and the call sequence. */
 void func_0204b7a8(s16 x, s16 y, s32 value)
 {
     int kind = Unk02049bac_CellKind(x, y);
@@ -1990,6 +1991,8 @@ void func_0204b7a8(s16 x, s16 y, s32 value)
                 count++;
             }
         }
+        /* The original's `cmp #980; moveq #0` maps value 980 to 0 before the
+         * func_0202e4dc lookup; why 980 is special is not established here. */
         if (value == 980) {
             value = 0;
         }
