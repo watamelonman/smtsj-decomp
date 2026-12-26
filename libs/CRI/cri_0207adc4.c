@@ -23,9 +23,9 @@ typedef struct Unk0207adc4Hooks {
     void *unk_0c;
 } Unk0207adc4Hooks;
 
-/* Calls and control state at data_02172a48 and data_02172a60. The word at
- * +0x10 is a nesting/init count; the callbacks at +0x00/+0x08 take the
- * arguments at +0x14/+0x04 respectively (see 0207c3e0 and 0207c734). */
+/* Calls and control state at data_02172a48. The word at +0x10 is the work
+ * stage; the callbacks at +0x00/+0x08 take the arguments at +0x14/+0x04
+ * respectively (see 0207c3e0). */
 typedef struct Unk0207adc4CallbackState {
     void (*unk_00)(void *arg);
     void *unk_04;
@@ -34,6 +34,18 @@ typedef struct Unk0207adc4CallbackState {
     s32 unk_10;
     void *unk_14;
 } Unk0207adc4CallbackState;
+
+/* Init state at data_02172a60. 0207c4fc clears +0x00/+0x04 and stores the
+ * server ids returned by func_020822e8 at +0x08 (id 5) and +0x14 (id 4);
+ * 0207c644 passes them back to func_020823b4. +0x10 is the init count. */
+typedef struct Unk0207adc4InitState {
+    void *unk_00;
+    void *unk_04;
+    s32 unk_08;
+    u8 pad_0c[4];
+    s32 unk_10;
+    s32 unk_14;
+} Unk0207adc4InitState;
 
 /* Big-endian ADX header fields read by 0207afe0. The encoding/block/bitdepth/
  * channel bytes are signed in the original, so they are s8 here. */
@@ -302,9 +314,9 @@ s32 func_0207afe0(const Unk0207adc4AdxHeader *hdr, s32 size, s16 *audio_offset,
     *block_size = hdr->block_size;
     *sample_bitdepth = hdr->sample_bitdepth;
     *channel_count = hdr->channel_count;
-    *sample_rate = (hdr->sample_rate_0 << 24) | (hdr->sample_rate_1 << 16) |
+    *sample_rate = ((u32)hdr->sample_rate_0 << 24) | (hdr->sample_rate_1 << 16) |
                    (hdr->sample_rate_2 << 8) | hdr->sample_rate_3;
-    *total_samples = (hdr->total_samples_0 << 24) | (hdr->total_samples_1 << 16) |
+    *total_samples = ((u32)hdr->total_samples_0 << 24) | (hdr->total_samples_1 << 16) |
                      (hdr->total_samples_2 << 8) | hdr->total_samples_3;
     if (*sample_bitdepth == 0) {
         *samples_per_block = 0;
@@ -346,8 +358,8 @@ s32 func_0207b160(const u8 *data, s32 size, u8 *first, u8 *second)
 
 /** Read the idle-loop halfword pairs of an ADX header.
  * version/flags are supplied by 0207b160; below version 4 all four outputs are
- * cleared. Returns -1 for short or rejected input and -2 for a wrong 0x8000
- * marker. */
+ * cleared. Any 0207b160 failure (short data, wrong marker or short header)
+ * returns -1; -2 only comes from the version-4 marker recheck. */
 s32 func_0207b1e4(const u8 *data, s32 size, s16 *first, s16 *second)
 {
     u8 version;
@@ -487,7 +499,7 @@ void func_0207c7d4(void)
         __builtin__clear(data_02172dac, sizeof(data_02172dac));
 }
 
-extern Unk0207adc4CallbackState data_02172a60;
+extern Unk0207adc4InitState data_02172a60;
 extern char *data_02145d90;
 extern const char data_02145d94[], data_02145da4[], data_02145db4[];
 extern const char data_02145dc8[], data_02145e14[];
@@ -505,7 +517,7 @@ extern void func_0208396c(void (*callback)(void *, const char *), void *arg);
 extern void func_0208d660(void (*callback)(void *, const char *), void *arg);
 extern void func_02082464(s32 id, s32 sub, int (*callback)(void), void *arg,
                           const char *name);
-extern void *func_020822e8(s32 id, int (*callback)(void), void *arg,
+extern s32 func_020822e8(s32 id, int (*callback)(void), void *arg,
                            const char *name);
 extern void func_0207f2d8(s32 frequency);
 extern void func_0207ed58(void);
@@ -547,7 +559,7 @@ void func_0207c4fc(void)
         __builtin__clear(data_02172a78, sizeof(data_02172a78));
         func_02082464(2, 1, func_0207c4dc, 0, data_02145d94);
         data_02172a60.unk_14 = func_020822e8(4, func_0207c4ec, 0, data_02145da4);
-        data_02172a60.unk_08 = (void (*)(void *))func_020822e8(5, func_0207c4cc, 0, data_02145db4);
+        data_02172a60.unk_08 = func_020822e8(5, func_0207c4cc, 0, data_02145db4);
         data_02172a60.unk_04 = 0;
         data_02172a60.unk_00 = 0;
         func_0207f2d8(60);
@@ -577,8 +589,8 @@ void func_0207c644(void)
     func_0208d654();
     func_0207ae14();
     func_020823b4(2, 1);
-    func_020823b4(4, (s32)data_02172a60.unk_14);
-    func_020823b4(5, (s32)data_02172a60.unk_08);
+    func_020823b4(4, data_02172a60.unk_14);
+    func_020823b4(5, data_02172a60.unk_08);
     func_02082748();
     func_0207c7d4();
     func_0207c1b0();
