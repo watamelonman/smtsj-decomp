@@ -1499,3 +1499,16 @@ argument is a 20-byte `{r4, lr}` save. `OS_EnableInterrupts` is `mrs`/`bic`/`msr
 of CPSR bit 7; mwccarm 2.0/sp1p5 has no CPSR intrinsic (the `__get_CPSR`/`__mrs`
 probes in DEC-556 emit external calls). Inline assembly is forbidden, so both
 stay linked from the delink. See `docs/functions/libs-nitrosdk-sdk-02007444.md`.
+## DEC-556 — Keep 02061a04's accumulator in one live range
+
+`func_02061a04` accumulates one running total in `r8` while keeping `mode`,
+`text` and `font` in `r4`/`r5`/`r6`, the `0xffff` constant in `r7` and the
+packed high byte in `r9`. Under default lifetime splitting mwcc 2.0/sp1p5
+splits the accumulator's live range and moves it to `r4`, shifting every
+parameter and the constant register; scoping `opt_lifetimes off` to this
+function keeps the single live range and reproduces the original allocation.
+Each glyph advance is also held in a short local and added as
+`total = total + advance; total = total + mode;` (selecting the target's
+`add r0,r8,r0; add r8,r0,r4` operand order), with `u16` high/low temporaries
+that preserve the `asr`/`and` sequence. The scope is restored immediately
+after the function with `#pragma pop`, and no behavior changes.

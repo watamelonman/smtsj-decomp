@@ -28,6 +28,7 @@
   in `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
 
 - M2-T323: match the 0205f70c creation thunk, pixel copier, full 792-byte text renderer and polling callback in `libs/unknown/lib_0205f70c.c`, with the borrowed renderer state view in `include/libs/unknown/lib_0205f70c.h`.
+- M2-T1070: match eight more `libs/unknown/lib_02061798` text-library helpers (vector append, buffer append, state switch, text measurement, glyph metrics, object cleanup, formatted glyph conversion and message state) at 100% objdiff.
 - Matched eight more `libs/unknown/lib_02061798` functions (text setup, skip and count helpers, transition countdowns; M2-T1068).
 - M2-T1069: match the text-library record registration, setup dispatch, packed text counter, render-state reset, strip draw, state update and flag-application helpers at 100% objdiff.
 - M2-T1067: match eight text-library registry, update, status, fade-quad and
