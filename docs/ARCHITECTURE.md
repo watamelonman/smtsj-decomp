@@ -98,6 +98,13 @@ stack-owned only while one open/read/close sequence runs.
 view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
 helpers; callers retain the lock storage and the OS boot state owns it.
 
+`include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
+module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
++0x1e, the word at +0x20 and the VRAM selector at +0x54, plus accessor and heap/teardown thunk prototypes.
+The provider owns the work storage; the helpers depend only on base types and
+existing NitroSDK/CRI providers.
+The same header exposes a separate borrowed record with two words at +0x88 and
+a signed slot index at +0x90. The provider owns the record and maintains the index.
 `include/libs/NitroSDK/sdk_02005c80.h` adds a borrowed OSThread prefix whose
 priority field is at +0x70, held-mutex queue at +0x88/+0x8c, sleep alarm at
 +0xb0 and optional destructor at +0xb4; the mutex view adds its held-queue
@@ -166,6 +173,11 @@ The helpers depend only on the existing word-fill provider, format initializer
 registry and default blend callbacks. Resource ownership stays with providers;
 list attachment borrows animation chains and performs no allocation.
 
+`include/libs/NitroSDK/sdk_0202546c.h` exposes borrowed G3D resource-file,
+dictionary, model-set, texture-pattern-animation and animation-object prefixes.
+The accessors and frame-value walker depend only on base types; the frame clamp
+forwards to the SRT track evaluator in the same unit. Resource blocks and
+animation storage remain provider- or caller-owned; no ownership is transferred.
 `include/libs/NitroSDK/sdk_020276f8.h` exposes borrowed NitroSystem texture
 SRT resource/dictionary and model prefixes plus caller-owned animation objects
 with trailing material mappings. It reuses the existing material result layout;
