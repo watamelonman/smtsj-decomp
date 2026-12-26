@@ -1,7 +1,7 @@
 # NitroSDK thread, emulator and spin-lock helpers (0x02005c80)
 
-Thirty-six functions match at 100% in objdiff with mwccarm 2.0/sp1p5.
-Twenty remain on the hard list. The unit uses its original symbols and links
+Thirty-five functions match at 100% in objdiff with mwccarm 2.0/sp1p5.
+Twenty-one remain on the hard list. The unit uses its original symbols and links
 from the delink until a human marks it complete.
 
 ## Public source evidence
@@ -162,8 +162,6 @@ The following entries use the same NitroSDK revision under `libraries/os/src`.
 - `func_02006394` matches OSi_ExitThread in the same file. It clears the
   current thread's destructor before calling it and disables interrupts again
   after the callback, then enters the destruction routine.
-- `func_020066fc` matches OS_DisableScheduler. The protected increment stops
-  at UINT32_MAX, where the SDK leaves the return value unspecified.
 - `func_02006730` matches OS_EnableScheduler. It returns the prior depth
   and avoids decrementing zero with interrupts masked.
 - `func_02006b6c` matches `os_mutex.c` OSi_UnlockAllMutex. For each held
@@ -172,15 +170,47 @@ The following entries use the same NitroSDK revision under `libraries/os/src`.
 ## Validation
 
 The card sets `tests_required = false`; the original object is the executable
-reference. The match gate verifies the thirty-six compiled bodies, the checksum
+reference. The match gate verifies the thirty-five compiled bodies, the checksum
 gate verifies the linked image, and the anticheat and unit-test gates pass.
 
 ## Hard list
 
-- `func_02005dd4` is OS_ReleaseLockID from `os_spinLock.c`. The SDK's
-  SP1P3 workaround branches three times on flags from one comparison with
-  0x60. A C bitmap update with a u16 ID and two subtraction paths scored
-  21.39%. MWCC inserted halfword narrowing and combined the shift with OR.
+### C matching work for M2-T825
+
+- `func_020066fc` is OS_DisableScheduler in `os_thread.c`. The target
+  loads the depth at +4 into r3 and only copies it to r4 with `movlo r4,r3`.
+  At UINT32_MAX the return comes from incoming r4. The SDK's uninitialized
+  local matched but reading it on saturation is undefined in C. Initializing
+  from the field and storing count + 1 below saturation scored 91.07692%
+  (unconditional load into r4). Initializing to UINT32_MAX before the guarded
+  postincrement scored 97.30769% (unconditional `mvn r4,#0`). Neither
+  preserves incoming r4, so the original stays linked.
+- `func_02005dd4` is OS_ReleaseLockID in `os_spinLock.c`. The SDK's
+  SP1P3 workaround uses three branch pairs (`bpl/b`, `bpl/b`, `bmi/b`)
+  after one `cmp r0,#0x60`. It selects 0x027fffb0 or the next word and
+  subtracts 0x40 or 0x60 from the ID. The tail is `lsr r1,r1,r0`,
+  `ldr r2,[r3]`, `orr r2,r2,r1`, `str r2,[r3]`. It sets a free bit,
+  most significant first, without interrupt calls. All trials used a
+  volatile word pointer and preserved that operation.
+
+  | ID | C variant | objdiff |
+  | --- | --- | ---: |
+  | u16 | if/else adjusting pointer and ID, high bit shifted right | 21.38889% |
+  | s32 | same, avoiding halfword narrowing | 53.27778% |
+  | u16 | index (id - 64) >> 5, 1U << (31 - (id & 31)) | 2.3333333% |
+  | u16 | same index, 1U << (31 - id % 32) | 0% (score omitted) |
+  | u16 | precompute high bit shifted by id & 31, then select word | 44.666668% |
+  | s32 | three independent guards with signed bit index | 57.444443% |
+  | u16 | three independent guards with u32 bit index | 57.444443% |
+
+  The last trial emitted `cmp/addhs`, `cmp/subhs`, `cmp/ldr/sublo`
+  and `orr r0,r1,r0,lsr r3`. MWCC repeated the comparison, predicated
+  the arithmetic and folded the shift into OR. Rebuild the checked local
+  scratch with `python3 tools/decompme.py --dry-run scratch func_02005dd4 --check --write build/scratch825`.
+  Public upload requires maintainer opt-in.
+
+### Assembly-only routines
+
 - `func_0200683c` is OS_LoadContext from `os_context.c`. After restoring
   coprocessor state from +0x48 it writes CPSR and SPSR, loads banked registers
   and returns with `subs pc, lr, #4`. An ordinary C return cannot restore

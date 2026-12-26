@@ -19,9 +19,15 @@
  * - OSi_RemoveLinkFromQueue, OSi_RemoveMutexLinkFromQueue, OS_WakeupThreadDirect,
  *   OS_SelectThread, OS_SetSwitchThreadCallback in libraries/os/src/os_thread.c
  * - DLExtract in libraries/os/src/os_alloc.c
- * The remaining card functions are CP15 cache-maintenance bodies
- * (DC_FlushRange and DC_StoreAll) and stay on the hard list (See DEC-547); see
- * docs/functions/libs-nitrosdk-sdk-02005c80.md. */
+ * - OSi_RemoveThreadFromList, OSi_ExitThread, OS_DisableScheduler and
+ *   OS_EnableScheduler in libraries/os/src/os_thread.c
+ * - OSi_UnlockAllMutex in libraries/os/src/os_mutex.c
+ * - OS_ReleaseLockID in libraries/os/src/os_spinLock.c
+ * - OS_LoadContext in libraries/os/src/os_context.c
+ * - DC_FlushAll in libraries/os/src/os_cache.c
+ * OS_DisableScheduler and OS_ReleaseLockID remain delinked, as do
+ * OS_LoadContext and the CP15 cache bodies (See DEC-547 for DC_FlushRange
+ * and DC_StoreAll). See docs/functions/libs-nitrosdk-sdk-02005c80.md. */
 
 /* Defined in the following unit (0x02007444): OS_EnableInterrupts (clears the
  * CPSR I bit, returns the previous bit) and OS_Halt (CP15 wait-for-interrupt),
@@ -406,20 +412,6 @@ void func_02006394(void *arg)
         func_02007a58();
     }
     func_020063cc();
-}
-
-/** os_thread.c OS_DisableScheduler increments the nesting count at +4.
- * As in the SDK, the previous count is defined only below saturation. */
-u32 func_020066fc(void)
-{
-    u32 state = func_02007a58();
-    u32 count;
-
-    if (data_02152260.rescheduleCount < 0xffffffffU) {
-        count = data_02152260.rescheduleCount++;
-    }
-    func_02007a6c(state);
-    return count;
 }
 
 /** os_thread.c OS_EnableScheduler releases one disable level at +4 and
