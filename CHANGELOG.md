@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T891: Match the sound-mode selector, VCOUNT hand-off, fade-in predicate, channel-start check, player initializer, slot advance and source binding helpers in `sdk_0208e1f0.c`; the 64-bit timing helper stays on the hard list.
+- M2-T891: Match the sound-mode selector, VCOUNT hand-off, three-guard status predicate, channel-start check, player initializer, slot advance and source binding helpers in `sdk_0208e1f0.c`; the 64-bit timing helper stays on the hard list.
 - M2-T798: Match the eight-track initializer, transform record search and two interpolation updates in NitroSDK sdk_0205c3fc.
 - M2-T797: match all eight NitroSDK 0205c3fc sprite-submission wrappers and interpolation-track helpers (angle/scale forwarding, primary/secondary track publication, kind transitions, mask-selected payload caching) and extend the borrowed work layout to eight tracks plus the +0x120 point pairs.
 - M2-T639: match quad submission, rectangle drawing and display ID range selection and allocation in `sdk_020572f8`.

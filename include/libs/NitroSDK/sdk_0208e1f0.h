@@ -85,7 +85,9 @@ void *func_0208e554(void);
 void func_0208e3a8(void);
 /** Start the deferred playback hand-off once VCOUNT reaches the blank window. */
 void func_0208e500(void);
-/** Report whether the playback fade-in interval has elapsed. */
+/** Return zero if work +0x34 is one, func_02053800(0, mask) returns zero, or
+ *  work +0x33 is set; otherwise one. The scaled tick quotient it computes
+ *  cannot change the result. */
 u32 func_0208e8f0(u32 mask);
 /** Report whether channel 0 has all four required start-status bits. */
 u32 func_0208e964(Sdk0208e1f0Work *work);

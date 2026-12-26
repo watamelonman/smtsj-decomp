@@ -270,13 +270,15 @@ void *func_0208e554(void)
     return func_0208e1f0()->unk_54 == 1 ? (void *)0x06820000 : (void *)0x06800000;
 }
 
-/** Report whether the playback fade-in interval has elapsed. Evidence:
+/** Return one when the three guards pass, otherwise zero. Evidence:
  *  0208e8f0 returns zero while work->unk_34 is one or work->unk_33 is set, and
- *  while func_02053800(0, mask) reports the channel bit clear. It then takes
- *  the low 32 bits of the tick delta from work->unk_74, scales it by 64,
- *  divides by 33514 (the original literal-pool magic 0x7d269b01 with shift 14)
- *  and returns one only when bit 3 of the quotient is clear; the source form
- *  `(s32)(value >> 4) >= 0` reproduces the original `lsrs`/`movpl` test. */
+ *  while func_02053800(0, mask) returns zero. It then takes the low 32 bits of
+ *  the tick delta from work->unk_74, scales it by 64 and divides by 33514
+ *  (literal-pool magic 0x7d269b01, shift 14). The final `lsrs`/`movpl`/`movmi`
+ *  tests the sign of value >> 4. A logical shift right by four always clears
+ *  the sign bit, so this path always returns one. The source form
+ *  `(s32)(value >> 4) >= 0` keeps the original instructions; it does not test
+ *  any elapsed-time threshold. */
 u32 func_0208e8f0(u32 mask)
 {
     Sdk0208e1f0Work *work = func_0208e1f0();
