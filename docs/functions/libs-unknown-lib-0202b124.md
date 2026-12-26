@@ -46,7 +46,7 @@ define the layouts:
   the entry packs its 24-bit file id under the 8-bit flags, so flag bit 0
   selects `LoadWaveArcTable` (`func_0202c114`) instead of `LoadWaveArc`
   (`func_0202c0a8`). `NNSi_SndArcLoadFile` (`func_0202bec4`) allocates
-  `size + 32` (the 32-byte block header), reads the whole file, stores the
+  `size + 32` payload bytes, reads the whole file, stores the
   range and returns it.
 - `snd_arc_loader_wave.c` — `LoadSingleWaves` (`func_0202c42c`) walks the
   bank's instruments with `SND_GetFirstInstDataPos` (`func_0200a0dc`) and
@@ -138,13 +138,13 @@ the "0 reads the whole file at once" contract.
 | `func_0202c954` | 112 | With IRQs masked, walks an archive-stream command list and removes and frees (0x0202c9c4) every command whose +8 player matches. Defined before its caller 0x0202c8cc so objdiff scores that caller at 100%. |
 | `func_0202b124` | 128 | `NNS_SndArcInit` clears the cached blocks, resolves the path (`FS_ConvertPathToFileID`), opens the file by ID, sets the open flag and loads the header blocks (0x0202b1a4); on success it becomes the current archive. Returns nothing: the original clobbers r0 on the success path. |
 | `func_0202b7f0` | 188 | `NNS_SndHeapClear` releases every block newest-first through its disposal callback, removes each section, frees the whole frame heap, waits for the driver when a callback ran and returns whether a fresh section could be created. |
-| `func_0202bc14` | 132 | `NNSi_SndArcLoadSeq` loads the sequence's bank through 0x0202bcf8, then loads the sequence file through 0x0202bf64 when load flag bit 0 is set or uses the cached address. Returns 2 for a missing sequence and 6 when loading fails. |
+| `func_0202bc14` | 132 | `NNSi_SndArcLoadSeq` loads the sequence's bank through 0x0202bcf8, then loads the sequence file through 0x0202bf64 when load flag bit 0 is set or uses the cached address. Propagates bank errors and returns 2 for a missing sequence or 6 for a failed sequence file load. |
 | `func_0202be38` | 140 | `NNSi_SndArcLoadWaveArc` indexes the wave-archive table, selects the header/table loader 0x0202c114 when entry flag bit 0 is set (otherwise 0x0202c0a8), or uses the cached address. Returns 5 for a missing entry and 9 when loading fails. |
-| `func_0202bec4` | 160 | `NNSi_SndArcLoadFile` allocates `size + 32` in the sound heap (32-byte block header), reads the whole file through 0x0202b624, stores the range through 0x02006c78 and returns the data pointer. |
+| `func_0202bec4` | 160 | `NNSi_SndArcLoadFile` allocates `size + 32` in the sound heap (the allocator adds its block header separately), reads the whole file through 0x0202b624, stores the range through 0x02006c78 and returns the data pointer. |
 | `func_0202c42c` | 192 | `LoadSingleWaves` walks the bank's instruments with 0x0200a0dc/0x0200a0fc and loads every PCM wave whose wave-archive slot matches through 0x0202c364. |
 | `func_0202c4ec` | 156 | `NNS_SndArcPlayerSetup` applies each of the 32 player-info entries' seqMax and allocChBitFlag, then creates one sequence heap per sequence when heapSize and a heap are supplied. Returns false if any creation fails. |
 | `func_0202c588` | 172 | `NNS_SndArcPlayerStartSeqArcEx` resolves a sequence-archive entry and its sequence info, fills negative player/bank/priority from the sequence settings and calls `StartSeqArc` (0x0202c634). |
-| `func_0202c834` | 152 | `ForceStopStrm__SndArc` locks the archive-stream mutex and the optional thread-work mutex at +0x4c8, stops a started stream (0x0202ab84), calls `stopFunc` at +0x170, shuts the player down and unlocks both mutexes. |
+| `func_0202c834` | 152 | `ForceStopStrm__SndArc` locks the archive-stream mutex and the optional thread-work mutex at +0x4c8, stops a started stream (0x0202ab84), calls `stopFunc` at +0x170 if active, shuts the player down and unlocks both mutexes. |
 
 All fifty-six functions are at 100%; there is no hard list for this unit.
 The borrowed views in the header (`Unk02b124ArcInfo`, `Unk02b124SeqInfo`,

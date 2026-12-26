@@ -753,7 +753,8 @@ void *func_0202b8ac(Unk02b124SndHeap *heap, u32 size, Unk02b124DisposeFunc callb
 
 /** snd_arc_loader.c NNSi_SndArcLoadSeq: load the sequence's bank first, then
  * either load the sequence file or use its cached address. Returns the loader
- * status: 2 for a missing sequence, 6 when loading fails, otherwise zero. */
+ * status unchanged for bank errors, 2 for a missing sequence, 6 for a failed
+ * sequence file load and zero on success. */
 int func_0202bc14(int seqNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAddress, void **pData)
 {
     const Unk02b124SeqInfo *seqInfo = func_0202b3a4(seqNo);
@@ -841,7 +842,7 @@ int func_0202bc98(int seqArcNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAdd
 
 /** snd_arc_loader.c NNSi_SndArcLoadFile: read a whole archive file into the
  * sound heap, recording the disposal callback and its two user words. The
- * extra 32 bytes hold the heap block header. Returns null on failure. */
+ * allocator adds its own header beyond the extra 32 payload bytes. Returns null on failure. */
 void *func_0202bec4(u32 fileId, Unk02b124LoadDisposeFunc callback, Unk02b124SndArc *arc,
     u32 data2, Unk02b124SndHeap *heap)
 {
@@ -953,8 +954,8 @@ void func_0202c954(Unk02b124FndList *commandList, Unk02b124ArcStrmPlayer *player
 }
 
 /** snd_arc_strm.c ForceStopStrm__SndArc: under the archive-stream mutex (and
- * the optional thread-work mutex), stop a started stream, call the player's
- * stop callback, shut the player down and unlock both mutexes. */
+ * the optional thread-work mutex), stop a started stream, call the stop
+ * callback if active, shut the player down and unlock both mutexes. */
 void func_0202c834(Unk02b124ArcStrmPlayer *player)
 {
     func_02006a8c((Unk020090c4_Object *)&data_0215d728);
