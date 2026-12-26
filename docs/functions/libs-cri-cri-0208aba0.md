@@ -254,8 +254,10 @@ Types follow only what the instructions and the call sites prove:
   entry +0x18: `func_0208be60` clears exactly two of them, `func_0208b4fc`
   stores the play object at +0 and the ACSFDR record at +0x08, `func_0208b944`
   passes the element address to `func_0208c260` (which reads +0x08), and
-  `func_0208ba58`/`func_0208c758` read the +0x08 record. The word at +0x04 is
-  not touched by any reconstructed function.
+  `func_0208ba58`/`func_0208c758` read the +0x08 record. In M2-T952 the word at
+  +0x04 was not touched; M2-T953 showed it is the signed slot state
+  (`func_0208c39c` sets 3, `func_0208bac8` compares with 1) and that +0x05 is
+  copied from `func_0208c39c`'s fourth argument.
 - `Cri0208aba0StartArgs` is the 40-byte block at +0x30: `func_0208b8f4` clears
   +0x30 and copies the file name into the 0x100-byte buffer pointed at by +0x34,
   then hands the block to `func_0208bf54`. `func_0208be60` clears all 40 bytes.

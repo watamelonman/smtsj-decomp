@@ -1053,6 +1053,8 @@ void func_0208bac8(Cri0208aba0Entry *entry, s32 volume)
     slot = &entry->unk_018[entry->unk_010];
     entry->unk_0c4 = volume;
     if (slot->unk_004 != 1)
+        /* The original reloads +0x10 and recomputes the slot address here
+         * (second `mla`); passing `slot` drops it and breaks the match. */
         func_0208c39c(entry, &entry->unk_018[entry->unk_010], 0, 0, volume);
     func_0208ae6c();
 }

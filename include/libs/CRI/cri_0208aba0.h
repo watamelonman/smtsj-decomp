@@ -100,7 +100,10 @@ typedef struct Cri0208aba0Entry {
     s32 unk_09c;    /* pause state compared with 1 by func_0208bcfc */
     s32 unk_0a0;
     s32 unk_0a4;
-    s32 unk_0a8;    /* value returned by func_0208bcfc when not paused */
+    s32 unk_0a8;    /* value returned by func_0208bcfc when not paused; also the
+                     * slot count bounding the loops in func_0208b868/func_0208b9ac,
+                     * the wrap point in func_0208c4c4 and the index limit in
+                     * func_0208bc98/func_0208bd34 */
     u8 unk_0ac;     /* byte flag written by func_0208c41c (callers pass 0/1) */
     u8 pad_0ad[3];
     s32 unk_0b0;    /* first setter word, written by func_0208bb38 */
