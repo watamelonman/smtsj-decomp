@@ -17,7 +17,7 @@ typedef struct Unk02085b80Record {
     s16 unk_022;
     u16 unk_024;
     s16 unk_026;
-    s16 unk_028;
+    u16 unk_028;
     u16 unk_02a;
     u16 unk_02c;
     u16 unk_02e;
@@ -112,13 +112,18 @@ void func_02086108(Unk02085b80Record *record, u32 count)
 }
 
 extern u32 data_02175580;
+extern u8 data_02147608[];
 extern void func_0202ab84(void *context);
-extern s16 *func_02086448(Unk02085b80Record *record, const s16 *source, u32 count);
+extern s16 *func_02086448(Unk02085b80Record *record, const s16 *source, s32 count);
 extern void func_02008848(void *destination, s32 value, u32 size);
+extern void func_02008904(const void *source, void *destination, u32 size);
 extern void func_0200870c(s32 value, void *destination, u32 size);
+typedef void (*Unk02085b80Callback)(s32 mode, void *unused1, void *unused2, u32 count,
+                                    void *unused3, Unk02085b80Record *record);
 extern s32 func_0202a990(void *context, s32 mode, void *buffer, u32 size,
-                       u32 setting, s32 format, void (*callback)(void), void *argument);
-extern void func_02085e14(void);
+                       u32 setting, s32 format, Unk02085b80Callback callback, void *argument);
+extern void func_02085e14(s32 mode, void *unused1, void *unused2, u32 count, void *unused3,
+                          Unk02085b80Record *record);
 extern void func_0202ac60(void *context, s32 channel, u32 setting);
 extern void func_0202aba0(void *context, s32 setting);
 extern void func_0202ac0c(void *context, s32 first, s32 second);
@@ -268,4 +273,161 @@ Unk02085b80Record *func_02085c48(s32 channel, u8 *buffer, u32 arguments, ...)
     data_02175584[i].unk_000 = 1;
     data_02175584[i].unk_002 = *(u8 *)&arguments;
     return &data_02175584[i];
+}
+
+/** Provider completion callback (02085e14). The sound driver calls it with a
+ * mode, three unused words, a byte count and the registered record. Mode 1
+ * advances the write cursor, consumes pending bytes and, when the cursor moves
+ * past the read cursor, notifies the registered seek hook and resynchronises
+ * the circular-buffer position. Other modes only advance the cursor. The
+ * +0x1e halfword always receives the remaining buffer space. */
+void func_02085e14(s32 mode, void *unused1, void *unused2, u32 count, void *unused3,
+                   Unk02085b80Record *record)
+{
+    s32 notify = 0;
+
+    if (mode == 1) {
+        record->unk_00c += count;
+        if (record->unk_01c != 0) {
+            if (count > record->unk_01c) count = record->unk_01c;
+            record->unk_01c -= count;
+            record->unk_014 += count >> 1;
+        }
+        if (!(record->unk_000 & 2)) {
+            if (record->unk_00c > record->unk_010) {
+                if (record->unk_00c - record->unk_010 < 0x80000000) notify = 1;
+            } else {
+                if (record->unk_010 - record->unk_00c >= 0x80000000) notify = 1;
+            }
+            if (notify) {
+                void (*hook)(Unk02085b80Record *, void *) =
+                    (void (*)(Unk02085b80Record *, void *))data_02175580;
+                if (hook != 0) hook(record, data_02147608);
+                record->unk_01a = record->unk_00c % 0x1800;
+                record->unk_010 = record->unk_00c;
+            }
+        }
+    } else {
+        record->unk_00c += count;
+        record->unk_01a = record->unk_00c % 0x1800;
+        record->unk_010 = record->unk_00c;
+    }
+    record->unk_01e = 0x1800 - record->unk_01c;
+}
+
+/** Maps a supported output rate to the record's format at +0x28 and derives
+ * the block size at +8 (02085f30). Rates 4091, 8182, 12273, 16364, 20455 and
+ * 24546 select formats 1..6; any other rate selects format 8. A zero signed
+ * setting at +0x26 also forces format 8. The block size is
+ * (s32)(0.5f + 523655.0f / rate). Active playback is restarted through the
+ * existing stop/start helpers. Returns the (possibly scaled) rate. */
+s32 func_02085f30(Unk02085b80Record *record, s32 rate)
+{
+    if (record == 0) return 0;
+    if (record->unk_026 != 0) {
+        if (rate == 0xffb) {
+            record->unk_028 = 1;
+            rate = 0xffb * 8;
+        } else if (rate == 0xffb * 2) {
+            record->unk_028 = 2;
+            rate = 0xffb * 8;
+        } else if (rate == 0x2ff1) {
+            record->unk_028 = 3;
+            rate = 0xffb * 8;
+        } else if (rate == 0xffb * 4) {
+            record->unk_028 = 4;
+            rate = 0xffb * 8;
+        } else if (rate == 0x4fe7) {
+            record->unk_028 = 5;
+            rate = 0xffb * 8;
+        } else if (rate == 0x2ff1 * 2) {
+            record->unk_028 = 6;
+            rate = 0xffb * 8;
+        } else {
+            record->unk_028 = 8;
+        }
+    } else {
+        record->unk_028 = 8;
+    }
+    record->unk_008 = (s32)(0.5f + 523655.0f / (float)rate);
+    if (record->unk_000 & 8) {
+        func_02086070(record);
+        func_02085d5c(record);
+    }
+    return rate;
+}
+
+/** Computes how many source bytes can be submitted for the record's format
+ * (02086184). It snapshots the circular-buffer space through 020863f0, clamps
+ * the requested count to 3072 and to the available bytes, then rounds the
+ * count to the format's block size and writes the resulting sample count
+ * through out. Returns the adjusted byte count. The record and out pointer are
+ * borrowed; out is always written on the non-early paths. */
+s32 func_02086184(Unk02085b80Record *record, u32 countArg, u16 *out)
+{
+    u32 count = countArg;
+    u16 first, second;
+    /* The extra record local and the goto labels below reproduce the original
+     * register allocation and branch layout; both are needed for the match. */
+    Unk02085b80Record *rec = record;
+    u32 produced;
+    u32 scale;
+    u32 available;
+    u32 format;
+
+    if (count == 0) {
+        *out = 0;
+        return 0;
+    }
+    func_020863f0(record, &first, &second);
+    available = first;
+    if (available == 0) {
+        *out = 0;
+        return 0;
+    }
+    count = (u16)count;
+    if (count > 3072) count = 3072;
+    format = rec->unk_028;
+    if (count > available) count = available;
+
+    if (format == 8) goto format8;
+    if (format == 5) {
+        if (count < 10) {
+            *out = 0;
+            return count;
+        }
+        count = (u16)(((s32)count / 10) * 10);
+        scale = 0;
+        produced = (u16)(((s32)count / (s32)format) << 3);
+    } else if (format == 3 || format == 6) {
+        if (count < 6) {
+            *out = 0;
+            return count;
+        }
+        count = (u16)(((s32)count / 6) * 6);
+        scale = 0;
+        produced = (u16)(((s32)count / (s32)format) << 3);
+    } else {
+        scale = (u16)(8 / (s32)format);
+        produced = (u16)(count * scale);
+    }
+    goto after;
+
+format8:
+    produced = count;
+    scale = 1;
+
+after:
+    if (produced > available) {
+        if (format == 3 || (u16)(format + 0xfffb) <= 1) {
+            count = (u16)(((s32)format * (s32)available) / 8);
+            *out = (u16)(((s32)count / (s32)format) << 3);
+        } else {
+            count = (u16)(count - ((s32)(produced - available) / (s32)scale));
+            *out = (u16)(count * scale);
+        }
+    } else {
+        *out = produced;
+    }
+    return count;
 }
