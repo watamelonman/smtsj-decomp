@@ -2,6 +2,23 @@
 
 ## Unreleased
 - M2-T954: match the ACSSVR_Finish, ACSSND_AttachAhx/DetachAhx and ACSSND_ApplyAllVol bodies, the ACSFDR record reset and the five internal start/command/slot dispatch helpers in `libs/CRI/cri_0208aba0.c`.
+- M2-T921: Match the last three `libs/unknown/lib_02049bac.c` functions: the state-adjusted record count, the work wait-state machine (with typed +0x1c timer and +0x38/+0x3c callbacks) and the cell-visit recorder (with the context's row-count tables).
+- M2-T920: Match eight more `libs/unknown/lib_02049bac.c` helpers: the record-count adjuster, the state-block installer, the packed-field query/clear pair, the entry transient reset, the seen-cell bitmap marker and the context re-arm. The entry now embeds the 27-record count table, the 12-byte state block and 48-byte blocks; the context gained its bitmaps and reset blocks. The mode-to-result mapper `func_0204ace4` also matches (a single `flag6 != 0 || flag4 == 0` test).
+- M2-T798: Match the eight-track initializer, transform record search and two interpolation updates in NitroSDK sdk_0205c3fc.
+- M2-T797: match all eight NitroSDK 0205c3fc sprite-submission wrappers and interpolation-track helpers (angle/scale forwarding, primary/secondary track publication, kind transitions, mask-selected payload caching) and extend the borrowed work layout to eight tracks plus the +0x120 point pairs.
+- M2-T639: match quad submission, rectangle drawing and display ID range selection and allocation in `sdk_020572f8`.
+- M2-T638: match eight camera projection, selection, display-reset and range-record helpers in `libs/NitroSDK/sdk_020572f8.c`.
+- M2-T234: match the NitroSDK 2x2/3x3/4x3 scale-apply and 3x3 vector-multiply
+  helpers in `libs/NitroSDK/sdk_02000d60.c` from the public FX matrix sources.
+- M2-T233: match the NitroSDK 2x2 and X-axis 3x3 rotation helpers and document
+  the compiled sizes of six unmatched matrix helpers on the hard list.
+- M2-T1055: re-verify the qsort candidate at 97.70% (85/87), record the
+  toolchain/pragma sweep showing the 356-byte function cannot be reduced to
+  the 348-byte symbol, and keep the card incomplete pending the protected
+  symbol-boundary and table-symbol handoff.
+- M2-T1002: match the NitroSDK `sdk_0200a528.c` synchronous-command dispatcher, archive name lookup, path-to-file-id resolver, direct/fast file open, file cancel, card-read callback and overlay unload helpers.
+- Matched both screen initializers, the ID-range collector and the kind-3 message callback in `game/unit_020bd5f0` (M1-T1140). Four callbacks remain on the hard list.
+- M2-T968: match the NitroSDK 02058a1c layer-sized and bounds-based descriptor submits, the vertex-table reset and the canvas fill in `libs/NitroSDK/sdk_02058a1c.c`; the plot and three blit helpers are on the doc's hard list.
 - M2-T967: match the NitroSDK 02058a1c scaled-value step, the two matrix-bracketed descriptor submits, the record halfword selector, the halfword table lookup/insert, the guarded text forwarder, the packed texel reader and the pool-record binder in `libs/NitroSDK/sdk_02058a1c.c`.
 - M2-T953: match the ACSSND Pause/SetOutVol bodies, the provider owner update and per-entry update, the entry teardown, the slot re-arm, the play-slot advance and the ACSFDR record configure in `libs/CRI/cri_0208aba0.c`.
 - M2-T966: match the NitroSDK 02058a1c descriptor prefix writers, animation-link release, scaled-value clamp, provider packet submit, free pool-record scan, transfer binder and path-separator append in `libs/NitroSDK/sdk_02058a1c.c`.
@@ -166,6 +183,8 @@
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
+- M2-T1055 review: correct DEC-541 and record the protected configuration handoff; card remains incomplete pending qsort and table-symbol validation.
+- M2-T1055: match seven of eight targeted MSL functions, including public-source strcpy and unsigned 32/64-bit scanners; document the qsort split epilogue and character-table symbol prerequisite.
 - M2-T341: match eight shared command accessors and script wrappers in `libs/unknown/lib_020b8ac8.c`.
 
 - M2-T333: match eight 56-byte record initialization, submission and provider wrappers in `libs/unknown/lib_0204f064.c`.
