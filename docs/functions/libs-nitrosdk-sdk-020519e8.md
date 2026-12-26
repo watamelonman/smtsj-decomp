@@ -166,36 +166,15 @@ the hardware register literals they use.
 | `func_02051ef0` | 200 | Sets sub DISPCNT OBJ bitmap mapping bits, clears the 128-entry OAM shadow `data_0215f08c`, lays out a 4x3 grid of 64x64 bitmap OBJs, then flushes and loads the 1024 bytes. | 100% |
 | `func_0205264c` | 220 | Stores operation/mode/value/delay/step. Derives active +4 and latch +13 from the value (operation 1: value >= 31; operation 2: value == 0; operation 0 resets). Clears +16/+17 and applies brightness modes 3 or 4. | 100% |
 | `func_02051dd0` | 228 | Display modes 0..3: applies the named VRAM resource (0-2), sets the `data_021437dc` selector and POWCNT bit 15 per mode, stores the mode at global +0x24 and refreshes both engines. | 100% |
-| `func_020523b8` | 220 | Not matched; see the hard list. | 0% |
+| `func_020523b8` | 220 | When mode +0x24 is zero, GXSTAT bit 27 is clear and request +0x33 is set, switches display setup, clears the request and toggles the selector. Advances frame counters and gates 0205b154 on +0x20 and VCOUNT 191..213. | 100% |
 
 The private context view now names buffer pointer +4 and file status +0x38. The
 file region at +0x2c is shortened to the 12 bytes before that status word. All
 storage stays provider-owned and no module boundary changes.
 
-Validation: objdiff reports all seven defined additions at 100% in
+Validation: objdiff reports all eight additions at 100% in
 `build/report.json`. match_gate, anticheat, unit tests and checksum all pass.
 
 ### Hard list
 
-- `func_020523b8` (per-frame display update): the structure, branches and
-  literals all match, including signed VCOUNT compares via `(s32)` casts. One
-  6-instruction window stays different: the ROM loads `data_021437dc` and
-  compares it before the `strb #0` to global +0x33, while mwcc puts the `strb`
-  first or materializes the boolean (+4 bytes). Variants tried without a match:
-  toggle before/after the clear; `!x`, `x == 0`, `x ? 0 : 1`, `& 1` and `if/else`
-  forms; u32/s32/u8 temporaries; a volatile declaration; an inline helper; and
-  nested conditions. This needs a decomp.me scratch.
-
-  Attempt 2 (about 60 more variants) narrowed the cause. mwcc never schedules a
-  load above an earlier store in this block: the order held even when the
-  cleared field was a u32 or u16, so char aliasing is not the reason. In the ROM
-  source the selector must therefore be read and compared before the +0x33
-  clear, and the zero for the `strb` must share a register with the boolean's
-  initial value. The forms that read first (a volatile declaration, if/else
-  arms that store both fields, a `u32 ok` flag local, a switch, inline
-  argument helpers) either differ by register choice (r0/r1 swapped and `cmp`
-  after the `strb`) or materialize a second zero or branch (+4 to +24 bytes).
-  Changing the selector to s32, making it TU-defined, typing the flag as s8,
-  making it volatile, a bitfield or an array element, and pointer locals did not
-  change the order. VCOUNT is signed in the ROM, so the bounds need `(s32)`
-  casts.
+None.

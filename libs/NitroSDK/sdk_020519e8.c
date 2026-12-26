@@ -686,3 +686,40 @@ void func_02051dd0(u32 mode, const char *name)
     func_02051d88(0, 0);
     func_02051d88(1, 0);
 }
+
+extern void func_02007ac8(u32 cycles);
+extern void func_02051fb8(void);
+extern void func_02055d2c(void);
+extern void func_020565c4(void);
+extern void func_0205b154(void);
+extern void func_02056e10(void);
+
+/* Consume a pending display switch while GX is idle and advance the frame
+ * counters. GXSTAT bit 27 and the two VCOUNT reads at 020523b8 establish
+ * the busy guard and the scanline window for the optional update. */
+void func_020523b8(void)
+{
+    func_02007ac8(800);
+    if (!data_0215f03c.unk_24 && !(*(volatile u32 *)0x04000600 & 0x08000000) &&
+        data_0215f03c.unk_33) {
+        if (data_021437dc) {
+            func_020520a0();
+        } else {
+            func_02051fb8();
+        }
+        /* The request byte and selector are separate globals. Compare against
+         * the zero written to the request to toggle the selector. */
+        Unk0519e8State *restrict state = &data_0215f03c;
+        data_021437dc = (data_021437dc == (state->unk_33 = 0));
+    }
+    func_02055d2c();
+    func_020565c4();
+    data_0215f03c.unk_48++;
+    data_0215f03c.unk_4c = 0;
+    if (!data_0215f03c.unk_20) {
+        if ((s32)*(volatile u16 *)0x04000006 >= 191 && (s32)*(volatile u16 *)0x04000006 <= 213) {
+            func_0205b154();
+        }
+        func_02056e10();
+    }
+}

@@ -4,7 +4,7 @@
 - M2-T733 matched eight CRI 0207f504 path, format, state-dispatch and completion routines in `cri_0207f504.c`.
 - M2-T732 matched eight CRI player routines covering queries, state changes and source setup in `cri_0207f504.c`.
 
-- Match seven sdk_020519e8 display, fade, OAM and file-load helpers (func_020523b8 on the hard list).
+- Match eight sdk_020519e8 display, frame update, fade, OAM and file-load helpers.
 - Match eight CRI player routines for setup, slot allocation, release, flags, rate and pan.
 - Match eight more CRI 02084384 slot, child, callback and lifecycle helpers.
 - Match eight more 020519e8 file-context, state, color and drawing helpers.

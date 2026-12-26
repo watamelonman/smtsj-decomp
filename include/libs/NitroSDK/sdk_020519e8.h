@@ -102,5 +102,7 @@ void func_02051ef0(void);
 void func_0205264c(u32 operation, u32 mode, u8 value, u8 delay, u8 step);
 /* Selects display mode 0..3, applying the named VRAM resource for modes 0-2. */
 void func_02051dd0(u32 mode, const char *name);
+/* Consumes a pending display switch when GX is idle and advances frame state. */
+void func_020523b8(void);
 
 #endif
