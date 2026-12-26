@@ -297,7 +297,12 @@ void func_02013c68(void *base, u32 count, u32 size, MslCompareFn compare)
 }
 ```
 
-Once a human merges `func_02013dc4` into a 0x164-byte `func_02013c68` in
-`config/arm9/symbols.txt`, appending this at the end of the TU should give 100%.
-No decomp.me scratch is needed, because the C already matches.
+Status: the candidate matches the original instruction for instruction across
+the 348 bytes of the current `func_02013c68` symbol. It is not a match: objdiff
+scores it 97.70%, and the submitted object leaves the target at 0% because the
+function is not in the TU. A full match depends on a maintainer checking the
+boundary and, if warranted, merging `func_02013dc4` into a 0x164-byte
+`func_02013c68` in `config/arm9/symbols.txt` and regenerating the delink. After
+that, append this implementation at the end of the TU and confirm 100% with
+objdiff before marking the target done.
 
