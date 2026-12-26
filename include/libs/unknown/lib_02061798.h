@@ -219,10 +219,10 @@ s32 func_0206232c(Unk061798Object *object, s32 count);
 s32 func_02062a3c(Unk061798Object *object);
 /* True when the object's +0x10 word is 2 or 3. */
 s32 func_02062a5c(Unk061798Object *object);
-/* Calls func_02065374 when the object's +0x6c word is 0 or 2. */
-void func_0206541c(Unk061798Object *object);
-/* Calls func_02065374 when the object's +0x6c word is 1 or 2. */
-void func_02065438(Unk061798Object *object);
+/* Calls func_02065374 when the result's +0x6c word is 0 or 2. */
+void func_0206541c(Unk061798ResultB *result);
+/* Calls func_02065374 when the result's +0x6c word is 1 or 2. */
+void func_02065438(Unk061798ResultB *result);
 /* True when the shared result singleton exists. */
 s32 func_0206552c(void);
 /* True when the render object behind the shared singleton has a +0x10 word
@@ -428,10 +428,11 @@ s32 func_020633e0(Unk061798Object *object, s8 value, u32 a, u32 b,
 /* Resets the shared result singleton's text/render fields and prepares its
  * child object; tail-calls func_020ba918. */
 void func_02063a6c(Unk061798ResultB *result);
-/* Draws one of four 8x4 strips at index % 24 of the shared result object. */
+/* Draws one 8x4 strip at a y offset of 0..4 chosen by index % 24 for the
+ * shared result singleton. */
 void func_02064410(s32 index);
-/* Runs the active object state: prepares display, conditionally draws the
- * strip from +0x28 and resets the sequence state. */
+/* Runs the active object state: prepares display, calls func_02065078 and
+ * draws the strip selected by +0x28 when func_02064218 accepts. */
 void func_02065374(Unk061798ResultB *result);
 /* Applies mode/value through func_020658b4, then applies flag bits to the
  * shared result singleton and its providers. */

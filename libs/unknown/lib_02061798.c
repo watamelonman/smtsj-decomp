@@ -415,23 +415,23 @@ void func_0206435c(Unk061798Object *object)
     object->unk_000c = 5;
 }
 
-/* Calls func_02065374 when the object's +0x6c word is 0 or 2 and returns
+/* Calls func_02065374 when the result's +0x6c word is 0 or 2 and returns
  * otherwise. The function address is loaded at 0x02065f20 for use as a
  * callback; the original keeps the word in r1 across the two compares. */
-void func_0206541c(Unk061798Object *object)
+void func_0206541c(Unk061798ResultB *result)
 {
-    s32 state = object->unk_006c;
-    if (state == 0 || state == 2) func_02065374((Unk061798ResultB *)object);
+    s32 state = result->unk_006c;
+    if (state == 0 || state == 2) func_02065374(result);
 }
 
-/* Calls func_02065374 when the object's +0x6c word is 1 or 2 and returns
+/* Calls func_02065374 when the result's +0x6c word is 1 or 2 and returns
  * otherwise; the original keeps the word in r1 across the two compares and a
  * `popne`. */
-void func_02065438(Unk061798Object *object)
+void func_02065438(Unk061798ResultB *result)
 {
-    s32 state = object->unk_006c;
+    s32 state = result->unk_006c;
     if (state != 1 && state != 2) return;
-    func_02065374((Unk061798ResultB *)object);
+    func_02065374(result);
 }
 
 /* Returns 1 when func_02063a50, the shared result singleton, exists; call
@@ -1274,8 +1274,9 @@ s32 func_02061828(u32 id, Unk061798FontData *data, u8 header0, u8 header1,
 #pragma pop
 
 /* Clears +0x50 and, when the signed +0xb0 state word is positive, resets that
- * state, releases the slot, builds the text buffer from the count at +0 and
- * sets mode 3 with the two byte flags. Otherwise delegates to func_020633e0. */
+ * state, releases the slot, builds the text buffer sized with
+ * func_02062268(text) + 1 and sets mode 3 with the two byte flags.
+ * Otherwise delegates to func_020633e0. */
 s32 func_02061f10(Unk061798Object *object, s8 value, u32 a, u32 b,
                   const u16 *text)
 {
@@ -1403,8 +1404,8 @@ void func_02063a6c(Unk061798ResultB *result)
     func_020ba918(result);
 }
 
-/* Submits one of four 8x4 strips with texture index 0x5e92 at the x/y pair of
- * the shared result singleton; y is offset by the band selected from
+/* Submits one 8x4 strip with texture index 0x5e92 at the x/y pair of the
+ * shared result singleton; y is offset by a value 0..4 chosen from
  * index % 24 (0,1,2,3,4,3 for bands below 4,8,12,16,20,24). */
 void func_02064410(s32 index)
 {
@@ -1426,7 +1427,9 @@ void func_02064410(s32 index)
 /* Returns when the object state at +8 or its +0x4c flag is zero. Otherwise
  * resets the display registers, applies the +0x74 fade level when +0x70 is
  * set, updates the object, and on active states 1 (with +0xc <= 0) or 5
- * advances the sequence and draws the strip indexed by +0x28. */
+ * advances the sequence and draws the strip indexed by +0x28. The casts to
+ * Unk061798Object* pass the shared record to providers that read fields at
+ * identical offsets (+0x0, +0x18, +0x1c, +0x38, +0x44, +0x50). */
 void func_02065374(Unk061798ResultB *result)
 {
     if (result->unk_0008 == 0 || result->unk_004c == 0) return;
@@ -1452,9 +1455,10 @@ void func_02065374(Unk061798ResultB *result)
 }
 
 /* Applies object, mode and value through func_020658b4, then applies the flag
- * bits to the shared result singleton: bits 0/1 set +0x60/+0x64, bit 2 or
- * 0x100 selects +0x64=2 with func_02056234(0), bits 4/8/0x10/0x20/0x40 send
- * the listed provider values, and bit 0x200 sets the +0x68 mode byte to 10. */
+ * bits to the shared result singleton: mask 1 sets +0x60=1; mask 2 sets
+ * +0x64=1, otherwise mask 0x100 sets +0x64=2 and calls func_020bac48(); mask 4
+ * calls func_0206563c(1); mask 8 calls func_020bab90(); masks 0x10/0x20/0x40
+ * call func_020bac34(0/1/2); mask 0x200 sets the +0x68 byte to 10. */
 void func_020658dc(void *object, s32 mode, u32 value, u32 flags)
 {
     Unk061798ResultB *result;
