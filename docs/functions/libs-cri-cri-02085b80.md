@@ -55,3 +55,39 @@ There are no hard functions remaining on this card.
 
 Other untranslated functions remain supplied by the delinked object. A human
 must mark the TU complete before compiled C becomes the linked implementation.
+
+## M2-T712: callback, rate mapping and buffer accounting
+
+The public-source search for CRI/ADX Nintendo DS runtime C still found no
+matching implementation. These three additions follow the delinked ARM
+instructions and relocations. All three match 100% in objdiff. The private
+record view keeps its original 0x90-byte stride; `unk_028` is an unsigned
+format halfword because the original loads it with `ldrh`. No module boundary
+or ownership change is introduced.
+
+| Function | Instruction evidence and contract |
+| --- | --- |
+| `func_02085e14` | Provider completion callback registered by `func_02085d5c`. Mode 1 advances the write cursor at +0xc, consumes up to the pending count at +0x1c, adds half the consumed count to +0x14, and when flag two is clear compares +0xc with +0x10; a large unsigned difference invokes the hook at `data_02175580` with `data_02147608`, then resynchronises +0x1a modulo 0x1800 and +0x10. Other modes only advance +0xc and resynchronise +0x1a/+0x10. The tail always writes `0x1800 - +0x1c` to +0x1e. The function is `void`; the original leaves the tail result in r0. |
+| `func_02085f30` | Maps rates 4091, 8182, 12273, 16364, 20455 and 24546 to formats 1..6 and scales the rate to 0x7fd8; any other rate selects format 8. A zero signed setting at +0x26 also forces format 8. The block size at +8 is `(s32)(0.5f + 523655.0f / rate)`. Active playback is stopped and restarted through 02086070/02085d5c. Returns the scaled rate. Caller 02085058 supplies exactly these rates. |
+| `func_02086184` | Snapshots the circular-buffer space through 020863f0, clamps the requested count to 3072 and to the available bytes, rounds the count to the format block size, and writes the resulting sample count through `out`. Returns the adjusted byte count. Caller 02084a10 passes the record, the count and a stack halfword output, then forwards the result to 0208636c. |
+
+## Hard list
+
+`func_02086448` (1668 bytes) remains supplied by the delinked object. The
+seven format cases were reconstructed from the instructions: format 8 copies
+bytes, formats 5/6/3 use 5:8, 3:4 and 3:8 interpolation, format 4 averages
+adjacent samples, and formats 2/1 use two- and three-level midpoint expansion
+from the +0x2a history into 8/16 samples. The word-store cases use the
+original packed form `(u16)low | ((u16)high << 16)`, and the loop bounds were
+traced to `(count / 2) / 8`, `(count / 2) / 4`, `count / 8` and the
+`count / 8` step-two form.
+
+A standalone reconstruction of format 5 reproduced the original packing
+expressions and the same instruction vocabulary, but the compiler scheduled
+the source loads, the two word stores and the history update in a different
+order, and the full function stayed well below the original size (about 1300
+bytes versus 1668). Reordering declarations, splitting the averages into
+signed locals, moving the history load/store and using explicit `u32` stores
+did not reproduce the original schedule or the loop-bound division sequence.
+The nonmatching definition was removed so the unit keeps the delinked body.
+A human can open a scratch with `tools/decompme.py` for this hard-list entry.

@@ -65,14 +65,25 @@ neutral symbols are retained; there are no new layout or ownership contracts.
 | `func_020b8f34` | ARM 20b8f34 calls 0203ac00(0), then 020b8b38(10, argument, 0, 0), publishes its Boolean through 0203acf4 and returns completion 1. |
 | `func_020b8f60` | ARM 20b8f60 calls 0203ac00(0), then 020b8b38(11, argument, 0, 0), publishes its Boolean through 0203acf4 and returns completion 1. |
 
+## M2-T344 additions
+
+These five definitions continue the instruction-established script/provider
+interface above; no public SDK identity or descriptive symbol name is asserted.
+All provider pointers remain borrowed, including the registration table and the
+packed-record expansion destination.
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_020b8c94` | ARM 020b8c94 reads script arguments 0 and 1 in order, zero-extends each low halfword and calls 020b8bc0 for each; returns completion 1. |
+| `func_020b8d10` | ARM 020b8d10 reads arguments 0 and 1 in order, zero-extends their low halfwords and calls 020b8bd8 with flags 0 and 1 respectively; returns completion 1. |
+| `func_020b8b38` | ARM 020b8b38 writes four request words at provider +0x20 through +0x2c, then calls 0204e9d8 with the request and provider +0. Returns whether the provider result is nonzero. |
+| `func_020b8b78` | ARM 020b8b78 scans six 12-byte slots from 02045010. Writes ID, auxiliary and flag into the first zero-ID slot; leaves a full table unchanged. |
+| `func_020b8d6c` | ARM 020b8d6c obtains a packed record through 02049484 using script argument 0. Expands 19 halfwords into destination triples starting at +0x8c: low ten bits, constant 300, then high six bits. Returns completion 1. |
+
 ## Validation
 
 The original instruction sequences are the acceptance oracle; the card requires
-no new tests. Objdiff checks all eight definitions against the delinked object.
-All twenty-four definitions (the eight functions from each of M2-T341, M2-T342 and M2-T343)
-report 100% in objdiff. Build, anticheat, unit tests and the original-image
-checksum pass. The remaining functions in this TU stay delinked.
-
-## Hard list
-
-None of the twenty-four implemented functions.
+no new tests. Objdiff reports 100% for all five M2-T344 functions.
+`func_020b8d6c` matches with the packed record read through 10-bit and 6-bit
+`u16` bitfields; explicit shifts on a plain halfword only reached 81.15%.
+The TU remains delinked.
