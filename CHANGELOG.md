@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Correct the return type of the delinked NitroSDK `OS_SaveContext` and document its direct and resumed return values.
 - M2-T826 matches `OS_Init`, `OS_SleepThread`, `OSi_RemoveSpecifiedLinkFromQueue`, `OSi_InsertThreadToList`, `OSi_ExitThread_ArgSpecified`, `OSi_ExitThread_Destroy` and `OS_UnlockMutex` in NitroSDK `sdk_02005c80.c`; `OS_SaveContext` joins the hard list as an assembly-only register-frame save.
 - M2-T639: match quad submission, rectangle drawing and display ID range selection and allocation in `sdk_020572f8`.
 - M2-T638: match eight camera projection, selection, display-reset and range-record helpers in `libs/NitroSDK/sdk_020572f8.c`.

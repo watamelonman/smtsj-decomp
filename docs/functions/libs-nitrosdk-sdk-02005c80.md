@@ -279,7 +279,10 @@ gate verifies the linked image, and the anticheat and unit-test gates pass.
   and returns with `subs pc, lr, #4`. An ordinary C return cannot restore
   the processor mode and register bank.
 - `func_020067f0` is OS_SaveContext from the same file, the only M2-T826 target
-  left on the hard list. The public source is an `asm void` body and the target
+  left on the hard list. The [SDK definition](https://github.com/ntrtwl/NitroSDK/blob/eaae40f/libraries/os/src/os_context.c)
+  uses `asm BOOL`. The target saves one in the r0 slot for resumption and
+  returns zero directly. Objdiff reports 0% for this missing C definition
+  even when the match gate passes for all defined functions. The target
   is instruction-for-instruction that body: save `{r0, lr}`, call
   `CP_SaveContext` with context+0x48, `mrs r2, CPSR`, `str r2, [r1], #4`,
   switch to SVC mode (`mov r0, #211 ; msr CPSR_c, r0`), store the banked sp at
