@@ -63,3 +63,37 @@ The calls in `src/game/unit_020372ac.c` establish the color packing and rectangl
 | `func_020577e0` | Fills eight words at 0x02168ae4 with successive density bytes spaced four apart. | 100% |
 | `func_02057854` | Truncates each of the top three color bytes to five bits and writes RGB555 with alpha at bit 16 to 0x04000358. | 100% |
 | `func_02057d54` | Sets four equal values around a call to 0x02057b50 and resets them to all ones afterwards. | 100% |
+
+## M2-T638
+
+Public-source lookup: the reconstructed NitroSDK matrix/projection providers already
+used by this tree (`sdk_02003e3c.c`, `sdk_02052b58.c`) establish the callee contracts,
+but no public NitroSDK, NitroSystem or MSL source was found for these wrappers. The
+contracts below come from the original ARM instructions and the existing callers
+(`src/CaveArea.c`, `libs/unknown/lib_0204915c.c`, `src/game/unit_020946e0.c`).
+
+| Function | Observed contract | Project objdiff |
+| --- | --- | --- |
+| `func_02057354` | Builds an orthographic projection from the record's +0x84..+0x90 offsets and +0xa4..+0xb0 rectangle words, using 0x64000 as the fixed Q12 depth scale, then selects the record as the view matrix and writes its +0x9c/+0xa0 word pair through func_02052b7c. | 100% |
+| `func_02057408` | Returns when the display state is already mode two. Otherwise rebuilds the default perspective projection from data_021683c8, selects data_021683dc as the view matrix and sets mode two. | 100% |
+| `func_02057544` | Returns early only when mode three already selects the same index. Applies the record's projection, optionally copies the 48 bytes at +0x24 to the caller's destination and records mode three with the index. | 100% |
+| `func_02057678` | Reads the signed scales at +0xb4/+0xb6 of the selected record, flips x/y for a negative scale, converts them to Q12 and right-shifts by the scale magnitude before storing them through func_020575f0. | 100% |
+| `func_020576e8` | Selects the default record in mode one, the vector block in mode two or the fallback, and the indexed 184-byte record in mode three. | 100% |
+| `func_020578d8` | Derives the display-control mode from the entry count (four selects one, larger counts select three, otherwise zero), writes each twenty-byte entry's RGB555 color and three halfword endpoint values, then clears the second control word. | 100% |
+| `func_02058090` | Clears the 64-byte flag table at +0x14, the words at +0x58/+0xfc and the eight twelve-byte entries at +0x5c, moving each entry's +0x5f byte to +0x60 before clearing it. | 100% |
+
+No new optimizer pragmas were needed for this group.
+
+### Hard list
+
+`func_02057e58` (96 bytes) remains delinked. The target stores the record's first byte,
+then decrements the inclusive end and stores it, before initialising the loop counter.
+The natural source `data_02168b80[index*12] = first;
+data_02168b81[index*12] = first + count - 1;` compiles with the decrement and the two
+stores in a different order, and the loop header load is scheduled one position later.
+Declaration order, separate start/end temporaries, explicit decrement statements,
+pointer and array forms, `u8`/`s32`/`u32` parameter types, and both `for` and `do/while`
+loop forms all reached only 88.96% (the same 21 of 24 instructions). No source form
+tested reproduced the target store/decrement schedule without changing build-wide
+optimization behaviour, so the function is left out rather than faked. A decomp.me scratch
+(`tools/decompme.py`, platform `nds_arm9`) with the 0xb60 function would settle it.

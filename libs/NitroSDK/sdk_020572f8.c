@@ -19,6 +19,20 @@ extern u8 data_02168b24[];
 /** Packed 32-bit entries indexed by func_020577c0. */
 extern u32 data_02168b04[];
 
+/** Projection parameter block read by func_02057408: five scalar words followed
+ * by nine vector components used as look-at inputs by the neighbouring unit. */
+typedef struct {
+    s32 scalar[5];
+    s32 vectors[9];
+} ProjectionParameters;
+
+extern ProjectionParameters data_021683c8;
+
+/** Returns the magnitude of a signed value. */
+extern s32 func_02011804(s32 value);
+/** Stores the two-word pair supplied by the camera helpers. */
+extern void func_02052b7c(u32 first, u32 second);
+
 /** Fixed-size 48-byte copy: source is read, destination is written. */
 extern void func_020087f8(void *source, void *destination);
 /** Returns the display record selected by the current display state. */
@@ -202,7 +216,7 @@ extern u32 data_02168ae4[];
 extern s32 func_0200101c(const s32 *source, s32 *inverse);
 extern void func_02000f8c(s32 *matrix);
 extern void func_02057408(void);
-extern void func_02057544(s32 index, s32 flag);
+extern void func_02057544(s32 index, void *destination);
 extern void func_02057354(void *record);
 extern void func_02057b50(s32 x, s32 y, s32 width, s32 height, s32 mode);
 
@@ -292,4 +306,166 @@ void func_02057d54(u32 value, s32 x, s32 y, s32 width, s32 height, s32 mode)
     func_02057ddc(value);
     func_02057b50(x, y, width, height, mode);
     func_02057df8();
+}
+
+/** Builds an orthographic projection from the caller's 184-byte record, selects
+ * the record as the view matrix and forwards its +0x9c/+0xa0 word pair. The
+ * rectangle fields at +0xa4..+0xb0 are combined with the +0x84..+0x90 offsets;
+ * 0x64000 is the fixed Q12 depth scale. */
+void func_02057354(void *record)
+{
+    u8 *r = record;
+
+    *(volatile u32 *)0x04000440 = 0;
+    *(volatile u32 *)0x04000454 = 0;
+    func_0200449c((*(s32 *)(r + 0x84) + *(s32 *)(r + 0xa8)) - *(s32 *)(r + 0xb0),
+                  *(s32 *)(r + 0xb0) + (*(s32 *)(r + 0x88) + *(s32 *)(r + 0xa8)),
+                  (*(s32 *)(r + 0x8c) + *(s32 *)(r + 0xa4)) - *(s32 *)(r + 0xac),
+                  *(s32 *)(r + 0xac) + (*(s32 *)(r + 0x90) + *(s32 *)(r + 0xa4)),
+                  *(s32 *)(r + 0x94), *(s32 *)(r + 0x98), 0x64000, 1, 0);
+    *(volatile u32 *)0x0400044c = 0;
+    func_020572f8((s32 *)r);
+    func_02052b7c(*(u32 *)(r + 0x9c), *(u32 *)(r + 0xa0));
+}
+
+/** Rebuilds the default perspective projection from data_021683c8 unless the
+ * display state already owns mode two, then selects the default view matrix and
+ * marks mode two. */
+void func_02057408(void)
+{
+    ProjectionParameters *params;
+
+    if (data_0215f05c[16] == 2) {
+        return;
+    }
+    params = &data_021683c8;
+    *(volatile u32 *)0x04000440 = 0;
+    func_02004440(params->scalar[0], params->scalar[1], params->scalar[2],
+                  params->scalar[3], params->scalar[4], 0x1000, 1, 0);
+    *(volatile u32 *)0x0400044c = 0;
+    func_020572f8((s32 *)data_021683dc);
+    data_0215f05c[16] = 2;
+}
+
+/** Selects one 184-byte record as the current camera unless it is already mode
+ * three on the same index, applies its projection, optionally copies the 48-byte
+ * block at +0x24 to destination and records the new selection. */
+void func_02057544(s32 index, void *destination)
+{
+    u8 *record;
+
+    if (data_0215f05c[16] == 3 &&
+        *(s8 *)(data_0215f05c + 17) == index) {
+        return;
+    }
+    record = data_02168524 + index * 184;
+    func_02057354(record);
+    if (destination != 0) {
+        func_020087f8(record + 0x24, destination);
+    }
+    data_0215f05c[16] = 3;
+    data_0215f05c[17] = index;
+}
+
+/** Converts the caller's x/y offsets to Q12 using the signed scale pair at
+ * +0xb4/+0xb6 of the selected record, then stores them in the record through
+ * func_020575f0. A negative scale flips the offset and the magnitude is the
+ * right-shift count. */
+void func_02057678(s32 index, s32 x, s32 y)
+{
+    u8 *record = data_02168524 + index * 184;
+    s32 scaledX;
+    s32 scaledY;
+    s32 scaleX = *(s16 *)(record + 0xb4);
+    s32 scaleY = *(s16 *)(record + 0xb6);
+
+    if (scaleX < 0) {
+        x = -x;
+    }
+    if (scaleY < 0) {
+        y = -y;
+    }
+    scaledX = x << 12;
+    scaledY = y << 12;
+    if (scaleX != 0) {
+        scaledX >>= func_02011804(scaleX);
+    }
+    if (scaleY != 0) {
+        scaledY >>= func_02011804(scaleY);
+    }
+    func_020575f0(index, scaledX, scaledY);
+}
+
+/** Returns the camera record for the current display mode: the default record in
+ * mode one, the copied vector block in mode two or the fallback, and the selected
+ * 184-byte record in mode three. */
+u8 *func_020576e8(void)
+{
+    switch (data_0215f05c[16]) {
+    case 1:
+        return data_0216846c;
+    case 2:
+        return (u8 *)data_021683dc;
+    case 3:
+        return data_02168524 + *(s8 *)(data_0215f05c + 17) * 184;
+    default:
+        return (u8 *)data_021683dc;
+    }
+}
+
+/** Programs display-control mode from the entry count (four selects one, larger
+ * counts select three, otherwise zero) and writes each twenty-byte entry's RGB555
+ * color and three halfword endpoint values to the display ports. */
+void func_020578d8(const u8 *entries, s32 count)
+{
+    u32 control = 0;
+    s32 i;
+
+    if (count == 4) {
+        control = 1;
+    } else if ((u32)count > 4) {
+        control = 3;
+    }
+    *(volatile u32 *)0x04000500 = control;
+    for (i = 0; i < count; i++) {
+        u32 color = *(const u32 *)(entries + 16);
+        u32 r = (color >> 24) & 255;
+        u32 g = (color >> 16) & 255;
+        u32 b = (color >> 8) & 255;
+        u16 rgb = (r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10);
+
+        u32 packed;
+        u16 last;
+
+        *(volatile u32 *)0x04000480 = rgb;
+        packed = *(const u16 *)(entries + 0) |
+                 (*(const u16 *)(entries + 2) << 16);
+        last = *(const u16 *)(entries + 4);
+        *(volatile u32 *)0x0400048c = packed;
+        *(volatile u32 *)0x0400048c = last;
+        entries += 20;
+    }
+    *(volatile u32 *)0x04000504 = 0;
+}
+
+/** Clears the 64-byte flag table at +0x14, the two words at +0x58/+0xfc and the
+ * eight twelve-byte entries at +0x5c, moving each entry's +0x5f byte to +0x60
+ * before clearing it. */
+void func_02058090(void)
+{
+    s32 i;
+    u8 *p;
+
+    for (i = 0, p = data_02168b24; i < 64; i++) {
+        p[20] = 0;
+        p++;
+    }
+    *(u32 *)(data_02168b24 + 0xfc) = 0xffffffff;
+    *(u32 *)(data_02168b24 + 0x58) = 0;
+    for (i = 0, p = data_02168b24; i < 8; i++) {
+        p[0x5d] = 0;
+        p[0x60] = p[0x5f];
+        p[0x5f] = 0;
+        p += 12;
+    }
 }
