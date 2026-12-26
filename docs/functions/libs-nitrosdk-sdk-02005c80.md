@@ -155,12 +155,16 @@ definition can only produce a call sequence and objdiff would report it below
 functions remain supplied by the delinked object and are declared with their
 observed typed parameters in `include/libs/NitroSDK/sdk_02005c80.h`.
 
-The generic card Notes allow this outcome ("If a function will not match after
-real effort, leave it out ... and add it to the hard list"), while the
-eight-function acceptance bullet says every function must be 100%. Those two
-statements conflict for these CP15-only bodies; the task owner must either
-accept the hard-list exception or revise the acceptance bullet. No fake match
-or inline assembly was added.
+With `-proc arm946e -lang c99`, mwccarm 2.0/sp1p5 reports false for
+`__has_intrinsic` on `__mcr`, `__MCR`, `_mcr`, `__arm_mcr` and
+`__builtin_arm_mcr`. The same check returns true for the positive control
+`__builtin_constant_p`.
+
+In `build/report.json`, the six other M2-T824 functions have
+`fuzzy_match_percent` equal to 100. Neither cache function has a match
+score. The match gate checks only compiled definitions, and the checksum
+uses the delinked unit. Passing both gates leaves the eight-function
+requirement unmet unless the task owner approves the hard-list exception.
 
 ## Validation
 
