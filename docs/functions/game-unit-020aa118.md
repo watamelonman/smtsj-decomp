@@ -522,7 +522,10 @@ multiply:
 multiplier, a `u32` parameter multiplier, and a manual split into low and high
 products, which is worse. A signed variable multiplier gives `smull`, which is
 not the original either. The same thing happens with every operand, so no C
-spelling can reach 100% for either function under sp1p5. The card needs a
+spelling can reach 100% for either function under sp1p5. Further trials with
+union-based low/high words and unsigned-product plus sign-correction produced
+the target arithmetic sequence but left dead union stores or `orr #0`
+reconstruction instructions; no retained body matches. The card needs a
 maintainer decision on the toolchain, or it must be split or re-scoped.
 
 Validation: the two retained functions are 100% in the full objdiff report;
