@@ -9,7 +9,7 @@
 
 /* Provider entry points of the same delinked unit that the thunks below tail
  * call; they are still supplied by the delink until their own cards land. */
-extern void func_0208b8f4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+extern void func_0208b8f4(Cri0208aba0Entry *entry, const char *fileName);
 extern void func_0208b944(Cri0208aba0Entry *entry);
 extern void func_0208b9ac(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
 extern s32 func_0208ba58(Cri0208aba0Entry *entry);
@@ -242,11 +242,11 @@ void func_0208abd0(Cri0208aba0Entry *entry)
  * lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov
  * r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208abc4; bl
  * func_0208ae7c; pop {r3,r4,r5,pc}`. Only caller 02079ae0 forwards the
- * caller's entry and argument block unchanged. */
-void func_0208aba0(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+ * caller's entry and file name unchanged. */
+void func_0208aba0(Cri0208aba0Entry *entry, const char *fileName)
 {
     func_0208ae78();
-    func_0208abc4(entry, argument);
+    func_0208abc4(entry, fileName);
     func_0208ae7c();
 }
 
@@ -265,9 +265,9 @@ void func_0208abf8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
 /** Interworking tail call into func_0208b8f4 with both incoming registers
  * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208b8f4). Wrapper func_0208aba0
  * brackets it with func_0208ae78/func_0208ae7c. */
-void func_0208abc4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+void func_0208abc4(Cri0208aba0Entry *entry, const char *fileName)
 {
-    func_0208b8f4(entry, argument);
+    func_0208b8f4(entry, fileName);
 }
 
 /** Interworking tail call into func_0208b944 with the entry unchanged
@@ -459,7 +459,7 @@ void func_0208ad94(Cri0208aba0Entry *entry)
 /* Provider entry points that are still supplied by the delink. They are the
  * tail-call targets of the thunks below. */
 extern void func_0208bc08(Cri0208aba0Entry *entry);
-extern s32 func_0208bc98(Cri0208aba0Entry *entry, s32 index);
+extern void *func_0208bc98(Cri0208aba0Entry *entry, s32 index);
 extern s32 func_0208bcfc(Cri0208aba0Entry *entry);
 extern void func_02082200(void);
 extern void func_02082210(void);
@@ -477,7 +477,7 @@ void func_0208adbc(Cri0208aba0Entry *entry)
  * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bc98). Wrapper
  * func_0208adc8 forwards the result, so this thunk keeps the provider
  * query's return value. */
-s32 func_0208adf4(Cri0208aba0Entry *entry, s32 index)
+void *func_0208adf4(Cri0208aba0Entry *entry, s32 index)
 {
     return func_0208bc98(entry, index);
 }
@@ -602,9 +602,9 @@ extern const char data_02149298[];
  * func_0208ae7c; mov r0,r4; pop {r3,r4,r5,pc}`, so both arguments are kept in
  * r5/r4 and the result overwrites r4 across the unlock. Only caller 020798b0
  * forwards an entry and an index. */
-s32 func_0208adc8(Cri0208aba0Entry *entry, s32 index)
+void *func_0208adc8(Cri0208aba0Entry *entry, s32 index)
 {
-    s32 result;
+    void *result;
 
     func_0208ae78();
     result = func_0208adf4(entry, index);
@@ -733,4 +733,193 @@ Cri0208aba0Entry *func_0208b4a0(Cri0208aba0Entry *entry, u32 size)
     }
     func_0208be60(entry);
     return entry;
+}
+
+/* M2-T952: the provider entry points behind the StartFname/Stop/GetStat/
+ * GetAdxt/GetAixp wrappers, plus the ACSFDR record create and its two helpers.
+ * Their purposes come from the ROM's own error strings, which are referenced
+ * through the existing global symbols so no new .rodata is added. */
+extern const char data_02149088[];
+extern const char data_021490bc[];
+extern const char data_02149148[];
+extern const char data_02149268[];
+extern const char data_021492cc[];
+extern const char data_0214935c[];
+extern const char data_02149390[];
+extern char *func_0208d69c(char *destination, u32 size, const char *source,
+    u32 count);
+extern void func_0208bf54(Cri0208aba0Entry *entry, Cri0208aba0StartArgs *args);
+extern void func_0208c260(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot,
+    s32 start, s32 mode);
+
+/** Starts playback from a file name. The entry's own message is
+ * "E2003052810 ACSSND_StartFname : Not initialized." at data_02149088, which
+ * names the operation. Evidence: when the ready flag at +0x58 is zero the
+ * function only logs that message; otherwise it clears the start mode at +0x30
+ * (`mov r0,#0; str r0,[r4,#48]`), copies the caller's name into the 0x100-byte
+ * buffer whose address sits at +0x34 (`func_0208d69c(buffer,256,name,256)`,
+ * i.e. the string copy that tail-calls func_020151fc) and hands the whole
+ * +0x30 block to func_0208bf54 with the entry. */
+void func_0208b8f4(Cri0208aba0Entry *entry, const char *fileName)
+{
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149088);
+        return;
+    }
+    entry->unk_030.unk_000 = 0;
+    func_0208d69c(entry->unk_030.unk_004, 0x100, fileName, 0x100);
+    func_0208bf54(entry, &entry->unk_030);
+}
+
+/** Stops the playing object. The entry's message at data_021490bc is
+ * "E2003052901 ACSSND_Stop : Not initialized.", which names the operation.
+ * Evidence: after the ready-flag check the original queries the +0x08 slot
+ * object's vtable method at +0x28 (`ldr r0,[r4,#8]; ... ldr r1,[r1,#40];
+ * blx r1`) and returns when it reports 0. Otherwise it brackets the work with
+ * func_0208ae60/func_0208ae6c and re-initialises the current play slot
+ * (+0x18 + 12*entry->unk_010) through func_0208c260(entry, slot, 0, 2). */
+void func_0208b944(Cri0208aba0Entry *entry)
+{
+    Cri0208aba0Object *object;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_021490bc);
+        return;
+    }
+    object = (Cri0208aba0Object *)entry->unk_000[2];
+    if (((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object) == 0)
+        return;
+    func_0208ae60();
+    func_0208c260(entry, &entry->unk_018[entry->unk_010], 0, 2);
+    func_0208ae6c();
+}
+
+/** Returns the playing object's status, or 4 when the provider is not
+ * initialised. The message at data_02149148 reads
+ * "E2003060200 ACSSND_GetStat : Not initialized.", which names the operation.
+ * Evidence: the +0x08 object's vtable method at +0x28 yields the status; when
+ * it is 3 and the current play slot's ACSFDR record (slot +0x08) reports a
+ * nonzero state byte through func_0208c828, the status is reported as 2. Caller
+ * func_0208d330 switches on the result (0..4) to decide what to do with the
+ * voice. */
+s32 func_0208ba58(Cri0208aba0Entry *entry)
+{
+    Cri0208aba0Object *object;
+    s32 status;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149148);
+        return 4;
+    }
+    object = (Cri0208aba0Object *)entry->unk_000[2];
+    status = ((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object);
+    if (status == 3
+        && func_0208c828(entry->unk_018[entry->unk_010].unk_008) != 0)
+        status = 2;
+    return status;
+}
+
+/** Returns the index-th provider context, or null when unavailable. The
+ * message at data_02149268 reads
+ * "E2003052906 ACSSND_GetAdxt : Not initialized.", naming the operation.
+ * Evidence: after the ready-flag check it also returns 0 while +0x9c equals 1
+ * (`ldr r2,[r0,#156]; cmp r2,#1; moveq r0,#0; popeq`), rejects a negative
+ * index and an index at or above the count at +0xa8, then forwards the +0x00
+ * table entry through its vtable method at +0x40. Callers func_0208bb60
+ * (0208bbcc) and func_0208bc08 (0208bc6c) hand the result to func_02087f20 and
+ * func_02088040 as the provider context. */
+void *func_0208bc98(Cri0208aba0Entry *entry, s32 index)
+{
+    Cri0208aba0Object *object;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149268);
+        return 0;
+    }
+    if (entry->unk_09c == 1)
+        return 0;
+    if (index < 0 || index >= entry->unk_0a8)
+        return 0;
+    object = (Cri0208aba0Object *)entry->unk_000[index];
+    return ((Cri0208aba0ObjectVtable *)object->vtable)->unk_040(object);
+}
+
+/** Returns the index-th AIXP context, the pause-state counterpart of
+ * func_0208bc98. The message at data_021492cc reads
+ * "E2003052909 ACSSND_GetAixp : Not initialized.", naming the operation.
+ * Evidence: it has the same shape as func_0208bc98 but returns 0 when +0x9c
+ * is zero (`cmp r2,#0; moveq r0,#0; popeq`), then applies the same index
+ * checks and forwards the +0x00 table entry's vtable method at +0x40. */
+void *func_0208bd34(Cri0208aba0Entry *entry, s32 index)
+{
+    Cri0208aba0Object *object;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_021492cc);
+        return 0;
+    }
+    if (entry->unk_09c == 0)
+        return 0;
+    if (index < 0 || index >= entry->unk_0a8)
+        return 0;
+    object = (Cri0208aba0Object *)entry->unk_000[index];
+    return ((Cri0208aba0ObjectVtable *)object->vtable)->unk_040(object);
+}
+
+/** Reports whether every play slot has finished. Evidence: the original walks
+ * the slots as long as the count at +0xa8 is positive, calling
+ * func_0208c828 on each slot's ACSFDR record (+0x18 + 12*i + 8) and stopping on
+ * the first nonzero state byte; it returns 1 exactly when the loop reached the
+ * count. Caller 0208c68c then invokes the +0xdc handler with mode 6, i.e. this
+ * is the "all voices idle" completion test. */
+s32 func_0208c758(Cri0208aba0Entry *entry)
+{
+    s32 i;
+    s32 result = 0;
+
+    for (i = 0; i < entry->unk_0a8; i++) {
+        if (func_0208c828(entry->unk_018[i].unk_008) != 0)
+            break;
+    }
+    if (i == entry->unk_0a8)
+        result = 1;
+    return result;
+}
+
+/** Creates (reinitialises) an ACSFDR record in caller-owned memory. The two
+ * messages name the operation: data_0214935c reads
+ * "E2003052803 ACSFDR_Create : Work pointor is NULL." and data_02149390 reads
+ * "E2003091202 ACSFDR_Create : Work size is too small.". Evidence: a null
+ * record or a size below sizeof(Cri0208aba0Record) (`cmp r1,#68; bcs`) logs the
+ * matching message and returns 0; otherwise func_0208ca20 clears the 68-byte
+ * record and the same pointer is returned. func_0208d258 stores the result as
+ * the ACSFDR handle. */
+Cri0208aba0Record *func_0208c7cc(Cri0208aba0Record *record, u32 size)
+{
+    if (record == 0) {
+        func_0208b494(data_0214935c);
+        return 0;
+    }
+    if (size < sizeof(*record)) {
+        func_0208b494(data_02149390);
+        return 0;
+    }
+    func_0208ca20(record);
+    return record;
+}
+
+/** Returns the step from "from" to "to" in the units func_0208cd30 produces,
+ * scaled by the caller's divisor. Evidence: the original refuses a divisor
+ * that is not positive (`cmp r5,#0; ldrle r0,[pc,#40]; pople`) and returns the
+ * ROM's fixed 0x00316938 word in that case; otherwise it computes
+ * (func_0208cd30(record,to) - func_0208cd30(record,from)) / divisor through
+ * the compiler's _s32_div_f helper. Caller func_0208c850 passes the record's
+ * previous position at +0x1c as "from", the new position as "to" and its own
+ * third argument as the divisor. */
+s32 func_0208cab8(Cri0208aba0Record *record, s32 from, s32 to, s32 divisor)
+{
+    if (divisor <= 0)
+        return 0x00316938;
+    return (func_0208cd30(record, to) - func_0208cd30(record, from))
+        / divisor;
 }

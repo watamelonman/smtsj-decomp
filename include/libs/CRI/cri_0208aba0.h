@@ -21,22 +21,59 @@ typedef struct Cri0208aba0State {
  * store a small mode word in it. */
 typedef void (*Cri0208aba0Handler)(void *context, s32 argument);
 
+typedef struct Cri0208aba0Object Cri0208aba0Object;
+typedef struct Cri0208aba0Record Cri0208aba0Record;
+
+/** Borrowed view of one 12-byte play slot in the two-element array at entry
+ * +0x18.
+ *
+ * Evidence: func_0208be60 clears exactly two 12-byte elements at +0x18, and
+ * func_0208b4fc fills an element's +0 word with the play object it also stores
+ * in the entry's +0x00 table and its +0x08 word with the ACSFDR record created
+ * by func_0208c7cc. func_0208b944 passes the element address to func_0208c260,
+ * which reads the record at element +0x08. The word at +0x04 is not touched by
+ * any function this unit reconstructs, so it stays unnamed. */
+typedef struct Cri0208aba0Slot {
+    Cri0208aba0Object *unk_000; /* +0x00: play object, also in the entry slot table */
+    u32 unk_004;                /* +0x04: not observed in this unit */
+    Cri0208aba0Record *unk_008; /* +0x08: ACSFDR record created by func_0208c7cc */
+} Cri0208aba0Slot;
+
+/** Borrowed prefix of the 40-byte start-parameter block at entry +0x30.
+ *
+ * Evidence: func_0208b8f4 (the "ACSSND_StartFname" path, see its message
+ * literal) clears the word at +0x30, copies the caller's file name into the
+ * 0x100-byte buffer whose address sits at +0x34, then hands the whole block to
+ * func_0208bf54. func_0208be60 clears the full 40 bytes with one memset, so the
+ * remaining bytes stay opaque. */
+typedef struct Cri0208aba0StartArgs {
+    s32 unk_000;    /* +0x30: start mode, cleared by func_0208b8f4 */
+    char *unk_004;  /* +0x34: destination of the copied file name */
+    u8 pad_008[0x20];
+} Cri0208aba0StartArgs;
+
 /** Borrowed view of the 0xe0-byte CRI provider entry allocated by
  * func_0208b4a0.
  *
  * Offsets come from the instructions in this translation unit: +0x00..+0x0f is
  * the four-slot table walked by func_0208b0c4 and cleared by func_0208b420,
- * +0x10 is the voice work area, +0x58 is the state flag tested by
- * func_0208b8ec, +0x9c/+0xa8 are the pause state and value read by
- * func_0208bcfc, +0x94 is the signed state byte returned by func_0208bac0,
- * +0xac is the byte flag written by func_0208c41c, the words at +0xb0..+0xc0 are
- * the five provider setter fields, and +0xdc is the handler invoked by
- * func_0208c7b0. The entry is caller/provider owned; this unit only reads or
- * writes the listed fields. */
+ * +0x10/+0x14 are the current and previous play-slot indices used by
+ * func_0208c4c4 and by the two index queries below, +0x18 holds the two 12-byte
+ * play slots that func_0208be60 clears, +0x30 is the start-parameter block, +0x58
+ * is the state flag tested by func_0208b8ec, +0x9c/+0xa8 are the pause state and
+ * value read by func_0208bcfc, +0x94 is the signed state byte returned by
+ * func_0208bac0, +0xac is the byte flag written by func_0208c41c, the words at
+ * +0xb0..+0xc0 are the five provider setter fields, and +0xdc is the handler
+ * invoked by func_0208c7b0. The entry is caller/provider owned; this unit only
+ * reads or writes the listed fields. */
 typedef struct Cri0208aba0Entry {
     void *unk_000[4]; /* +0x00 slot table: func_0208b0c4 walks it, func_0208b420 clears it */
-    void *unk_010;    /* +0x10 voice work area attached by func_0208ae80 */
-    u8 pad_014[0x44];
+    s32 unk_010;      /* +0x10 current play-slot index (func_0208c4c4, func_0208b944);
+                       * func_0208ae80 also stores the ACSVHL work pointer here,
+                       * see DEC-548 */
+    s32 unk_014;      /* +0x14 previous play-slot index (func_0208c4c4, func_0208bf54) */
+    Cri0208aba0Slot unk_018[2]; /* +0x18 two play slots, cleared by func_0208be60 */
+    Cri0208aba0StartArgs unk_030; /* +0x30 start-parameter block */
     s32 unk_058;    /* state flag: 0 before setup, 1 after func_0208b4fc */
     u8 pad_05c[0x18];
     s32 unk_074;    /* positive count tested by func_0208b458 */
@@ -67,29 +104,39 @@ typedef struct Cri0208aba0Entry {
     Cri0208aba0Handler unk_0dc; /* handler invoked by func_0208c7b0 */
 } Cri0208aba0Entry;
 
-/** Borrowed view of the object reached through slot 2 of a provider entry,
- * dispatched by func_0208ba20.
+/** Borrowed view of the object reached through the entry's +0x08 word,
+ * dispatched by func_0208ba20, func_0208b944 and func_0208ba58.
  *
- * Evidence: the original loads the entry word at +0x08, dereferences it to get
- * a vtable pointer at +0 of the object and then calls the vtable entry at
- * +0x24 with the object as the only argument. The rest of the object and of
- * the vtable stays opaque because only that one call is observed here. */
+ * Evidence: the original loads the entry word at +0x08 (or a play slot's +0
+ * word, which func_0208b4fc fills with the same pointer), dereferences it to
+ * get a vtable pointer at +0 of the object and then calls a vtable entry with
+ * the object as the only argument. The rest of the object stays opaque because
+ * only those calls are observed here. */
 typedef struct Cri0208aba0Object {
     void **vtable; /* +0x00 method table of the slot object */
 } Cri0208aba0Object;
 
-/** Borrowed view of the method table used by func_0208ba20. Only the method at
- * +0x24 is called, with the slot object as its only argument. */
+/** Borrowed view of the method table used by the object queries. Methods at
+ * +0x24, +0x28 and +0x40 are called with the slot object as their only
+ * argument: +0x24 by func_0208ba20, +0x28 by func_0208b944/func_0208ba58 (whose
+ * results are compared with 0 and 3) and +0x40 by func_0208bc98/func_0208bd34
+ * (whose result is forwarded as a provider context). */
 typedef struct Cri0208aba0ObjectVtable {
     u8 pad_000[0x24];
     s32 (*unk_024)(Cri0208aba0Object *object);
+    s32 (*unk_028)(Cri0208aba0Object *object);
+    u8 pad_02c[0x14];
+    void *(*unk_040)(Cri0208aba0Object *object);
 } Cri0208aba0ObjectVtable;
 
-/** Borrowed argument block forwarded unchanged to the provider entry points by
- * the thunks func_0208abc4/func_0208abec/func_0208ac1c.
+/** Borrowed argument forwarded unchanged to the provider entry points by the
+ * thunks func_0208abec/func_0208ac1c.
  *
  * The thunks never dereference or size it, and no caller in this unit exposes
- * its layout, so it stays an opaque type. */
+ * its layout, so it stays an opaque type. It is not used by the
+ * func_0208aba0/func_0208abc4/func_0208b8f4 chain: func_0208b8f4 passes that
+ * second register to the string copy func_0208d69c, so that chain takes a file
+ * name instead. */
 typedef struct Cri0208aba0Argument Cri0208aba0Argument;
 
 /** Borrowed prefix view of the caller-owned CRI record read by the accessors
@@ -137,10 +184,10 @@ typedef struct Cri0208aba0Callback {
 void func_0208ae30(void);
 
 /* Provider wrappers that run a provider entry point between the empty lock
- * pair: func_0208aba0/func_0208abf8 forward an argument block, func_0208ac28
- * returns the provider result and func_0208ad78/func_0208ada0 take the entry
- * alone. */
-void func_0208aba0(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+ * pair: func_0208aba0 forwards a file name, func_0208abf8 an argument block,
+ * func_0208ac28 returns the provider result and func_0208ad78/func_0208ada0
+ * take the entry alone. */
+void func_0208aba0(Cri0208aba0Entry *entry, const char *fileName);
 void func_0208abf8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
 s32 func_0208ac28(Cri0208aba0Entry *entry);
 void func_0208ac58(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
@@ -164,7 +211,7 @@ s32 func_0208b458(Cri0208aba0Entry *entry);
 s32 func_0208ba20(Cri0208aba0Entry *entry);
 s32 func_0208bcfc(Cri0208aba0Entry *entry);
 void func_0208b0c4(Cri0208aba0Entry *owner, Cri0208aba0Entry *entry);
-s32 func_0208adc8(Cri0208aba0Entry *entry, s32 index);
+void *func_0208adc8(Cri0208aba0Entry *entry, s32 index);
 void func_0208b4e8(Cri0208aba0Entry *entry);
 s32 func_0208b8ec(Cri0208aba0Entry *entry);
 s8 func_0208bac0(Cri0208aba0Entry *entry);
@@ -183,7 +230,7 @@ void func_0208c838(Cri0208aba0Record *record, s32 value);
 /* Interworking tail-call thunks onto the provider entry points; the argument
  * block is forwarded untouched. See libs/CRI/cri_0208aba0.c. */
 void func_0208abd0(Cri0208aba0Entry *entry);
-void func_0208abc4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208abc4(Cri0208aba0Entry *entry, const char *fileName);
 void func_0208abec(Cri0208aba0Entry *entry);
 void func_0208ac1c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
 s32 func_0208ac4c(Cri0208aba0Entry *entry);
@@ -203,7 +250,7 @@ void func_0208ad94(Cri0208aba0Entry *entry);
 /* Provider-forwarding thunks and record setters; see
  * libs/CRI/cri_0208aba0.c. */
 void func_0208adbc(Cri0208aba0Entry *entry);
-s32 func_0208adf4(Cri0208aba0Entry *entry, s32 index);
+void *func_0208adf4(Cri0208aba0Entry *entry, s32 index);
 s32 func_0208ae00(Cri0208aba0Entry *entry);
 s32 func_0208ae24(Cri0208aba0Entry *entry);
 void func_0208ae60(void);
@@ -219,5 +266,20 @@ void func_0208ca00(Cri0208aba0Callback *callback, void (*handler)(void *context)
     void *context, s32 mode);
 void func_0208ca10(Cri0208aba0Callback *callback, void (*handler)(void *context),
     void *context, s32 mode);
+
+/* M2-T952 provider queries. Their purposes follow the ROM's own error strings:
+ * func_0208b8f4, func_0208b944, func_0208ba58, func_0208bc98 and func_0208bd34
+ * are the bodies of ACSSND_StartFname, ACSSND_Stop, ACSSND_GetStat,
+ * ACSSND_GetAdxt and ACSSND_GetAixp; func_0208c7cc is ACSFDR_Create. The
+ * neutral linker names stay the func_ symbols. See
+ * libs/CRI/cri_0208aba0.c. */
+void func_0208b8f4(Cri0208aba0Entry *entry, const char *fileName);
+void func_0208b944(Cri0208aba0Entry *entry);
+s32 func_0208ba58(Cri0208aba0Entry *entry);
+void *func_0208bc98(Cri0208aba0Entry *entry, s32 index);
+void *func_0208bd34(Cri0208aba0Entry *entry, s32 index);
+s32 func_0208c758(Cri0208aba0Entry *entry);
+Cri0208aba0Record *func_0208c7cc(Cri0208aba0Record *record, u32 size);
+s32 func_0208cab8(Cri0208aba0Record *record, s32 from, s32 to, s32 divisor);
 
 #endif
