@@ -28,7 +28,13 @@ flags and results remain volatile (see DEC-544).
 | `func_0200167c` | MTX_LookAt (`G3i_LookAt_` body) | Builds the Q12 view matrix from eye, up and target: normalizes `eye - target`, crosses with up, normalizes, crosses for the third axis, and negates the eye dot products for the translation row. The GX load side effect is absent, matching the four-argument delink symbol. |
 | `func_020023e0` | VEC_Normalize | Normalizes `src` into `dst` (aliasing allowed) by computing `sqrt(l2) * (1/l2)` through the hardware square root and divider, then scaling each component with Q45 rounding. |
 | `func_02001e48` | `G3i_PerspectiveW_` body | Builds the Q12 4x4 perspective matrix from field-of-view sine/cosine, aspect, near/far and scale: uses the divider for `fovcot / aspect` and the far-plane terms, applies the optional scale and writes the matrix. The GX load side effect is absent. |
-| `func_020024f8` | FX_Atan2Idx | Returns the 16-bit angle index (65536 per turn) for `(x, y)` using octant selection, the divergence ratio and the arctangent table at `data_0212a29c`. |
+| `func_020024f8` | FX_Atan2Idx | Takes `(y, x)` in that argument order, as in the SDK. Returns the 16-bit angle index (65536 per turn) for the vector `(x, y)` using octant selection, the divergence ratio and the arctangent table at `data_0212a29c`. |
+
+Card M2-T788 covers `func_02002204`, `func_020022c0`, `func_02002380`,
+`func_020022fc`, `func_0200167c`, `func_020023e0`, `func_02001e48` and
+`func_020024f8`. The `match` gate reports all eight at 100%, and `checksum`
+confirms the rebuilt image is byte-identical. The delink symbol names stay
+because each body matches the cited SDK routine.
 
 ## Hard list
 
