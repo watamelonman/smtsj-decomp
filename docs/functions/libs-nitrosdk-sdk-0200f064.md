@@ -130,5 +130,20 @@ on transfers from the card data port.
 | func_02010168 | 248 | CARD_rom.c adds the ROM base to the source offset, tries DMA and selects worker or caller for the fallback. |
 | func_02010544 | 140 | CARD_pullOut.c stops four DMA channels, retries power-off while busy on a closed lid and sends the termination command unless power-off succeeded. |
 
+## M2-T783 — CARD backup, request and DMA eligibility
+
+Compared against pret/pokediamond's NitroSDK CARD sources (`CARD_backup.c`,
+`CARD_rom.c`, `CARD_request.c`, `CARD_common.c` and `CARD_spi.c`); the target
+adds newer 32Mbit/vendor-specific backup timing tables and uses the observed
+CARD command/state layouts. All five entries match at 100% in objdiff.
+
+| Function | Bytes | Evidence and behavior |
+| --- | ---: | --- |
+| func_0200f400 | 900 | CARD_spi.c `CARDi_IdentifyBackupCore`: clears the 72-byte backup spec, records the requested type and capability mask, and fills page/sector/address-width/program/erase timing fields for EEPROM, FLASH and FRAM, including the target's 32Mbit and vendor-specific FLASH cases. Unknown devices leave type zero and report UNSUPPORTED. |
+| func_0200f784 | 496 | CARD_backup.c `CARDi_RequestStreamCommandCore`: chooses 0x100-byte chunks (or sector/chip-erase size for request types 11 and 15), cancels on flag 0x40, dispatches RECV/SEND/SEND_VERIFY/SPECIAL cache copies, sends each chunk through `func_02010360`, verifies when requested, advances src/dst/len and finishes through the shared callback helper. See DEC-547. |
+| func_0200fa98 | 312 | CARD_backup.c `CARD_IdentifyBackup`: rejects type zero, checks the card provider, waits for the busy queue, runs the identification core, records the current thread, requests IDENTIFY and a one-byte backup read, ends the task and returns result success. |
+| func_0200fdf8 | 396 | CARD_rom.c `CARDi_TryReadCardDma`: tests 32-byte destination alignment, DMA channel bounds, ITCM/DTCM overlap (using the `func_01ff8000` ITCM start symbol and CP15 DTCM address) and source/length alignment; writes the cached page control word and, when eligible, performs the target's range-vs-all cache invalidation, write-buffer drain, card IRQ setup and DMA start. See DEC-547. |
+| func_02010360 | 340 | CARD_request.c `CARDi_Request`: performs the lazy FS FIFO callback handshake, flushes the command, sends the request tag and INIT command pointer through the PXI FIFO, waits on the request flag with the original `CARDi_SendPxi` helper, invalidates the command, retries timeouts and returns result success. See DEC-547. |
+
 ## Hard list
-None. All eight functions match at 100% in objdiff.
+None. All eight M2-T782 functions and the five M2-T783 functions match at 100% in objdiff.
