@@ -1,7 +1,7 @@
 # CRI unit 0207dc1c
 
 The local public-source check found no matching unit. The delinked ARM
-instructions and relocations establish the following contracts. All forty-eight
+instructions and relocations establish the following contracts. All sixty-four
 entries match at 100% in objdiff. The partial unit remains linked from the delink.
 
 | Entry | Evidence and behavior |
@@ -54,3 +54,19 @@ entries match at 100% in objdiff. The partial unit remains linked from the delin
 | `func_0207e7ec` | Forwards `(count, buffer, bytes)` to `func_0207e820` inside the direct lock pair `func_0207ae2c`/`func_0207ae30` and returns its pointer. |
 | `func_0207eb44` | Forwards `(buffer, bytes)` to `func_0207eb70` inside the direct lock pair and returns its pointer. |
 | `func_0207f0c8` | Forwards three arguments to `func_0207f0f4` inside the direct lock pair, with no return value (r0 is not preserved). |
+| `func_0207dc68` | Locks around `func_0207dcb4`. The two stack words form a 64-bit byte count that the callee rounds up to blocks of 2048. |
+| `func_0207dd88` | Calls `func_0207df3c` and `func_0207dd20`, then services work through `func_0207c3cc` until bytes +0x4d and +0x4a both clear. A nonzero `data_02172a58` enables a delay of 1 per iteration. |
+| `func_0207de4c` | Clears progress words and byte +2, sets +1 to 3 for zero blocks or 2 otherwise, and sets +0x4b to 1. |
+| `func_0207def4` | Inside the guard, state bytes (2, 1) cause +0x4c to be set and +0x4b to clear if equal to 1. Other states set +1 to 1. |
+| `func_0207df58` | Calls `func_0207ded8` and uses the same service and delay loop as `func_0207dd88` until +1 equals 1 and the word at +0x28 is zero. |
+| `func_0207ed6c` | Walks four 0xc4-byte records at `data_02172a78`, calling `func_0207ebcc` for each whose first byte equals 1. |
+| `func_0207f08c` | Reports a null object and returns -1. Returns zero for signed states below 2 and otherwise queries the provider at +4 via `func_0207d7a0`. |
+| `func_0207f238` | Reports a null object. Otherwise stores the halfword at +0x40 and passes its signed value to `func_020839fc` on the object at +0xc, adding the provider adjustment only when +0xa9 equals 1. |
+| `func_0207dcb4` | Inside `func_0207e7b0`/`func_0207e7bc`, stores the third word at +0xc, the 64-bit byte count at +0x10, the count rounded up to 2048-byte blocks at +0x18 (signed 64-bit division through the runtime label at 0x0201efe4), the first two words at +0x54/+0x58, and sets +0x49 to 1. |
+| `func_0207e6ec` | Returns when `func_0207e7c8(data_02173080)` is zero. Otherwise calls `func_0207e420` for each of ten 100-byte slots at `data_02173094` whose first byte is 1, then clears the word at `data_0217307c` + 4. |
+| `func_0207eda4` | Calls vtable slot +0x14 on each of the signed-byte +3 count of streams at +0x18, passes the value to `func_0207c9c0` on the provider at +4, stores it at +0x14, calls `func_0207c9f8`, and resets state fields (+1 = 1, +0x8c = 0x7fffffff, +0x90 = -1, +0xa0 = `data_02172a64`). State 4 calls `func_0207f404(work, 0)`. A nonzero +0x74 goes to `func_0208d62c`. |
+| `func_0207ee64` | Configures the slot at +8: window from halfwords +0x3e/+0x3c shifted by 11, value `data_02145f3c`, zero words, then `func_0207ded8`/`func_0207dd20`. Next it calls `func_0207dc68` with the three words and the stack argument times 2048 as a 64-bit count, then `func_0207de88`, and restarts through `func_0207eda4(work, +0x10)`. |
+| `func_0207ef20` | Under `func_0207ae14`/`func_0207ae20`, sends 0 to `func_0208399c`/`func_020839a8` on +0xc and stops the provider via `func_0207ca10`. In state 2 it detaches the stream at +0x14 and calls its vtable slot +0xc. It passes a nonzero +0x74 to `func_0208d630`, then clears +0x14, +1 and +0xa8. |
+| `func_0207efbc` | A null handle is reported via `data_02145ff0`. Otherwise it calls `func_0207dd20` on a nonzero +8. In state 4 it passes +0x94 to `func_0208d66c` and calls stream vtable slot +0x14. It finishes with `func_0207ef20`. |
+| `func_0207f31c` | Re-entry guard on the phase word `data_0217347c` +0x24, set under `func_0207ae14`/`func_0207ae20`. Calls the optional hooks +0x18(+0x14), `func_0207d6c4`, the four-record `func_020806a0` scan of `data_02172a78` (phase 2), hook +0x08(+0x04) (phase 3), `func_020839d8`, hook +0x00(+0x1c), then sets phase 0 and calls hook +0x10(+0x0c). |
+| `func_0207f428` | A null handle is reported via `data_02146150`. Reads the position from stream vtable slot +0x24 (0 without a stream). Outside state 4, when +0x6c was 1 and the value is 0, it computes the window from `func_0207d800`/`func_0207d82c` rounded to 2048 bytes. It stores at +0xc0 the window start plus a whole multiple of the span (0 for an empty span), then stores the value at +0x6c. |
