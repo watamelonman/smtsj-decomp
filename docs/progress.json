@@ -1,30 +1,30 @@
 {
- "date": "2026-10-27",
- "matched_code": 662464,
+ "date": "2026-12-26",
+ "matched_code": 833552,
  "total_code": 1223334,
- "matched_code_percent": 54.15,
- "matched_functions": 5227,
+ "matched_code_percent": 68.14,
+ "matched_functions": 6844,
  "total_functions": 7600,
- "matched_functions_percent": 68.78,
+ "matched_functions_percent": 90.05,
  "categories": [
   {
    "name": "Game code (src/)",
-   "matched_code": 556228,
+   "matched_code": 586884,
    "total_code": 804452
   },
   {
    "name": "NitroSDK",
-   "matched_code": 57856,
+   "matched_code": 121320,
    "total_code": 177362
   },
   {
    "name": "CRI middleware",
-   "matched_code": 13776,
+   "matched_code": 60384,
    "total_code": 84544
   },
   {
    "name": "MSL C runtime",
-   "matched_code": 2572,
+   "matched_code": 5756,
    "total_code": 47480
   },
   {
@@ -34,7 +34,7 @@
   },
   {
    "name": "Other libraries",
-   "matched_code": 30228,
+   "matched_code": 57404,
    "total_code": 90224
   },
   {
@@ -290,10 +290,6 @@
   },
   {
    "date": "2026-10-14 19:58",
-   "c_functions": 1123
-  },
-  {
-   "date": "2026-10-14 19:58",
    "c_functions": 1126
   },
   {
@@ -495,10 +491,6 @@
   {
    "date": "2026-10-15 13:51",
    "c_functions": 1408
-  },
-  {
-   "date": "2026-10-15 13:53",
-   "c_functions": 1415
   },
   {
    "date": "2026-10-15 13:54",
@@ -781,10 +773,6 @@
    "c_functions": 2158
   },
   {
-   "date": "2026-10-15 16:37",
-   "c_functions": 2163
-  },
-  {
    "date": "2026-10-15 16:38",
    "c_functions": 2164
   },
@@ -905,10 +893,6 @@
    "c_functions": 2325
   },
   {
-   "date": "2026-10-21 16:22",
-   "c_functions": 2325
-  },
-  {
    "date": "2026-10-21 16:29",
    "c_functions": 2328
   },
@@ -925,10 +909,6 @@
    "c_functions": 2337
   },
   {
-   "date": "2026-10-21 22:16",
-   "c_functions": 2341
-  },
-  {
    "date": "2026-10-21 22:20",
    "c_functions": 2354
   },
@@ -941,20 +921,12 @@
    "c_functions": 2368
   },
   {
-   "date": "2026-10-21 23:53",
-   "c_functions": 2368
-  },
-  {
    "date": "2026-10-22 02:26",
    "c_functions": 2369
   },
   {
    "date": "2026-10-22 15:38",
    "c_functions": 2584
-  },
-  {
-   "date": "2026-10-22 19:24",
-   "c_functions": 2658
   },
   {
    "date": "2026-10-22 19:26",
@@ -977,14 +949,6 @@
    "c_functions": 2893
   },
   {
-   "date": "2026-10-24 03:21",
-   "c_functions": 2893
-  },
-  {
-   "date": "2026-10-24 06:00",
-   "c_functions": 2901
-  },
-  {
    "date": "2026-10-26 13:57",
    "c_functions": 2901
   },
@@ -1005,16 +969,8 @@
    "c_functions": 4263
   },
   {
-   "date": "2026-10-26 16:43",
-   "c_functions": 4294
-  },
-  {
    "date": "2026-10-26 17:27",
    "c_functions": 4308
-  },
-  {
-   "date": "2026-10-26 19:23",
-   "c_functions": 4324
   },
   {
    "date": "2026-10-26 19:29",
@@ -1041,10 +997,6 @@
    "c_functions": 4519
   },
   {
-   "date": "2026-10-27 00:45",
-   "c_functions": 4523
-  },
-  {
    "date": "2026-10-27 00:51",
    "c_functions": 4561
   },
@@ -1061,10 +1013,6 @@
    "c_functions": 4663
   },
   {
-   "date": "2026-10-27 03:11",
-   "c_functions": 4677
-  },
-  {
    "date": "2026-10-27 03:21",
    "c_functions": 4708
   },
@@ -1075,10 +1023,6 @@
   {
    "date": "2026-10-27 06:14",
    "c_functions": 4783
-  },
-  {
-   "date": "2026-10-27 10:33",
-   "c_functions": 4787
   },
   {
    "date": "2026-10-27 10:44",
@@ -1097,10 +1041,6 @@
    "c_functions": 5007
   },
   {
-   "date": "2026-10-27 12:01",
-   "c_functions": 5012
-  },
-  {
    "date": "2026-10-27 14:02",
    "c_functions": 5022
   },
@@ -1113,8 +1053,56 @@
    "c_functions": 5144
   },
   {
-   "date": "2026-10-27 14:23",
-   "c_functions": 5175
+   "date": "2026-10-27 19:22",
+   "c_functions": 5413
+  },
+  {
+   "date": "2026-10-27 19:26",
+   "c_functions": 5472
+  },
+  {
+   "date": "2026-10-27 21:37",
+   "c_functions": 5523
+  },
+  {
+   "date": "2026-10-27 21:44",
+   "c_functions": 5536
+  },
+  {
+   "date": "2026-10-27 22:19",
+   "c_functions": 5588
+  },
+  {
+   "date": "2026-12-25 02:07",
+   "c_functions": 5631
+  },
+  {
+   "date": "2026-12-25 02:12",
+   "c_functions": 6398
+  },
+  {
+   "date": "2026-12-25 02:26",
+   "c_functions": 6452
+  },
+  {
+   "date": "2026-12-25 22:24",
+   "c_functions": 6650
+  },
+  {
+   "date": "2026-12-25 22:56",
+   "c_functions": 6672
+  },
+  {
+   "date": "2026-12-26 15:20",
+   "c_functions": 6680
+  },
+  {
+   "date": "2026-12-26 15:30",
+   "c_functions": 6747
+  },
+  {
+   "date": "2026-12-26 15:32",
+   "c_functions": 6751
   }
  ]
 }

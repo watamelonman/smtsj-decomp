@@ -527,6 +527,39 @@ symbol, unlike the neighboring state and callee literals. Retain a typed
 absolute data read rather than invent an unresolved external symbol. The
 address is data consumed by the wrapper, not encoded instructions.
 
+## DEC-541 — Keep MSL qsort delinked pending symbol-boundary correction
+
+Seven of the eight M2-T1055 targets have 100% matching C definitions.
+Only `func_02013c68` remains omitted: its reconstructed heapsort includes the
+frame restore at `func_02013dc4`, which the current symbol configuration splits
+into a separate eight-byte function. The reconstruction is byte-identical to
+the 348-byte qsort body and adds only that default epilogue, so objdiff scores
+85 of 87 instructions (97.70115%): objdiff subtracts insertions from the
+matched count, and only an 87-instruction function reaches 100%.
+
+The extra block cannot be removed from C with the pinned toolchain. MWCC
+2.0/sp1p5 appends a default epilogue to every framed function whose control
+flow ends in a loop, even when all returns already use conditional pops; every
+`opt_*` pragma (none yields 348 bytes), all 26 bundled mwccarm versions
+(none yields 348 bytes) and `__declspec(noreturn)` were tried. No B/BL in
+`extract/arm9/arm9.bin` targets 0x02013dc4, so the block is unreachable and
+belongs to qsort.
+
+A human must review the boundary in `config/arm9/symbols.txt`, merge the
+348-byte qsort body and its eight-byte restore into one 356-byte function if
+confirmed, regenerate the delink, and then revalidate the C reconstruction.
+The worker cannot edit this protected configuration. The reconstruction is
+not retained as a C definition; its hard-list entry records the prerequisite
+and the verified source.
+
+The implemented integer parsers also borrow classification and uppercase
+tables at 0x0212b01c and 0x0212af9c. Their external declarations reproduce the
+original literal loads, but those addresses currently lack linker symbols.
+A human must define the existing table symbols before linking this TU from C.
+The matching object alone does not prove that the TU can replace the delink.
+Keep the unit incomplete until the boundary, symbols, all eight matches and
+checksum have been validated together.
+
 ## DEC-029 — Keep the 02061798 registry loop indexed
 
 Scope `opt_strength_reduction off` and `opt_rotateloops off` to
@@ -1057,6 +1090,55 @@ In func_0200f2f8 the original branches directly to the single flag test at
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
 
+## DEC-549 — 0205c3fc track helpers depend on MWCC register and switch lowering
+
+`func_0205cbc0` must address the work tracks through `work->ch[]` directly.
+Using local `Unk05c3fc_Channel *` aliases makes MWCC keep the first cached
+payload in r1 and hoist the `mov r0,work` call setup; the direct form keeps it
+in r0 exactly as the ROM does. `func_0205cce8` must list the no-op mask values
+(1, 8, 16, 32, 64) as fallthrough cases to the zero payload. Without those
+labels MWCC emits a compare chain; with them it emits the original 0..8 jump
+table plus the 16/32/64/128 decision tree. Both forms are ordinary C and match
+the original instructions at 100%; they encode compiler behaviour, not a new
+runtime contract.
+
+## DEC-547 — Leave the two sdk_02005c80 CP15 cache bodies on the hard list
+
+`func_02006c94` (`DC_FlushRange`) and `func_02006bfc` (`DC_StoreAll`) are
+`asm void` bodies in the pinned NitroSDK `os_cache.c`. Their only meaningful
+instructions are CP15 `mcr` transfers (`c7,c14,1`, `c7,c10,4` and `c7,c10,2`);
+the surrounding add/compare loop is expressible in C but the transfers are not.
+An mwccarm 2.0/sp1p5 probe of `__mcr(15, 0, r2, 7, 10, 2)` emits an external
+call to `__mcr`, so a C definition can never reach 100% in objdiff. The card
+forbids inline assembly and the anticheat gate rejects it, so both functions
+remain linked from the delinked object and are declared with typed parameters
+in `include/libs/NitroSDK/sdk_02005c80.h`. This follows the card's hard-list
+note; the eight-function acceptance bullet conflicts with it and needs the
+owner's acceptance or revision. See
+`docs/functions/libs-nitrosdk-sdk-02005c80.md`.
+## DEC-544 — Keep NitroSDK divider and square-root operand stores coalesced
+
+The 64-bit divider numerator/denominator and square-root parameter registers in
+`sdk_0200101c.c` use plain typed views rather than `volatile` views. With
+`volatile` 64-bit accesses mwccarm 2.0/sp1p5 splits the adjacent stores and
+schedules the square-root high-word shift before the first store, differing
+from the delinked `func_02001e48` (332 bytes) and `func_020023e0` (280 bytes).
+The busy flags in the wait loops and the results remain volatile, so the writes
+stay ordered ahead of polling; the plain operand views reproduce the original
+coalesced stores and instruction order at 100%. This is a code-generation
+constraint, not a synchronization contract.
+## DEC-544 — CARD lock loop rotation and DMA pointer schedule
+
+The original CARDi_LockResource loop at 0200f0a0 tests the owner at the loop
+latch, while MWCC rotates the ordinary `while` form into a duplicated first
+test. Writing the wait as explicit labels reproduces the target branch layout
+without changing behaviour. In CARDi_SetCardDma at 0200fcd4 the provider
+pointer must stay live across the DMA setup; a null guard on that global
+address, which is always false, keeps MWCC from rematerialising the address
+after the call. The lock routine is also defined at the end of the file so the
+forward call from 0200f390 keeps the delink's branch placeholder and objdiff
+reports the caller at 100%. All three choices are code-generation constraints,
+not new runtime contracts.
 ## DEC-544 — Reference sdk_0208e1f0's work singleton as external storage
 
 **Date:** 2026-12-25 · **Status:** Active
@@ -1074,6 +1156,73 @@ gap-filled BSS storage; this mirrors the original unit's own dependency.
 **What would make us revisit.** Evidence that this TU owned the singleton in the
 original object, or a delink that assigns the symbol to this unit.
 
+## DEC-548 — One entry word serves both the ACSVHL work pointer and the play index
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** In `libs/CRI/cri_0208aba0.c` the word at entry +0x10 is the
+play-slot index in the playback code: `func_0208c4c4` increments it, wraps it at
+the count in +0xa8, and indexes the +0x18 slot array with it; `func_0208b4fc`
+initialises it to 0, and `func_0208b944`, `func_0208ba58` and `func_0208bf54`
+scale it by 12 to reach a slot. In the same translation unit `func_0208ae80`
+stores the `AcsvhlWork` pointer returned by `func_0208d1fc(entry+0x14, 96)` at
+entry +0x10, and `func_0208b31c` loads +0x10 and passes it to
+`func_0208d308`/`func_0208d330`, which take an `AcsvhlWork *`. Both instruction
+sequences are part of the original image, so the original word genuinely carries
+two meanings.
+**Decision.** Model the field as the neutral `s32 unk_010` index in
+`Cri0208aba0Entry` and comment the overlapping work-pointer use, instead of
+splitting it into two fields or an anonymous union. Every matched function keeps
+its observed offset, and the two access paths read the same word exactly as the
+instructions do.
+**Why.** A separate field would change +0x14 and the rest of the entry layout
+and break the 100% matches. An anonymous union would still need the same two
+names and would not explain which use is live; the plain word plus this note
+keeps the instruction-level contract explicit.
+**Cost accepted.** The type does not prevent a caller from mixing the two uses;
+readers must follow this note. It also means the work pointer is lost when the
+playback paths overwrite +0x10, which is what the original instructions do.
+**What would make us revisit.** A public CRI/ADX source or a second overlay that
+shows two distinct offsets (for example +0x10 work and another word for the
+index) would replace this overlap with the real layout.
+
+## DEC-545 — Keep the two data_0214343c literal-pool words separate
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_02049fb4` in `libs/unknown/lib_02049bac.c` reads the same
+halfword table `data_0214343c` from both its null-entry branch and its indexed
+branch. The delinked original has two adjacent literal-pool words, both
+`R_ARM_ABS32 data_0214343c`; MWCC's C frontend merges the two identical
+relocations into one literal, which leaves the function 52 bytes instead of 56
+and fails the match gate.
+**Decision.** Compile only this function with `#pragma cplusplus on` and declare
+`data_0214343c` as `extern "C"` in two distinct namespaces. The C++ frontend
+treats the two declarations as different entities, so it emits both literal
+words, while `extern "C"` keeps the symbol name and function name unmangled.
+`#pragma cplusplus off` restores C parsing for the rest of the translation unit.
+**Cost accepted.** One function is parsed as C++ inside an otherwise C file; the
+generated object still has the original symbol names and relocations.
+**What would make us revisit.** A C-level spelling that produces two identical
+relocations without the language switch, or a compiler update that stops
+merging the two C references.
+## DEC-545 — Keep sdk_0208e1f0's duplicate pointer test and version literal
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_0208f168` compiles to `movs r4, r0`, a conditional
+`cmpne r4, #0` and `popeq` before its cleanup and release calls; a single
+`if (work == 0) return;` loses the second comparison. `func_0208f050` loads
+the literal `0x02000bdc` into `r0` before calling the empty provider
+`func_02000b9c`, and that word has no relocation or configured symbol. The
+address is BuildInfo + 0x3c, the Mobiclip identifier string.
+**Decision.** Keep an explicit second `work != 0` test in `func_0208f168` so
+the original control flow is reproduced, and pass `(const char *)0x02000bdc`
+as a typed absolute pointer in `func_0208f050` rather than inventing a symbol
+for a string that is a field of `BuildInfo`. The local declaration of
+`func_02000b9c` takes the version-string pointer observed at all four call
+sites; the provider's empty body is unchanged.
+**Cost accepted.** `func_0208f168` reads as a redundant guard and the wrapper
+contains one absolute data address until the human-owned symbol map changes.
+**What would make us revisit.** A configured symbol for 0x02000bdc, or a source
+form that reproduces the double test without the extra condition.
 ## DEC-545 — Reuse the public NitroSDK FS layouts for 0200a5xx
 
 **Date:** 2026-12-25 · **Status:** Active
@@ -1093,3 +1242,93 @@ and this entry record the public mapping rather than renaming protected symbols.
 **What would make us revisit.** A configured symbol/name table that identifies
 the FS library for this unit, allowing the public names to replace the neutral
 ones.
+
+## DEC-546 — Preserve CARD lock and page update order
+
+The CARD initializer writes the shared lock owner and reference count in
+order before publishing its command. A local volatile view keeps that order
+without changing accesses in existing lock helpers. The DMA interrupt and
+CPU read loops advance the same three fields by one page. Separate inline
+helpers preserve the unsigned pending flag in the interrupt handler and the
+direct branch on remaining length in the polling loop. With a single signed
+helper MWCC folds the interrupt handler's flag into the branch.
+
+## DEC-549 — The +0x74/+0x78 word pair serves both the ACSSVR counters and AHX buffer bases
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** In `libs/CRI/cri_0208aba0.c` the process-wide state
+`data_02148da8` uses +0x74 as the ACSSVR reference count: `func_0208ae80`
+increments it after setting up the voice work and `func_0208af40` decrements
+it, rejects a negative count with "Too many Finish was called." and uses +0x78
+as its setup flag. The same translation unit also stores buffer addresses in
+those words for a provider entry: `func_0208b4fc` writes `r7+r5` into +0x74
+and +0x78 of an entry, `func_0208bb60` advances +0x74 by 0x1800 per slot, and
+`func_0208b458` tests +0x74 > 0 on both objects. The delinked instructions
+place both uses at the same offsets, so the two objects genuinely share one
+layout.
+**Decision.** Keep one `Cri0208aba0Entry` view with `s32 unk_074`/`s32
+unk_078` and document both meanings on the fields, exactly like the +0x10
+overlap recorded in DEC-548, instead of splitting the structs or adding a
+union.
+**Why.** A second view would have to be threaded through the already matched
+accessors and would not change a single instruction; the neutral field names
+plus the per-use comments keep every observed offset.
+**Cost accepted.** A reader must know whether the pointer is the state or an
+entry to interpret +0x74/+0x78. `func_0208bb60` also casts the integer base to
+`void *` for `func_02087f20`.
+**What would make us revisit.** A public CRI source or a caller that passes
+the same object to both the ACSSVR and AHX paths.
+
+## DEC-550 — Keep the discarded AHX query result in AttachAhx/DetachAhx
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_0208bb60` (ACSSND_AttachAhx) and `func_0208bc08`
+(ACSSND_DetachAhx) choose between `func_0208bd34` (AHX mode, +0x9c == 1) and
+`func_0208bc98` (otherwise) and then pass the object to `func_02087f20` or
+`func_02088040`. The delinked instructions call the AHX query and jump straight
+to the shared call, while only the non-AHX path stores the result:
+`bl func_0208bd34; b join; bl func_0208bc98; mov r5,r0; join: mov r0,r5`.
+Writing the natural `object = cond ? query(...) : query(...)` makes mwcc
+duplicate the shared call (and gives 136/140 bytes instead of the original
+144/168), so the original source cannot have been that form.
+**Decision.** Write the two bodies with the AHX query as a discarded call and
+the non-AHX query assigned to the local, which reproduces the original bytes
+exactly. The comments state that the AHX path therefore passes the
+uninitialized local, which is what the original instructions do.
+**Why.** The card requires byte-identical functions and forbids faking a
+match; every alternative source form tested (assignment in both branches,
+ternary, pre-initialised local, `switch`, `continue`, both-calls-in-branches)
+produced a different instruction sequence on mwccarm 2.0/sp1p5 and on every
+other installed 2.0 build.
+**Cost accepted.** The code reads like a missing assignment. It is the
+original's behaviour, not a new defect: the AHX branch never writes the object
+register in the ROM either.
+**What would make us revisit.** A public CRI source showing the intended
+`object = func_0208bd34(...)` form together with a compiler build that folds it
+into the original sequence.
+
+## DEC-551 — Clear the ACSFDR callback area with explicit byte stores
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_0208ca20` returns an ACSFDR record to its empty state. The
+delinked instructions zero the scalar fields with word/byte stores and then
+emit 24 consecutive `strb` instructions for the callback area at +0x2c..+0x43.
+A loop over a byte pointer compiles to a loop (80 bytes) and a memset call adds
+a `bl`, so neither reproduces the original.
+**Decision.** Clear the callback area with 24 explicit `callbacks[i] = 0;`
+statements through a `u8 *` view of the record. The surrounding word/byte
+stores are ordinary field assignments.
+**Why.** This is the only form tested that emits the original's 24 `strb`
+instructions and reaches 100% in objdiff.
+**Cost accepted.** The function is 24 lines longer than a loop would be. The
+comment names the original byte-store form so a reader knows why.
+**What would make us revisit.** A struct layout in which the callback area is a
+`u8` array field, which would let one `memset`-shaped assignment produce the
+same stores.
+## DEC-547 — Preserve the two active range reads in the display allocator
+
+In `func_02057fd8` the original reads the signed index at +0xfc before
+counting requests and again after exhausting the 64 flags. MWCC reuses
+the first load when both expressions name the same struct member. Reading
+the initial index through the byte offset preserves the second load and
+matches the original without making all state accesses volatile.

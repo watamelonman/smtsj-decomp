@@ -9,11 +9,9 @@
 
 /* Provider entry points of the same delinked unit that the thunks below tail
  * call; they are still supplied by the delink until their own cards land. */
-extern void func_0208b8f4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+extern void func_0208b8f4(Cri0208aba0Entry *entry, const char *fileName);
 extern void func_0208b944(Cri0208aba0Entry *entry);
-extern void func_0208b9ac(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
 extern s32 func_0208ba58(Cri0208aba0Entry *entry);
-extern void func_0208bac8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
 extern void func_0208bb60(Cri0208aba0Entry *entry);
 
 /* Neighbouring entries of the same delinked unit that the wrappers below call;
@@ -21,12 +19,10 @@ extern void func_0208bb60(Cri0208aba0Entry *entry);
 extern Cri0208aba0State *data_02148da8;
 extern void func_0208ae44(void);
 extern void func_0208d2fc(AcsvhlWork *self);
-extern void func_0208b31c(Cri0208aba0Entry *entry);
 extern void func_0208be60(Cri0208aba0Entry *entry);
 extern void func_0208ca20(Cri0208aba0Record *record);
 extern s32 func_0208cd30(Cri0208aba0Record *record, s32 value);
 extern s32 func_0208cf68(Cri0208aba0Record *record);
-extern void func_0208b868(Cri0208aba0Entry *entry);
 
 /** Releases the voice work area between the empty lock pair. Evidence: the
  * original is `push {r3,lr}; bl func_0208ae78; bl func_0208ae44; bl
@@ -59,6 +55,73 @@ void func_0208ae78(void)
 /** Unlock counterpart of func_0208ae78; also only `bx lr` in the original. */
 void func_0208ae7c(void)
 {
+}
+
+/* M2-T954: symbols used by the owner finish, AHX attach/detach, record reset
+ * and slot dispatch bodies below. They are declared here so those bodies can
+ * stay in address order ahead of their definitions in this unit. */
+extern const char data_02148e24[];
+extern const char data_021491a8[];
+extern const char data_021491d8[];
+extern const char data_02149208[];
+extern const char data_02149238[];
+extern const char data_021492fc[];
+extern void func_0208b494(const char *message);
+extern void func_0208b0c4(Cri0208aba0Entry *owner, Cri0208aba0Entry *entry);
+extern void func_0208c0fc(Cri0208aba0Entry *entry, Cri0208aba0StartArgs *args);
+extern void func_0208c1b4(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot,
+    s32 value, s32 mode);
+extern void func_0208c424(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot);
+extern void func_0208c548(Cri0208aba0Entry *entry);
+extern void func_0208c5f8(Cri0208aba0Entry *entry);
+extern void func_0208c6c0(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot);
+extern void func_0208c8ec(Cri0208aba0Record *record);
+extern s32 func_0208c758(Cri0208aba0Entry *entry);
+extern void func_0208c41c(Cri0208aba0Entry *entry, s32 flag);
+extern void func_0208d2d8(AcsvhlWork *self);
+extern void func_0208d244(AcsvhlWork *self);
+extern void func_020823b4(s32 first, s32 second);
+extern void func_0207c644(void);
+extern void func_02087f20(void *context, void *storage, s32 size);
+extern void func_02088040(void *context);
+
+/** ACSSVR_Finish: drops one reference and tears the owner down when the last
+ * one goes away. The message at data_02148e24 reads
+ * "E2003090800 ACSSVR_Finish : Too many Finish was called.", which names the
+ * operation. Evidence: `ldr r0,[r4,#0x78]; cmp r0,#0; ldreq r0,[r4,#0x74];
+ * subeq r0,r0,#1; streq r0,[r4,#0x74]` decrements the +0x74 reference count
+ * unless the +0x78 setup flag is set; a negative count logs the message and
+ * returns; `ldrne r0,[r4,#0x78]; cmpne r0,#1; popne` then returns while the
+ * count is still nonzero and the flag is not 1. The teardown removes the four
+ * slot entries through func_0208b0c4, releases the +0x10 voice work
+ * (func_0208d2d8/func_0208d244), reports (2,4) and (5,+0x7c) through
+ * func_020823b4, flushes with func_0207c644 and clears +0x78. The only caller
+ * is func_0208aab0, which passes the process-wide state data_02148da8, so the
+ * same +0x74 word is the state's reference count here and the AHX work-buffer
+ * base in func_0208bb60 (see DEC-549). */
+void func_0208af40(Cri0208aba0Entry *entry)
+{
+    s32 i;
+
+    if (entry->unk_078 == 0)
+        entry->unk_074--;
+    if (entry->unk_074 < 0) {
+        func_0208b494(data_02148e24);
+        return;
+    }
+    if (entry->unk_074 != 0 && entry->unk_078 != 1)
+        return;
+    for (i = 0; i < 4; i++)
+        func_0208b0c4(entry, (Cri0208aba0Entry *)entry->unk_000[i]);
+    if (entry->unk_010 != 0) {
+        func_0208d2d8((AcsvhlWork *)entry->unk_010);
+        func_0208d244((AcsvhlWork *)entry->unk_010);
+        entry->unk_010 = 0;
+    }
+    func_020823b4(2, 4);
+    func_020823b4(5, entry->unk_07c);
+    func_0207c644();
+    entry->unk_078 = 0;
 }
 
 /** Returns the voice work-area pointer at offset 0x10 of the process-wide CRI
@@ -152,6 +215,166 @@ void func_0208bb58(Cri0208aba0Entry *entry, s32 value)
     entry->unk_0c0 = value;
 }
 
+/** ACSSND_AttachAhx: installs the AHX work areas for the entry's play slots.
+ * The messages at data_021491a8 ("E2003052911 ACSSND_AttachAhx : Not
+ * initialized.") and data_021491d8 ("E2003052912 ACSSND_AttachAhx : Can't use
+ * AHX.") name the operation and its two guards: a zero +0x58 ready flag and a
+ * zero +0xa0 AHX word each log and return. Per slot it hands the object from
+ * the AHX query func_0208bd34 (when +0x9c == 1) or func_0208bc98 to
+ * func_02087f20 with the +0x74 work buffer advanced by 0x1800 per slot, the
+ * size func_02087f20 requires. The AHX branch keeps the original's missing
+ * assignment: `bl func_0208bd34; b join; ... bl func_0208bc98; mov r5,r0;
+ * join: mov r0,r5` never writes r5 on the AHX path, so that path passes the
+ * uninitialized local. See DEC-550. */
+void func_0208bb60(Cri0208aba0Entry *entry)
+{
+    s32 i;
+    Cri0208aba0Object *object;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_021491a8);
+        return;
+    }
+    if (entry->unk_0a0 == 0) {
+        func_0208b494(data_021491d8);
+        return;
+    }
+    for (i = 0; i < entry->unk_0a8; i++) {
+        if (entry->unk_09c == 1)
+            func_0208bd34(entry, i);
+        else
+            object = (Cri0208aba0Object *)func_0208bc98(entry, i);
+        func_02087f20(object, (void *)(entry->unk_074 + i * 0x1800), 0x1800);
+    }
+}
+
+/** ACSSND_DetachAhx: releases the AHX work installed by func_0208bb60. The
+ * messages at data_02149208 ("E2003052913 ACSSND_DetachAhx : Not
+ * initialized.") and data_02149238 ("E2003052914 ACSSND_DetachAhx : Can't use
+ * AHX.") name the operation and the same two guards. Per slot it passes the
+ * object from the AHX query func_0208bd34 (when +0x9c == 1) or func_0208bc98
+ * to func_02088040. The AHX branch keeps the original's discarded query result
+ * exactly as func_0208bb60 does (`bl func_0208bd34; b join; ... mov r4,r0;
+ * join: mov r0,r4`), so that path passes the uninitialized local. See
+ * DEC-550. */
+void func_0208bc08(Cri0208aba0Entry *entry)
+{
+    s32 i;
+    Cri0208aba0Object *object;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149208);
+        return;
+    }
+    if (entry->unk_0a0 == 0) {
+        func_0208b494(data_02149238);
+        return;
+    }
+    for (i = 0; i < entry->unk_0a8; i++) {
+        if (entry->unk_09c == 1)
+            func_0208bd34(entry, i);
+        else
+            object = (Cri0208aba0Object *)func_0208bc98(entry, i);
+        func_02088040(object);
+    }
+}
+
+/** ACSSND_ApplyAllVol: applies the current volume to every armed slot. The
+ * message at data_021492fc reads "E2003052915 ACSSND_ApplyAllVol : Not
+ * initialized."; a zero +0x58 ready flag logs it and returns. Otherwise the
+ * work runs between the func_0208ae60/func_0208ae6c lock pair: when the +0xac
+ * byte flag is 1 the per-frame restart func_0208c548 runs, then every slot
+ * whose +4 state byte is nonzero (or every slot when +0xd0 is 1) is updated
+ * through func_0208c6c0, and func_0208c5f8 finishes the pass. */
+void func_0208bdc0(Cri0208aba0Entry *entry)
+{
+    s32 i;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_021492fc);
+        return;
+    }
+    func_0208ae60();
+    if (entry->unk_0ac == 1)
+        func_0208c548(entry);
+    for (i = 0; i < entry->unk_0a8; i++) {
+        if (entry->unk_0d0 == 1 || entry->unk_018[i].unk_004 != 0)
+            func_0208c6c0(entry, &entry->unk_018[i]);
+    }
+    func_0208c5f8(entry);
+    func_0208ae6c();
+}
+
+/** Dispatches the +0x30 start-argument block to the current play object's
+ * method table. Evidence: the original switches on the block's first word
+ * (`ldr r1,[lr]; cmp r1,#4; addls pc,pc,r1,lsl #2`). Mode 0 calls the +0x08
+ * method with +0x04; mode 1 calls +0x0c with +0x04, +0x20 and +0x24; modes 2,
+ * 3 and 4 call the +0x10/+0x14/+0x18 methods with the +0x08/+0x0c,
+ * +0x10/+0x14 and +0x18/+0x1c pairs. Modes above 4 do nothing. The object is
+ * the entry's +0x08 table word, the same play object func_0208b944 and
+ * func_0208ba58 dispatch through. */
+void func_0208c0fc(Cri0208aba0Entry *entry, Cri0208aba0StartArgs *args)
+{
+    Cri0208aba0Object *object;
+
+    switch (args->unk_000) {
+    case 0:
+        object = (Cri0208aba0Object *)entry->unk_000[2];
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_008(object,
+            args->unk_004);
+        break;
+    case 1:
+        object = (Cri0208aba0Object *)entry->unk_000[2];
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_00c(object,
+            args->unk_004, args->unk_020, args->unk_024);
+        break;
+    case 2:
+        object = (Cri0208aba0Object *)entry->unk_000[2];
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_010(object,
+            args->unk_008, args->unk_00c);
+        break;
+    case 3:
+        object = (Cri0208aba0Object *)entry->unk_000[2];
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_014(object,
+            args->unk_010, args->unk_014);
+        break;
+    case 4:
+        object = (Cri0208aba0Object *)entry->unk_000[2];
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_018(object,
+            args->unk_018, args->unk_01c);
+        break;
+    }
+}
+
+/** Arms one play slot for playback. Evidence: func_0208c41c(entry,1) sets the
+ * +0xac byte, the +0x08 object's +0x20 method receives 1 (the pause call of
+ * func_0208b9ac), +0x6c becomes 1, the slot's ACSFDR record is re-sampled from
+ * -960 through func_0208c838, configured by func_0208c850(record, +0xc4,
+ * +0xb4, value, +0xc0), given the func_0208c7b0/entry callback triples with
+ * modes 1 and 4, and finally the slot's +4 state byte becomes 2 while +5 takes
+ * the caller's mode. Caller func_0208c424 passes mode 0 and the volume
+ * headroom. */
+void func_0208c1b4(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot, s32 value,
+    s32 mode)
+{
+    Cri0208aba0Record *record = slot->unk_008;
+    Cri0208aba0Object *object;
+
+    func_0208c41c(entry, 1);
+    object = (Cri0208aba0Object *)entry->unk_000[2];
+    ((Cri0208aba0ObjectVtable *)object->vtable)->unk_020(object, 1);
+    entry->unk_06c = 1;
+    func_0208c838(record, -960);
+    func_0208c850(record, entry->unk_0c4, entry->unk_0b4, value,
+        entry->unk_0c0);
+    func_0208ca00((Cri0208aba0Callback *)record,
+        (void (*)(void *))func_0208c7b0, entry, 1);
+    func_0208ca10((Cri0208aba0Callback *)record,
+        (void (*)(void *))func_0208c7b0, entry, 4);
+    slot->unk_004 = 2;
+    slot->unk_005 = mode;
+}
+
 /** Stores only the low byte of the caller's flag at offset 0xac
  * (`strb r1,[r0,#0xac]`). The three call sites in this unit load the constant 1
  * (0208c270/0208c3ac) or 0 (0208c6b4) into r1 first, so the field is a byte
@@ -159,7 +382,137 @@ void func_0208bb58(Cri0208aba0Entry *entry, s32 value)
  * integer register. */
 void func_0208c41c(Cri0208aba0Entry *entry, s32 flag)
 {
-    entry->unk_0ac = (u8)flag;
+    entry->unk_0ac = (s8)flag;
+}
+
+/** Runs the pending command of one play slot. Evidence: the original switches
+ * on the signed command byte at slot +5 (`ldrsb r1,[r4,#5]; cmp r1,#3; addls
+ * pc,pc,r1,lsl #2`). Command 0 and commands above 3 do nothing. Command 1
+ * starts the slot between the func_0208ae60/func_0208ae6c lock pair through
+ * func_0208c1b4 with the +0xbc/+0xb0 volume headroom as its value and mode 0,
+ * then updates the position with func_0208c6c0 and dispatches the +0x30 start
+ * block with func_0208c0fc. Command 2 calls the slot object's +0x1c method and
+ * command 3 its +0x20 method with 1. The caller func_0208c5f8 clears the +4
+ * state byte before dispatching, so +5 is the command and +4 the state. */
+void func_0208c424(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot)
+{
+    Cri0208aba0Object *object;
+    s32 value;
+
+    switch (slot->unk_005) {
+    case 0:
+        break;
+    case 1:
+        func_0208ae60();
+        value = entry->unk_0bc > entry->unk_0b0 ? entry->unk_0bc - entry->unk_0b0
+                                               : 0;
+        func_0208c1b4(entry, slot, value, 0);
+        func_0208ae6c();
+        func_0208c6c0(entry, slot);
+        func_0208c0fc(entry, &entry->unk_030);
+        break;
+    case 2:
+        object = slot->unk_000;
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_01c(object);
+        break;
+    case 3:
+        object = slot->unk_000;
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_020(object, 1);
+        break;
+    }
+}
+
+/** Per-frame restart of the active playback slot. Evidence: a +0x68 pause
+ * value of 1 returns immediately; when +0x6c is 1 and the current slot's record
+ * (entry + 0x20 + 12*+0x10) does not report state 1 through func_0208c828, the
+ * +0x08 object's +0x28 status must be 2 or the function returns, then its
+ * +0x20 method is called with 0 and +0x6c is cleared. The tail then resets
+ * every slot whose +4 state byte is nonzero through func_0208c8ec. Caller
+ * func_0208bdc0 runs it before updating the slots. */
+void func_0208c548(Cri0208aba0Entry *entry)
+{
+    Cri0208aba0Object *object;
+    s32 i;
+
+    if (entry->unk_068 == 1)
+        return;
+    if (entry->unk_06c == 1) {
+        if (func_0208c828(entry->unk_018[entry->unk_010].unk_008) != 1) {
+            object = (Cri0208aba0Object *)entry->unk_000[2];
+            if (((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object) != 2)
+                return;
+            object = (Cri0208aba0Object *)entry->unk_000[2];
+            ((Cri0208aba0ObjectVtable *)object->vtable)->unk_020(object, 0);
+            entry->unk_06c = 0;
+        }
+    }
+    for (i = 0; i < entry->unk_0a8; i++) {
+        if (entry->unk_018[i].unk_004 != 0)
+            func_0208c8ec(entry->unk_018[i].unk_008);
+    }
+}
+
+/** Per-frame slot pass run by func_0208bdc0 after the volume update. Evidence:
+ * a +0xac byte flag other than 1 returns immediately. For every slot it takes
+ * the object from the +0x00 table and the record from the slot, resets the
+ * record through func_0208c8c8 when the object's +0x28 status is 3, and when
+ * the record reports state 0 while the slot's +4 byte is nonzero it clears +4
+ * and runs the slot command func_0208c424. Finally func_0208c758 detects the
+ * end of the playlist, in which case the +0xdc handler is called with mode 6
+ * and func_0208c41c clears the +0xac flag. */
+void func_0208c5f8(Cri0208aba0Entry *entry)
+{
+    s32 i;
+    Cri0208aba0Slot *slot;
+    Cri0208aba0Record *record;
+    Cri0208aba0Object *object;
+
+    if (entry->unk_0ac != 1)
+        return;
+    for (i = 0; i < entry->unk_0a8; i++) {
+        slot = &entry->unk_018[i];
+        record = slot->unk_008;
+        object = (Cri0208aba0Object *)entry->unk_000[i];
+        if (((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object) == 3)
+            func_0208c8c8(record);
+        if (func_0208c828(record) == 0 && slot->unk_004 != 0) {
+            slot->unk_004 = 0;
+            func_0208c424(entry, slot);
+        }
+    }
+    if (func_0208c758(entry) == 1) {
+        if (entry->unk_0dc != 0)
+            entry->unk_0dc(entry, 6);
+        func_0208c41c(entry, 0);
+    }
+}
+
+/** Advances the playback position of one slot. Evidence: when +0x9c is 1
+ * (AHX mode) the original walks the +0x8c sub-blocks: each position is the
+ * record length from func_0208c830 plus the +0xc8 offset table entry plus the
+ * +0xcc base, and the object's +0x34 method receives (index, position). In
+ * non-AHX mode a single +0x2c call receives the record length plus the +0xcc
+ * base. The record comes from the slot's +0x08 word. */
+void func_0208c6c0(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot)
+{
+    s32 i;
+    Cri0208aba0Record *record = slot->unk_008;
+    Cri0208aba0Object *object;
+    s32 position;
+
+    if (entry->unk_09c == 1) {
+        for (i = 0; i < entry->unk_08c; i++) {
+            position = func_0208c830(record) + ((s32 *)entry->unk_0c8)[i]
+                + entry->unk_0cc;
+            object = slot->unk_000;
+            ((Cri0208aba0ObjectVtable *)object->vtable)->unk_034(object, i,
+                position);
+        }
+        return;
+    }
+    position = func_0208c830(record) + entry->unk_0cc;
+    object = slot->unk_000;
+    ((Cri0208aba0ObjectVtable *)object->vtable)->unk_02c(object, position);
 }
 
 /** Dispatches through the handler stored at entry +0xdc. Evidence: the
@@ -227,6 +580,57 @@ void func_0208c8c8(Cri0208aba0Record *record)
     func_0208cf68(record);
 }
 
+/** Returns an ACSFDR record to its empty state. Evidence: the original is one
+ * straight-line block with no calls: byte 0, the five words +0x04..+0x14 and
+ * the byte at +0x18 are zeroed, the three length words +0x1c/+0x24/+0x28 get
+ * the original's -960 (0xfffffc40, the same value func_0208c1b4 passes to
+ * func_0208c838), +0x20 is cleared, and the 24-byte callback area
+ * +0x2c..+0x43 is cleared with 24 byte stores. The byte stores are the
+ * original's own form: they are kept as an explicit list so mwcc emits the
+ * same `strb` sequence instead of a memset call (DEC-551). Callers
+ * func_0208c7cc (ACSFDR_Create) and func_0208c814 use it on a caller-owned
+ * record. */
+void func_0208ca20(Cri0208aba0Record *record)
+{
+    u8 *callbacks = (u8 *)record + 0x2c;
+
+    record->unk_000 = 0;
+    record->unk_004 = 0;
+    record->unk_008 = 0;
+    record->unk_00c = 0;
+    record->unk_010 = 0;
+    record->unk_014 = 0;
+    record->unk_018 = 0;
+    record->unk_01c = -960;
+    record->unk_020 = 0;
+    record->unk_024 = -960;
+    record->unk_028 = -960;
+    callbacks[0] = 0;
+    callbacks[1] = 0;
+    callbacks[2] = 0;
+    callbacks[3] = 0;
+    callbacks[4] = 0;
+    callbacks[5] = 0;
+    callbacks[6] = 0;
+    callbacks[7] = 0;
+    callbacks[8] = 0;
+    callbacks[9] = 0;
+    callbacks[10] = 0;
+    callbacks[11] = 0;
+    callbacks[12] = 0;
+    callbacks[13] = 0;
+    callbacks[14] = 0;
+    callbacks[15] = 0;
+    callbacks[16] = 0;
+    callbacks[17] = 0;
+    callbacks[18] = 0;
+    callbacks[19] = 0;
+    callbacks[20] = 0;
+    callbacks[21] = 0;
+    callbacks[22] = 0;
+    callbacks[23] = 0;
+}
+
 /** Starts provider playback for an entry between the empty lock pair. Evidence:
  * the original is `push {r4,lr}; mov r4,r0; bl func_0208ae78; mov r0,r4; bl
  * func_0208abec; bl func_0208ae7c; pop {r4,pc}`, and its only caller 02079b3c
@@ -242,20 +646,20 @@ void func_0208abd0(Cri0208aba0Entry *entry)
  * lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov
  * r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208abc4; bl
  * func_0208ae7c; pop {r3,r4,r5,pc}`. Only caller 02079ae0 forwards the
- * caller's entry and argument block unchanged. */
-void func_0208aba0(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+ * caller's entry and file name unchanged. */
+void func_0208aba0(Cri0208aba0Entry *entry, const char *fileName)
 {
     func_0208ae78();
-    func_0208abc4(entry, argument);
+    func_0208abc4(entry, fileName);
     func_0208ae7c();
 }
 
-/** Forwards the entry and argument block to func_0208ac1c between the empty
+/** Forwards the entry and pause flag to func_0208ac1c (ACSSND_Pause) between the empty
  * lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov
  * r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ac1c; bl
  * func_0208ae7c; pop {r3,r4,r5,pc}`. Only caller 02079ba0 forwards both
  * registers unchanged. */
-void func_0208abf8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+void func_0208abf8(Cri0208aba0Entry *entry, s32 argument)
 {
     func_0208ae78();
     func_0208ac1c(entry, argument);
@@ -265,9 +669,9 @@ void func_0208abf8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
 /** Interworking tail call into func_0208b8f4 with both incoming registers
  * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208b8f4). Wrapper func_0208aba0
  * brackets it with func_0208ae78/func_0208ae7c. */
-void func_0208abc4(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+void func_0208abc4(Cri0208aba0Entry *entry, const char *fileName)
 {
-    func_0208b8f4(entry, argument);
+    func_0208b8f4(entry, fileName);
 }
 
 /** Interworking tail call into func_0208b944 with the entry unchanged
@@ -280,8 +684,8 @@ void func_0208abec(Cri0208aba0Entry *entry)
 
 /** Interworking tail call into func_0208b9ac with both incoming registers
  * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208b9ac). Wrapper func_0208abf8
- * supplies the entry and the argument block. */
-void func_0208ac1c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+ * supplies the entry and the pause flag. */
+void func_0208ac1c(Cri0208aba0Entry *entry, s32 argument)
 {
     func_0208b9ac(entry, argument);
 }
@@ -301,12 +705,12 @@ s32 func_0208ac28(Cri0208aba0Entry *entry)
     return result;
 }
 
-/** Forwards the entry and argument block to func_0208ac7c between the empty
+/** Forwards the entry and output volume to func_0208ac7c (ACSSND_SetOutVol) between the empty
  * lock pair. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov
  * r4,r1; bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208ac7c; bl
  * func_0208ae7c; pop {r3,r4,r5,pc}`. Only caller 02079c60 forwards both
  * registers unchanged. */
-void func_0208ac58(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+void func_0208ac58(Cri0208aba0Entry *entry, s32 argument)
 {
     func_0208ae78();
     func_0208ac7c(entry, argument);
@@ -323,8 +727,8 @@ s32 func_0208ac4c(Cri0208aba0Entry *entry)
 
 /** Interworking tail call into func_0208bac8 with both incoming registers
  * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bac8). Wrapper func_0208ac58
- * supplies the entry and the argument block. */
-void func_0208ac7c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument)
+ * supplies the entry and the output volume. */
+void func_0208ac7c(Cri0208aba0Entry *entry, s32 argument)
 {
     func_0208bac8(entry, argument);
 }
@@ -459,7 +863,7 @@ void func_0208ad94(Cri0208aba0Entry *entry)
 /* Provider entry points that are still supplied by the delink. They are the
  * tail-call targets of the thunks below. */
 extern void func_0208bc08(Cri0208aba0Entry *entry);
-extern s32 func_0208bc98(Cri0208aba0Entry *entry, s32 index);
+extern void *func_0208bc98(Cri0208aba0Entry *entry, s32 index);
 extern s32 func_0208bcfc(Cri0208aba0Entry *entry);
 extern void func_02082200(void);
 extern void func_02082210(void);
@@ -477,7 +881,7 @@ void func_0208adbc(Cri0208aba0Entry *entry)
  * unchanged (`ldr ip,[pc,#0x0]; bx ip`, literal 0208bc98). Wrapper
  * func_0208adc8 forwards the result, so this thunk keeps the provider
  * query's return value. */
-s32 func_0208adf4(Cri0208aba0Entry *entry, s32 index)
+void *func_0208adf4(Cri0208aba0Entry *entry, s32 index)
 {
     return func_0208bc98(entry, index);
 }
@@ -602,14 +1006,101 @@ extern const char data_02149298[];
  * func_0208ae7c; mov r0,r4; pop {r3,r4,r5,pc}`, so both arguments are kept in
  * r5/r4 and the result overwrites r4 across the unlock. Only caller 020798b0
  * forwards an entry and an index. */
-s32 func_0208adc8(Cri0208aba0Entry *entry, s32 index)
+void *func_0208adc8(Cri0208aba0Entry *entry, s32 index)
 {
-    s32 result;
+    void *result;
 
     func_0208ae78();
     result = func_0208adf4(entry, index);
     func_0208ae7c();
     return result;
+}
+
+/* M2-T955: ACSSVR setup, entry allocation, entry reset, record update and
+ * slot restart helpers; the targets they call are declared here. */
+extern const char data_02148de0[];
+extern const char data_02148df0[];
+extern const char data_02148e5c[];
+extern const char data_02148e8c[];
+extern const char data_02148ec8[];
+extern void func_0207c4fc(void);
+extern void func_02082464(s32 id, s32 sub,
+    s32 (*callback)(Cri0208aba0Entry *entry), void *arg, const char *name);
+extern void *func_020119c0(void *destination, int value, u32 size);
+extern AcsvhlWork *func_0208d1fc(AcsvhlWork *work, u32 size);
+extern s32 func_0208d258(AcsvhlWork *self);
+extern void func_0208d328(AcsvhlWork *self, void *value);
+extern s32 func_0208b4fc(Cri0208aba0Entry *entry, s32 argument, u8 *buffer,
+    u32 size);
+extern s32 func_0208cb00(Cri0208aba0Record *record);
+
+/** ACSSVR_Init body: the failure message at data_02148df0 reads
+ * "E2003053001 ACSSVR_Init : Failed to initialize VHL.", and the server task
+ * registered through func_02082464(2, 4, func_0208b46c, entry, ...) is
+ * labelled "adxcs_exec_svr" (data_02148de0). On the first call (not yet
+ * initialised and +0x78 clear) it resets the state, sets the +0x78 setup flag,
+ * builds the ACSVHL work in the +0x14 area (0x60 bytes) and keeps its pointer
+ * at +0x10; a failing func_0208d258 logs, tears down with func_0208af40 and
+ * returns 0. Every successful call bumps the +0x74 reference count that
+ * func_0208af40 (ACSSVR_Finish) drops, and returns 1. */
+s32 func_0208ae80(Cri0208aba0Entry *entry)
+{
+    if (func_0208b458(entry) == 0 && entry->unk_078 == 0) {
+        func_0208b420(entry);
+        entry->unk_078 = 1;
+        func_0207c4fc();
+        func_02082464(2, 4, func_0208b46c, entry,
+            data_02148de0);
+        entry->unk_010 = (s32)func_0208d1fc((AcsvhlWork *)&entry->unk_014,
+            0x60);
+        if (func_0208d258((AcsvhlWork *)entry->unk_010) == 0) {
+            func_0208b494(data_02148df0);
+            func_0208af40(entry);
+            return 0;
+        }
+        func_0208d328((AcsvhlWork *)entry->unk_010, entry);
+        entry->unk_078 = 0;
+    }
+    entry->unk_074++;
+    return 1;
+}
+
+/** ACSSVR_CreatSnd body: its three messages are data_02148e5c
+ * "E2003053002 ACSSVR_CreatSnd : Not initialized.", data_02148e8c
+ * "... Can't create sound any more." and data_02148ec8 "... Failed to create
+ * sound.". It takes the first free of the owner's four +0x00 slots, carves a
+ * 0xe0-byte entry from the caller's buffer through func_0208b4a0 and hands the
+ * rest of the buffer to func_0208b4fc. On either failure the entry is released
+ * with func_0208b0c4 and 0 is returned; otherwise the new entry. */
+Cri0208aba0Entry *func_0208afe8(Cri0208aba0Entry *owner, s32 argument,
+    u8 *buffer, u32 size)
+{
+    s32 i;
+    Cri0208aba0Entry *entry = 0;
+
+    if (func_0208b458(owner) == 0) {
+        func_0208b494(data_02148e5c);
+        return entry;
+    }
+    for (i = 0; i < 4; i++) {
+        if (owner->unk_000[i] == 0) {
+            entry = owner->unk_000[i] =
+                func_0208b4a0((Cri0208aba0Entry *)buffer, size);
+            buffer += 0xe0;
+            size -= 0xe0;
+            break;
+        }
+    }
+    if (i == 4) {
+        func_0208b494(data_02148e8c);
+        func_0208b0c4(owner, entry);
+        return 0;
+    }
+    if (func_0208b4fc(entry, argument, buffer, size) != 0)
+        return entry;
+    func_0208b494(data_02148ec8);
+    func_0208b0c4(owner, entry);
+    return 0;
 }
 
 /** Dispatches the record's first callback triple and reports whether it ran.
@@ -733,4 +1224,527 @@ Cri0208aba0Entry *func_0208b4a0(Cri0208aba0Entry *entry, u32 size)
     }
     func_0208be60(entry);
     return entry;
+}
+
+/* M2-T952: the provider entry points behind the StartFname/Stop/GetStat/
+ * GetAdxt/GetAixp wrappers, plus the ACSFDR record create and its two helpers.
+ * Their purposes come from the ROM's own error strings, which are referenced
+ * through the existing global symbols so no new .rodata is added. */
+extern const char data_02149088[];
+extern const char data_021490bc[];
+extern const char data_02149148[];
+extern const char data_02149268[];
+extern const char data_021492cc[];
+extern const char data_0214935c[];
+extern const char data_02149390[];
+extern char *func_0208d69c(char *destination, u32 size, const char *source,
+    u32 count);
+extern void func_0208bf54(Cri0208aba0Entry *entry, Cri0208aba0StartArgs *args);
+extern void func_0208c260(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot,
+    s32 start, s32 mode);
+
+/** Starts playback from a file name. The entry's own message is
+ * "E2003052810 ACSSND_StartFname : Not initialized." at data_02149088, which
+ * names the operation. Evidence: when the ready flag at +0x58 is zero the
+ * function only logs that message; otherwise it clears the start mode at +0x30
+ * (`mov r0,#0; str r0,[r4,#48]`), copies the caller's name into the 0x100-byte
+ * buffer whose address sits at +0x34 (`func_0208d69c(buffer,256,name,256)`,
+ * i.e. the string copy that tail-calls func_020151fc) and hands the whole
+ * +0x30 block to func_0208bf54 with the entry. */
+void func_0208b8f4(Cri0208aba0Entry *entry, const char *fileName)
+{
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149088);
+        return;
+    }
+    entry->unk_030.unk_000 = 0;
+    func_0208d69c(entry->unk_030.unk_004, 0x100, fileName, 0x100);
+    func_0208bf54(entry, &entry->unk_030);
+}
+
+/** Stops the playing object. The entry's message at data_021490bc is
+ * "E2003052901 ACSSND_Stop : Not initialized.", which names the operation.
+ * Evidence: after the ready-flag check the original queries the +0x08 slot
+ * object's vtable method at +0x28 (`ldr r0,[r4,#8]; ... ldr r1,[r1,#40];
+ * blx r1`) and returns when it reports 0. Otherwise it brackets the work with
+ * func_0208ae60/func_0208ae6c and re-initialises the current play slot
+ * (+0x18 + 12*entry->unk_010) through func_0208c260(entry, slot, 0, 2). */
+void func_0208b944(Cri0208aba0Entry *entry)
+{
+    Cri0208aba0Object *object;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_021490bc);
+        return;
+    }
+    object = (Cri0208aba0Object *)entry->unk_000[2];
+    if (((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object) == 0)
+        return;
+    func_0208ae60();
+    func_0208c260(entry, &entry->unk_018[entry->unk_010], 0, 2);
+    func_0208ae6c();
+}
+
+/** Returns the playing object's status, or 4 when the provider is not
+ * initialised. The message at data_02149148 reads
+ * "E2003060200 ACSSND_GetStat : Not initialized.", which names the operation.
+ * Evidence: the +0x08 object's vtable method at +0x28 yields the status; when
+ * it is 3 and the current play slot's ACSFDR record (slot +0x08) reports a
+ * nonzero state byte through func_0208c828, the status is reported as 2. Caller
+ * func_0208d330 switches on the result (0..4) to decide what to do with the
+ * voice. */
+s32 func_0208ba58(Cri0208aba0Entry *entry)
+{
+    Cri0208aba0Object *object;
+    s32 status;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149148);
+        return 4;
+    }
+    object = (Cri0208aba0Object *)entry->unk_000[2];
+    status = ((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object);
+    if (status == 3
+        && func_0208c828(entry->unk_018[entry->unk_010].unk_008) != 0)
+        status = 2;
+    return status;
+}
+
+/** Returns the index-th provider context, or null when unavailable. The
+ * message at data_02149268 reads
+ * "E2003052906 ACSSND_GetAdxt : Not initialized.", naming the operation.
+ * Evidence: after the ready-flag check it also returns 0 while +0x9c equals 1
+ * (`ldr r2,[r0,#156]; cmp r2,#1; moveq r0,#0; popeq`), rejects a negative
+ * index and an index at or above the count at +0xa8, then forwards the +0x00
+ * table entry through its vtable method at +0x40. Callers func_0208bb60
+ * (0208bbcc) and func_0208bc08 (0208bc6c) hand the result to func_02087f20 and
+ * func_02088040 as the provider context. */
+void *func_0208bc98(Cri0208aba0Entry *entry, s32 index)
+{
+    Cri0208aba0Object *object;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149268);
+        return 0;
+    }
+    if (entry->unk_09c == 1)
+        return 0;
+    if (index < 0 || index >= entry->unk_0a8)
+        return 0;
+    object = (Cri0208aba0Object *)entry->unk_000[index];
+    return ((Cri0208aba0ObjectVtable *)object->vtable)->unk_040(object);
+}
+
+/** Returns the index-th AIXP context, the pause-state counterpart of
+ * func_0208bc98. The message at data_021492cc reads
+ * "E2003052909 ACSSND_GetAixp : Not initialized.", naming the operation.
+ * Evidence: it has the same shape as func_0208bc98 but returns 0 when +0x9c
+ * is zero (`cmp r2,#0; moveq r0,#0; popeq`), then applies the same index
+ * checks and forwards the +0x00 table entry's vtable method at +0x40. */
+void *func_0208bd34(Cri0208aba0Entry *entry, s32 index)
+{
+    Cri0208aba0Object *object;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_021492cc);
+        return 0;
+    }
+    if (entry->unk_09c == 0)
+        return 0;
+    if (index < 0 || index >= entry->unk_0a8)
+        return 0;
+    object = (Cri0208aba0Object *)entry->unk_000[index];
+    return ((Cri0208aba0ObjectVtable *)object->vtable)->unk_040(object);
+}
+
+/** Reports whether every play slot has finished. Evidence: the original walks
+ * the slots as long as the count at +0xa8 is positive, calling
+ * func_0208c828 on each slot's ACSFDR record (+0x18 + 12*i + 8) and stopping on
+ * the first nonzero state byte; it returns 1 exactly when the loop reached the
+ * count. Caller 0208c68c then invokes the +0xdc handler with mode 6, i.e. this
+ * is the "all voices idle" completion test. */
+s32 func_0208c758(Cri0208aba0Entry *entry)
+{
+    s32 i;
+    s32 result = 0;
+
+    for (i = 0; i < entry->unk_0a8; i++) {
+        if (func_0208c828(entry->unk_018[i].unk_008) != 0)
+            break;
+    }
+    if (i == entry->unk_0a8)
+        result = 1;
+    return result;
+}
+
+/** Creates (reinitialises) an ACSFDR record in caller-owned memory. The two
+ * messages name the operation: data_0214935c reads
+ * "E2003052803 ACSFDR_Create : Work pointor is NULL." and data_02149390 reads
+ * "E2003091202 ACSFDR_Create : Work size is too small.". Evidence: a null
+ * record or a size below sizeof(Cri0208aba0Record) (`cmp r1,#68; bcs`) logs the
+ * matching message and returns 0; otherwise func_0208ca20 clears the 68-byte
+ * record and the same pointer is returned. func_0208d258 stores the result as
+ * the ACSFDR handle. */
+Cri0208aba0Record *func_0208c7cc(Cri0208aba0Record *record, u32 size)
+{
+    if (record == 0) {
+        func_0208b494(data_0214935c);
+        return 0;
+    }
+    if (size < sizeof(*record)) {
+        func_0208b494(data_02149390);
+        return 0;
+    }
+    func_0208ca20(record);
+    return record;
+}
+
+/** Returns the step from "from" to "to" in the units func_0208cd30 produces,
+ * scaled by the caller's divisor. Evidence: the original refuses a divisor
+ * that is not positive (`cmp r5,#0; ldrle r0,[pc,#40]; pople`) and returns the
+ * ROM's fixed 0x00316938 word in that case; otherwise it computes
+ * (func_0208cd30(record,to) - func_0208cd30(record,from)) / divisor through
+ * the compiler's _s32_div_f helper. Caller func_0208c850 passes the record's
+ * previous position at +0x1c as "from", the new position as "to" and its own
+ * third argument as the divisor. */
+s32 func_0208cab8(Cri0208aba0Record *record, s32 from, s32 to, s32 divisor)
+{
+    if (divisor <= 0)
+        return 0x00316938;
+    return (func_0208cd30(record, to) - func_0208cd30(record, from))
+        / divisor;
+}
+
+/* M2-T953: provider update/teardown and the ACSSND_Pause/ACSSND_SetOutVol
+ * bodies. They sit at the end of the file so already-matched callers keep
+ * their relocation shape. */
+extern const char data_021490e8[];
+extern const char data_02149178[];
+extern s32 func_0208d308(AcsvhlWork *self);
+extern s8 func_0208d310(AcsvhlWork *self);
+extern s32 func_0208d318(AcsvhlWork *self);
+extern void func_0208d330(AcsvhlWork *self);
+extern void func_0208bdc0(Cri0208aba0Entry *entry);
+extern void func_0208cfdc(Cri0208aba0Object *object);
+
+/** Per-frame update of a provider owner: when func_0208b458 reports it active,
+ * runs the +0x80 hook, updates the ACSVHL work held in +0x10 (see DEC-548) if
+ * func_0208d308 says it is live, updates each of the four entries through
+ * func_0208b398 and finally runs the +0x88 hook. Caller func_0208b46c wraps it
+ * in the lock pair. */
+void func_0208b31c(Cri0208aba0Entry *owner)
+{
+    s32 i;
+
+    if (func_0208b458(owner) == 0)
+        return;
+    if (owner->unk_080 != 0)
+        owner->unk_080(owner->unk_084);
+    if (func_0208d308((AcsvhlWork *)owner->unk_010) != 0)
+        func_0208d330((AcsvhlWork *)owner->unk_010);
+    for (i = 0; i < 4; i++) {
+        if (owner->unk_000[i] != 0)
+            func_0208b398(owner, owner->unk_000[i]);
+    }
+    if (owner->unk_088 != 0)
+        owner->unk_088(owner->unk_08c);
+}
+
+/** Updates one ready entry of an active owner: clears its running total
+ * (func_0208bdb0), adds the ACSVHL record length from func_0208d318 when the
+ * owner's voice work is live with a nonzero state and the entry's state byte
+ * is 1, then hands the total to func_0208bdc0. */
+void func_0208b398(Cri0208aba0Entry *owner, Cri0208aba0Entry *entry)
+{
+    if (func_0208b458(owner) == 0)
+        return;
+    if (func_0208b8ec(entry) == 0)
+        return;
+    func_0208bdb0(entry);
+    if (func_0208d308((AcsvhlWork *)owner->unk_010) != 0
+        && func_0208d310((AcsvhlWork *)owner->unk_010) != 0
+        && func_0208bac0(entry) == 1)
+        func_0208bd98(entry, func_0208d318((AcsvhlWork *)owner->unk_010));
+    func_0208bdc0(entry);
+}
+
+/** Tears an entry down once: if either state flag (+0x58, +0x5c) is 1 it
+ * clears both, resets every slot's ACSFDR record and calls each play object's
+ * vtable +0x04 method, releasing the object through func_0208cfdc unless the
+ * +0x9c word is set. Caller func_0208b0c4 runs it before removing the entry. */
+void func_0208b868(Cri0208aba0Entry *entry)
+{
+    Cri0208aba0Object *object;
+    s32 i;
+
+    if (entry->unk_058 != 1 && entry->unk_05c != 1)
+        return;
+    entry->unk_058 = 0;
+    entry->unk_05c = 0;
+    for (i = 0; i < entry->unk_0a8; i++) {
+        func_0208c814(entry->unk_018[i].unk_008);
+        object = entry->unk_000[i];
+        if (object != 0) {
+            ((Cri0208aba0ObjectVtable *)object->vtable)->unk_004(object);
+            if (entry->unk_09c == 0)
+                func_0208cfdc(entry->unk_000[i]);
+        }
+    }
+}
+
+/** ACSSND_Pause body: the not-initialised path logs data_021490e8
+ * ("E2003052902 ACSSND_Pause : Not initialized."). Otherwise it passes the
+ * flag to every play object's vtable +0x20 method and records it at +0x68. */
+void func_0208b9ac(Cri0208aba0Entry *entry, s32 paused)
+{
+    Cri0208aba0Object *object;
+    s32 i;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_021490e8);
+        return;
+    }
+    func_0208ae60();
+    for (i = 0; i < entry->unk_0a8; i++) {
+        object = entry->unk_018[i].unk_000;
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_020(object, paused);
+    }
+    entry->unk_068 = paused;
+    func_0208ae6c();
+}
+
+/** (Re)arms a play slot's ACSFDR record: sets the entry's +0xac flag, runs
+ * func_0208c850 with the caller's values and the entry's +0xb8/+0xc0 words,
+ * installs func_0208c7b0 with the entry as both callback triples (modes 2
+ * and 5), then marks the slot state 3 and stores the caller's byte at +5. */
+void func_0208c39c(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot, s32 length,
+    s32 slotByte, s32 start)
+{
+    Cri0208aba0Record *record = slot->unk_008;
+
+    func_0208c41c(entry, 1);
+    func_0208c850(record, start, entry->unk_0b8, length, entry->unk_0c0);
+    func_0208ca00((Cri0208aba0Callback *)record,
+        (void (*)(void *))func_0208c7b0, entry, 2);
+    func_0208ca10((Cri0208aba0Callback *)record,
+        (void (*)(void *))func_0208c7b0, entry, 5);
+    slot->unk_004 = 3;
+    slot->unk_005 = slotByte;
+}
+
+/** ACSSND_SetOutVol body: the not-initialised path logs data_02149178
+ * ("E2003052903 ACSSND_SetOutVol : Not initialized."). Otherwise it stores the
+ * volume at +0xc4 and, unless the current slot's state byte is 1, restarts
+ * that slot through func_0208c39c with the new volume. */
+void func_0208bac8(Cri0208aba0Entry *entry, s32 volume)
+{
+    Cri0208aba0Slot *slot;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149178);
+        return;
+    }
+    func_0208ae60();
+    slot = &entry->unk_018[entry->unk_010];
+    entry->unk_0c4 = volume;
+    if (slot->unk_004 != 1)
+        /* The original reloads +0x10 and recomputes the slot address here
+         * (second `mla`); passing `slot` drops it and breaks the match. */
+        func_0208c39c(entry, &entry->unk_018[entry->unk_010], 0, 0, volume);
+    func_0208ae6c();
+}
+
+/** Returns a sound entry to its initial empty state: clears the slot table,
+ * both play slots byte by byte (12 `strb` per slot in the original), the +0x30
+ * start block and the +0x80 hook block (func_020119c0 memset, 40 bytes each)
+ * and every word up to +0xdc, except that +0xb0 starts at 30 and +0xc0 at 60.
+ * Callers func_0208b4a0 (entry creation) and func_0208b4e8 (release). */
+void func_0208be60(Cri0208aba0Entry *entry)
+{
+    s32 i;
+    u8 *bytes;
+
+    entry->unk_000[2] = 0;
+    entry->unk_000[3] = 0;
+    entry->unk_010 = 0;
+    entry->unk_014 = 0;
+    bytes = (u8 *)entry->unk_018;
+    for (i = 0; i < 2; i++) {
+        entry->unk_000[i] = 0;
+        bytes[0] = 0;
+        bytes[1] = 0;
+        bytes[2] = 0;
+        bytes[3] = 0;
+        bytes[4] = 0;
+        bytes[5] = 0;
+        bytes[6] = 0;
+        bytes[7] = 0;
+        bytes[8] = 0;
+        bytes[9] = 0;
+        bytes[10] = 0;
+        bytes[11] = 0;
+        bytes += 12;
+    }
+    func_020119c0(&entry->unk_030, 0, sizeof(entry->unk_030));
+    entry->unk_058 = 0;
+    entry->unk_05c = 0;
+    entry->unk_060 = 0;
+    entry->unk_064 = 0;
+    entry->unk_068 = 0;
+    entry->unk_06c = 0;
+    entry->unk_070 = 0;
+    entry->unk_074 = 0;
+    entry->unk_078 = 0;
+    entry->unk_07c = 0;
+    func_020119c0(&entry->unk_080, 0, 40);
+    entry->unk_0a8 = 0;
+    entry->unk_0ac = 0;
+    entry->unk_0b0 = 30;
+    entry->unk_0b4 = 0;
+    entry->unk_0b8 = 0;
+    entry->unk_0bc = 0;
+    entry->unk_0c0 = 60;
+    entry->unk_0c4 = 0;
+    entry->unk_0c8 = 0;
+    entry->unk_0cc = 0;
+    entry->unk_0d0 = 0;
+    entry->unk_0dc = 0;
+    entry->unk_0d4 = 0;
+    entry->unk_0d8 = 0;
+}
+
+/** Starts one play slot. Sets the +0xac flag; if the slot's object is the
+ * current (+0x08) object it unpauses it through the +0x20 method when not
+ * paused and +0x6c is 1, and clears +0x6c. When the slot object's +0x28
+ * status is 2 and the entry is not paused, the slot's record is configured
+ * from -960 with +0xb0/+0xc0 and the caller's value; otherwise it is
+ * configured with zeros, reset through func_0208c8c8 and the object's +0x1c
+ * method runs. Both paths install func_0208c7b0 as the mode 0/3 callbacks,
+ * then the slot state becomes 1 and +5 takes the caller's mode. */
+void func_0208c260(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot,
+    s32 value, s32 mode)
+{
+    Cri0208aba0Record *record = slot->unk_008;
+    Cri0208aba0Object *object;
+
+    func_0208c41c(entry, 1);
+    object = (Cri0208aba0Object *)entry->unk_000[2];
+    if (slot->unk_000 == object) {
+        if (entry->unk_068 == 0 && entry->unk_06c == 1)
+            ((Cri0208aba0ObjectVtable *)object->vtable)->unk_020(object, 0);
+        entry->unk_06c = 0;
+    }
+    object = slot->unk_000;
+    if (((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object) == 2
+        && entry->unk_068 == 0) {
+        func_0208c850(record, -960, entry->unk_0b0, value, entry->unk_0c0);
+        func_0208ca00((Cri0208aba0Callback *)record,
+            (void (*)(void *))func_0208c7b0, entry, 0);
+        func_0208ca10((Cri0208aba0Callback *)record,
+            (void (*)(void *))func_0208c7b0, entry, 3);
+    } else {
+        func_0208c850(record, -960, 0, 0, 0);
+        func_0208ca00((Cri0208aba0Callback *)record,
+            (void (*)(void *))func_0208c7b0, entry, 0);
+        func_0208ca10((Cri0208aba0Callback *)record,
+            (void (*)(void *))func_0208c7b0, entry, 3);
+        func_0208c8c8(record);
+        object = slot->unk_000;
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_01c(object);
+    }
+    slot->unk_004 = 1;
+    slot->unk_005 = mode;
+}
+
+/** Advances to the next play slot. When not paused (+0x68 is 0) and +0x6c is
+ * 1 it first calls the current object's (+0x08) vtable +0x20 method with 0;
+ * then it saves the index at +0x14, increments +0x10 and wraps it at the slot
+ * count +0xa8, and refreshes the previous (+0x0c) and current (+0x08) object
+ * pointers from the slot array. */
+void func_0208c4c4(Cri0208aba0Entry *entry)
+{
+    Cri0208aba0Object *object;
+
+    func_0208ae60();
+    if (entry->unk_068 == 0 && entry->unk_06c == 1) {
+        object = entry->unk_000[2];
+        ((Cri0208aba0ObjectVtable *)object->vtable)->unk_020(object, 0);
+    }
+    entry->unk_014 = entry->unk_010;
+    if (++entry->unk_010 >= entry->unk_0a8)
+        entry->unk_010 = 0;
+    entry->unk_000[3] = entry->unk_018[entry->unk_014].unk_000;
+    entry->unk_000[2] = entry->unk_018[entry->unk_010].unk_000;
+    func_0208ae6c();
+}
+
+/** Configures an ACSFDR record: keeps the old +0x24 start in +0x28, stores the
+ * new start, derives +0x04 from func_0208cab8 over the +0x1c length, stores
+ * the two trailing values and clears +0x08/+0x0c. A positive divisor or
+ * +0x10 value leaves the record in state 1; otherwise it enters state 2 and
+ * func_0208c838 applies the start. */
+void func_0208c850(Cri0208aba0Record *record, s32 start, s32 divisor,
+    s32 value10, s32 value14)
+{
+    record->unk_028 = record->unk_024;
+    record->unk_024 = start;
+    record->unk_004 = func_0208cab8(record, record->unk_01c, start, divisor);
+    record->unk_010 = value10;
+    record->unk_014 = value14;
+    record->unk_008 = 0;
+    record->unk_00c = 0;
+    if (divisor > 0 || value10 > 0) {
+        record->unk_000 = 1;
+        return;
+    }
+    record->unk_000 = 2;
+    func_0208c838(record, start);
+}
+
+/** Per-frame step of an ACSFDR record (the counterpart of func_0208c850).
+ * State 0 is idle. Every step advances the +0x08 frame counter; nothing more
+ * happens until it reaches the +0x10 delay. State 1 then enters state 2 and
+ * fires the first callback (func_0208cf3c). State 2 adds the +0x04 step to the
+ * +0x20 accumulator, clamps it to 0..0x316938, recomputes the +0x1c level with
+ * func_0208cb00 and, once the level reaches the +0x24 target in the step's
+ * direction (or the step is 0), applies the target, records the frame in
+ * +0x0c and enters state 3. State 3 waits +0x14 frames, then returns to
+ * state 0 and fires the second callback (func_0208cf68). Caller
+ * func_0208c548. */
+void func_0208c8ec(Cri0208aba0Record *record)
+{
+    s32 state = func_0208c828(record);
+
+    if (state == 0)
+        return;
+    if (++record->unk_008 < record->unk_010)
+        return;
+    if (state == 1) {
+        state = 2;
+        record->unk_000 = state;
+        func_0208cf3c(record);
+    }
+    if (state == 2) {
+        record->unk_020 += record->unk_004;
+        record->unk_020 = record->unk_020 <= 0 ? 0 : record->unk_020;
+        /* 0x316938 is the accumulator's full-scale ceiling; the original
+         * loads it from the literal pool (no named constant survives). */
+        record->unk_020 = record->unk_020 >= 0x316938 ? 0x316938
+                                                      : record->unk_020;
+        record->unk_01c = func_0208cb00(record);
+        if ((record->unk_004 > 0 && record->unk_01c >= record->unk_024)
+            || (record->unk_004 < 0 && record->unk_01c <= record->unk_024)
+            || record->unk_004 == 0) {
+            func_0208c838(record, record->unk_024);
+            record->unk_00c = record->unk_008;
+            state = 3;
+            record->unk_000 = state;
+        }
+    }
+    if (state != 3)
+        return;
+    if (record->unk_008 - record->unk_00c < record->unk_014)
+        return;
+    record->unk_000 = 0;
+    func_0208cf68(record);
 }
