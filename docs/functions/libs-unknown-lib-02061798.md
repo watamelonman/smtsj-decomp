@@ -590,3 +590,164 @@ Clears object +8 and calls func_02007e94 only when slot +0x14 is null.
 Always passes the slot address to Unk0d297c_Unk_0d32ac, then selects
 func_02062434 for a nonzero func_0204f9d8 result, else func_020623b8.
 The branch at 0x020621d8 skips only the first provider. Objdiff: 100%.
+
+## M2-T1066 source search
+
+Searched public NitroSDK/NitroSystem text/font implementations before writing C.
+The [NitroSystem G2D API list](https://twlsdk.randommeaninglesscharacters.com/docs/twl/TwlSystem/g2d/g2d.html)
+and [public NitroSDK repository](https://github.com/ntrtwl/NitroSDK) did not
+identify equivalents for this singleton and command-slot interface. No public
+implementation was reused. Neutral names and contracts follow original loads,
+stores and calls.
+
+## func_020632c0 — 72 bytes
+
+Reads the object's +0x14 slot and classifies the returned code with
+func_0204f9fc. A nonzero classification sets +0x10 to 2 when flag 1 tests
+exactly one, otherwise 3, and returns one; a zero classification returns zero.
+Evidence: calls at 0x020632cc/0x020632d0/0x020632e4. Objdiff: 100%.
+
+## func_02064218 — 80 bytes
+
+Returns zero unless the child satisfies func_02062a5c, object +0x50 is not
+two, and +0x1c is nonzero. Otherwise returns whether signed +0x18 is nonzero.
+The guarded loads at 0x02064220..0x0206425c establish these borrowed fields.
+Objdiff: 100%.
+
+## func_020655b4 — 80 bytes
+
+Returns if the singleton is absent. Stores mode at +0x14; mode zero clears
+halfwords +0x10/+0x12, mode one sets them to 0/-65, and other modes preserve
+them. Evidence: stores at 0x020655c8 and 0x020655e4..0x020655fc.
+Objdiff: 100%.
+
+## func_02065bc0 — 80 bytes
+
+Obtains the singleton, invoking func_02065498 and reloading data_0216b9a8 +4
+if absent. Sets +0x4c to one only if zero, calls func_02063a6c, and invokes
+func_0206435c when +8 is zero. The latter accesses the shared state prefix
+through the existing object view. Evidence: 0x02065bcc..0x02065c04.
+Objdiff: 100%.
+
+## func_02061bd4 — 84 bytes
+
+Searches four-byte font records by their initial halfword, stopping at the
+zero sentinel. Returns a one-based index truncated to u16, or one when no
+match exists. Evidence: +0x2c load at 0x02061be0, indexed halfword loads and
+return at 0x02061bf8..0x02061c24. See DEC-541 for address expressions and
+scoped compiler loop options. Objdiff: 100%.
+
+## func_02061e44 — 84 bytes
+
+Clamps the signed letter selector to 1..26 (out-of-range becomes one), adds
+64, and places the resulting low/high bytes in a zero-initialized four-byte
+string. Passes that string and the original font id/output to func_02061c28.
+Evidence: range tests and byte stores at 0x02061e48..0x02061e90. The output
+is caller-owned writable font-index storage. Objdiff: 100%.
+
+## func_02062208 — 92 bytes — hard list (M2-T1066)
+
+Counts halfwords through a zero outside command payloads. Each code is read
+before testing the remaining u8 payload count. A nonzero count is decremented;
+otherwise func_0204f9d8 classifies the code and func_0204f8c0 supplies its
+payload length, or zero terminates and returns the count.
+
+The typed candidate below compiles, with the configured mwccarm 2.0/sp1p5 and
+`-O4,p`, to the exact 24-instruction ROM sequence at
+0x02062208..0x02062267. Its first 23 instructions are the configured 92-byte
+target; the last four bytes are the unreachable register-pop epilogue that the
+symbol table splits into `func_02062264` (see the hard list above). Because a
+framed C function always receives that trailing epilogue, the base function is
+96 bytes against the configured 92 and cannot reach 100% in objdiff. The
+implementation therefore remains linked from the delink object; no assembly
+workaround was added.
+
+```c
+typedef unsigned int u32;
+typedef signed int s32;
+typedef unsigned short u16;
+typedef unsigned char u8;
+extern s32 func_0204f9d8(u32 code);
+extern u8 func_0204f8c0(u32 code);
+
+/* Counts halfwords, including command payloads, until a zero outside a payload.
+ * The caller supplies readable text through that terminator; instructions at
+ * 0x02062218..0x02062260 establish payload handling and count increments. */
+u32 func_02062208(const u16 *text)
+{
+    u32 count = 0;
+    u8 remaining = 0;
+    for (;;) {
+        u16 code = *text;
+        if (remaining != 0) {
+            remaining--;
+        } else if (func_0204f9d8(code)) {
+            remaining = func_0204f8c0(code);
+        } else if (code == 0) {
+            return count;
+        }
+        count++;
+        text++;
+    }
+}
+```
+
+Human correction: in `config/arm9/symbols.txt` change `func_02062208` from
+size 0x5c to 0x60 and remove the four-byte `func_02062264` symbol, then
+regenerate the delink/objdiff target. Those files are protected by AGENTS.md,
+so this worker cannot apply the correction. After it is applied, move the
+candidate above into the owned C file and verify its 100% objdiff match.
+
+Attempt 3 rechecked the protected split: lines 2846-2847 still record
+`func_02062208` at 0x5c and `func_02062264` at 0x4. The typed candidate still
+compiles to the exact 24-instruction sequence (96 bytes) and fails the
+configured 92-byte comparison with `size 96 vs 92`. No owned-file C spelling
+can emit only the 23-instruction prefix: the conditional `return` already
+produces the target's inline `popeq`, while mwcc 3.0/131 still appends the
+general epilogue at function end for any function containing a return;
+marking the function `__declspec(noreturn)` suppresses callers' follow-on
+code but does not remove that internal epilogue. The typed declaration is now
+exposed in `include/libs/unknown/lib_02061798.h`, but the definition remains
+on the hard list until the symbol split is corrected.
+
+Attempt 4 re-verified the same boundary and tested whether reordering the
+zero test could suppress that epilogue. Testing `code == 0` before
+`func_0204f9d8(code)` does compile to 92 bytes with no trailing pop, proving
+that mwcc can omit the epilogue for some loop shapes. However, that order
+emits the zero compare and `popeq` before the command-classification call,
+whereas the ROM calls `func_0204f9d8` first and tests the zero only in its
+`beq` target block. Every C form that preserves the ROM's instruction order
+(else-if chains, nested blocks, explicit `goto` tails, `for`/`do` variants,
+switch wrapping, and post-loop returns) still emits the extra `pop` at +0x5c
+and compiles to 96 bytes. Thus the original compiler also placed that `pop`
+after the 92-byte symbol boundary; the split, not the C spelling, is the
+blocker. The definition remains on the hard list per the card's rule, with
+the verified candidate above and the typed prototype in
+`include/libs/unknown/lib_02061798.h`.
+
+## func_02063308 — 92 bytes
+
+If signed byte +0x34 is -1, calls func_020621c0 and repeats while that byte
+stays -1 and setup returns zero. Otherwise calls setup once when signed
+word +8 exceeds the byte. Evidence: 0x02063310..0x0206335c. The original
+setup function forwards the selected provider's result: its declaration and
+those providers now expose this return contract, with identical instructions.
+The slot reader likewise returns the code consumed by func_0204f9d8.
+See DEC-541 for the scoped loop option. Objdiff: 100%.
+
+## M2-T1066 validation
+
+No new behavioural tests are required by the card. `tools/hand/cmp.py`
+reports all seven retained functions OK against the ROM instructions. The
+match gate reports 1703 compiled definitions in the changed files at 100%;
+`ninja`, `tools/checksum.py` (all artifacts byte-identical), `tools/anticheat.py`
+and the nine repository unit tests also pass. These results exclude
+`func_02062208`, which remains omitted under the card's hard-list rule pending
+the human-owned split correction above.
+
+Attempt 3 validation after adding the typed header declaration and updating
+the hard-list notes: `ninja`, `tools/checksum.py`, `tools/anticheat.py`, the
+nine repository unit tests and `tools/match_gate.py` (all 78 selected C
+functions in the changed files at 100%) pass. `func_02062208` remains omitted
+solely because the protected symbol split has not been corrected; compiling
+the candidate still reports 96 bytes against the configured 92-byte target.

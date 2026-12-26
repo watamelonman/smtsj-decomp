@@ -20,7 +20,10 @@ typedef struct Unk061798ResultB {
     Unk061798Object *unk_0004;
     u32 unk_0008;
     u32 unk_000c;
-    u8 pad_0010[0x0c];
+    s16 unk_0010;
+    s16 unk_0012;
+    s32 unk_0014;
+    u32 unk_0018;
     u32 unk_001c;
     u32 unk_0020;
     u8 pad_0024[4];
@@ -82,12 +85,14 @@ struct Unk061798Object {
     u32 unk_000c;
     u32 unk_0010;
     void *unk_0014;
-    u8 pad_0018[0x0c];
+    s32 unk_0018;
+    u32 unk_001c;
+    u8 pad_0020[4];
     u32 unk_0024;
     u32 unk_0028;
     u32 unk_002c;
     u32 unk_0030;
-    u8 unk_0034;
+    s8 unk_0034;
     s8 unk_0035;
     s8 unk_0036;
     u8 pad_0037;
@@ -98,7 +103,8 @@ struct Unk061798Object {
     u32 unk_0048;
     u16 unk_004c;
     u16 unk_004e;
-    u8 pad_0050[0x0c];
+    u32 unk_0050;
+    u8 pad_0054[8];
     u32 unk_005c;
     u8 pad_0060[8];
     s8 unk_0068;
@@ -269,6 +275,24 @@ void func_02064370(Unk061798ResultB *result);
 void func_02065454(u32 mode);
 /* Writes vertical metric bounds; count and offset use font metric units. */
 void func_02061ec8(Unk061798Object *object, Unk061798Metrics *out, s32 count, s32 offset);
-/* Prepares the object's slot and chooses initialization by provider state. */
-void func_020621c0(Unk061798Object *object);
+/* Prepares the object's slot and returns the selected setup provider result. */
+s32 func_020621c0(Unk061798Object *object);
+/* Selects terminal state 2/3 from slot classification and object flag 1. */
+s32 func_020632c0(Unk061798Object *object);
+/* Requires an active child, eligible mode and both activity words. */
+s32 func_02064218(Unk061798Object *object);
+/* Sets singleton mode, resetting its signed halfword pair for modes 0/1. */
+void func_020655b4(s32 mode);
+/* Ensures and prepares the singleton, activating its state when idle. */
+void func_02065bc0(void);
+/* Returns a one-based sentinel-table index, or fallback index one. */
+u16 func_02061bd4(u32 id, u16 code);
+/* Writes decoded font indices for the clamped letter selector (1..26). */
+void func_02061e44(u32 id, u16 *out, s32 letter);
+/* Advances past the signed threshold, repeatedly while it equals -1. */
+void func_02063308(Unk061798Object *object);
+/* Counts text halfwords through the zero terminator outside command
+ * payloads; the typed candidate remains on the hard list until the
+ * func_02062208/func_02062264 symbol split is corrected. */
+u32 func_02062208(const u16 *text);
 #endif

@@ -590,6 +590,16 @@ DEC-029, scope strength reduction and loop rotation off to retain the indexed
 `mla` loop and forward condition branch; restore options afterward. The stride
 uses `sizeof(Unk061798Font)` so it follows the documented 56-byte layout.
 
+## DEC-541 — Preserve indexed font search and text advance loop shapes
+
+`func_02061bd4` uses byte-stride indexing in its sentinel test and array
+indexing in its comparison, with loop strength reduction and rotation
+locally disabled. This retains both observed halfword loads and the original
+register assignment; a shared array expression merges the two loads.
+`func_02063308` locally disables loop rotation and explicitly tests its
+signed threshold before each iteration. This retains the original forward
+exit and backward branch without folding the first threshold test into the
+preceding setup-result test. Both scopes restore compiler options afterward.
 ## DEC-032 — Preserve graphics wrapper address and temporary allocation
 
 Scope `opt_propagation off` separately to `func_02058420` and `func_020584d4`,
