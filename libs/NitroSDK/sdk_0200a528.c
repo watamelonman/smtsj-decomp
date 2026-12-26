@@ -115,8 +115,52 @@ struct Unk0200a528File {
             u16 index;
             u32 pos;
         } seekdir;
+        struct {
+            u32 top;
+            u32 bottom;
+            u32 index;
+        } openfiledirect;
+        struct {
+            struct {
+                Unk0200a528Archive *arc;
+                u16 own_id;
+                u16 index;
+                u32 pos;
+            } pos;
+            const char *path;
+            u32 find_directory;
+            union {
+                Unk0200a528FileId *file;
+                void *dir;
+            } result;
+        } findpath;
     } arg;
 };
+
+/* Borrowed FSOverlayInfo (FS_overlay.h): the 0x20-byte header read from the
+ * overlay table followed by the processor and ROM file range. Only the storage
+ * is needed here; FS_LoadOverlayInfo fills it and FS_UnloadOverlayImage reads
+ * the header's +0x04/+0x08/+0x0c words. */
+typedef struct Unk0200a528OverlayInfo {
+    u32 id;
+    u8 *ram_address;
+    u32 ram_size;
+    u32 bss_size;
+    void *sinit_init;
+    void *sinit_init_end;
+    u32 file_id;
+    u32 flags;
+    u32 target;
+    u32 file_pos_offset;
+    u32 file_pos_length;
+} Unk0200a528OverlayInfo;
+
+/* The ROM archive's global state at data_0215421c. func_0200c070 stores the
+ * default DMA channel at +0x04 (the same word CARD_ReadRomAsync receives). */
+typedef struct Unk0200a528RomState {
+    u32 card_lock_id;
+    u32 default_dma_no;
+} Unk0200a528RomState;
 
 typedef int (*Unk0200a528ReadFunc)(Unk0200a528Archive *arc, void *dst, u32 pos, u32 len);
 typedef int (*Unk0200a528WriteFunc)(Unk0200a528Archive *arc, const void *src, u32 pos, u32 len);
@@ -157,20 +201,37 @@ typedef struct Unk0200a528PairSource {
 } Unk0200a528PairSource;
 
 /* Same-unit providers still supplied by the delink. */
-extern void func_0200b9dc(Unk0200a528Work *work, u32 mode);
+extern int func_0200a69c(Unk0200a528File *file, u32 command);
+extern void func_0200a640(Unk0200a528File *file, int result);
+extern Unk0200a528File *func_0200b278(Unk0200a528Archive *arc);
+extern void func_0200b48c(Unk0200a528File *file);
+extern u32 func_0200b1cc(const char *name, int name_len);
+extern int func_0200bab0(Unk0200a528File *file, const char *path,
+    Unk0200a528FileId *file_id, void *dir_pos);
+extern int func_0200bcf8(Unk0200a528File *file, Unk0200a528FileId file_id);
+extern void func_0200b9dc(void *arc, u32 result);
 extern void func_0200c070(u32 mode);
 extern u32 func_02010534(void);
 extern int func_0200b898(Unk0200a528Work *work, void *buffer, u32 size);
-extern int func_0200a69c(Unk0200a528File *file, u32 mode);
-extern int func_0200b564(Unk0200a528File *file, u32 mode);
+extern int func_0200b564(Unk0200a528File *file, u32 command);
 extern void func_02008848(void *destination, int value, u32 size);
 extern void func_02006cd0(void *base, u32 size);
 extern void func_02006c5c(void *base, u32 size);
+extern u32 func_02007a58(void);
+extern void func_02007a6c(u32 state);
+extern void func_02010168(u32 dma, const void *src, void *dst, u32 len,
+    void (*callback)(void *), void *arg, int is_async);
+extern int func_0200c350(Unk0200a528OverlayInfo *info, u32 target, u32 id);
 
 /* Guard word for the one-shot filesystem initializer at 0x02154218. */
 extern u32 data_02154218;
 /* Shared initializer state passed by func_0200c1b8 to func_0200b898. */
 extern Unk0200a528Work data_02154234;
+/* Head of the registered-archive list (FS_archive.c arc_list). Evidence: the
+ * +0x04 next-chain walk and name.pack compare in func_0200b734. */
+extern Unk0200a528Archive *data_02154208;
+/* ROM archive globals; func_0200bfa4 reads the default DMA channel at +0x04. */
+extern Unk0200a528RomState data_0215421c;
 
 /* Block transfer over the caller's work area. It clamps the requested size to
  * the space between the +44 and +40 cursors, stores the destination at +48,
@@ -309,11 +370,12 @@ void func_0200ba60(u32 mode)
     func_0200c070(mode);
 }
 
-/* Selects mode 5 when the card/provider query func_02010534 succeeds and mode
- * 0 otherwise, then hands the work area to func_0200b9dc. Evidence: the
- * `bl func_02010534; cmp; movne r1,#5; moveq r1,#0` sequence at
- * 0x0200bf80. */
-void func_0200bf80(Unk0200a528Work *work)
+/* FSi_OnRomReadDone: reports the completed ROM read to the archive. The
+ * callback argument is the FSArchive passed as the DMA user word; func_02010534
+ * is CARD_IsPulledOut, so a pulled card maps to FS_RESULT_ERROR (5) and a
+ * present card to FS_RESULT_SUCCESS (0). Evidence: the compare/select sequence
+ * at 0x0200bf80 and the matching body in pret/pokediamond FS_rom.c. */
+void func_0200bf80(void *work)
 {
     func_0200b9dc(work, func_02010534() ? 5 : 0);
 }
@@ -459,4 +521,133 @@ void func_0200c230(Unk0200a528FileId *id, Unk0200a528PairSource *source)
     local.arc = (Unk0200a528Archive *)&data_02154234;
     local.file_id = source->value_18;
     *id = local;
+}
+
+/* FSi_ExecuteSyncCommand: translate and release the file's queued command,
+ * then start the next command of the same archive asynchronously. Returns
+ * whether the released command left FS_RESULT_SUCCESS in file->error.
+ * Reproduces the public NitroSDK FS_archive.c body. Evidence: the
+ * command (+0x10) argument, the release call, the +0x08 archive next-command
+ * walk and the +0x14 success test at 0x0200b520. */
+int func_0200b520(Unk0200a528File *file)
+{
+    Unk0200a528File *target;
+    int result = func_0200a69c(file, file->command);
+
+    func_0200a640(file, result);
+    target = func_0200b278(file->arc);
+    if (target != 0)
+        func_0200b48c(target);
+    return file->error == 0;
+}
+
+/* FS_FindArchive: packs the name with func_0200b1cc (FSi_GetPackedName) and
+ * returns the first registered archive with the same packed name, or null.
+ * The search runs with interrupts disabled because the archive list is shared.
+ * Reproduces the public NitroSDK FS_archive.c body. Evidence: the name.pack
+ * compare and +0x04 next-chain walk at 0x0200b734. */
+Unk0200a528Archive *func_0200b734(const char *name, int name_len)
+{
+    const u32 pack = func_0200b1cc(name, name_len);
+    const u32 state = func_02007a58();
+    Unk0200a528Archive *arc = data_02154208;
+
+    while (arc != 0 && arc->name.pack != pack)
+        arc = arc->next;
+    func_02007a6c(state);
+    return arc;
+}
+
+/* FS_ConvertPathToFileID: resolve a ROM path to a file identifier. A local
+ * FSFile is initialized and func_0200bab0 (FSi_FindPath) walks it; the caller
+ * owns the returned identifier and the path string.
+ * Reproduces the public NitroSDK FS_file.c body. Evidence: the 0x48-byte local
+ * FSFile, FS_InitFile call and FSi_FindPath call with a null dir result at
+ * 0x0200bc70. */
+int func_0200bc70(Unk0200a528FileId *file_id, const char *path)
+{
+    Unk0200a528File dir;
+
+    func_0200ba88(&dir);
+    if (!func_0200bab0(&dir, path, file_id, 0))
+        return 0;
+    return 1;
+}
+
+/* FS_OpenFileDirect: open a file whose image range is already known. The
+ * archive pointer and the caller's image top/bottom/index are stored into the
+ * file, then command 7 (FS_COMMAND_OPENFILEDIRECT) is queued. On success the
+ * file is marked as a file and cleared as a directory.
+ * Reproduces the public NitroSDK FS_file.c body. Evidence: the +0x08/+0x30/
+ * +0x34/+0x38 stores, `mov r1,#7` and the +0x0c `orr #16`/`bic #32` at
+ * 0x0200bcb0. */
+int func_0200bcb0(Unk0200a528File *file, Unk0200a528Archive *arc, u32 top, u32 bottom, u32 index)
+{
+    file->arc = arc;
+    file->arg.openfiledirect.index = index;
+    file->arg.openfiledirect.top = top;
+    file->arg.openfiledirect.bottom = bottom;
+    if (!func_0200b564(file, 7))
+        return 0;
+    file->stat |= 0x10;
+    file->stat &= ~0x20u;
+    return 1;
+}
+
+/* FS_OpenFile: resolve path to a file identifier with func_0200bc70 and open
+ * it with func_0200bcf8 (FS_OpenFileFast). The local identifier exists only
+ * for the two calls. Reproduces the public NitroSDK FS_file.c body. Evidence:
+ * the FS_ConvertPathToFileID call, two-word load and FS_OpenFileFast call at
+ * 0x0200bd68. */
+int func_0200bd68(Unk0200a528File *file, const char *path)
+{
+    Unk0200a528FileId file_id;
+
+    return func_0200bc70(&file_id, path) && func_0200bcf8(file, file_id);
+}
+
+/* FS_CancelFile: under an interrupt lock, mark a busy file as canceling and
+ * mark its archive as canceling so the next command walk drops it. The bool
+ * local reproduces the inlined FS_IsBusy test. Evidence: the +0x0c status
+ * `tst #1`, `orr #2` and archive +0x1c `orr #32` at 0x0200beac. */
+void func_0200beac(Unk0200a528File *file)
+{
+    volatile Unk0200a528File *volatile_file = file;
+    const u32 state = func_02007a58();
+    const int busy = (volatile_file->stat & 0x1) ? 1 : 0;
+
+    if (busy) {
+        file->stat |= 0x2;
+        file->arc->flag |= 0x20;
+    }
+    func_02007a6c(state);
+}
+
+/* FSi_ReadRomCallback: start an asynchronous card read for the archive's
+ * read function and report FS_RESULT_PROC_ASYNC (6) immediately. src is a ROM
+ * offset, dst the caller's buffer, and the DMA completion user word is the
+ * archive. func_0200bf80 is FSi_OnRomReadDone.
+ * Reproduces the public NitroSDK FS_rom.c body. Evidence: the seven-argument
+ * card-read call with callback 0x0200bf80, async flag 1 and return 6 at
+ * 0x0200bfa4. */
+int func_0200bfa4(Unk0200a528Archive *arc, void *dst, u32 src, u32 len)
+{
+    func_02010168(data_0215421c.default_dma_no, (const void *)src, dst, len,
+        func_0200bf80, arc, 1);
+    return 6;
+}
+
+/* FS_UnloadOverlay: load the overlay info for target/id through
+ * func_0200c350 (FS_LoadOverlayInfo) and release the image through
+ * func_0200c754 (FS_UnloadOverlayImage). Failure to load the info leaves the
+ * image untouched. Reproduces the public NitroSDK FS_overlay.c body. Evidence:
+ * the 0x2c-byte info local, info-load call and image-unload call at
+ * 0x0200c7b8. */
+int func_0200c7b8(u32 target, u32 id)
+{
+    Unk0200a528OverlayInfo info;
+
+    if (!func_0200c350(&info, target, id) || !func_0200c754(&info))
+        return 0;
+    return 1;
 }
