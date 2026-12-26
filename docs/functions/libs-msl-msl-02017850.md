@@ -511,8 +511,10 @@ then `x + v * (S1 + z * r)` when `iy == 0`, else
 `x - ((z * (0.5 * y - v * r) - y) - v * S1)`, with `func_0201cff0` for addition
 and `_dadd` for subtraction) has the right 636-byte size but different
 registers from word 27: the ROM keeps the high word of z in r6, ours in r7.
-Declaration orders, a block-local r, an inlined ix, and split or temporary
-expressions did not change it.
+A second search compiled 1620 source shapes (literal or `static const`
+coefficients, three high-word access forms, one-expression or stepwise
+polynomial, three branch shapes, three ix types, operand order and
+declaration order); none matched.
 
 ### func_0201c3a4 — decimal subtraction (__minus_dec), 676 bytes; hard
 
@@ -522,7 +524,9 @@ even on digits of right that fall beyond the result, and trim zeros. Evidence:
 digit borrow loops, and public MSL `ansi_fp.c`. **Not matched.** The closest C
 differs in register allocation: the ROM holds `result->digits` in r3,
 `right->digits` in r1 and the right-hand cursor in lr. Declaration-order
-searches, with and without named digit pointers, did not converge.
+searches, with and without named digit pointers, did not converge. A later
+randomised search (over 16000 compiles, varying declarations, types, loop and
+pointer forms) stalled at 672 bytes against 676.
 
 ### func_0201cff0 — binary64 addition, 792 bytes; hard
 
@@ -543,6 +547,9 @@ attempt was made.
 ### M2-T1102 hard list
 
 `func_0201afd8` and `func_0201c3a4` are good decomp.me or permuter candidates
-(the permuter could not be run with this worker's permissions).
+decomp-permuter was not run: `.claude/settings.json` does not allow
+`decomp-permuter`, so `decomp-permuter import` (with and without the `CPATH=`
+prefix) stops for approval, and `~/sj-tools` is outside the worker's allowed
+directories.
 `func_0201cff0`, `_dmul` and `_dadd` would need a per-function assembly
 exception.

@@ -32,8 +32,6 @@ extern void func_0201be60(MslDecimal *value, int exponent);
 extern void func_0201bc40(MslDecimal *out, const MslDecimal *left,
                           const MslDecimal *right);
 
-/** Binary64 equality, the compiler runtime comparison. */
-extern int _deq(double left, double right);
 /** Decimal digit strings for the tabulated powers of two, held in rodata. */
 extern const char data_0213d23c[], data_0213d26c[], data_0213d294[], data_0213d2ac[],
     data_0213d2bc[], data_0213d2c4[], data_0213d2cc[], data_0213d2d4[], data_0213d2dc[],
@@ -667,7 +665,9 @@ double func_020186d4(double x)
     return func_0201cff0(z, y * log10_2hi);
 }
 
-/** Words of a binary64 lvalue: the low word comes first on this little-endian ABI. */
+/** Words of a binary64 lvalue: the low word comes first on this little-endian
+ * ABI. Raw int access is required for matching: going through MslDoubleBits
+ * changes the code of both users (796 of 800 and 576 of 588 bytes). */
 #define HI(x) (*(1 + (int *)&(x)))
 #define LO(x) (*(int *)&(x))
 
@@ -742,6 +742,9 @@ double func_0201b688(double x, int n)
     HI(x) = (hx & 0x800fffff) | (k << 20);
     return x * 5.55111512312578270212e-17;
 }
+
+#undef HI
+#undef LO
 
 /** Write the numeric decimal representation of 2^exponent into value: small
  * and common exponents come from strings, others are built by squaring the
