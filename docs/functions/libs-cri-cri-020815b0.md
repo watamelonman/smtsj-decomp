@@ -1,4 +1,4 @@
-# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700 / M2-T701 / M2-T702 / M2-T703
+# CRI unit 020815b0 — M2-T698 / M2-T699 / M2-T700 / M2-T701 / M2-T702 / M2-T703 / M2-T704
 
 Public-source search for Nintendo DS CRI middleware found no matching source.
 The official [CRI repository listing](https://github.com/cri-middleware) and
@@ -150,8 +150,54 @@ Tests are exempt for this card; objdiff verifies instructions and relocations.
 
 ## Hard list
 
-None of the forty-eight requested functions remains unmatched.
+M2-T698 through M2-T703: none of the forty-eight requested functions remains unmatched.
+
+M2-T704: none of the eight requested functions remains unmatched. For
+`func_020823d8`, the delink's `data_02174040`/`data_02174044` symbols are just
+`data_0217403c` +4/+8 field relocations. Declaring them as separate column
+arrays changes mwcc's store scheduling. Plain `.first/.second/.label` stores
+on the single registration array match under objdiff.
 
 M2-T703 retry: message registration now uses a typed callback/context pair,
 including the registration parameters. Direct member calls preserve the ARM ABI
 and avoid integer-to-function-pointer casts flagged by anticheat.
+
+## M2-T704 mode operations and registration
+
+A renewed public-source search found [CRI error handling documentation](https://game.criware.jp/manual/native/adx2_en/latest/criatom_tutorials_prog_error.html),
+but no matching DS source. Reconstruction follows the delinked ARM instructions.
+Existing neutral linker names remain; API identities and mode names are unproven.
+
+| Function | Size | Observed contract | objdiff |
+| --- | ---: | --- | --- |
+| `func_02081b28` | 136 | Validate object; mode 1 returns remaining size, mode 0 returns zero; other modes report callback error -3. | 100% |
+| `func_020823d8` | 140 | Validate slot [0,6) and category [0,8), then clear the registration's two words and label; invalid indices report through 0208228c. | 100% |
+| `func_02081884` | 144 | Acquire first inactive 36-byte pool record, initialize its fields and reset its cursor; return null if all six are active. | 100% |
+| `func_02082324` | 144 | Validate category, fill first free registration with borrowed words/label; return slot or -1 on invalid/full row. | 100% |
+| `func_02081ce4` | 148 | Validate object and descriptor; ignore empty/null buffers and modes 0/1; otherwise clear descriptor and report error -3. | 100% |
+| `func_020824a0` | 164 | Validate category/slot, report existing registration, then replace words/label using provider default for null label. | 100% |
+| `func_02081ef0` | 172 | Validate object, compute zero or signed clamped remaining size by mode, write output, and return whether requested size was met. | 100% |
+| `func_02081be4` | 212 | Validate object; mode 1 extracts a clamped buffer and advances cursor, mode 0 clears output; other modes clear output and report -3. | 100% |
+
+The shared pool/mode layout is one typed 36-byte object record (`+0x0c`
+remaining size, `+0x10` position, `+0x14` base, `+0x18` initial size, `+0x1c`
+error callback, `+0x20` context); the +0x24 query uses an extending prefix view
+because the original pool stride is 36 bytes. Pool storage remains provider-owned;
+descriptors and output words remain caller-owned. Registration words and labels
+are borrowed and must outlive registration. The pool marker is copied through
+`CRI020815B0_POOL_MARKER` as the original opaque data word, without inferring a
+name. Separate scan/result locals preserve the allocator's original register
+lifetimes. The signed/unsigned mode comparison preserves the original separate
+equality checks. No new module boundary is introduced. Tests are exempt; objdiff
+directly checks instructions and relocations.
+
+## M2-T705 descriptor return
+
+| Function | Size | Observed contract | objdiff |
+| --- | ---: | --- | --- |
+| `func_02081da4` | 272 | Validate object and descriptor (empty/null ignored); mode 1 moves position back by the descriptor size (clamped at 0), grows remaining up to the +0x18 initial size and reports -3 if the descriptor did not start at the new position; mode 0 reports -3; other modes clear the descriptor and report -3. | 100% |
+
+It is the inverse of `func_02081be4`'s split and is reached through the protected
+wrapper `func_02081d78`. The descriptor size is read once for the position update
+and reread for the remaining update, as in the original. The neutral linker name
+stays because no API identity is proven. M2-T705 hard list: none.

@@ -29,12 +29,16 @@ typedef struct Unk02049bacEntry {
     s16 unk_1b4;
     u16 unk_1b6;
     u16 firstId;
-    u8 pad_1ba[0x2e];
+    u8 pad_1ba[0xa];
+    u8 unk_1c4[0x14];
+    u16 unk_1d8;
+    u8 pad_1da[0xe];
     u8 block_1e8[48];
     u8 block_218[48];
     u8 pad_248[0x24];
     s32 unk_26c;
-    u8 pad_270[12];
+    s32 unk_270;
+    u8 pad_274[8];
     u32 flag_27c : 1;
     u32 rest_27c : 31;
     u8 pad_280[2];
@@ -90,7 +94,8 @@ typedef struct Unk02049bacInnerWork {
 typedef struct Unk02049bacWork {
     u32 unk_000;
     const u8 *file;
-    u8 pad_008[8];
+    u32 unk_008;
+    u32 unk_00c;
     void *allocation;
     Unk02049bacInnerWork *inner;
     u8 pad_018[0x08];
@@ -603,4 +608,149 @@ void func_0204b6d0(void)
 {
     func_020516d0(data_0215eea4.context);
     data_0215eea4.context = 0;
+}
+
+/** Selector query used by func_0204ab24; returns the scaled value for the
+ * requested selector, or zero for a null entry. */
+extern s32 func_02049d80(const Unk02049bacEntry *entry, s32 selector);
+/** Fill a byte range with a value (memset-like provider). */
+extern void func_02008848(void *destination, s32 value, u32 size);
+/** Resolve a borrowed header to its first work record. */
+extern void *Unk039774_Unk_039b00(void *header);
+/** Borrowed CampStatus record prefix; only the +5 kind byte is read. */
+typedef struct Unk02049bacCampKind {
+    u8 pad_000[5];
+    u8 kind;
+} Unk02049bacCampKind;
+/** Resolve a CampStatus record by id. */
+extern Unk02049bacCampKind *func_020a1428(u32 id);
+/** Current CampStatus tier derived from the record field at +0x70. */
+extern s32 Unk02ee5c_GetTierFromField70(void);
+
+/** Report whether the entry is enabled, in state 6, and its +0x270 word equals
+ * the supplied value. Evidence: `ldr [r0,#0x27c]` bit test, `cmp r2,#6`, then
+ * `ldr [r0,#0x270]; cmp r0,r1`. */
+int func_02049bd4(const Unk02049bacEntry *entry, s32 value)
+{
+    if (entry->flag_27c) {
+        if (entry->unk_26c == 6) {
+            return entry->unk_270 == value;
+        }
+    }
+    return 0;
+}
+
+/* The original keeps two literal-pool words for data_0214343c even though both
+ * branches read the same table. The C frontend merges identical relocations;
+ * two extern "C" declarations in distinct C++ namespaces keep them separate
+ * while still emitting the same unmangled symbol. See DEC-545. */
+u16 func_02049fb4(const Unk02049bacEntry *entry, s32 index);
+#pragma cplusplus on
+namespace Unk02049bacTableA {
+extern "C" {
+extern u16 data_0214343c[];
+}
+}
+namespace Unk02049bacTableB {
+extern "C" {
+extern u16 data_0214343c[];
+}
+}
+
+/** Return the halfword table entry selected by the byte at entry + index +
+ * 0x1c4, clamping values 4 and above to index 3; a null entry selects index 0.
+ * Evidence: `ldrb r1,[r0,#0x1c4]; cmp r1,#4; movhs r1,#3; ldrh r0,[r0,r1,lsl#1]`
+ * against data_0214343c. */
+u16 func_02049fb4(const Unk02049bacEntry *entry, s32 index)
+{
+    u32 value;
+    if (entry == 0) {
+        return Unk02049bacTableA::data_0214343c[0];
+    }
+    value = entry->unk_1c4[index];
+    if (value >= 4) {
+        value = 3;
+    }
+    return Unk02049bacTableB::data_0214343c[value];
+}
+#pragma cplusplus off
+
+/** Report whether the six-halfword ID list at +0x1b8 contains the supplied
+ * value. The list is borrowed from the entry; the original does not guard a
+ * null entry before dereferencing the list. */
+int func_0204a0e8(Unk02049bacEntry *entry, s32 value)
+{
+    u16 *ids = func_0204a0d8(entry);
+    s32 i;
+    for (i = 0; i < 6; i++) {
+        if (ids[i] == value) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/** Test the indexed bit in the four flag bytes at +0x280; a null entry reads as
+ * clear. Evidence: the signed /8 and %8 sequence followed by `tst`. */
+int func_0204a7f4(const Unk02049bacFlagSet *work, s32 bit)
+{
+    if (work == 0) {
+        return 0;
+    }
+    return (work->bits[bit / 8] & (1 << (bit % 8))) != 0;
+}
+
+/** Zero the two 48-byte blocks at +0x1e8 and +0x218 and return one; a null
+ * entry returns zero. Evidence: two `func_02008848` calls with size 0x30. */
+int func_0204aca4(Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    func_02008848(entry->block_1e8, 0, sizeof(entry->block_1e8));
+    func_02008848(entry->block_218, 0, sizeof(entry->block_218));
+    return 1;
+}
+
+/** Report whether the selector-1 value is at most the mode-one base at +0x28c
+ * plus the supplied value. Evidence: `bl func_02049d80` with selector 1, then
+ * `ldr r1,[r5,#0x28c]; add r1,r1,r4; cmp r0,r1`. */
+int func_0204ab24(const Unk02049bacEntry *entry, s32 value)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    return func_02049d80(entry, 1) <= entry->modeOneBase + value;
+}
+
+/** Return the CampStatus kind for the entry's +0x1d8 id, or the current tier
+ * when the id is zero; a null entry returns zero. Evidence: `ldrh r0,
+ * [r0,#0x1d8]; bl func_020a1428; ldrb r0,[r0,#5]` and the zero-id branch into
+ * Unk02ee5c_GetTierFromField70. */
+s32 func_0204add4(const Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    if (entry->unk_1d8 != 0) {
+        return func_020a1428(entry->unk_1d8)->kind;
+    }
+    return Unk02ee5c_GetTierFromField70();
+}
+
+/** Install the borrowed header at +4 and the mode word at +8, then resolve the
+ * header's first record into +0x14; returns one when resolution succeeds.
+ * Evidence: `stmib r4,{r1,r2}` followed by `bl Unk039774_Unk_039b00` and
+ * `str r0,[r4,#0x14]`. */
+int func_0204af3c(Unk02049bacWork *work, void *header, s32 mode)
+{
+    if (work != 0 && header != 0) {
+        work->file = (const u8 *)header;
+        work->unk_008 = mode;
+        work->inner = Unk039774_Unk_039b00((void *)work->file);
+        if (work->inner != 0) {
+            return 1;
+        }
+    }
+    return 0;
 }
