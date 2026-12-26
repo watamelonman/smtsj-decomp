@@ -48,6 +48,10 @@ original ARM instructions.
 | `func_02059ee8` | Finds `value` in the halfword table at state->+0x14->+0x10 (state->+0x30 bytes, entry 0 skipped); when absent, stores it in the first slot equal to entry 0 and returns that index, else -1. A separate second-loop counter reproduces the original registers. | 100% |
 | `func_02059f70` | Returns early unless `func_0205b36c` accepts the state, calls `func_020598ac(state->+0x14, flag bit 19 ? 0 : 1)`, then forwards to `func_02059ff0` with a zero third argument. | 100% |
 | `func_0205a18c` | Reads texel (x, y) with row width `8 << params->+0x10`: format 2 is 2-bit, 3 is 4-bit (low nibble first), 1/4/6 are bytes, others zero; numbering follows GX_TEXFMT. Declaring the width before the data pointer reproduces the original registers. | 100% |
+| `func_02058c3c` | Builds a 56-byte descriptor (format \| 0x28000, x, y, the float scale twice, two caller words, then a size and bounds from the pool record bound at `func_0205ad9c(index)`+0x14, halfwords +0x28/+0x2a) and submits it via `func_02058f84(index << 7, ...)` between the 0x04000444/0x04000448 matrix push/pop writes. The caller in `src/game/unit_020b6570.c` passes 1.0f as the scale. | 100% |
+| `func_02059804` | Resets two adjacent four-entry tables of 20-byte vertex records (`data_02169918`, `data_021698c8`) to the corners of a +/-2048 square; the second table's +0x10 words become -1. | 100% |
+| `func_02059ff0` | Builds a descriptor from a four-word bounds block (size then bounds), with scale 2.0f when flag bit 7 is set and 1.0f otherwise, and submits it as slot 0 with no work. `state` and the third argument are not read. The original ORs `flags` into word 0 a second time, as in the C. | 100% |
+| `func_0205a21c` | Fills the whole canvas buffer with `value` replicated for its texel format (2-bit, 4-bit or byte; other formats call `func_02007e94`); the byte count comes from `func_0205aa78` on the canvas parameter block at +0x18. `value` is a `u8` (no masking in the original). | 100% |
 | `func_0205adb4` | Takes a free pool record (`func_0205aa08`), parses the data's two halfwords into +0x28/+0x2a, copies 16 bytes to +0x18, copies an optional source's +0x08/+0x0c/+0x00 to +0x0c/+0x10/+0x54, sets +0x58 and clears +0x59; null when no record is free. | 100% |
 
 No new module boundary was added: the borrowed global, table and object views live in the source
@@ -55,9 +59,30 @@ file, and the original linker symbols keep their relocation targets. The new fun
 92-byte pool-record view and two entry/state views for the scaled-value and transfer helpers.
 The latest functions add a texture/parameter view for the texel reader and a caller source view
 for the record binder, and extend the record view with the +0x54 word and +0x59 byte.
+M2-T968 adds a layer-entry view (+0x14 pool record), a vertex-record view, a canvas view and a
+four-word bounds view; the descriptor's +0x0c/+0x10 words are now typed as float scales (the
+existing `func_02058b78`/`func_02058e9c` scale parameters became `float`, still byte-identical).
 
 ## Hard list
 
-None. All forty functions have C definitions whose instructions are identical to the delinked
-original; objdiff reports 100% for each. No tests were added because this card uses instruction
-matching and the ROM checksum as its oracle.
+These four are left as delinked code (no C definition). Each reaches the right control flow
+and instruction mix, but register allocation or scheduling still differs:
+
+- `func_0205a0d8` (plot one texel; formats 2/3/1-4-6): every case matches except the 2-bit
+  case, where the original puts the index in r2 and the shift in ip (ours swap them). Tried:
+  inline expressions, `index`/`shift` declaration order swapped, a `u8 mask` local, computing
+  the shift first.
+- `func_0205a2cc` (4-bit masked blit): the prologue, the format check and the spill layout
+  (h at sp, width at sp+4) match with inline get/set-texel helpers and `width` declared first.
+  The inner loop still differs: ours fuses `and #15; cmp #0` into `ands` (or adds `ands #255`)
+  and stores through a separately computed `index >> 1`. Tried: plain code, s32/u32/u8 texel,
+  a u8 getter return, a ternary setter.
+- `func_0205a788` / `func_0205a888` (byte blit; 888 only fills zero destination texels): the
+  format-check layout matches when written as `if (fmt == srcfmt) { if (fmt != 1 && fmt != 4
+  && fmt != 6) { panic; return; } } else { panic; return; }`. The loop bodies differ only in
+  register colouring (original: out r4, w r5, texel r6, i r7, j r8, src width fp, src lr) and in
+  where `movgt` (colour override) is scheduled. Tried: inline 8-bit get/set helpers and several
+  declaration orders.
+
+A decomp.me scratch for each (tools/decompme.py) is the suggested next step. No tests were
+added because this card uses instruction matching and the ROM checksum as its oracle.

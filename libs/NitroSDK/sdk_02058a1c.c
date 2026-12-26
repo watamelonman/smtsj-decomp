@@ -133,13 +133,16 @@ typedef struct Unk058a1cB78 {
     u32 unk_00;
     u32 unk_04;
     u32 unk_08;
-    u32 unk_0c;
-    u32 unk_10;
+    float unk_0c; /* +0x0c: horizontal scale */
+    float unk_10; /* +0x10: vertical scale */
     u32 unk_14;
     u32 unk_18;
     u32 unk_1c;
     u32 unk_20;
-    u8 pad_24[0x10];
+    u32 unk_24;
+    u32 unk_28;
+    u32 unk_2c;
+    u32 unk_30;
     u16 unk_34;
     u16 unk_36;
 } Unk058a1cB78;
@@ -285,7 +288,7 @@ s32 func_02058a64(Unk058a1cEntry *entries)
  * receive the fourth argument and the two halfword flags at +0x34/+0x36 are set
  * to one; the original stmib groups the +0x04/+0x08 stores.
  */
-void func_02058b78(Unk058a1cB78 *object, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6)
+void func_02058b78(Unk058a1cB78 *object, u32 a1, u32 a2, u32 a3, float a4, u32 a5, u32 a6)
 {
     object->unk_00 = a1;
     object->unk_04 = a2;
@@ -405,8 +408,16 @@ extern void func_020574d4(void);
 void func_02058f84(u32 index, void *packet, void *work);
 extern s32 func_0205b36c(u32 handle);
 extern void func_020598ac(void *target, u32 mode);
-extern void func_02059ff0(Unk058a1cCopyState *state, u32 flags, u32 zero, s32 x, s32 y, void *rect,
-                          s32 a, s32 b);
+/** Bounds block: +0x00/+0x04 are the vertical bounds, +0x08/+0x0c the horizontal ones. */
+typedef struct Unk058a1cRect {
+    u32 unk_00;
+    u32 unk_04;
+    u32 unk_08;
+    u32 unk_0c;
+} Unk058a1cRect;
+
+void func_02059ff0(Unk058a1cCopyState *state, u32 flags, u32 zero, s32 x, s32 y,
+                   Unk058a1cRect *rect, s32 a, s32 b);
 
 /*
  * Advances table entry `index`'s state value by one page (4096ths) and clamps it
@@ -484,8 +495,8 @@ void func_02058bf8(Unk058a1cB78 *object, u32 format, s32 x, s32 y, s32 w, s32 h,
     object->unk_00 = format | 0x8000;
     object->unk_04 = x;
     object->unk_08 = y;
-    object->unk_0c = 0x3f800000;
-    object->unk_10 = 0x3f800000;
+    object->unk_0c = 1.0f;
+    object->unk_10 = 1.0f;
     object->unk_14 = 0;
     object->unk_18 = stride;
     object->unk_1c = w;
@@ -499,7 +510,82 @@ void func_02058bf8(Unk058a1cB78 *object, u32 format, s32 x, s32 y, s32 w, s32 h,
  * through func_02058f84 using the work from func_0205ad8c, bracketed by a
  * geometry matrix push (0x04000444 = 0) and a one-level pop (0x04000448 = 1).
  */
-void func_02058e9c(u32 mode, u32 index, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6)
+/** 24-byte func_0205ad9c table entry as func_02058f84 reads it: +0x14 is the bound pool record. */
+typedef struct Unk058a1cLayer {
+    u8 pad_00[0x14];
+    Unk058a1cAC68 *unk_14; /* +0x14: provider whose +0x28/+0x2a halfwords give the size */
+} Unk058a1cLayer;
+
+/** 20-byte vertex record of the two four-entry tables reset by func_02059804. */
+typedef struct Unk058a1cVertex {
+    s16 unk_00;
+    s16 unk_02;
+    s16 unk_04;
+    u8 pad_06[0x0a];
+    u32 unk_10;
+} Unk058a1cVertex;
+
+extern Unk058a1cVertex data_02169918[4];
+extern Unk058a1cVertex data_021698c8[4];
+
+/** Texel buffer reached from a canvas: +0x0c is the texel data. */
+typedef struct Unk058a1cCanvasBuf {
+    u8 pad_00[0x0c];
+    u8 *unk_0c; /* +0x0c */
+} Unk058a1cCanvasBuf;
+
+/*
+ * Canvas view used by the fill helper func_0205a21c: +0x18 starts the parameter
+ * block func_0205aa78 parses (its first word is the texel format, same order as
+ * Unk058a1cTexParams). The +0x34 halfword is the row width in texels; the
+ * still-unmatched plot/blit helpers (func_0205a0d8, func_0205a788) read it.
+ */
+typedef struct Unk058a1cCanvas {
+    u8 pad_00[0x14];
+    Unk058a1cCanvasBuf *unk_14; /* +0x14 */
+    u32 unk_18;                 /* +0x18: texel format */
+    u8 pad_1c[0x18];
+    u16 unk_34;                 /* +0x34: row width in texels */
+} Unk058a1cCanvas;
+
+/*
+ * Builds a descriptor for layer `index` whose size comes from the pool record
+ * bound at the layer's +0x14 (+0x28/+0x2a halfwords), with format bits 0x28000
+ * and both scale words set to `scale`, and submits it as slot 0 of that layer
+ * through func_02058f84, bracketed by the matrix push/pop registers.
+ */
+void func_02058c3c(u32 format, u32 index, s32 x, s32 y, float scale, s32 a, s32 b)
+{
+    Unk058a1cB78 object;
+    Unk058a1cAC68 *record = ((Unk058a1cLayer *)func_0205ad9c(index))->unk_14;
+
+    object.unk_00 = format | 0x28000;
+    object.unk_04 = x;
+    object.unk_08 = y;
+    object.unk_0c = scale;
+    object.unk_10 = scale;
+    object.unk_14 = a;
+    object.unk_18 = b;
+    object.unk_1c = record->unk_28;
+    object.unk_20 = record->unk_2a;
+    object.unk_34 = 1;
+    object.unk_36 = 1;
+    {
+        u32 w = record->unk_28;
+        u32 h = record->unk_2a;
+
+        object.unk_24 = 0;
+        object.unk_28 = h;
+        object.unk_2c = 0;
+        object.unk_30 = w;
+    }
+    func_020574d4();
+    *(volatile u32 *)0x04000444 = 0;
+    func_02058f84(index << 7, &object, func_0205ad8c());
+    *(volatile u32 *)0x04000448 = 1;
+}
+
+void func_02058e9c(u32 mode, u32 index, u32 a2, u32 a3, float a4, u32 a5, u32 a6)
 {
     Unk058a1cB78 object;
 
@@ -546,6 +632,46 @@ void func_02058f84(u32 index, void *packet, void *work)
  * Returns halfword `field` (0..5) of the 12-byte record selected by `index`
  * through func_02059c4c; any other field reads as zero.
  */
+/*
+ * Resets the two four-entry vertex tables to the corners of a +/-2048 square
+ * (opposite winding in each); the second table's +0x10 words become -1.
+ */
+void func_02059804(void)
+{
+    data_02169918[0].unk_00 = -2048;
+    data_02169918[0].unk_02 = -2048;
+    data_02169918[0].unk_04 = 0;
+    data_02169918[0].unk_10 = 0;
+    data_02169918[1].unk_00 = -2048;
+    data_02169918[1].unk_02 = 2048;
+    data_02169918[1].unk_04 = 0;
+    data_02169918[1].unk_10 = 0;
+    data_02169918[2].unk_00 = 2048;
+    data_02169918[2].unk_02 = 2048;
+    data_02169918[2].unk_04 = 0;
+    data_02169918[2].unk_10 = 0;
+    data_02169918[3].unk_00 = 2048;
+    data_02169918[3].unk_02 = -2048;
+    data_02169918[3].unk_04 = 0;
+    data_02169918[3].unk_10 = 0;
+    data_021698c8[0].unk_00 = -2048;
+    data_021698c8[0].unk_02 = 2048;
+    data_021698c8[0].unk_04 = 0;
+    data_021698c8[0].unk_10 = -1;
+    data_021698c8[1].unk_00 = -2048;
+    data_021698c8[1].unk_02 = -2048;
+    data_021698c8[1].unk_04 = 0;
+    data_021698c8[1].unk_10 = -1;
+    data_021698c8[2].unk_00 = 2048;
+    data_021698c8[2].unk_02 = -2048;
+    data_021698c8[2].unk_04 = 0;
+    data_021698c8[2].unk_10 = -1;
+    data_021698c8[3].unk_00 = 2048;
+    data_021698c8[3].unk_02 = 2048;
+    data_021698c8[3].unk_04 = 0;
+    data_021698c8[3].unk_10 = -1;
+}
+
 u32 func_02059c70(u32 index, u32 field)
 {
     Unk058a1cRecord *record = func_02059c4c(index);
@@ -597,7 +723,8 @@ s32 func_02059ee8(Unk058a1cCopyState *state, u16 value)
  * (otherwise 1) on the state's +0x14 buffer through func_020598ac, and then
  * forwards all arguments to func_02059ff0 with a zero third argument.
  */
-void func_02059f70(Unk058a1cCopyState *state, u32 flags, s32 x, s32 y, void *rect, s32 a, s32 b)
+void func_02059f70(Unk058a1cCopyState *state, u32 flags, s32 x, s32 y, Unk058a1cRect *rect, s32 a,
+                   s32 b)
 {
     if (func_0205b36c((u32)state) == 0) return;
     if (flags & 0x80000) {
@@ -615,6 +742,44 @@ void func_02059f70(Unk058a1cCopyState *state, u32 flags, s32 x, s32 y, void *rec
  * the numbering matches the GX_TEXFMT order (A3I5=1, PLTT4=2, PLTT16=3,
  * PLTT256=4, COMP4x4=5, A5I3=6).
  */
+/*
+ * Builds a descriptor from `rect` (+0x00..+0x0c bounds: size, then the bounds
+ * themselves) with scale 2.0f when flag bit 7 is set (otherwise 1.0f) and
+ * submits it as slot 0 with no work through func_02058f84, bracketed by the
+ * matrix push/pop registers. `state` and `zero` are not read.
+ */
+void func_02059ff0(Unk058a1cCopyState *state, u32 flags, u32 zero, s32 x, s32 y,
+                   Unk058a1cRect *rect, s32 a, s32 b)
+{
+    Unk058a1cB78 object;
+
+    object.unk_00 = flags | 0x40028001;
+    object.unk_04 = x;
+    object.unk_08 = y;
+    if (flags & 0x80) {
+        object.unk_0c = 2.0f;
+        object.unk_10 = 2.0f;
+    } else {
+        object.unk_0c = 1.0f;
+        object.unk_10 = 1.0f;
+    }
+    object.unk_14 = a;
+    object.unk_18 = b;
+    object.unk_1c = rect->unk_0c - rect->unk_08;
+    object.unk_20 = rect->unk_04 - rect->unk_00;
+    object.unk_24 = rect->unk_00;
+    object.unk_28 = rect->unk_04;
+    object.unk_2c = rect->unk_08;
+    object.unk_30 = rect->unk_0c;
+    object.unk_34 = 1;
+    object.unk_36 = 1;
+    object.unk_00 |= flags;
+    *(volatile u32 *)0x04000444 = 0;
+    func_020574d4();
+    func_02058f84(0, &object, 0);
+    *(volatile u32 *)0x04000448 = 1;
+}
+
 u32 func_0205a18c(Unk058a1cTex *tex, u32 x, u32 y)
 {
     u32 width = 1 << (tex->unk_10->unk_10 + 3);
@@ -648,6 +813,40 @@ u32 func_0205a18c(Unk058a1cTex *tex, u32 x, u32 y)
  * record is in use. The pool header is at data_0216a0f4 and each record is 92
  * bytes.
  */
+/*
+ * Fills the whole canvas with `value` replicated for its texel format (2-bit,
+ * 4-bit or byte texels; anything else reports through func_02007e94). The byte
+ * count comes from func_0205aa78 on the canvas parameter block.
+ */
+void func_0205a21c(Unk058a1cCanvas *canvas, u8 value)
+{
+    u8 *data = canvas->unk_14->unk_0c;
+    u32 pattern = 0;
+    u32 size;
+    s32 i;
+
+    switch (canvas->unk_18) {
+    case 2:
+        for (i = 0; i < 4; i++) {
+            pattern = (u8)((pattern | value) << 2);
+        }
+        break;
+    case 3:
+        pattern = (u8)(value << 4) | value;
+        break;
+    case 1:
+    case 4:
+    case 6:
+        pattern = value;
+        break;
+    default:
+        func_02007e94();
+        break;
+    }
+    func_0205aa78(&canvas->unk_18, &size, 0, 0, 0);
+    func_02008848(data, pattern, size);
+}
+
 void *func_0205aa08(void)
 {
     Unk058a1cPool *pool = func_0205a990();
