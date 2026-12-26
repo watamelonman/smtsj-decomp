@@ -106,15 +106,18 @@ existing NitroSDK/CRI providers.
 The same header exposes a separate borrowed record with two words at +0x88 and
 a signed slot index at +0x90. The provider owns the record and maintains the index.
 `include/libs/NitroSDK/sdk_02005c80.h` adds a borrowed OSThread prefix whose
-state/next/id fields are at +0x64/+0x68/+0x6c, priority at +0x70, queue at
-+0x78, thread links at +0x7c/+0x80, embedded held-mutex queue at +0x88/+0x8c, sleep
+register context occupies +0x00..+0x47, state/next/id fields are at
++0x64/+0x68/+0x6c, priority at +0x70, queue at +0x78, thread links at
++0x7c/+0x80, embedded held-mutex queue at +0x88/+0x8c, join queue at +0x9c, sleep
 alarm at +0xb0 and optional destructor at +0xb4. Separate thread-queue and
 mutex-queue views expose their head/tail links; the mutex view embeds a wait queue at +0 and adds its
 held-queue links at +0x10/+0x14, the heap-cell view exposes the doubly linked
 prev/next at +0/+4, and the thread-state view carries the scheduler disable depth at +4, a pointer to the
-current thread slot at +8, the next id at +0x20, the
+current thread slot at +8, the destructor stack at +0x1c, the next id at +0x20, the
 running thread at +0x28, the priority-ordered thread list at +0x2c and the
-switch callback at +0x30. The thread, mutex, queue, heap-cell and lock storage
+switch callback at +0x30. A second thread-info view at data_02152284 exposes the
+scheduler flag at +0, interrupt depth at +2 and running thread at +4, the base
+the original mutex helpers address. The thread, mutex, queue, heap-cell and lock storage
 remain owned by the OS subsystem; the views expose only the fields the queue,
 priority, reschedule, callback and heap helpers read or write. The header also
 exposes the borrowed arena-info block at HW_ARENA_INFO_BUF (0x027ffda0): nine

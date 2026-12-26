@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T826 matches `OS_Init`, `OS_SleepThread`, `OSi_RemoveSpecifiedLinkFromQueue`, `OSi_InsertThreadToList`, `OSi_ExitThread_ArgSpecified`, `OSi_ExitThread_Destroy` and `OS_UnlockMutex` in NitroSDK `sdk_02005c80.c`; `OS_SaveContext` joins the hard list as an assembly-only register-frame save.
 - M2-T825 matches scheduler enable, thread removal and exit, and mutex release in NitroSDK. Two assembly-only routines (context restore and cache flush) and two unmatched C routines (lock-ID release and scheduler disable) remain on the hard list.
 - M2-T824: match six more NitroSDK `sdk_02005c80.c` thread/heap helpers: `OSi_RemoveLinkFromQueue`, `OSi_RemoveMutexLinkFromQueue`, `OS_WakeupThreadDirect`, `OS_SelectThread`, `OS_SetSwitchThreadCallback` and `DLExtract`; document `DC_FlushRange` and `DC_StoreAll` on the hard list.
 - M2-T854: Match NitroSystem sound heap clear, sequence/wave-archive/file loaders, single-wave loading, archive player setup/start and archive-stream force-stop helpers in `libs/unknown/lib_0202b124.c`.
