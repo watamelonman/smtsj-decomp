@@ -511,6 +511,44 @@ array indexing for the return reproduce the original register allocation;
 loop strength reduction and rotation are disabled locally. See DEC-031.
 Objdiff: 100%.
 
+## M2-T1067 matches
+
+No matching public SDK/MSL source was identified for these game-text helpers, so they use neutral names.
+
+## func_02062350 — 104 bytes
+
+Returns nonzero only when the slot at +0x14 reads code 0x8001, the signed byte at +0x34 is not -1, the second reader of the slot does not return 0x8002, and the +0x50 word is nonzero.
+
+## func_02062948 — 100 bytes
+
+Per-step update: clears +0x44 and stops if +0x48 is 1. While the signed halfword at +0x4c is below the unsigned one at +0x4e it only increments it; otherwise state 1 at +0x10 runs `func_02063308`, and +0x8 is incremented. The empty cases 0 and 3 keep the original compare sequence. +0x4c is now typed `s16` (`ldrsh`).
+
+## func_02063610 — 104 bytes
+
+With +0x50 nonzero: returns 0 if +0x88 is set, else sets +0x84 to 1 and the threshold to -1 and returns 1. Otherwise state 1 at +0x10 calls `func_020621c0` until it returns nonzero and returns 1; other states return 0.
+
+## func_020642bc — 96 bytes
+
+Status code for +0x50 mode 2 (else 0): 1 if `func_0206557c` is false, 2 while the +0x68 countdown is positive, 4 if +0x8 is 5, else 5 or 3 by whether +0x5c is nonzero.
+
+## func_020643b4 — 92 bytes
+
+Passes `level * 24 / 16` (as u8) to `func_02057e18`, calls `func_02057fd8`, draws through `func_02057d54(0, 0, 0, 256, 192, 17)` and restores 31. The fade/alpha reading rests on those arguments and the other callers passing 31 to `func_02057e18`.
+
+## func_020654cc — 96 bytes
+
+Returns 1 without a singleton and 0 for +0x8 states 3 and 4; otherwise 1 only when both `func_0206433c` and `func_0206431c` hold.
+
+## func_02065b10 — 100 bytes
+
+Passes id 13 to `Unk0a0ce4_Unk_0a0da4`, sets message arguments 6 = `id` and 7 = byte +2 of `func_020a1428(id)`, shows message 0x51 for kind 1 or 0x50 otherwise through `func_0206597c`, and sets singleton +0x24.
+
+## func_020617c8 — 96 bytes
+
+Scans the four 56-byte font records for `id` at +0x20, zeroes the first match
+with `func_02008848(entry, 0, 56)` and stores -1 in its id. It uses the DEC-029
+loop pragmas and three spellings of the record address (DEC-553).
+
 ## Hard list
 
 - `func_02062264` (4 bytes): the original instruction is only
@@ -590,3 +628,307 @@ Clears object +8 and calls func_02007e94 only when slot +0x14 is null.
 Always passes the slot address to Unk0d297c_Unk_0d32ac, then selects
 func_02062434 for a nonzero func_0204f9d8 result, else func_020623b8.
 The branch at 0x020621d8 skips only the first provider. Objdiff: 100%.
+
+## M2-T1066 source search
+
+Searched public NitroSDK/NitroSystem text/font implementations before writing C.
+The [NitroSystem G2D API list](https://twlsdk.randommeaninglesscharacters.com/docs/twl/TwlSystem/g2d/g2d.html)
+and [public NitroSDK repository](https://github.com/ntrtwl/NitroSDK) did not
+identify equivalents for this singleton and command-slot interface. No public
+implementation was reused. Neutral names and contracts follow original loads,
+stores and calls.
+
+## func_020632c0 — 72 bytes
+
+Reads the object's +0x14 slot and classifies the returned code with
+func_0204f9fc. A nonzero classification sets +0x10 to 2 when flag 1 tests
+exactly one, otherwise 3, and returns one; a zero classification returns zero.
+Evidence: calls at 0x020632cc/0x020632d0/0x020632e4. Objdiff: 100%.
+
+## func_02064218 — 80 bytes
+
+Returns zero unless the child satisfies func_02062a5c, object +0x50 is not
+two, and +0x1c is nonzero. Otherwise returns whether signed +0x18 is nonzero.
+The guarded loads at 0x02064220..0x0206425c establish these borrowed fields.
+Objdiff: 100%.
+
+## func_020655b4 — 80 bytes
+
+Returns if the singleton is absent. Stores mode at +0x14; mode zero clears
+halfwords +0x10/+0x12, mode one sets them to 0/-65, and other modes preserve
+them. Evidence: stores at 0x020655c8 and 0x020655e4..0x020655fc.
+Objdiff: 100%.
+
+## func_02065bc0 — 80 bytes
+
+Obtains the singleton, invoking func_02065498 and reloading data_0216b9a8 +4
+if absent. Sets +0x4c to one only if zero, calls func_02063a6c, and invokes
+func_0206435c when +8 is zero. The latter accesses the shared state prefix
+through the existing object view. Evidence: 0x02065bcc..0x02065c04.
+Objdiff: 100%.
+
+## func_02061bd4 — 84 bytes
+
+Searches four-byte font records by their initial halfword, stopping at the
+zero sentinel. Returns a one-based index truncated to u16, or one when no
+match exists. Evidence: +0x2c load at 0x02061be0, indexed halfword loads and
+return at 0x02061bf8..0x02061c24. See DEC-541 for address expressions and
+scoped compiler loop options. Objdiff: 100%.
+
+## func_02061e44 — 84 bytes
+
+Clamps the signed letter selector to 1..26 (out-of-range becomes one), adds
+64, and places the resulting low/high bytes in a zero-initialized four-byte
+string. Passes that string and the original font id/output to func_02061c28.
+Evidence: range tests and byte stores at 0x02061e48..0x02061e90. The output
+is caller-owned writable font-index storage. Objdiff: 100%.
+
+## func_02062208 — 92 bytes — hard list (M2-T1066)
+
+Counts halfwords through a zero outside command payloads. Each code is read
+before testing the remaining u8 payload count. A nonzero count is decremented;
+otherwise func_0204f9d8 classifies the code and func_0204f8c0 supplies its
+payload length, or zero terminates and returns the count.
+
+The typed candidate below compiles, with the configured mwccarm 2.0/sp1p5 and
+`-O4,p`, to the exact 24-instruction ROM sequence at
+0x02062208..0x02062267. Its first 23 instructions are the configured 92-byte
+target; the last four bytes are the unreachable register-pop epilogue that the
+symbol table splits into `func_02062264` (see the hard list above). Because a
+framed C function always receives that trailing epilogue, the base function is
+96 bytes against the configured 92 and cannot reach 100% in objdiff. The
+implementation therefore remains linked from the delink object; no assembly
+workaround was added.
+
+```c
+typedef unsigned int u32;
+typedef signed int s32;
+typedef unsigned short u16;
+typedef unsigned char u8;
+extern s32 func_0204f9d8(u32 code);
+extern u8 func_0204f8c0(u32 code);
+
+/* Counts halfwords, including command payloads, until a zero outside a payload.
+ * The caller supplies readable text through that terminator; instructions at
+ * 0x02062218..0x02062260 establish payload handling and count increments. */
+u32 func_02062208(const u16 *text)
+{
+    u32 count = 0;
+    u8 remaining = 0;
+    for (;;) {
+        u16 code = *text;
+        if (remaining != 0) {
+            remaining--;
+        } else if (func_0204f9d8(code)) {
+            remaining = func_0204f8c0(code);
+        } else if (code == 0) {
+            return count;
+        }
+        count++;
+        text++;
+    }
+}
+```
+
+Human correction: in `config/arm9/symbols.txt` change `func_02062208` from
+size 0x5c to 0x60 and remove the four-byte `func_02062264` symbol, then
+regenerate the delink/objdiff target. Those files are protected by AGENTS.md,
+so this worker cannot apply the correction. After it is applied, move the
+candidate above into the owned C file and verify its 100% objdiff match.
+
+Attempt 3 rechecked the protected split: lines 2846-2847 still record
+`func_02062208` at 0x5c and `func_02062264` at 0x4. The typed candidate still
+compiles to the exact 24-instruction sequence (96 bytes) and fails the
+configured 92-byte comparison with `size 96 vs 92`. No owned-file C spelling
+can emit only the 23-instruction prefix: the conditional `return` already
+produces the target's inline `popeq`, while mwcc 3.0/131 still appends the
+general epilogue at function end for any function containing a return;
+marking the function `__declspec(noreturn)` suppresses callers' follow-on
+code but does not remove that internal epilogue. The typed declaration is now
+exposed in `include/libs/unknown/lib_02061798.h`, but the definition remains
+on the hard list until the symbol split is corrected.
+
+Attempt 4 re-verified the same boundary and tested whether reordering the
+zero test could suppress that epilogue. Testing `code == 0` before
+`func_0204f9d8(code)` does compile to 92 bytes with no trailing pop, proving
+that mwcc can omit the epilogue for some loop shapes. However, that order
+emits the zero compare and `popeq` before the command-classification call,
+whereas the ROM calls `func_0204f9d8` first and tests the zero only in its
+`beq` target block. Every C form that preserves the ROM's instruction order
+(else-if chains, nested blocks, explicit `goto` tails, `for`/`do` variants,
+switch wrapping, and post-loop returns) still emits the extra `pop` at +0x5c
+and compiles to 96 bytes. Thus the original compiler also placed that `pop`
+after the 92-byte symbol boundary; the split, not the C spelling, is the
+blocker. The definition remains on the hard list per the card's rule, with
+the verified candidate above and the typed prototype in
+`include/libs/unknown/lib_02061798.h`.
+
+## func_02063308 — 92 bytes
+
+If signed byte +0x34 is -1, calls func_020621c0 and repeats while that byte
+stays -1 and setup returns zero. Otherwise calls setup once when signed
+word +8 exceeds the byte. Evidence: 0x02063310..0x0206335c. The original
+setup function forwards the selected provider's result: its declaration and
+those providers now expose this return contract, with identical instructions.
+The slot reader likewise returns the code consumed by func_0204f9d8.
+See DEC-541 for the scoped loop option. Objdiff: 100%.
+
+## M2-T1066 validation
+
+No new behavioural tests are required by the card. `tools/hand/cmp.py`
+reports all seven retained functions OK against the ROM instructions. The
+match gate reports 1703 compiled definitions in the changed files at 100%;
+`ninja`, `tools/checksum.py` (all artifacts byte-identical), `tools/anticheat.py`
+and the nine repository unit tests also pass. These results exclude
+`func_02062208`, which remains omitted under the card's hard-list rule pending
+the human-owned split correction above.
+
+Attempt 3 validation after adding the typed header declaration and updating
+the hard-list notes: `ninja`, `tools/checksum.py`, `tools/anticheat.py`, the
+nine repository unit tests and `tools/match_gate.py` (all 78 selected C
+functions in the changed files at 100%) pass. `func_02062208` remains omitted
+solely because the protected symbol split has not been corrected; compiling
+the candidate still reports 96 bytes against the configured 92-byte target.
+
+## M2-T1068
+
+All eight match at 100%. Names stay neutral linker symbols: no string or public
+SDK source identifies them. `func_02062140` follows the descriptor layout of
+the transfer wrappers in `libs/NitroSDK/sdk_0205b900.c`.
+
+## func_02061fac — 152 bytes
+
+Sets +0x50 to 1, stores the second argument at +0x81 and the sixth at +0x8c,
+clears the mode bytes and the five- and ten-entry arrays, sets +0xa0 to -1 and
+forwards the first five arguments to `func_020633e0`. Uses its own view
+(`Unk061798Setup`) because the field widths differ from `Unk061798Object`.
+
+## func_02062140 — 128 bytes
+
+Reads the child's bounds sizes (`func_0205aa78`) and queues six source words
+through `func_0205b234` with callback `Unk05ae50_Unk_05b228`.
+
+## func_020623b8 — 124 bytes
+
+Unless the cursor at +0x18 already stops the run, advances +0x18 and +0x37,
+sets +0x44, and restarts the +0x4c counter (limit 12) when `func_02062350`
+accepts the slot. Returns whether `func_020632c0` returned 1.
+
+## func_02063364 — 124 bytes
+
+Skips `count - 1` halfwords. On 0xffff it moves to the next 0xfffe and returns.
+
+## func_020635a4 — 108 bytes
+
+Counts slot codes, including a leading 0x8002, up to a later 0x8002 or a code
+accepted by `func_0204f9fc`.
+
+## func_02063e3c — 144 bytes
+
+Counts down +0x40 while +0x38 is 1 or 3. On expiry it sets +0x38/+0x3c to 2,
+or copies +0x34 to +0x32 and clears both; then clears the child's +0x48.
+
+## func_02063ecc — 136 bytes
+
+The same countdown for +0x48 and +0x44. State 1 copies +0x55 to +0x54 before
+entering state 2. +0x55 is typed `u8` because the original loads it with `ldrb`.
+
+## func_02065aa4 — 108 bytes
+
+Plays sound 19, registers message arguments 8 (id) and 1 (low half of the
+value), shows message 13 for entry type 0 or 2 and 12 otherwise, and sets the
+singleton's +0x24.
+
+## M2-T1069 source search
+
+Searched the same public NitroSystem font/text-canvas sources and the local
+pret/NitroSDK references for the eight functions below. No matching public
+implementation of this record registrar, packed-text counter, setup dispatch,
+strip draw or flag-application routine was found; the bodies follow the ARM
+instructions and keep the neutral linker symbols. The header adds only the
+borrowed fields observed in these instructions.
+
+## func_02061828 — 164 bytes
+
+Registers a font record by id in the four-entry `data_0216b4c0` registry. It
+returns 0 when the id already exists or no entry has id -1; otherwise it stores
+the id at +0x20, copies the caller's 32-byte glyph table to +0 with
+`func_02008904`, stores the header bytes at +0x24/+0x25, the `+0x28` data
+pointer, the `+0x2c`/`+0x30` table pointers and the signed +0x34 count, then
+returns 1. Call site 0x02066384 in `unit_02065e88.c` forwards mode, the 24-byte
+work record, `data_02144814/15` header bytes, a handle, two tables and a count.
+The local registry base keeps the `mla`/`lr`/`ip` allocation (See DEC-554).
+Objdiff: 100%.
+
+## func_02061f10 — 156 bytes
+
+Clears the object's +0x50 word. When the signed +0xb0 state word is positive,
+it resets that state through `func_02125f60`, releases the object's slot,
+calls `func_0205fd10`, allocates `func_02062268(text) + 1` entries into +0x14
+through `Unk0d297c_Unk_0d3200`, calls `func_02063100`, sets +0xc to 3 and
+writes the two byte flags at +0x35/+0x36, returning the `func_0205fd10`
+result. Otherwise it calls `func_020633e0(object, value, a, b, text)` and
+returns that result. Callers pass the text handle, often -1/0/0, and the text
+pointer as the fifth argument (call sites include 0x02040028, 0x02065d84,
+0x020989d0 and 0x021101a8). Objdiff: 100%.
+
+## func_02062268 — 196 bytes
+
+Counts text halfwords through zero. A leading zero returns 0; otherwise each
+code is read before a nonzero command-payload countdown is decremented. A
+non-command code classified by `func_0204f9d8` loads its payload count from
+`func_0204f8c0`; zero returns the count; 0xffff starts a packed byte run whose
+halfwords count two until 0xfffe or zero, with a final zero high byte counting
+one. Used to size the text buffer at call sites 0x02061f64/0x02063420 and by
+`unit_020d297c.c` (0x020d2c90, 0x020d33dc). The previous-halfword byte-base
+expression keeps `index` in r4 (See DEC-555). Objdiff: 100%.
+
+## func_020633e0 — 176 bytes
+
+Resets the object through `func_02062044` and `func_02062a00`, clears +0x3c
+and +0x44, stores `a`/`b` in bytes +0x35/+0x36, clears the +0x4c/+0x4e pair,
+allocates the text buffer with `func_02062268(text) + 1` and calls
+`func_02063100`. It clears +0x18, adds `func_02060600(object, buffer)` when the
+child pointer at +0 is non-null or `func_020635a4` otherwise into +0x24, sets
++0xc to 3 and +0x10 to 1, stores `value` at +0x34 and returns 1. Call sites are
+0x02061f98 and 0x0206203c (through `func_02061fac`). Objdiff: 100%.
+
+## func_02063a6c — 156 bytes
+
+Resets the shared result singleton's state: clears the signed halfword pair at
++0x10/+0x12, halfwords +0x32/+0x34, words +0x2c/+0x38/+0x3c/+0x44/+0x50/+0x58/
++0x5c/+0x60/+0x64/+0x70 and +0x18/+0x20, sets +0x1c to 1, sets bytes
++0x54/+0x55 to 3 and clears bytes +0x30/+0x40/+0x48/+0x68/+0x74. On the child
+at +0 it writes -1 at +0x8c and clears +0x59, copies the word at
+`data_0216b9a8` to +0x6c, then tail-calls `func_020ba918(result)`. Call sites
+0x02065bf0 and 0x02065f98. Objdiff: 100%.
+
+## func_02064410 — 176 bytes
+
+Takes a signed index, obtains the shared result singleton and selects a strip
+offset from `index % 24`: 0 below 4, then 1, 2, 3, 4 and 3 for bands below 8,
+12, 16, 20 and 24 (0 otherwise). It calls `func_02058f10(2, 0x5e92,
+result->unk_0010, result->unk_0012 + offset, 8, 4, 19)`. Call site 0x02065410
+in `func_02065374`. Objdiff: 100%.
+
+## func_02065374 — 168 bytes
+
+Operates on the shared result singleton: returns when +0x8 or the word at
++0x4c is zero; configures the display state with `func_02057e18(31)`,
+`func_02057ddc(-1)` and `func_02057524(7)`; applies the +0x74 fade level when
++0x70 is set; calls `func_02064e14`; and when `func_0206433c` accepts it,
+runs state 1 only when signed +0xc is non-positive (falling through to state
+5) or state 5 directly: `func_02065078` then, when `func_02064218` accepts,
+draws the strip selected by +0x28 through `func_02064410`. It finishes with
+`func_020572d8`. Call sites 0x02065430/0x0206544c (through `func_0206541c`/
+`func_02065438`). Objdiff: 100%.
+
+## func_020658dc — 160 bytes
+
+Calls `func_020658b4(object, mode, value)`, gets the shared result singleton,
+then applies flag bits: bit 0 sets +0x60 to 1; bit 1 sets +0x64 to 1, otherwise
+bit 8 (0x100) sets +0x64 to 2 and calls `func_020bac48`; bit 2 calls
+`func_0206563c(1)`; bit 3 calls `func_020bab90`; bits 4/5/6 call
+`func_020bac34` with 0/1/2; bit 9 (0x200) sets the +0x68 byte to 10. Call
+sites span the message/task UI (for example 0x0203c840, 0x020d2238 and
+0x020f32b8). Objdiff: 100%.
