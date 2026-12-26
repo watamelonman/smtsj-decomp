@@ -45,3 +45,21 @@ its first entry overlaps the state block: 0x02168b38 = 0x02168b24 + 0x14. The C
 keeps the state base and lets the delinker symbolize the +0x14 literal addend.
 
 No assembly stub is added: incomplete TUs link from their original delinks.
+
+## M2-T637
+
+The reconstructed NitroSDK [matrix routines](https://github.com/ntrtwl/NitroSDK/blob/main/libraries/fx/src/fx_mtx43.c)
+and [G3X fog controls](https://github.com/ntrtwl/NitroSDK/blob/main/libraries/gx/src/g3x.c)
+support the primitive operations. The wrappers also use local display state.
+The calls in `src/game/unit_020372ac.c` establish the color packing and rectangle arguments.
+
+| Function | Observed contract | Project objdiff |
+| --- | --- | --- |
+| `func_020572f8` | Uses position, target and up at words 0, 3 and 6. Loads the look-at matrix at word 9 and writes its inverse at word 21, using identity on failure. | 100% |
+| `func_02057494` | Clears the cache flag, copies two three-word vectors to 0x021683dc and 0x021683e8, then calls 0x02057408. The second address is the array base plus 12. | 100% |
+| `func_020574d4` | Dispatches a signed override other than -1. Otherwise loads 0x0216846c only when the flag differs from one. | 100% |
+| `func_020575ac` | Writes four words at +0x84 through +0x90 of an unchecked 184-byte record and clears a matching selection. | 100% |
+| `func_02057764` | Enables fog with slope 3 and the supplied offset. Mode one generates the linear table, other modes use the table populated by 0x020577c0. Applies color last. See DEC-011 for callee order. | 100% |
+| `func_020577e0` | Fills eight words at 0x02168ae4 with successive density bytes spaced four apart. | 100% |
+| `func_02057854` | Truncates each of the top three color bytes to five bits and writes RGB555 with alpha at bit 16 to 0x04000358. | 100% |
+| `func_02057d54` | Sets four equal values around a call to 0x02057b50 and resets them to all ones afterwards. | 100% |
