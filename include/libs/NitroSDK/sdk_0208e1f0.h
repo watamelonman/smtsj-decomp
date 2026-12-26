@@ -6,7 +6,9 @@
 /** Borrowed view of the module work area at data_02175ce8.
  *  Only the members read by this unit are represented; the +0x1e member is a
  *  halfword count, +0x18 and +0x20 are words. The provider owns the storage;
- *  these helpers add no lifetime guarantee. */
+ *  these helpers add no lifetime guarantee. The +0x32/+0x33 bytes are mode
+ *  flags, +0x34 is a channel index and +0x58..+0x78 are the sequencer words
+ *  read by the playback helpers. */
 typedef struct Sdk0208e1f0Work {
     u8 pad_00[0x18];
     u32 unk_18;
@@ -15,8 +17,22 @@ typedef struct Sdk0208e1f0Work {
     u32 unk_20;
     u32 pad_24;
     u32 unk_28;
-    u8 pad_2c[0x28];
+    u8 pad_2c[6];
+    u8 unk_32;
+    u8 unk_33;
+    u32 unk_34;
+    u8 pad_38[0x1c];
     u32 unk_54;
+    u32 unk_58;
+    u32 unk_5c;
+    s32 unk_60;
+    u32 unk_64;
+    u32 unk_68;
+    u32 unk_6c;
+    u32 unk_70;
+    u32 unk_74;
+    u32 unk_78;
+    u8 pad_7c[4];
 } Sdk0208e1f0Work;
 
 extern Sdk0208e1f0Work data_02175ce8;
@@ -65,6 +81,14 @@ u32 func_0208fe58(const Sdk0208e1f0Slots *record);
 
 /** Select VRAM bank B only when the singleton word at +0x54 equals one, otherwise bank A. */
 void *func_0208e554(void);
+/** Configure the sound engine for the work area's +0x32 mode flag. */
+void func_0208e3a8(void);
+/** Start the deferred playback hand-off once VCOUNT reaches the blank window. */
+void func_0208e500(void);
+/** Report whether the playback fade-in interval has elapsed. */
+u32 func_0208e8f0(u32 mask);
+/** Report whether channel 0 has all four required start-status bits. */
+u32 func_0208e964(Sdk0208e1f0Work *work);
 /** Set mode zero before CRI teardown and the final call to func_0208ef28. */
 void func_0208f020(void);
 /** Return zero for null, otherwise read the +0x20 word through func_0208fa3c. */

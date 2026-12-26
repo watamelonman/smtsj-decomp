@@ -21,6 +21,62 @@ extern u32 func_0208f328(void *object, void *source, u32 context);
  * DEC-545). The provider's own header and empty body are unchanged. */
 extern void func_02000b9c(const char *version);
 
+extern u64 func_02007550(void);
+extern u32 func_020537b8(u32 index, u32 mask);
+extern u32 func_02053800(u32 index, u32 mask);
+extern void func_02009350(u32 arg0, u32 arg1, u32 arg2, u32 arg3);
+extern void func_02009414(u32 arg0, u32 arg1);
+extern void func_020098c0(u32 arg0);
+extern void func_0208e408(void);
+/* DTCM linker base; the SDK IRQ-check word is fixed at base +0x3ff8. */
+extern u8 data_027e0000[];
+
+/** Borrowed prefix view of the source record passed to func_02090030. Only the
+ *  three size words at +0x24..+0x2c are read; the provider owns the record. */
+typedef struct Sdk0208e1f0Source {
+    u8 pad_00[0x24];
+    u32 unk_24;
+    u32 unk_28;
+    u32 unk_2c;
+} Sdk0208e1f0Source;
+
+/** Borrowed view of the 0xd8-byte player allocation created by func_0208f080.
+ *  The provider owns the storage; these helpers only touch the fields observed
+ *  in the original instructions. The +0x88/+0x90 slot record is the same
+ *  layout exposed by Sdk0208e1f0Slots in the header. */
+typedef struct Sdk0208e1f0Player {
+    u32 unk_00;
+    u32 unk_04;
+    u32 unk_08;
+    Sdk0208e1f0Source *unk_0c;
+    u8 unk_10;
+    u8 pad_11[7];
+    u32 unk_18;
+    u8 pad_1c[4];
+    u32 unk_20;
+    u8 pad_24[0x34];
+    u32 unk_58;
+    u32 unk_5c;
+    u32 unk_60;
+    u32 unk_64;
+    u32 unk_68;
+    u32 unk_6c;
+    u32 unk_70;
+    u32 unk_74;
+    u32 unk_78;
+    u8 pad_7c[0x0c];
+    u32 slots[2];
+    s32 index;
+    u32 unk_94;
+    u8 pad_98[4];
+    u32 unk_9c;
+    u32 unk_a0;
+    u8 pad_a4[4];
+    u32 unk_a8;
+    u8 pad_ac[0x18];
+    u32 unk_c4;
+} Sdk0208e1f0Player;
+
 /** Returns the address of the module work area. Evidence: the literal pool
  *  word data_02175ce8 loaded into r0 at 0208e1f0..0208e1f8; every function in
  *  the unit obtains the shared state through this accessor. The BSS singleton
@@ -30,6 +86,40 @@ extern void func_02000b9c(const char *version);
 Sdk0208e1f0Work *func_0208e1f0(void)
 {
     return &data_02175ce8;
+}
+
+/** Configure the sound engine for the current mode. Evidence: 0208e3a8 reads
+ *  the +0x32 flag from the work singleton and then programs channel 3 (true)
+ *  or channel 1 (false) through func_02009350/func_02009414 before flushing
+ *  with func_020098c0(1). */
+void func_0208e3a8(void)
+{
+    Sdk0208e1f0Work *work = func_0208e1f0();
+    if (work->unk_32 != 0) {
+        func_02009350(3, 0, 1, 0);
+        func_02009414(3, 0);
+    } else {
+        func_02009350(1, 0, 0, 0);
+        func_02009414(1, 0);
+    }
+    func_020098c0(1);
+}
+
+/** Start the deferred playback hand-off once VCOUNT reaches the vertical
+ *  blank window. Evidence: 0208e500 reads VCOUNT (0x04000006), waits for
+ *  work->unk_58 to be one and VCOUNT >= 192, calls func_0208e408 and clears
+ *  the flag, then raises bit zero of the IRQ-check word at DTCM +0x3ff8.
+ *  The work pointer is volatile so the original VCOUNT-before-flag order is
+ *  preserved (the flag itself is an ordinary word in the provider). */
+void func_0208e500(void)
+{
+    volatile Sdk0208e1f0Work *work = func_0208e1f0();
+    u16 vcount = *(volatile u16 *)0x04000006;
+    if (work->unk_58 == 1 && vcount >= 192) {
+        func_0208e408();
+        work->unk_58 = 0;
+    }
+    ((volatile u32 *)&data_027e0000)[0x3ff8 / 4] |= 1;
 }
 
 /** Forwarding thunk to the NitroSDK heap allocator. Evidence: the tail branch
@@ -131,6 +221,43 @@ void func_02090024(void *block)
     func_0208f014(block);
 }
 
+/** Bind a source record to the player and compute its two size deltas.
+ *  Evidence: 02090030 stores the source at +0x0c, writes the source's
+ *  +0x28..+0x24 span to +0x04 and the +0x2c..+0x24 span to +0x08, clears the
+ *  byte at +0x10 and returns one; the second span is read back through the
+ *  stored +0x0c pointer, so the reload is kept. */
+u32 func_02090030(Sdk0208e1f0Player *player, Sdk0208e1f0Source *source)
+{
+    player->unk_0c = source;
+    player->unk_04 = source->unk_28 - source->unk_24;
+    player->unk_08 = player->unk_0c->unk_2c - player->unk_0c->unk_24;
+    player->unk_10 = 0;
+    return 1;
+}
+
+/** Advance the player's two counters. Evidence: 0208fe18 returns zero when the
+ *  cursor at +0x9c has reached the limit at +0xa0; otherwise it increments the
+ *  cursor and the wrapping counter at +0xc4, resetting that counter to zero
+ *  when it reaches the period at +0xa8, and returns one. The caller passes the
+ *  player allocation through the shared work prefix, so the body casts to the
+ *  full player view for the fields above +0x7c. */
+u32 func_0208fe18(Sdk0208e1f0Work *work)
+{
+    Sdk0208e1f0Player *player = (Sdk0208e1f0Player *)work;
+    u32 current = player->unk_9c;
+    u32 next;
+    if (current >= player->unk_a0) {
+        return 0;
+    }
+    player->unk_9c = current + 1;
+    next = player->unk_c4 + 1;
+    player->unk_c4 = next;
+    if (next == player->unk_a8) {
+        player->unk_c4 = 0;
+    }
+    return 1;
+}
+
 /** Read the word at +0x88 selected by the provider index at +0x90 (0 or 1). */
 u32 func_0208fe58(const Sdk0208e1f0Slots *record)
 {
@@ -141,6 +268,53 @@ u32 func_0208fe58(const Sdk0208e1f0Slots *record)
 void *func_0208e554(void)
 {
     return func_0208e1f0()->unk_54 == 1 ? (void *)0x06820000 : (void *)0x06800000;
+}
+
+/** Report whether the playback fade-in interval has elapsed. Evidence:
+ *  0208e8f0 returns zero while work->unk_34 is one or work->unk_33 is set, and
+ *  while func_02053800(0, mask) reports the channel bit clear. It then takes
+ *  the low 32 bits of the tick delta from work->unk_74, scales it by 64,
+ *  divides by 33514 (the original literal-pool magic 0x7d269b01 with shift 14)
+ *  and returns one only when bit 3 of the quotient is clear; the source form
+ *  `(s32)(value >> 4) >= 0` reproduces the original `lsrs`/`movpl` test. */
+u32 func_0208e8f0(u32 mask)
+{
+    Sdk0208e1f0Work *work = func_0208e1f0();
+    u32 elapsed;
+    u32 value;
+    if (work->unk_34 == 1) {
+        return 0;
+    }
+    if (func_02053800(0, mask) == 0) {
+        return 0;
+    }
+    if (work->unk_33 != 0) {
+        return 0;
+    }
+    elapsed = (u32)(func_02007550() - work->unk_74);
+    value = (elapsed << 6) / 33514;
+    return (s32)(value >> 4) >= 0;
+}
+
+/** Report whether channel 0 is fully started. Evidence: 0208e964 returns zero
+ *  when work->unk_33 is set and otherwise requires the four func_020537b8(0,
+ *  mask) status bits 0x200, 0x100, 4 and 8; func_020537b8 reads the halfword
+ *  status word for channel index zero from data_021605e4. */
+u32 func_0208e964(Sdk0208e1f0Work *work)
+{
+    if (work->unk_33 != 0) {
+        return 0;
+    }
+    if (func_020537b8(0, 0x200) == 0) {
+        return 0;
+    }
+    if (func_020537b8(0, 0x100) == 0) {
+        return 0;
+    }
+    if (func_020537b8(0, 4) == 0) {
+        return 0;
+    }
+    return func_020537b8(0, 8) != 0;
 }
 
 /** Set mode zero before CRI teardown and the final call to func_0208ef28. */
@@ -194,6 +368,25 @@ u32 func_0208f278(const Sdk0208e1f0Slots *record)
         return 0;
     }
     return func_0208fe58(record);
+}
+
+/** Initialize the 0xd8-byte player allocation. Evidence: 0208f2e4 clears the
+ *  words at +0x00, +0x58..+0x74 and +0x94 (in the order +0x5c, +0x60, +0x68,
+ *  +0x6c, +0x70, +0x74, +0x64, +0x58, +0x94) and leaves r0 untouched, so the
+ *  caller at 0208f104 keeps using the allocation address as the return. */
+Sdk0208e1f0Player *func_0208f2e4(Sdk0208e1f0Player *player)
+{
+    player->unk_00 = 0;
+    player->unk_5c = 0;
+    player->unk_60 = 0;
+    player->unk_68 = 0;
+    player->unk_6c = 0;
+    player->unk_70 = 0;
+    player->unk_74 = 0;
+    player->unk_64 = 0;
+    player->unk_58 = 0;
+    player->unk_94 = 0;
+    return player;
 }
 
 /** Return the original work address saved in r4 across cleanup by func_0208f8d4. */

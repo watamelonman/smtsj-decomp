@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T891: Match the sound-mode selector, VCOUNT hand-off, fade-in predicate, channel-start check, player initializer, slot advance and source binding helpers in `sdk_0208e1f0.c`; the 64-bit timing helper stays on the hard list.
 - M2-T890: Match the work-area release wrapper, five guarded predicates, the 0/0x80/0x100 selector and the version-logging builder in `sdk_0208e1f0.c`.
 - M2-T864: Match the CRI ADX header readers, decoder dispatcher, decimal formatter, stage runner and ADXT init/finish in `libs/CRI/cri_0207adc4.c`.
 - M2-T825 matches scheduler enable, thread removal and exit, and mutex release in NitroSDK. Two assembly-only routines (context restore and cache flush) and two unmatched C routines (lock-ID release and scheduler disable) remain on the hard list.

@@ -100,11 +100,16 @@ helpers; callers retain the lock storage and the OS boot state owns it.
 
 `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
 module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
-+0x1e, the words at +0x20 and +0x28 and the VRAM selector at +0x54, plus accessor and heap/teardown thunk prototypes.
++0x1e, the words at +0x20 and +0x28, the mode flags at +0x32/+0x33, the channel
+index at +0x34, the sequencer words at +0x58..+0x78 and the VRAM selector at
++0x54, plus accessor and heap/teardown thunk prototypes.
 The provider owns the work storage; the helpers depend only on base types and
 existing NitroSDK/CRI providers.
 The same header exposes a separate borrowed record with two words at +0x88 and
 a signed slot index at +0x90. The provider owns the record and maintains the index.
+`libs/NitroSDK/sdk_0208e1f0.c` additionally defines private borrowed views of the
+0xd8-byte player allocation and its source record; they add no ownership and are
+not part of the header.
 `include/libs/NitroSDK/sdk_02005c80.h` adds a borrowed OSThread prefix whose
 state/next/id fields are at +0x64/+0x68/+0x6c, priority at +0x70, queue at
 +0x78, thread links at +0x7c/+0x80, embedded held-mutex queue at +0x88/+0x8c, sleep
