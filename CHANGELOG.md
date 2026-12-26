@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M1-T564: match `func_02118da0` (bitset test at work +0x0f) in `src/game/unit_02118b04.c` and verify the other seven listed functions at 100%; `Unk118b04_Unk_118ba8`/`_118e50` bodies tidied without raw-offset casts.
 - Verified all eight M1-T563 game/unit_02118b04 functions at 100% objdiff; documented typed call contracts, table offsets, and the entry-key null result.
 - M2-T951: match the provider index-query wrapper, both callback dispatchers, the slot/state reset, the pause/count queries and the slot removal/allocation helpers in `libs/CRI/cri_0208aba0.c`.
 - M2-T950: match the five provider setter wrappers, the provider query wrapper, the record re-sample/reset routine and the null-checked per-frame restart callback in `libs/CRI/cri_0208aba0.c`.

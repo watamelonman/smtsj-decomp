@@ -75,11 +75,10 @@ u32 Unk118b04_Unk_118e74(int index)
 }
 
 /* Query bit 1 of the +0x94 byte table; arg0 must be a valid index. */
-int Unk118b04_Unk_118ba8(int arg0)
+int Unk118b04_Unk_118ba8(int i)
 {
-  int value;
-  value = Unk02e000_Unk_02e228();
-  return (*(u8 *)(value + arg0 + 0x94) & 2) != 0;
+    const u8 *work = (const u8 *)Unk02e000_Unk_02e228();
+    return ((work + i)[0x94] & 2) != 0;
 }
 
 
@@ -91,11 +90,10 @@ void Unk118b04_ClearFlag2(int i)
 }
 
 /* Add arg1 to a valid word-table entry at +0x14 in the borrowed work area. */
-void Unk118b04_Unk_118e50(int arg0,int arg1)
+void Unk118b04_Unk_118e50(int index, int delta)
 {
-  int value;
-  value = Unk02e000_Unk_02e228();
-  *(int *)(value + 0x14 + arg0 * 4) = *(int *)(value + 0x14 + arg0 * 4) + arg1;
+    s32 *table = (s32 *)Unk02e000_Unk_02e228() + 0x14 / sizeof(s32);
+    table[index] += delta;
 }
 
 int func_02008848(u32 address, int value, u32 size);
@@ -164,4 +162,25 @@ int Unk118b04_GetEntryKey(u32 id)
         return *e;
     }
     return -1;
+}
+
+/* Borrowed prefix of the Unk02e000_Unk_02e228 work area seen by func_02118da0. */
+typedef struct Unk118b04Bits {
+    u8 pad_0000[0xf];
+    u8 unk_000f[1]; /* bitset; true length unknown, indexed by bit / 8 */
+} Unk118b04Bits;
+
+int func_02118cd8(u32 id);
+/* Map id to a bit number via func_02118cd8; a negative result fails.
+ * Otherwise test that bit in the borrowed work area's bitset at +0x0f. */
+int func_02118da0(u32 id)
+{
+    int bit = func_02118cd8(id);
+    Unk118b04Bits *w;
+
+    if (bit < 0) {
+        return 0;
+    }
+    w = (Unk118b04Bits *)Unk02e000_Unk_02e228();
+    return (w->unk_000f[bit / 8] & (u8)(1 << (bit % 8))) != 0;
 }
