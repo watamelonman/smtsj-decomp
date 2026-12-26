@@ -35,16 +35,61 @@ typedef struct Unk02b124ArcInfo {
     u32 strmOffset;         /* +0x24 */
 } Unk02b124ArcInfo;
 
-/* Opaque borrowed info entries returned by the archive getters. Only the
- * sequence-archive entry's file id is read by this unit. */
-typedef struct Unk02b124SeqInfo Unk02b124SeqInfo;
+/* Borrowed sequence settings (nnsys/snd/seqdata.h NNSSndSeqParam). Only the
+ * bank number is read by the archive loaders in this unit. */
+typedef struct Unk02b124SeqParam {
+    u16 bankNo;
+    u8 volume;
+    u8 channelPrio;
+    u8 playerPrio;
+    u8 playerNo;
+    u16 reserved;
+} Unk02b124SeqParam;
+
+typedef struct Unk02b124SeqInfo {
+    u32 fileId;
+    Unk02b124SeqParam param;
+} Unk02b124SeqInfo;
+
 typedef struct Unk02b124SeqArcInfo {
     u32 fileId;
 } Unk02b124SeqArcInfo;
+
+/* A sequence-archive table entry: an offset into the archive data (-1 marks an
+ * unused slot) followed by its sequence settings. */
+typedef struct Unk02b124SeqArcSeqInfo {
+    u32 offset;
+    Unk02b124SeqParam param;
+} Unk02b124SeqArcSeqInfo;
+
 typedef struct Unk02b124BankInfo Unk02b124BankInfo;
-typedef struct Unk02b124WaveArcInfo Unk02b124WaveArcInfo;
-typedef struct Unk02b124PlayerInfo Unk02b124PlayerInfo;
+
+/* The wave-archive entry packs its 24-bit file id below the 8-bit flags
+ * (nnsys/snd_arc_internal.h SndArcWaveArcInfo). */
+typedef struct Unk02b124WaveArcInfo {
+    u32 fileId : 24;
+    u32 flags : 8;
+} Unk02b124WaveArcInfo;
+
+/* Borrowed player settings (nnsys/snd_arc_internal.h SndArcPlayerInfo). */
+typedef struct Unk02b124PlayerInfo {
+    u8 seqMax;
+    u8 padding;
+    u16 allocChBitFlag;
+    u32 heapSize;
+} Unk02b124PlayerInfo;
+
 typedef struct Unk02b124GroupInfo Unk02b124GroupInfo;
+
+/* Opaque borrowed sequence player handle (NNSSndHandle); the player subsystem
+ * owns the record and this unit only forwards it. */
+typedef struct Unk02b124SndHandle Unk02b124SndHandle;
+
+/* Opaque borrowed OS mutex storage (OSMutex); only its address is passed to
+ * the lock helpers. */
+typedef struct Unk02b124Mutex {
+    u8 storage[0x18];
+} Unk02b124Mutex;
 
 /** Each FAT entry caches a borrowed file address after its offset and size. */
 typedef struct Unk02b124File {
@@ -168,12 +213,16 @@ typedef struct Unk02b124ArcStrmPlayer {
     Unk02b124ArcStrmHandle *handle; /* +0x14c: optional handle */
     u8 pad_0150[0x18];
     void (*disposeFunc)(struct Unk02b124ArcStrmPlayer *player); /* +0x168 */
+    u8 pad_016c[4];
+    void (*stopFunc)(struct Unk02b124ArcStrmPlayer *player); /* +0x170 */
 } Unk02b124ArcStrmPlayer;
 
-/* Borrowed archive-stream command work. The command list starts at +0x4e0;
- * the thread work object is owned by the sound archive stream subsystem. */
+/* Borrowed archive-stream command work. The mutex starts at +0x4c8 and the
+ * command list at +0x4e0; the thread work object is owned by the sound
+ * archive stream subsystem. */
 typedef struct Unk02b124ArcStrmThreadWork {
-    u8 pad_0000[0x4e0];    /* +0x000: work area before command list */
+    u8 pad_0000[0x4c8];    /* +0x000: work area before the mutex */
+    Unk02b124Mutex mutex;  /* +0x4c8: guards the thread work */
     Unk02b124FndList commandList; /* +0x4e0: commands referencing players */
 } Unk02b124ArcStrmThreadWork;
 
@@ -187,8 +236,9 @@ typedef struct Unk02b124ArcStrmWork {
  * every helper in this unit reads or writes that pointer. */
 extern Unk02b124SndArc *data_0215d070;
 
-/* Archive-stream command list and global thread-work selector. */
+/* Archive-stream command list, mutex and global thread-work selector. */
 extern Unk02b124FndList data_0215d740;
+extern Unk02b124Mutex data_0215d728;
 extern Unk02b124ArcStrmWork data_0215d0b0;
 
 #endif
