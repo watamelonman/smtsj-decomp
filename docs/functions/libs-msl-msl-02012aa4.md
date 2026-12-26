@@ -197,26 +197,18 @@ literal-load instructions (100%). The checksum build still uses the delink.
 M2-T1055 is incomplete. Passing gates for the existing C definitions does not
 validate the omitted eighth target or link the C table references. See DEC-541.
 
-Attempt 3 verification: the requested human-owned configuration changes have
-not landed. `config/arm9/symbols.txt` still declares qsort as 0x15c bytes and
-its restore as a separate eight-byte function, and contains neither table
-symbol. `readelf -Ws build/libs/MSL/msl_02012aa4.o` confirms both table
-references remain undefined.
+Reviewer follow-up verified the full 356-byte range. Compiling the documented
+candidate after the existing C definitions with the Ninja compile flags produced
+a 0x164-byte function. Comparing its entire text section against the delink's
+.text at offset 0x11c4 found zero byte differences, including the final two
+instructions. The unconditional branch at +0x158 returns to +0x58, so execution
+does not fall through to the restore at +0x15c. The configuration still splits
+the range there. A byte comparison across two symbols cannot certify a
+single-symbol objdiff match.
 
-The attempt-3 candidate was rebuilt and diffed again: 356 bytes, byte-identical
-to the target for the first 348 bytes, objdiff 97.70115% (85/87). The
-toolchain sweep in the hard-list entry shows that no source form, pragma or
-bundled compiler version yields the required 87-instruction function, so the
-candidate is again not retained as a C definition. No production source was
-changed in this attempt.
-
-The anticheat gate, nine unit tests, match gate and checksum gate pass locally.
-The match gate reports 20 defined C functions across changed files; the unit's
-report independently shows seven requested targets at 100% and the omitted
-`func_02013c68` at 0%. Checksum success validates the retained delink, not
-resolution of the C table references. These results do not satisfy the card's
-eight-target acceptance criterion; the card must remain incomplete until the
-human handoff below is resolved and the resulting C is validated.
+The build, anticheat, nine unit tests and checksum passed. With no changed C
+definitions the match gate checked nothing. The generated unit report shows
+seven requested targets at 100% and `func_02013c68` at 0%.
 
 Human-owned configuration handoff:
 
@@ -234,7 +226,7 @@ Human-owned configuration handoff:
 
 The reconstruction implements the MSL heapsort (gap start `n/2 + 1`, sift-down,
 swap the shrinking last element) and reproduces every instruction, but objdiff
-reports 95.3% because mwcc 2.0 appends an out-of-line frame restore after the
+reports 97.70% because mwcc 2.0 appends an out-of-line frame restore after the
 outer loop's back edge. In the delinked image that same block is the separate
 eight-byte symbol `func_02013dc4` (`add sp, sp, #16; pop {...}`), which the
 splitter did not fold into `func_02013c68`. A single C function therefore cannot
