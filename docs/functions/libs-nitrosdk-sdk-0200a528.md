@@ -4,12 +4,16 @@ The functions reconstructed here are the small file-transfer, FS command and
 state helpers in the `0x0200a528..0x0200d084` translation unit. The neutral
 names from `config/arm9/symbols.txt` are retained because the symbol table does
 not identify the library for this region. Most wrappers were reconstructed from
-the delinked ARM instructions and the existing callers; the FS command and
-file-lifecycle bodies (`func_0200a93c`, `func_0200a970`, `func_0200a99c`,
-`func_0200b708`, `func_0200ba88` and `func_0200bdb0`) also match the public
-NitroSDK FS sources in
+the delinked ARM instructions and the existing callers; the FS command,
+file-lifecycle, archive and card-read bodies (`func_0200a93c`,
+`func_0200a970`, `func_0200a99c`, `func_0200b520`, `func_0200b708`,
+`func_0200b734`, `func_0200ba88`, `func_0200bc70`, `func_0200bcb0`,
+`func_0200bcf8`, `func_0200bd68`, `func_0200bdb0`, `func_0200beac`,
+`func_0200bfa4` and `func_0200c7b8`) also match the public NitroSDK FS sources
+in
 [pret/pokediamond](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
-(`FS_command_default.c`, `FS_archive.c` and `FS_file.c`).
+(`FS_command_default.c`, `FS_archive.c`, `FS_file.c`, `FS_rom.c` and
+`FS_overlay.c`).
 
 The translation unit is still linked from the delink (`complete: false`), so the
 functions not defined in `libs/NitroSDK/sdk_0200a528.c` continue to be supplied
@@ -28,7 +32,7 @@ by the original object. The remaining callees (for example `func_0200bbf4`,
 | `func_0200ba60` | One-shot filesystem initializer guarded by `data_02154218`; if the guard is already set it returns, otherwise it sets the guard and forwards `mode` to `func_0200c070`. Evidence: the `ldr`/`cmp`/`popne` guard at 0x0200ba60 and the caller `func_02051378(3)` in `sdk_02051378.c`. |
 | `func_0200bef4` | Tail-call forwarder to `func_0200bbf4` with the fourth argument set to 1 (`ldr ip, [pc]; mov r3, #1; bx ip`). Nonzero makes `func_0200bbf4` skip `func_0200bdec` at `0x1720-0x1724`, so flag 1 is non-blocking and the call returns without waiting. Arguments 0..2 are forwarded unchanged. |
 | `func_0200bf04` | Tail-call forwarder to `func_0200bbf4` with the fourth argument set to 0 (`ldr ip, [pc]; mov r3, #0; bx ip`). With flag 0 `func_0200bbf4` calls `func_0200bdec` and waits for completion. |
-| `func_0200bf80` | Queries `func_02010534`; on success it passes mode 5 to `func_0200b9dc` for the work area, otherwise mode 0. Evidence: `bl func_02010534; cmp r0,#0; movne r1,#5; moveq r1,#0; mov r0,r4; bl func_0200b9dc` at 0x0200bf80. |
+| `func_0200bf80` | `FSi_OnRomReadDone`: reports a completed card read through `func_0200b9dc` (`FS_NotifyArchiveAsyncEnd`). `func_02010534` is `CARD_IsPulledOut`, so a pulled card selects result 5 (`FS_RESULT_ERROR`) and a present card selects 0 (`FS_RESULT_SUCCESS`). Evidence: `bl func_02010534; cmp r0,#0; movne r1,#5; moveq r1,#0; mov r0,r4; bl func_0200b9dc` at 0x0200bf80, matching `FS_rom.c`. |
 | `func_0200bfec` | Returns 1 (`mov r0, #1; bx lr`). Loaded as a dispatch-table entry from `0x0200c1a8`. |
 | `func_0200c060` | Returns 1 (`mov r0, #1; bx lr`). Loaded as a dispatch-table entry from `0x0200c1a4`. |
 | `func_0200c068` | Returns 4 (`mov r0, #4; bx lr`). Loaded as a dispatch-table entry from `0x0200c1a0`. |
@@ -43,6 +47,14 @@ by the original object. The remaining callees (for example `func_0200bbf4`,
 | `func_0200bdb0` | Closes an `FSFile`: sends command 8 through `func_0200b564` (`FSi_SendCommand`) and returns 0 on failure; otherwise clears the archive pointer, resets command to 14 and clears status bits 4/5. Matches public `FS_CloseFile`; evidence: the `mov r1,#8` call and `bic #48` at 0x0200bdb0. |
 | `func_0200c1f4` | Invalidates the instruction and data caches over `[base, base+offset+size)` and then zero-fills `[base+offset, base+offset+size)`, reading base/offset/size from `+4/+8/+0xc`. Evidence: the `IC_InvalidateRange`/`DC_InvalidateRange` calls (`func_02006cd0`/`func_02006c5c`) then `add r0,r4,r5; sub r2,r6,r5` before the fill at 0x0200c1f4. |
 | `func_0200c230` | Builds a two-word file identifier from the shared archive at `data_02154234` and source+0x18; caller `func_020519fc` forwards it to `func_0200bcf8` as the two-word file-id argument, matching the `FS_OpenFileFast` path. The local copy explains the temporary stack pair. Evidence: the +0x18 load, literal and pair stores at 0x0200c230. |
+| `func_0200b520` | `FSi_ExecuteSyncCommand`: translates the file's queued command through `func_0200a69c`, releases it through `func_0200a640`, and starts the archive's next command through `func_0200b278`/`func_0200b48c`. Returns whether `file->error` (+0x14) ended at 0. Evidence: the +0x10 command load, the two calls, the +0x08 archive next-command walk and the +0x14 success test at 0x0200b520, matching `FS_archive.c`. |
+| `func_0200b734` | `FS_FindArchive`: packs `name`/`name_len` with `func_0200b1cc` (`FSi_GetPackedName`), disables interrupts, then walks the `data_02154208` archive list comparing `name.pack` and following `next`. Returns the matching archive or null. Evidence: the pack/compare/next-chain loop at 0x0200b734. |
+| `func_0200bc70` | `FS_ConvertPathToFileID`: initializes a local 0x48-byte `FSFile`, resolves the path through `func_0200bab0` (`FSi_FindPath`) with a null directory result, and returns success. Evidence: the 72-byte stack reservation, `FS_InitFile` call and four-argument find-path call at 0x0200bc70. |
+| `func_0200bcb0` | `FS_OpenFileDirect`: stores the archive at +0x08 and the caller's index/top/bottom at +0x38/+0x30/+0x34, queues command 7 (`FS_COMMAND_OPENFILEDIRECT`) through `func_0200b564`, then sets status bit 4 and clears bit 5. Evidence: the +0x08/+0x38/+0x30/+0x34 stores, `mov r1,#7` and `orr #16`/`bic #32` at 0x0200bcb0. |
+| `func_0200bd68` | `FS_OpenFile`: resolves the path with `func_0200bc70` and opens the resulting two-word file identifier with `func_0200bcf8` (`FS_OpenFileFast`); either failure returns 0. Evidence: the find-path call, two-word load and fast-open call at 0x0200bd68. |
+| `func_0200beac` | `FS_CancelFile`: under an interrupt lock, marks a busy file with status bit 1 as canceling (bit 2) and sets the archive's canceling flag (bit 5 of +0x1c), so the next command walk drops it. The volatile busy test preserves the inlined `FS_IsBusy` shape. Evidence: the `tst #1`, `orr #2` and archive `orr #32` sequence at 0x0200beac. |
+| `func_0200bfa4` | `FSi_ReadRomCallback`: starts an asynchronous card read through `func_02010168` (`CARDi_ReadRom`) with the default DMA channel from `data_0215421c+0x04`, the ROM offset as source, the destination, the archive as user word and `func_0200bf80` (`FSi_OnRomReadDone`) as callback, then returns 6 (`FS_RESULT_PROC_ASYNC`). Evidence: the seven-argument call, callback literal and `mov r0,#6` at 0x0200bfa4, matching `FS_rom.c`. |
+| `func_0200c7b8` | `FS_UnloadOverlay`: loads a 0x2c-byte `FSOverlayInfo` with `func_0200c350` (`FS_LoadOverlayInfo`) and, on success, releases the image with `func_0200c754` (`FS_UnloadOverlayImage`); either failure returns 0. Evidence: the stack info local, info-load call and unload call at 0x0200c7b8, matching `FS_overlay.c`. |
 
 The `func_0200bbf4` callee clamps the requested size to the space between its
 `+44` and `+40` cursors, stores destination/requested/clamped sizes at
@@ -53,7 +65,7 @@ function itself is still supplied by the delink.
 ## Hard list
 
 Nothing from the matching cards for this translation unit remains on the hard
-list. All twenty-four reconstructed functions compare instruction-for-instruction
+list. All thirty-two reconstructed functions compare instruction-for-instruction
 and by relocation against the delinked original and report 100% in objdiff.
 
 ## Validation

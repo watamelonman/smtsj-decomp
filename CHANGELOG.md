@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T1002: match the NitroSDK `sdk_0200a528.c` synchronous-command dispatcher, archive name lookup, path-to-file-id resolver, direct/fast file open, file cancel, card-read callback and overlay unload helpers.
 - M2-T1001: match the NitroSDK `sdk_0200a528.c` FS seek/read/write command helpers, archive and file initializers, file close, region clear after instruction and data cache invalidation and two-word file-id builder.
 - M1-T566: Match the remaining seven non-comparator functions in `game/unit_02118b04` (completion percentage, flag re-evaluation, group count/collect) and add typed `Unk118b04Entry`/`Unk118b04Entry2` row views.
 - M1-T565: Match seven resource 45 and work-bit functions in `game/unit_02118b04` and document the remaining comparator register mismatch.
