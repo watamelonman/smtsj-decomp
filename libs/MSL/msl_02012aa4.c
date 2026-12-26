@@ -25,13 +25,18 @@ extern void *func_020119a0(void *destination, const void *source, u32 length);
 extern s32 func_0201332c(s32 (*write)(MslOutBuffer *, const void *, u32),
                          MslOutBuffer *state, const char *format, void *args);
 
+/** Character source callback shared by the formatted-input engine and the
+ * integer converters. `operation` 0 reads the next byte, 1 pushes `character`
+ * back, and 2 reports whether the cursor is at the terminator. */
+typedef s32 (*MslReadFn)(void *context, s32 character, s32 operation);
+
 /** The MSL formatted-input engine; args points at the first variadic word.
  * The trailing mode argument selects the scanner variant; vsscanf passes 0. */
-extern s32 func_020142c4(s32 (*read)(MslInBuffer *, s32), MslInBuffer *state,
-                         const char *format, void *args, s32 mode);
+extern s32 func_020142c4(MslReadFn read, MslInBuffer *state, const char *format,
+                         void *args, s32 mode);
 
-/** Character/seek callback used by the MSL scanner. */
-extern s32 func_02015018(MslInBuffer *state, s32 operation);
+/** Character/seek callback used by the MSL scanner and integer converters. */
+s32 func_02015018(void *context, s32 character, s32 operation);
 
 /** Bounded write callback: append `length` bytes from `source` to the state's
  * buffer, clipping to the remaining capacity, then advance the position.
@@ -291,3 +296,578 @@ u8 *func_02015498(const u8 *string, const u8 *substring)
     }
     return 0;
 }
+
+/** One character of the MSL scanned-input state. Operation 0 reads a byte and
+ * returns -1 at the terminator (recording that fact), operation 1 pushes a
+ * byte back (or clears the end flag), and operation 2 reports the end flag.
+ * Evidence: both the scanf engine and the integer converters call this with
+ * those three operations and read the return value as a character. */
+s32 func_02015018(void *context, s32 character, s32 operation)
+{
+    MslInBuffer *state = context;
+    s8 c;
+
+    switch (operation) {
+    case 0:
+        c = *state->input;
+        if (c == 0) {
+            state->atEnd = 1;
+            return -1;
+        }
+        state->input++;
+        return (u8)c;
+    case 1:
+        if (state->atEnd == 0)
+            state->input--;
+        else
+            state->atEnd = 0;
+        return character;
+    case 2:
+        return state->atEnd;
+    default:
+        return 0;
+    }
+}
+
+/** Decimal rounding state used by the %e/%f/%g formatter: a sign byte, a
+ * 16-bit decimal exponent, a digit count and the digit bytes themselves.
+ * The layout is fixed by func_02012bc8, which passes a pointer here. */
+typedef struct MslDecimal {
+    s8 negative;
+    s8 pad;
+    s16 exponent;
+    u8 length;
+    s8 digits[1];
+} MslDecimal;
+
+/** Round the decimal digit string to `index` digits, half to even. Trailing
+ * zeros created by a carry are removed and a carry out of the leading digit
+ * bumps the exponent and leaves a single "1". A negative index resets the
+ * value to "0" with exponent 0. Evidence: func_02012bc8 calls this only from
+ * its %e/%f/%g paths with a digit position, before emitting the exponent. */
+void func_02012aa4(MslDecimal *decimal, s32 index)
+{
+    s8 *digits;
+    s8 *p;
+    s8 *end;
+    s8 digit;
+    s32 carry;
+
+    if (index >= 0)
+        goto normal;
+
+zero:
+    decimal->exponent = 0;
+    decimal->length = 1;
+    decimal->digits[0] = '0';
+    return;
+
+normal:
+    if (index >= decimal->length)
+        return;
+
+    digits = decimal->digits;
+    p = digits + index + 1;
+    digit = *--p - '0';
+    if (digit == 5) {
+        end = digits + decimal->length;
+        do {
+            end--;
+            if (end <= p)
+                break;
+        } while (*end == '0');
+        if (end == p)
+            carry = p[-1] & 1;
+        else
+            carry = 1;
+    } else {
+        carry = digit > 5;
+    }
+
+    if (index == 0)
+        goto finish;
+    do {
+        digit = *--p - '0' + carry;
+        carry = digit > 9;
+        if (carry != 0 || digit == 0) {
+            index--;
+        } else {
+            *p = digit + '0';
+            goto finish;
+        }
+    } while (index != 0);
+
+finish:
+    if (carry != 0) {
+        decimal->exponent++;
+        decimal->length = 1;
+        decimal->digits[0] = '1';
+        return;
+    }
+    if (index == 0)
+        goto zero;
+    decimal->length = index;
+}
+
+/** strcmp: compare two NUL-terminated strings and return the signed
+ * difference of the first differing unsigned byte pair, or zero when equal.
+ * The word-at-a-time path is used only when the strings share alignment, so
+ * the byte tails preserve the exact ANSI result. The loop test is the cheaper
+ * conservative form; a false positive falls into the byte comparison. */
+s32 func_020152cc(const s8 *left, const s8 *right)
+{
+    u32 a;
+    u32 b;
+    u32 diff;
+    u32 align;
+    u32 count;
+
+    a = (u8)*left;
+    b = (u8)*right;
+    diff = a - b;
+    if (diff != 0)
+        return diff;
+    if (((u32)right & 3) != ((u32)left & 3))
+        goto bytes;
+    align = (u32)left & 3;
+    if (align != 0) {
+        if (a == 0)
+            return 0;
+        count = 3 - align;
+        if (count != 0) {
+            do {
+                a = (u8)*++left;
+                b = (u8)*++right;
+                diff = a - b;
+                if (diff != 0)
+                    return diff;
+                if (a == 0)
+                    return 0;
+            } while (--count != 0);
+        }
+        left++;
+        right++;
+    }
+
+    a = *(const u32 *)left;
+    b = *(const u32 *)right;
+    if (((a + 0xfefefeffu) & ~a & 0x80808080u) != 0)
+        goto compare_byte;
+    while (a == b) {
+        a = *(const u32 *)(left += 4);
+        b = *(const u32 *)(right += 4);
+        if ((a + 0xfefefeffu) & 0x80808080u)
+            goto compare_byte;
+    }
+    left--;
+    right--;
+    goto bytes;
+
+compare_byte:
+    a = (u8)*left;
+    b = (u8)*right;
+    diff = a - b;
+    if (diff != 0)
+        return diff;
+
+bytes:
+    if (a == 0)
+        return 0;
+    do {
+        a = (u8)*++left;
+        b = (u8)*++right;
+        diff = a - b;
+        if (diff != 0)
+            return diff;
+    } while (a != 0);
+    return 0;
+}
+
+/** Copy a terminated string, using aligned words when possible.
+ * Evidence: MSL string.c in zeldaret/tp uses the same alignment prefix,
+ * zero-byte test and byte tail; destination must hold the complete string. */
+char* func_02015134(char* dst, const char* src) {
+    register unsigned char *destb, *fromb;
+    register u32 w, t, align;
+
+    fromb = (unsigned char*)src;
+    destb = (unsigned char*)dst;
+
+    if ((align = ((int)fromb & 3)) != ((int)destb & 3)) {
+        goto bytecopy;
+    }
+
+    if (align) {
+        if ((*destb = *fromb) == 0) {
+            return dst;
+        }
+
+        for (align = 3 - align; align; align--) {
+            if ((*(++destb) = *(++fromb)) == 0) {
+                return dst;
+            }
+        }
+        ++destb;
+        ++fromb;
+    }
+
+    w = *((int*)(fromb));
+
+    t = w + 0xfefefeffu;
+    t &= ~w;
+    t &= 0x80808080u;
+    if (t) {
+        goto bytecopy;
+    }
+    destb -= 4;
+
+    do {
+        destb += 4;
+        *(u32 *)destb = w;
+        fromb += 4;
+        w = *(u32 *)fromb;
+
+        t = w + 0xfefefeffu;
+            t &= ~w;
+            t &= 0x80808080u;
+        if (t) {
+            goto adjust;
+        }
+    } while (1);
+
+adjust:
+    destb += 4;
+
+bytecopy:
+    if ((*destb = *fromb) == 0) {
+        return dst;
+    }
+
+    do {
+        if ((*(++destb) = *(++fromb)) == 0) {
+            return dst;
+        }
+    } while (1);
+
+    return dst;
+}
+
+/** Parse an unsigned integer with the scanner's base and overflow rules.
+ * Evidence: MSL strtoul.c in zeldaret/tp calls its reader with this layout;
+ * scanned, negative and overflow are caller-owned output words. */
+extern u32 func_02016750(s32 base, s32 limit, MslReadFn read, void *context,
+                         s32 *scanned, s32 *negative, s32 *overflow);
+/** MSL errno storage; overflow writes ERANGE (34), as in public strtoul.c. */
+extern s32 data_02155d30;
+
+/** Borrowed MSL character classification and uppercase tables.
+ * See DEC-541: a human must configure these symbols before linking this TU. */
+extern const u16 data_0212b01c[];
+extern const u8 data_0212af9c[];
+
+/** MSL scanner states are bit flags so terminal and successful states can
+ * be tested without changing the public source state machine. */
+enum scan_states {
+    start = 0x01,
+    check_for_zero = 0x02,
+    leading_zero = 0x04,
+    need_digit = 0x08,
+    digit_loop = 0x10,
+    finished = 0x20,
+    failure = 0x40
+};
+
+/** Parse a 32-bit unsigned magnitude through a borrowed character callback.
+ * Evidence: zeldaret/tp MSL strtoul.c supplies this state machine. Output
+ * words receive consumed count, sign and overflow; no context is retained. */
+u32 func_02016750(int base, int max_width, int (*ReadProc)(void*, int, int),
+                        void* ReadProcArg, int* chars_scanned, int* negative, int* overflow) {
+    int scan_state = start;
+    int count = 0;
+    int spaces = 0;
+    u32 value = 0;
+    u32 value_max = 0;
+    int c;
+
+    *negative = *overflow = 0;
+
+    if (base < 0 || base == 1 || base > 36 || max_width < 1) {
+        scan_state = failure;
+    } else {
+        c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+    }
+
+    if (base != 0) {
+        value_max = 0xffffffffu / base;
+    }
+
+    while (count <= max_width && c != -1 && !(scan_state & (finished | failure))) {
+        switch (scan_state) {
+        case start:
+            if ((c < 0 || c >= 128 ? 0 : data_0212b01c[c] & 256)) {
+                c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+                count--;
+                spaces++;
+                break;
+            }
+
+            if (c == '+') {
+                c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+            } else if (c == '-') {
+                c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+                *negative = 1;
+            }
+
+            scan_state = check_for_zero;
+            break;
+
+        case check_for_zero:
+            if (base == 0 || base == 16) {
+                if (c == '0') {
+                    scan_state = leading_zero;
+                    c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+                    break;
+                }
+            }
+
+            scan_state = need_digit;
+            break;
+
+        case leading_zero:
+            if (c == 'X' || c == 'x') {
+                base = 16;
+                scan_state = need_digit;
+                c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+                break;
+            }
+
+            if (base == 0) {
+                base = 8;
+            }
+
+            scan_state = digit_loop;
+            break;
+
+        case need_digit:
+        case digit_loop:
+            if (base == 0) {
+                base = 10;
+            }
+
+            if (!value_max) {
+                value_max = 0xffffffffu / base;
+            }
+
+            if ((c < 0 || c >= 128 ? 0 : data_0212b01c[c] & 8)) {
+                if ((c -= '0') >= base) {
+                    if (scan_state == digit_loop) {
+                        scan_state = finished;
+                    } else {
+                        scan_state = failure;
+                    }
+
+                    c += '0';
+                    break;
+                }
+            } else if (!(c < 0 || c >= 128 ? 0 : data_0212b01c[c] & 1) || ((c < 0 || c >= 128 ? c : data_0212af9c[c]) - 'A' + 10) >= base) {
+                if (scan_state == digit_loop) {
+                    scan_state = finished;
+                } else {
+                    scan_state = failure;
+                }
+
+                break;
+            } else {
+                c = (c < 0 || c >= 128 ? c : data_0212af9c[c]) - 'A' + 10;
+            }
+
+            if (value > value_max) {
+                *overflow = 1;
+            }
+
+            value *= base;
+
+            if (c > (0xffffffffu - value)) {
+                *overflow = 1;
+            }
+
+            value += c;
+            scan_state = digit_loop;
+            c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+            break;
+        }
+    }
+
+    if (!(scan_state & (leading_zero | digit_loop | finished))) {
+        count = 0;
+        value = 0;
+        *chars_scanned = 0;
+    } else {
+        count--;
+        *chars_scanned = count + spaces;
+    }
+
+    (*ReadProc)(ReadProcArg, c, 1);
+    return value;
+}
+
+/** Parse a 64-bit unsigned magnitude with the 32-bit scanner callback contract.
+ * Evidence: zeldaret/tp MSL strtoul.c supplies the same states and overflow
+ * checks, extended to an unsigned long long accumulator and limit. */
+u64 func_02016b38(int base, int max_width, int (*ReadProc)(void*, int, int), void* ReadProcArg,
+                              int* chars_scanned, int* negative, int* overflow) {
+    int scan_state = start;
+    int count = 0;
+    int spaces = 0;
+    u64 value = 0;
+    u64 value_max = 0;
+    u64 ullmax = 0xffffffffffffffffULL;
+    int c;
+
+    *negative = *overflow = 0;
+
+    if (base < 0 || base == 1 || base > 36 || max_width < 1) {
+        scan_state = failure;
+    } else {
+        c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+    }
+
+    if (base != 0) {
+        value_max = ullmax / base;
+    }
+
+    while (count <= max_width && c != -1 && !(scan_state & (finished | failure))) {
+        switch (scan_state) {
+            case start:
+                if ((c < 0 || c >= 128 ? 0 : data_0212b01c[c] & 256)) {
+                    c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+                    count--;
+                    spaces++;
+                    break;
+                }
+
+                if (c == '+') {
+                    c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+                } else if (c == '-') {
+                    c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+                    *negative = 1;
+                }
+
+                scan_state = check_for_zero;
+                break;
+
+            case check_for_zero:
+                if (base == 0 || base == 16) {
+                    if (c == '0') {
+                        scan_state = leading_zero;
+                        c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+                        break;
+                    }
+                }
+
+                scan_state = need_digit;
+                break;
+
+            case leading_zero:
+                if (c == 'X' || c == 'x') {
+                    base = 16;
+                    scan_state = need_digit;
+                    c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+                    break;
+                }
+
+                if (base == 0) {
+                    base = 8;
+                }
+
+                scan_state = digit_loop;
+                break;
+
+            case need_digit:
+            case digit_loop:
+                if (base == 0) {
+                    base = 10;
+                }
+
+                if (!value_max) {
+                    value_max = ullmax / base;
+                }
+
+                if ((c < 0 || c >= 128 ? 0 : data_0212b01c[c] & 8)) {
+                    if ((c -= '0') >= base) {
+                        if (scan_state == digit_loop) {
+                            scan_state = finished;
+                        } else {
+                            scan_state = failure;
+                        }
+
+                        c += '0';
+                        break;
+                    }
+                } else if (!(c < 0 || c >= 128 ? 0 : data_0212b01c[c] & 1) || ((c < 0 || c >= 128 ? c : data_0212af9c[c]) - 'A' + 10) >= base) {
+                    if (scan_state == digit_loop) {
+                        scan_state = finished;
+                    } else {
+                        scan_state = failure;
+                    }
+
+                    break;
+                } else {
+                    c = (c < 0 || c >= 128 ? c : data_0212af9c[c]) - 'A' + 10;
+                }
+
+                if (value > value_max) {
+                    *overflow = 1;
+                }
+
+                value *= base;
+
+                if (c > (ullmax - value)) {
+                    *overflow = 1;
+                }
+
+                value += c;
+                scan_state = digit_loop;
+                c = (count++, (*ReadProc)(ReadProcArg, 0, 0));
+                break;
+        }
+    }
+
+    if (!(scan_state & (leading_zero | digit_loop | finished))) {
+        count = 0;
+        value = 0;
+        *chars_scanned = 0;
+    } else {
+        count--;
+        *chars_scanned = count + spaces;
+    }
+
+    (*ReadProc)(ReadProcArg, c, 1);
+    return value;
+}
+
+
+/** Convert a string to an unsigned long, optionally returning the end cursor.
+ * Evidence: the public MSL strtoul wrapper has the same reader, INT_MAX scan
+ * limit, unsigned negation and ERANGE store as the delinked instructions. */
+u32 func_02016fa4(const char *string, char **end, s32 base)
+{
+    u32 value;
+    s32 count, negative, overflow;
+    MslInBuffer state;
+
+    state.input = (const s8 *)string;
+    state.atEnd = 0;
+    value = func_02016750(base, 0x7fffffff, func_02015018, &state,
+                         &count, &negative, &overflow);
+    if (end)
+        *end = (char *)string + count;
+    if (overflow) {
+        value = 0xffffffffu;
+        data_02155d30 = 34;
+    } else if (negative) {
+        value = -value;
+    }
+    return value;
+}
+
