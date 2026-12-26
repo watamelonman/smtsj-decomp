@@ -2,15 +2,65 @@
 
 No matching public SDK source was identified. The original ARM loads, address
 calculations and absolute call relocations establish the operations below.
-Both partial layout views are local and borrow caller-owned storage.
+The partial layout views are local and borrow caller-owned storage.
 
 | Symbol | Evidence and contract |
 | --- | --- |
+| `func_02049c0c` | Stores the by-value pair in the +4 slot. BattleTask passes the object's x/y position. |
+| `func_02049c3c` | Stores the by-value pair in the +8 slot. BattleTask passes the same x with the bounds-adjusted y. |
+| `func_02049c6c` | Stores the by-value pair in the third +0xc slot; the pair getters only read the +4 and +8 slots. |
+| `func_02049c88` | Copies a 12-byte by-value vector into the +0x10 position slot. BattleTask passes three fixed-point coordinates. |
+| `func_02049c28` | Copies the two halfwords at entry +4/+6 into the caller's pair. BattleTask and units 020946e0/020bbd6c read the result as signed coordinates. |
 | `func_0204a0d8` | Returns null or entry +0x1b8. Unit 02047788 treats the result as a halfword ID list. |
 | `func_0204a244` | Returns zero for null or the word at +0x170. Unit 02044904 compares this state with 7. |
 | `func_0204a67c` | Tail-calls `func_0204a44c` with the entry and selector. Unit 020afc28 tests the returned value for selector 21. |
 | `func_0204a688` | Tail-calls `func_0204a538`, which sets two-bit fields at +0x180 for selectors 15–19. |
 | `func_0204a714` | Tail-calls `func_0204a5c4`, which clears selected fields in the block at +0x17c. |
 | `func_0204aa18` | Returns zero for null or the word at +0x28 that unit 0209ee4c passes to `func_0204f158`. |
+| `func_0204ab14` | Returns zero for null or the word at +0x28c. Units 020b0b5c use it as the mode-one base value. |
+| `func_0204ab98` | Returns zero for null or the word at +0x284. Units 020aa118 and 020b0b5c use it as the mode-zero limit. |
 | `func_0204acdc` | Adds +0x294 unconditionally. Library 020ba678 uses the result as an embedded state pointer. |
+| `func_0204ae74` | Clears the two words at +0x38 and +0x3c that `func_0204ae84` initializes together. |
+| `func_0204af70` | For a non-null work, stores the manager alias at +0xe8 of the inner work selected by +0x14. |
+| `func_0204afe0` | Tail-calls `func_02039bb4` with the inner work at +0x14 and the caller's index unchanged, returning the selection word. |
+| `func_0204b044` | Tail-calls `Unk039bb4_Thunk_0203ab84` with the inner work at +0x14 and returns its state. Unit 02095560 switches on the result. |
+| `func_0204b404` | Returns zero for null or the work's +0x20 state. Unit 02095560 stops its phase transition when this is zero. |
 | `func_0204b66c` | Tail-calls `func_0204bb9c` with the integer ID supplied by unit 0202f2a8. |
+| `func_02049c58` | Copies the halfwords at +8 and +10 into the position buffer supplied by unit 020eed24. |
+| `func_02049ca4` | Copies three words from +0x10 into the signed position vector used by unit 0209d060. |
+| `func_02049cd4` | Copies the alternate three-word position at +0x1c for unit 0209d060. |
+| `func_0204a1d0` | Reads the record word at +0x194 (record +0x10) with a 24-byte stride; null returns zero. Units 020aa118 and 020ea208 use it as the mode-indexed first operation query. |
+| `func_0204a1e8` | Reads the record word at +0x18c (record +8) with the same stride; null returns zero. Units 020aa118 and 020ea208 use it as the mode-indexed second operation query. |
+| `func_0204a200` | Reads the unsigned record byte at +0x18b (record +7) with the same stride; null returns zero. |
+| `func_0204a218` | Reads the unsigned record byte at +0x190 (record +0xc) with the same stride; null returns zero. |
+| `func_0204a160` | Reads the word at +0x184 with a 24-byte stride. Unit 020ea208 passes indices 0 and 1. Null returns zero. |
+| `func_0204a178` | Reads the unsigned byte at +0x18a with the same 24-byte stride. Null returns zero. |
+| `func_0204a230` | Returns zero for null or the signed halfword at +0x1b4 extended to a word. |
+| `func_0204a870` | Returns 1 if the word at +0x2a8 is nonzero and 0 otherwise. Unit 02044904 checks for null first. |
+| `func_0204b504` | Stores 1 at data_0215eea4 +4. The relocation addresses the global storage directly, beside the context pointer used by lib_0204d1bc. |
+| `func_02049cb8` | Stores the three incoming vector words at +0x1c, paired with the copy out by func_02049cd4. |
+| `func_0204b4c4` | Returns the context pointer at data_0215eea4 unless the flag at +4 equals one, in which case it returns null. |
+| `func_0204b6f4` | Writes one to the first word of the context at data_0215eea4 if present, independently of the adjacent flag. |
+| `func_0204a120` | Reads the unsigned halfword at entry +0x188 plus 24 bytes per index. Null returns zero. |
+| `func_0204a140` | Reads the unsigned halfword at entry +0x192 plus 24 bytes per index. Null returns zero. |
+| `func_0204a190` | Reads the unsigned halfword at entry +0x198 plus 24 bytes per index. Null returns zero. |
+| `func_0204a1b0` | Reads the unsigned halfword at entry +0x19a plus 24 bytes per index. Null returns zero. |
+| `func_0204a850` | Clears bit zero of the byte at +0x282 and returns one. Null returns zero without a write. |
+| `func_02049bac` | Tests bit zero at +0x27c before comparing the word at +0x26c with the supplied value. |
+| `func_02049d58` | Returns zero for a zero numerator, 1024 for equal nonzero operands, otherwise divides the shifted 32-bit numerator by a nonzero signed denominator. |
+| `func_0204a720` | Passes the packed state at +0x17c and update to func_0204980c and returns one. Either null argument returns zero. |
+| `func_0204a82c` | Tests bit zero at +0x282, returning zero for a missing entry. |
+| `func_0204ac4c` | Copies 48 bytes from +0x1e8 to +0x218 via func_02008904 and returns one, or zero for null. |
+| `func_0204b01c` | Forwards the file at +4 and name to the directory scan in func_02039c60. Missing work or file returns -1. |
+| `func_0204b4e0` | Stores the allocation for 0xa24 bytes at data_0215eea4 and sets its adjacent flag to one. |
+| `func_0204b6d0` | Passes the global context to func_020516d0 and clears only the pointer. |
+| `func_0204a74c` | Negates the three signed axis bytes of the packed state at +0x17c and returns one; null returns zero. The local axis pointer keeps the original fixed +0x17c base with an index loop. |
+| `func_0204a780` | Sets bit index in the four flag bytes at +0x280, at byte index / 8 and bit index % 8; null is ignored. Callers use indices 5–13. |
+| `func_0204a9ec` | Returns one when the entry is null or its +0x170 state is one, otherwise zero. Units 0204d1bc and 020bbd6c exclude entries whose result is nonzero. The two-case switch preserves the original separate zero-return block. |
+| `func_0204aa64` | For a non-null entry and nonzero argument, clears the +0x288 mode-one limit, sets flag bit 4 and clears flag bit 3 at +0x282; returns zero. Unit 020aa118 passes 1. The nonzero guard wraps the writes so both exits share the return-zero path. |
+| `func_0204aba8` | For a non-null entry, clears the +0x284 and +0x28c mode words, clears flag bits 3 and 4, then clears the +0x288 mode-one limit. Null is ignored. |
+| `func_0204ac74` | Clears the state words of the two 24-byte slots at +0x1f0 and +0x208 and returns one; null returns zero. |
+| `func_0204aff0` | Looks up a name through `func_0204b01c`; a missing name or failed lookup returns zero, otherwise `func_0204afe0` selects the index and its result is returned. |
+| `func_0204b3a0` | Releases the +0x10 allocation through `func_02053000`, clears +0x10 and +0x28, and returns one; null returns zero. |
+
+All 56 documented functions match the original instructions. Hard list: none.

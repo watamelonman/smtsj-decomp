@@ -1042,6 +1042,14 @@ relocations at 100%; it does not establish an interrupt, threading or memory
 ordering contract. The switch interprets the raw state word as signed because
 its -2/-1 comparison order and the write poller's -1..2 jump table require it.
 
+## DEC-543 — Use indexed record fields in 02085c48
+
+The five stores share a 0x90-byte record stride. Using the indexed record
+keeps the original load order and register allocation. Separate externs for
+each field cause mwccarm to hoist the address loads. The compiled literals
+use offsets 4, 8, 0x18 and 2 from `data_02175584`, equivalent to the delink's
+`data_02175588`, `data_0217558c`, `data_0217559c` and `data_02175586`.
+A fresh build and objdiff report confirm 100% for the indexed form.
 ## DEC-543 — CARD busy wait loop layout
 
 In func_0200f2f8 the original branches directly to the single flag test at
@@ -1049,6 +1057,43 @@ In func_0200f2f8 the original branches directly to the single flag test at
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
 
+## DEC-547 — Leave the two sdk_02005c80 CP15 cache bodies on the hard list
+
+`func_02006c94` (`DC_FlushRange`) and `func_02006bfc` (`DC_StoreAll`) are
+`asm void` bodies in the pinned NitroSDK `os_cache.c`. Their only meaningful
+instructions are CP15 `mcr` transfers (`c7,c14,1`, `c7,c10,4` and `c7,c10,2`);
+the surrounding add/compare loop is expressible in C but the transfers are not.
+An mwccarm 2.0/sp1p5 probe of `__mcr(15, 0, r2, 7, 10, 2)` emits an external
+call to `__mcr`, so a C definition can never reach 100% in objdiff. The card
+forbids inline assembly and the anticheat gate rejects it, so both functions
+remain linked from the delinked object and are declared with typed parameters
+in `include/libs/NitroSDK/sdk_02005c80.h`. This follows the card's hard-list
+note; the eight-function acceptance bullet conflicts with it and needs the
+owner's acceptance or revision. See
+`docs/functions/libs-nitrosdk-sdk-02005c80.md`.
+## DEC-544 — Keep NitroSDK divider and square-root operand stores coalesced
+
+The 64-bit divider numerator/denominator and square-root parameter registers in
+`sdk_0200101c.c` use plain typed views rather than `volatile` views. With
+`volatile` 64-bit accesses mwccarm 2.0/sp1p5 splits the adjacent stores and
+schedules the square-root high-word shift before the first store, differing
+from the delinked `func_02001e48` (332 bytes) and `func_020023e0` (280 bytes).
+The busy flags in the wait loops and the results remain volatile, so the writes
+stay ordered ahead of polling; the plain operand views reproduce the original
+coalesced stores and instruction order at 100%. This is a code-generation
+constraint, not a synchronization contract.
+## DEC-544 — CARD lock loop rotation and DMA pointer schedule
+
+The original CARDi_LockResource loop at 0200f0a0 tests the owner at the loop
+latch, while MWCC rotates the ordinary `while` form into a duplicated first
+test. Writing the wait as explicit labels reproduces the target branch layout
+without changing behaviour. In CARDi_SetCardDma at 0200fcd4 the provider
+pointer must stay live across the DMA setup; a null guard on that global
+address, which is always false, keeps MWCC from rematerialising the address
+after the call. The lock routine is also defined at the end of the file so the
+forward call from 0200f390 keeps the delink's branch placeholder and objdiff
+reports the caller at 100%. All three choices are code-generation constraints,
+not new runtime contracts.
 ## DEC-544 — Reference sdk_0208e1f0's work singleton as external storage
 
 **Date:** 2026-12-25 · **Status:** Active
@@ -1085,3 +1130,32 @@ sites; the provider's empty body is unchanged.
 contains one absolute data address until the human-owned symbol map changes.
 **What would make us revisit.** A configured symbol for 0x02000bdc, or a source
 form that reproduces the double test without the extra condition.
+## DEC-545 — Reuse the public NitroSDK FS layouts for 0200a5xx
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** Six helpers in `libs/NitroSDK/sdk_0200a528.c` reproduce
+`FSi_SeekDirDirect`, `FSi_ReadFileCommand`, `FSi_WriteFileCommand`,
+`FS_InitArchive`, `FS_InitFile` and `FS_CloseFile` from the public NitroSDK FS
+sources in pret/pokediamond. Their instruction selection depends on the public
+`FSFile`/`FSArchive` layouts: the command argument unions place the read/write
+destination and length at +0x30/+0x38, the archive function slots sit at
++0x48/+0x4c, and the queue heads/tails follow the documented order.
+**Decision.** Add borrowed `Unk0200a528File`/`Unk0200a528Archive` views with
+those documented fields and write the six routines in the public source form.
+Use chained assignments for the queue initializers because mwcc emits the
+original tail-before-head stores only from the right-to-left assignment form.
+**Cost accepted.** The neutral symbol names stay in `symbols.txt`; the comments
+and this entry record the public mapping rather than renaming protected symbols.
+**What would make us revisit.** A configured symbol/name table that identifies
+the FS library for this unit, allowing the public names to replace the neutral
+ones.
+
+## DEC-546 — Preserve CARD lock and page update order
+
+The CARD initializer writes the shared lock owner and reference count in
+order before publishing its command. A local volatile view keeps that order
+without changing accesses in existing lock helpers. The DMA interrupt and
+CPU read loops advance the same three fields by one page. Separate inline
+helpers preserve the unsigned pending flag in the interrupt handler and the
+direct branch on remaining length in the polling loop. With a single signed
+helper MWCC folds the interrupt handler's flag into the branch.
