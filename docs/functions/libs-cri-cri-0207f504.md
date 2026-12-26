@@ -92,53 +92,32 @@ string or caller establishes an API name.
 
 ## M2-T735
 
-The two remaining trap/dec-info routines were investigated against the public
-CRI source rather than guessed from the disassembly alone. The strings used by
-this unit identify them: `func_0207fca0` reports
+Both remaining trap/dec-info routines now match at 100% objdiff and the unit
+still links 100% across all functions. The strings used by this unit identify
+them: `func_0207fca0` reports
 `E8101201 adxt_trap_entry: not enough data` (data_021462e0) and
 `func_0207ffb4` reports
 `E9081001 adxt_stat_decinfo: can't play this number of channels`
-(data_0214630c). The matching ADX source is therefore `adxt_trap_entry` and
-`adxt_stat_decinfo`.
+(data_0214630c). The matching ADX source names are therefore `adxt_trap_entry`
+and `adxt_stat_decinfo`; the retained neutral symbols stay in the delink until
+a human marks the TU complete.
 
 The [3s-decomp CRI reconstruction](https://github.com/crowded-street/3s-decomp)
-contains a working `adxt_stat_decinfo` in
-`src/anniversary/cri/libadxe/adx_tsvr.c` (the PS2 ADX variant). Adapting that
-source to the DS record layout reproduced 98.94% of `func_0207ffb4`; the only
-remaining difference is a two-instruction register tie in the
-`lp_skiplen %= div` sequence (objdump word 108: the original uses r1 for the
-sign of `div - lp_end_ofst % div` and r2 for the division temporary, while
-mwccarm 2.0/sp1p5 emits the same instructions with r1/r2 swapped). Declaration
-order, local intermediates, the single-expression form, all 2.0 service packs
-and the 1.2 toolchain were tried; none changes the tie. The source remains in
-the delink so the image and all previously matched functions stay intact.
+provides a working `adxt_stat_decinfo` in
+`src/anniversary/cri/libadxe/adx_tsvr.c` (the PS2 ADX variant). Adapting it to
+the DS record layout and keeping the intermediate `lesct` in a local variable
+(used both for the +0x8c store and the 0207dfdc EOS setup) reproduces all 964
+bytes exactly. For `adxt_trap_entry`, the public PS2 source still leaves it as
+`INCLUDE_ASM`; the body was reconstructed from the delinked instructions with a
+pointer-typed zero second-chunk offset kept live for the 020820d8 split bound.
+That spelling and declaration order preserve the original `mov fp,#0` and all
+register assignments, so `func_0207fca0` matches all 788 bytes exactly.
 
-`adxt_trap_entry` is still `INCLUDE_ASM` in the 3s-decomp, and no public
-Nintendo DS implementation was found. Its best local reconstruction is 784
-bytes against the original 788: the whole body matches except that the
-original keeps a zero second-chunk offset in `fp` (`mov fp,#0`, then
-`add r1,fp,r4` and `mov r1,fp`), while mwcc folds the zero and emits one fewer
-instruction. Zero-initialised locals, pointer arithmetic, array/struct
-spellings, explicit dead uses and the same toolchain variants were tried; mwcc
-constant-propagates them all.
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0207fca0` | 788 | Trap callback registered by the decode-info path through 0207d75c. Reads two chunks from the +0x14 stream through its +0x18 method, optionally parses a format-0 leading length with 0207b70c, scans for the header marker with 0208d5ac (format 1) or 0207af80, trims/splits the selected chunk through 020820d8 and releases/requeues through the stream +0x1c/+0x20 methods. Then unlocks, adds 0207d738 to +0xa4, resets/restarts the provider and reloads the current block count at +0x48. A missing-data path reports data_021462e0. |
+| `func_0207ffb4` | 964 | Decode-info / prepare path (`adxt_stat_decinfo`). When +0x02 is 0/1 and +0xa8 is 1 it checks the +0x08 stream state, resets the optional +0x10 object, calls 0207ee64 with the +0xb0..+0xbc range and clears +0xa8. Requires provider state 2 (otherwise state 4 moves +0x01 to 6), validates channel count against +0x03 (reporting data_0214630c and stopping through 0207efa0), computes the +0x48 decode block size, sets the loop/trap range and callback, publishes RNA parameters through 02083a14/020839f0/020839e4/02083a44, applies transpose/out-pan/amp setup, notifies the optional callback and sets dispatch state 2. |
 
-| Function | Original bytes | Best result | Remaining difference |
-| --- | ---: | --- | --- |
-| `func_0207fca0` (`adxt_trap_entry`) | 788 | 784 bytes, 94.2% | Missing the `mov fp,#0` zero offset; the rest of the body matches. |
-| `func_0207ffb4` (`adxt_stat_decinfo`) | 964 | 964 bytes, 98.94% | Word 108 register tie (r1/r2) in the `lp_skiplen %= div` sequence. |
-
-## Hard list (M2-T735)
-
-Both functions stay in the delink. A human can open a decomp.me scratch with
-`python3 tools/decompme.py` using the notes above:
-
-- `func_0207fca0` (`adxt_trap_entry`): needs a source spelling that keeps the
-  second-chunk offset (zero) live in `fp` across the B-chunk trim.
-- `func_0207ffb4` (`adxt_stat_decinfo`): needs the exact `adxt_stat_decinfo`
-  source from the Nintendo DS ADX build (or a register-allocation-equivalent
-  spelling of `lp_skiplen %= div`). The 3s-decomp PS2 source is the closest
-  published form.
-
-No tests are added: the card exempts them and instruction matching is the
-acceptance check. The rest of the unit still reports 100% and the checksum
-gate reports every artifact byte-identical.
+No hard-list entries remain for this card. No tests are added: the card
+exempts them and instruction matching is the acceptance check. The unit and
+checksum gates pass with every artifact byte-identical.

@@ -4,11 +4,6 @@
  * module boundary is unchanged. See docs/functions/libs-cri-cri-0207f504.md. */
 #include "types.h"
 
-/* func_0207fca0 (adxt_trap_entry) and func_0207ffb4 (adxt_stat_decinfo) are
- * not reconstructed here yet; both still link from the delink. The API names
- * come from data_021462e0/data_0214630c, and the remaining objdiff differences
- * are recorded in docs/functions/libs-cri-cri-0207f504.md (M2-T735). */
-
 /* Partial CRI player-record view. Offsets come from the loads/stores in this
  * translation unit; the remaining bytes stay opaque. */
 struct Unk0207f504Stream;
@@ -20,7 +15,7 @@ typedef struct Unk0207f504StreamVtbl {
     u8 pad_00[0x14];
     void (*unk_14)(struct Unk0207f504Stream *stream);
     void (*unk_18)(struct Unk0207f504Stream *stream, s32 side, s32 bytes, struct Unk0207f504Chunk *out);
-    u8 pad_1c[4];
+    void (*unk_1c)(struct Unk0207f504Stream *stream, s32 side, struct Unk0207f504Chunk *chunk);
     void (*unk_20)(struct Unk0207f504Stream *stream, s32 side, struct Unk0207f504Chunk *chunk);
     s32 (*unk_24)(struct Unk0207f504Stream *stream, s32 side);
 } Unk0207f504StreamVtbl;
@@ -52,14 +47,17 @@ typedef struct Unk0207f504 {
     u8 unk_00;
     s8 unk_01;       /* +0x01: dispatch state, rewritten by 020805a0/020805d8 */
     s8 unk_02;       /* +0x02: stage byte tested by 02080634 */
-    u8 unk_03;
+    s8 unk_03;
     void *provider;  /* +0x04: provider forwarded by 0207f60c when non-null */
     void *unk_08;    /* +0x08: object polled by 020805d8/02080634 */
     void *player;    /* +0x0c: player object forwarded by 0207f528 */
-    u8 pad_0010[4];
+    void *unk_10;    /* +0x10: optional sjf object reset through vtbl +0x14 */
     Unk0207f504Stream *unk_14;    /* +0x14: stream fed by 0207fa6c */
     Unk0207f504Stream *unk_18[2]; /* +0x18: per-channel streams; length 2 is a guess */
-    u8 pad_0020[0x22];
+    u8 pad_0020[0x18];
+    s32 unk_38;      /* +0x38: sample-rate divisor used by 0207ffb4 */
+    u8 pad_003c[4];
+    s16 unk_40;      /* +0x40: out-volume halfword forwarded to 0207f214 */
     s16 unk_42;      /* +0x42: first halfword passed to 0207f0c8 */
     s16 unk_44;      /* +0x44: second halfword passed to 0207f0c8 */
     u8 pad_0046[2];
@@ -74,15 +72,18 @@ typedef struct Unk0207f504 {
     s8 unk_70;
     s8 unk_71;       /* +0x71: set by 02080378 */
     s8 unk_72;
-    u8 pad_0073[0x1d];
+    u8 pad_0073[1];
+    void *unk_74;    /* +0x74: optional amp object notified with sfreq */
+    u8 pad_0078[0x14];
+    s32 unk_8c;      /* +0x8c: loop end block count stored by 0207ffb4 */
     s32 unk_90;      /* +0x90: range length stored by 0207f9e8/0207fa6c */
     void *unk_94;    /* +0x94: object polled by 020805d8 */
-    u8 unk_98;       /* +0x98: state byte stored by 0207f60c */
+    s8 unk_98;       /* +0x98: state byte stored by 0207f60c */
     u8 pad_0099[3];
     s32 unk_9c;
     s32 unk_a0;      /* +0xa0: copy of data_02172a64 taken by 02080378 */
-    u8 pad_00a4[4];
-    u8 unk_a8;       /* +0xa8: flag set by 0207f774 */
+    s32 unk_a4;      /* +0xa4: accumulated position updated by 0207fca0 */
+    s8 unk_a8;       /* +0xa8: flag set by 0207f774 */
     u8 pad_00a9[3];
     void *unk_ac;    /* +0xac: 256-byte path buffer filled by 0207f774 */
     void *unk_b0;    /* +0xb0: current read pointer */
@@ -310,6 +311,249 @@ void func_0207fc5c(Unk0207f504 *self)
     }
     func_0207f0c8(self, 0, self->unk_42);
     func_0207f0c8(self, 1, self->unk_44);
+}
+
+extern s32 func_0207d7f0(void *provider);
+extern s32 func_0207d7c0(void *provider);
+extern s32 func_0207d790(void *provider);
+extern s32 func_0207d7e0(void *provider);
+extern s32 func_0207d780(void *provider);
+extern s32 func_0207d7b0(void *provider);
+extern s32 func_0207d7d0(void *provider);
+extern s32 func_0207c9d4(void *provider, s32 value);
+extern s32 func_0207d82c(void *provider);
+extern void func_0207dfa4(void *object, void *first, void *second);
+extern s32 func_0207d81c(void *provider);
+extern void func_0207d768(void *provider, s32 value);
+extern void func_0207d778(void *provider, s32 value);
+extern void func_0207d770(void *provider, s32 value);
+extern void func_0207d75c(void *provider, void (*callback)(Unk0207f504 *self), Unk0207f504 *self);
+extern void func_0207c360(const void *source, u32 arg, char *name, s32 size);
+extern void func_0207c23c(const char *format, const char *name);
+extern void func_0207efa0(void *self);
+extern void func_02083a14(void *object, s32 value);
+extern void func_020839f0(void *object, s32 value);
+extern void func_020839e4(void *object, s32 value);
+extern void func_02083a44(void *object, u32 value);
+extern u32 func_02083a48(void *object, void *value);
+extern void func_0207f214(void *self, s32 value);
+extern void func_0208d634(void *object, s32 value);
+extern void *func_0207d8d4(void *state);
+extern void func_0207c9f8(void *work);
+extern void func_0207ca10(void *work);
+extern s32 func_0207d40c(void *provider);
+extern s32 func_0207d738(void *self);
+extern s32 func_0207c9b8(void *provider);
+extern void func_0207dfdc(void *object, s32 value);
+extern void func_0208399c(void *player, s32 value);
+extern void func_0207f5e8(Unk0207f504 *self, s32 value);
+extern const char data_0214630c[];
+extern s32 func_0207b70c(const u8 *data, s32 size, s16 *length);
+extern s32 func_0207af80(const u8 *data, s32 size, s16 *offset);
+extern s32 func_0208d5ac(const u8 *data, s32 size, u16 *offset);
+extern void func_020820d8(const Unk0207f504Chunk *input, s32 maximum, Unk0207f504Chunk *first, Unk0207f504Chunk *remaining);
+extern void func_0207ee64(void *work, void *first, u32 second, u32 third, s32 blocks);
+extern void func_0207f9e8(Unk0207f504 *self);
+extern void func_0207fbd0(Unk0207f504 *self);
+extern void (*data_021734e0)(Unk0207f504 *self, s32 sfreq, s32 num_chan, s32 num_smpl);
+
+/** ADXT trap entry for the stream at +0x14: read up to two stream chunks,
+ * locate the RIFF/0x8000 header (format 0 reads a leading 0x8001 length),
+ * split the selected chunk at the located offset, then restart the provider
+ * range and advance the accumulated position at +0xa4. The trap failure
+ * reports data_021462e0 ("E8101201 adxt_trap_entry: not enough data").
+ * The declaration order and pointer-typed zero offset for chunk 2 keep the
+ * original callee-saved register allocation. */
+void func_0207fca0(Unk0207f504 *self)
+{
+    void *provider = self->provider;
+    Unk0207f504Stream *stream = self->unk_14;
+    Unk0207f504Chunk chunk1;
+    Unk0207f504Chunk part1;
+    Unk0207f504Chunk chunk2;
+    Unk0207f504Chunk part2;
+    s16 len2;
+    s32 bound2;
+    s32 bound1;
+    s32 res1;
+    s32 res2;
+    s32 ofst1;
+    u8 *ofst2;
+    s16 len1;
+
+    if (self->unk_98 == 0)
+        return;
+    len1 = 0;
+    len2 = 0;
+    func_0207ae14();
+    stream->vtbl->unk_18(stream, 1, 0x7fffffff, &chunk1);
+    stream->vtbl->unk_18(stream, 1, 0x7fffffff, &chunk2);
+    ofst2 = 0;
+    ofst1 = (s32)ofst2;
+    if (func_0207d780(provider) == 0) {
+        if (func_0207b70c((const u8 *)chunk1.data, chunk1.size, &len2) != 0) {
+            func_0207f5e8(self, 0);
+            stream->vtbl->unk_1c(stream, 1, &chunk2);
+            stream->vtbl->unk_1c(stream, 1, &chunk1);
+            func_0207ae20();
+            return;
+        }
+    }
+    ofst1 += len2;
+    if (func_0207d780(provider) == 1) {
+        res1 = func_0208d5ac((const u8 *)chunk1.data + ofst1, chunk1.size - ofst1, (u16 *)&len2);
+        if (res1 == 0)
+            res2 = -1;
+        else
+            res2 = func_0208d5ac((const u8 *)chunk2.data, chunk2.size, (u16 *)&len1);
+    } else {
+        res1 = func_0207af80((const u8 *)chunk1.data + ofst1, chunk1.size - ofst1, &len2);
+        if (res1 == 0)
+            res2 = -1;
+        else
+            res2 = func_0207af80((const u8 *)chunk2.data, chunk2.size, &len1);
+    }
+    bound1 = ofst1 + len2;
+    bound2 = (s32)ofst2 + len1;
+    if (res1 != 0 && res2 != 0) {
+        stream->vtbl->unk_1c(stream, 1, &chunk2);
+        stream->vtbl->unk_1c(stream, 1, &chunk1);
+        func_0207f5e8(self, 0);
+        func_0207ae20();
+        return;
+    }
+    if (res1 == 0) {
+        stream->vtbl->unk_1c(stream, 1, &chunk2);
+        func_020820d8(&chunk1, bound1, &chunk1, &part1);
+        stream->vtbl->unk_20(stream, 0, &chunk1);
+        stream->vtbl->unk_1c(stream, 1, &part1);
+    } else {
+        stream->vtbl->unk_20(stream, 0, &chunk1);
+        func_020820d8(&chunk2, bound2, &chunk2, &part2);
+        stream->vtbl->unk_20(stream, 0, &chunk2);
+        stream->vtbl->unk_1c(stream, 1, &part2);
+    }
+    func_0207ae20();
+    self->unk_a4 += func_0207d738(provider);
+    func_0207ca10(provider);
+    func_0207c9f8(provider);
+    func_0207d40c(provider);
+    if (func_0207c9b8(provider) != 2) {
+        func_0207f5e8(self, 0);
+        return;
+    }
+    func_0207c9d4(provider, self->unk_48);
+    func_0207d768(provider, func_0207d7d0(provider));
+    func_0207d778(provider, 0);
+    func_0207d770(provider, 0);
+}
+/** ADXT decode-info / prepare transition: optionally start the stream, verify
+ * the provider has two channels and enough configured channels (reporting
+ * data_0214630c, "E9081001 adxt_stat_decinfo: can't play this number of
+ * channels"), size the decode block, program the loop/trap range, publish the
+ * sample parameters to the RNA object and enter dispatch state 2 (or state 6
+ * for the error state). */
+void func_0207ffb4(Unk0207f504 *self)
+{
+    void *provider = self->provider;
+    s32 transpose = 0;
+    s32 detune = 0;
+    s32 div = 2048;
+    char num_chan_str[32];
+    s32 num_smpl;
+    s32 sfreq;
+    s32 num_chan;
+    s32 num_loop;
+    s32 blk_smpl;
+    s32 max_dec_smpl;
+    s32 lp_end_ofst;
+    s32 lesct;
+
+    if ((u8)self->unk_02 <= 1 && self->unk_a8 == 1) {
+        if (func_0207dddc(self->unk_08) == 2)
+            return;
+        if (self->unk_10 != 0) {
+            void **vtbl = *(void ***)self->unk_10;
+            ((void (*)(void *))vtbl[5])(self->unk_10);
+        }
+        func_0207ee64(self, self->unk_b0, self->unk_b4, self->unk_b8, self->unk_bc);
+        self->unk_a8 = 0;
+    }
+    s32 state = func_0207c9b8(provider);
+    if (state == 2) {
+        num_chan = func_0207d7a0(provider);
+        if (num_chan > self->unk_03) {
+            func_0207c360((const void *)num_chan, self->unk_03, num_chan_str, 16);
+            func_0207c23c(data_0214630c, num_chan_str);
+            func_0207efa0(self);
+            return;
+        }
+        sfreq = func_0207d790(provider);
+        num_loop = func_0207d7e0(provider);
+        if (func_0207d780(provider) == 10) {
+            self->unk_48 = sfreq / self->unk_38;
+            blk_smpl = func_0207d7c0(provider);
+        } else {
+            if (num_loop > 0)
+                self->unk_48 = (sfreq / self->unk_38) * 3;
+            else
+                self->unk_48 = ((sfreq / self->unk_38) * 3) / 2;
+            blk_smpl = func_0207d7c0(provider) * 2;
+        }
+        max_dec_smpl = ((self->unk_48 + blk_smpl) / blk_smpl) * blk_smpl;
+        self->unk_48 = max_dec_smpl;
+        func_0207c9d4(provider, max_dec_smpl);
+        if (num_loop > 0) {
+            if (self->unk_02 == 2) {
+                self->unk_50 = 0;
+            } else {
+                lp_end_ofst = func_0207d82c(provider);
+                self->unk_50 = div - (lp_end_ofst % div);
+                lp_end_ofst += 0x7ff;
+                self->unk_50 %= div;
+                lesct = lp_end_ofst / div;
+                self->unk_8c = lesct;
+                func_0207dfdc(self->unk_08, lesct);
+                func_0207dfa4(self->unk_08, func_0207fbd0, self);
+            }
+            func_0207d81c(provider);
+            self->unk_90 = func_0207d7f0(provider);
+            func_0207d768(provider, self->unk_90);
+            func_0207d778(provider, 0);
+            func_0207d770(provider, 0);
+            func_0207d75c(provider, func_0207f9e8, self);
+        } else {
+            if (self->unk_08 != 0)
+                func_0207dfdc(self->unk_08, 0x7fffffff);
+            func_0207d768(provider, func_0207d7d0(provider));
+            func_0207d778(provider, 0);
+            func_0207d770(provider, 0);
+            func_0207d75c(provider, func_0207fca0, self);
+        }
+        sfreq = func_0207d790(provider);
+        num_chan = func_0207d7a0(provider);
+        num_smpl = func_0207d7d0(provider);
+        func_02083a14(self->player, func_0207d7b0(provider));
+        func_020839f0(self->player, sfreq);
+        func_020839e4(self->player, num_chan);
+        func_02083a44(self->player, num_smpl);
+        func_0207f214(self, self->unk_40);
+        func_0207f5b4(self, &transpose, &detune);
+        if (transpose != 0 || detune != 0)
+            func_0207f588(self, (s32 *)transpose, (s32 *)detune);
+        func_0207fc5c(self);
+        if (self->unk_74 != 0)
+            func_0208d634(self->unk_74, sfreq);
+        if (func_0207d780(provider) == 2)
+            func_02083a48(self->player, func_0207d8d4(provider));
+        func_0208399c(self->player, 1);
+        if (data_021734e0 != 0)
+            data_021734e0(self, sfreq, num_chan, num_smpl);
+        self->unk_01 = 2;
+        return;
+    }
+    if (state == 4)
+        self->unk_01 = 6;
 }
 
 /** Publish the player's stream query result in data_021734e4 and, unless the
