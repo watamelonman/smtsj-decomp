@@ -620,3 +620,14 @@ definitions across changed files), and checksum pass; checksum reports all
 artifacts byte-identical. The fresh report individually confirms the six card
 matches at 100% and both missing functions at 0%. A passing gate therefore
 does not resolve the reviewer blocker. `git diff --check` also passes.
+
+### M2-T1101 attempt 4 (claude) — status recheck
+
+Rebuilt and re-compared each card function with `tools/hand/cmp.py`: the six
+retained functions (`func_0201b27c`, `func_0201b8d4`, `func_0201c648`,
+`func_0201bc40`, `func_0201b40c`, `func_020186d4`) report OK. `func_0201d8c4`
+and `_fadd` are still absent; the ROM square root contains CLZ/RRX/ADCS/SBCS
+sequences that mwcc 2.0/sp1p5 does not emit from C (see the probes above),
+and `_fadd` branches without a relocation into `_fsub + 12` in another unit.
+Both stay on the hard list for a human decision (decomp.me scratch or an
+acceptance-scope revision). Gates: anticheat, tests, match and checksum pass.
