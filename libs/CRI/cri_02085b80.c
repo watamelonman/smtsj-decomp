@@ -244,13 +244,28 @@ u32 func_020863f0(Unk02085b80Record *record, u16 *first, u16 *second)
     return available;
 }
 
-/*
- * func_02085c48 links from the delinked original. Its reconstruction (stored
- * record view, see docs/functions/libs-cri-cri-02085b80.md and the hard list)
- * reproduces the original instruction stream exactly, but the delinked object
- * spells the four folded pool literals as data_02175588/8c/9c/86 while the C
- * form references data_02175584 + {4,8,0x18,2}; objdiff compares literal
- * symbol names, so it stops at 99.65%. Spelling those literals with their own
- * symbols instead makes mwccarm hoist the literal loads and re-allocate
- * registers (84.58%), so no C form matches at 100% with this toolchain.
+extern void func_0202a890(void *context);
+extern s32 func_0202a908(void *context, s32 mode, u32 *arguments);
+
+/** Reserve the first free record and borrow the channel's 0x1800-byte buffer.
+ * The provider reads the argument block starting at the first settings word.
+ * Return null on exhaustion or setup failure. See DEC-543 for pool offsets.
  */
+Unk02085b80Record *func_02085c48(s32 channel, u8 *buffer, u32 arguments, ...)
+{
+    s32 i;
+    Unk02085b80Record *entry = data_02175584;
+    for (i = 0; i < 8; i++, entry++) {
+        if (entry->unk_000 == 0) break;
+    }
+    if (i == 8) return 0;
+    entry = &data_02175584[i];
+    func_0202a890(entry->unk_034);
+    if (func_0202a908(entry->unk_034, 1, &arguments) == 0) return 0;
+    data_02175584[i].buffer = buffer + channel * 0x1800;
+    data_02175584[i].unk_008 = 16;
+    data_02175584[i].unk_018 = 0x1800;
+    data_02175584[i].unk_000 = 1;
+    data_02175584[i].unk_002 = *(u8 *)&arguments;
+    return &data_02175584[i];
+}
