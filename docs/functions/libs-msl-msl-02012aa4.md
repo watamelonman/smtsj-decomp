@@ -220,6 +220,35 @@ Human-owned configuration handoff:
 - Reconstruct and validate qsort against the corrected boundary; require all
   eight targets at 100% and checksum validation before declaring completion.
 
+## M2-T1056 targets
+
+Three of the five M2-T1056 targets match at 100%; `func_0201332c` and
+`func_02015504` stay linked from the delink (see the hard list). The C follows
+the public MSL scanf/printf sources (zeldaret/tp `scanf.c`, `printf.c`).
+
+### func_02013dcc — 1272 bytes (scanf parse_format)
+
+Parses one scanf conversion spec after `%`: assignment suppression, field
+width, size modifiers (`hh`, `h`, `l`, `ll`, `L`, `j`, `z`, `t`) and the
+conversion character, building the `%[...]` character-set bitmap. Returns the
+cursor past the spec. Evidence: its only caller is the input engine below, and
+the default spec it copies first is `data_0212b11c`. Matches 100%.
+
+### func_020142c4 — 3412 bytes (scanf __sformatter)
+
+Formatted-input engine: matches literal and whitespace format bytes, then for
+each spec reads through the `ReadProc` callback and stores integers (via
+`func_02016750`/`func_02016b38`), floats (via `func_02015504`), strings,
+character sets and `%n` counts. Returns the conversion count, or -1 on EOF
+before any conversion. Evidence: `func_0201509c` (vsscanf) calls it with the
+string reader `func_02015018`. Matches 100%.
+
+### func_02012bc8 — 1892 bytes (printf float_conv)
+
+Formats a double for `%e`/`%f`/`%g` conversions: converts with
+`func_0201c7c8`, rounds via `func_02012aa4`, and writes digits, exponent and
+sign backwards into `buff`, handling inf/nan strings. Matches 100%.
+
 ## Hard list
 
 ### func_02013c68 — 348 bytes (qsort) and func_02013dc4 — 8 bytes
@@ -329,3 +358,18 @@ A full match therefore depends on a maintainer editing `config/arm9/symbols.txt`
 implementation above to the TU and confirm 100% with objdiff before marking the
 target done.
 
+### func_0201332c — 2084 bytes (printf __pformatter)
+
+Not attempted within this card's budget after the earlier attempt spent it on
+the scanner; no C definition is in the TU. Candidate source: MSL `printf.c`
+`__pformatter`, calling `func_02012080` (long), `func_02012bc8` (double) and the
+write callback. Open a decomp.me scratch with `tools/decompme.py`.
+
+### func_02015504 — 4684 bytes (scanf __strtold)
+
+A transcription of the MSL `__strtold` state machine (decimal and hexadecimal
+paths, `func_0201c870` for decimal conversion) reached 94.53% objdiff; the
+remaining differences are register allocation and block ordering in the
+hexadecimal mantissa/exponent packing. The definition was removed so the TU only
+contains 100% functions and the diff stays within the size limit. Next step:
+decomp-permuter on the 94.53% draft (`git show eacf820e:libs/MSL/msl_02012aa4.c`).
