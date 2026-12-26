@@ -1,6 +1,6 @@
 # NitroSDK matrix helpers (0x02000d60)
 
-Two of the eight requested functions match the original ARM/Thumb
+Six of the twelve requested functions match the original ARM/Thumb
 instructions at **100%** in objdiff using mwccarm 2.0/sp1p5. Six functions are
 on the hard list below and continue to link from the delinked object. The
 original `func_` linker names are retained for objdiff and linking. This TU
@@ -14,10 +14,12 @@ The routines are transcribed in pret/pokediamond:
 - [FX_mtx33.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/FX_mtx33.c)
 - [FX_mtx43.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/FX_mtx43.c)
 
-Those references declare every function in this card as `asm void`; they give
-the exact instruction sequence and the matrix layout but no portable C source.
-The Q12 unit is 4096. Matrix storage is caller-owned and word-aligned; the
-rotation helpers take caller-supplied Q12 sine and cosine and allocate nothing.
+Those references declare the rotation and identity helpers as `asm void`; they
+give the exact instruction sequence and the matrix layout but no portable C
+source. The public references also contain portable C for the scale-apply
+and vector-multiply helpers, which compile unchanged to the original
+instructions here. The Q12 unit is 4096. Matrix storage is caller-owned and
+word-aligned; all helpers take caller-supplied Q12 values and allocate nothing.
 The symbols at 0x02000d78, 0x02000ec0, 0x02000edc and 0x02000ef8 are Thumb;
 the others are ARM, as recorded in `config/arm9/symbols.txt`.
 
@@ -27,12 +29,16 @@ the others are ARM, as recorded in `config/arm9/symbols.txt`.
 | --- | --- | --- |
 | `func_02000d60` | `MTX_Identity22_`: write the four Q12 entries of a 2x2 identity (`4096, 0, 0, 4096`). | hard list |
 | `func_02000d78` | `MTX_Rot22_`: write `{cos, sin, -sin, cos}` to four entries. | 100% (12 bytes) |
+| `func_02000d84` | `MTX_ScaleApply22`: scale source row 0 by `x` and row 1 by `y`, truncating each signed 64-bit Q12 product. Source and destination may alias. | 100% (88 bytes) |
 | `func_02000ddc` | `MTX_Identity33_`: write the nine Q12 entries of a 3x3 identity, with entry 8 stored first. | hard list |
+| `func_02000e00` | `MTX_ScaleApply33`: scale source rows 0/1/2 by `x`/`y`/`z`, truncating each signed 64-bit Q12 product. Source and destination may alias. | 100% (192 bytes) |
 | `func_02000ec0` | `MTX_RotX33_`: 3x3 X-axis rotation; sine at entry 5, negative sine at entry 7 and unit at entry 0. | 100% (28 bytes) |
 | `func_02000edc` | `MTX_RotY33_`: 3x3 Y-axis rotation; cosine at entries 0 and 8, sine at entry 6, negative sine at entry 2 and unit at entry 4. | hard list |
 | `func_02000ef8` | `MTX_RotZ33_`: 3x3 Z-axis rotation; cosine at entries 0 and 4, sine at entry 1, negative sine at entry 3 and unit at entry 8. | hard list |
+| `func_02000f10` | `MTX_MultVec33`: multiply a Q12 vector by a 3x3 matrix, truncating each three-term 64-bit sum by 12. Input and output may alias. | 100% (124 bytes) |
 | `func_02000f8c` | `MTX_Identity43_`: write the twelve Q12 entries of a 4x3 identity (three columns per row). | hard list |
 | `func_02000fb4` | `MTX_Copy43To44_`: expand four three-entry rows into four four-entry rows, appending `0, 0, 0, 4096`; `src` is the first argument and `dst` the second. | hard list |
+| `func_02000fe8` | `MTX_ScaleApply43`: scale the upper 3x3 block through `func_02000e00` and copy entries 9..11 unchanged. Source and destination may alias. | 100% (52 bytes) |
 
 ## Hard list
 
@@ -64,7 +70,7 @@ which stores used volatile access did not recover the target sequence.
 ## Validation
 
 The original object provides the executable reference in place of new unit
-tests (the card sets `tests_required = false`). The match gate verifies both
+tests (the card sets `tests_required = false`). The match gate verifies the six
 compiled bodies at 100%; the checksum gate verifies that the linked image is
 still byte-identical, and the anticheat and unit-test gates pass. No assembly,
 asm includes, byte blobs or optimizer pragmas are used in the retained C.
