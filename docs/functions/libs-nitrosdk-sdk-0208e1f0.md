@@ -83,3 +83,37 @@ arithmetic. The function is reconstructed in this card's scratch work but is
 not committed below 100%. A decomp.me scratch (`tools/decompme.py`, platform
 `nds_arm9`) should focus on the two multiplies at `0208e5b4`/`0208e5d0` and the
 elapsed-tick subtraction at `0208e610..0208e640`.
+
+Additional variants tried on sp1p5 (all 228-232 bytes, none closer):
+- the constants as `u32`/`s64` locals and as file-static `const` objects: they
+  are propagated and lowered exactly like literals;
+- `(u64)count * (u64)(u32)0x00ffb0ff` and a `static inline` 32x32 helper: the
+  constant operand still gets both zero `mla` terms;
+- splitting `q * rate` into `(u64)(u32)q * rate + ((u64)((u32)(q >> 32) * rate) << 32)`:
+  this gives `mul` + `umlal` instead of the ROM's `umull` + `mla`.
+sp1p5 emits a bare `umull` only when both operands are non-constant zero-extended
+`u32` values. It always materialises the high word of the 64-bit scale with
+`mov r3, #253`, but the ROM loads it from the literal pool (word `0x000000fd` at
++0xc8). That suggests this object came from a different compiler build.
+Full reconstruction for the scratch (call order and register flow match the ROM;
+only the multiply lowering differs). `func_0201f194` is the unnamed u64/u64
+division helper: the ROM calls it directly and symbols.txt has no `_ll_udiv`.
+
+```c
+s64 func_0208e574(Sdk0208e1f0Work *arg)
+{
+    Sdk0208e1f0Work *work = func_0208e1f0();
+    u32 rate = func_0208f188(arg);
+    u64 total;
+    s64 now;
+    if (rate != 0) {
+        u32 count = func_0208f1b8(arg);
+        total = func_0201f194((u64)count * 0x00ffb0ff, func_0201f194(0x00ffb0ff, rate) * rate);
+    } else {
+        total = func_0208f1b8(arg);
+    }
+    now = func_02007550();
+    return func_0201f194((s64)(work->unk_60 + 1) * 0xfd88400000LL, total)
+         - (now - ((s64)work->unk_78 << 32 | work->unk_74));
+}
+```
