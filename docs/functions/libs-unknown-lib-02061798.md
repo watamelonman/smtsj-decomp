@@ -838,3 +838,97 @@ entering state 2. +0x55 is typed `u8` because the original loads it with `ldrb`.
 Plays sound 19, registers message arguments 8 (id) and 1 (low half of the
 value), shows message 13 for entry type 0 or 2 and 12 otherwise, and sets the
 singleton's +0x24.
+
+## M2-T1069 source search
+
+Searched the same public NitroSystem font/text-canvas sources and the local
+pret/NitroSDK references for the eight functions below. No matching public
+implementation of this record registrar, packed-text counter, setup dispatch,
+strip draw or flag-application routine was found; the bodies follow the ARM
+instructions and keep the neutral linker symbols. The header adds only the
+borrowed fields observed in these instructions.
+
+## func_02061828 — 164 bytes
+
+Registers a font record by id in the four-entry `data_0216b4c0` registry. It
+returns 0 when the id already exists or no entry has id -1; otherwise it stores
+the id at +0x20, copies the caller's 32-byte glyph table to +0 with
+`func_02008904`, stores the header bytes at +0x24/+0x25, the `+0x28` data
+pointer, the `+0x2c`/`+0x30` table pointers and the signed +0x34 count, then
+returns 1. Call site 0x02066384 in `unit_02065e88.c` forwards mode, the 24-byte
+work record, `data_02144814/15` header bytes, a handle, two tables and a count.
+The local registry base keeps the `mla`/`lr`/`ip` allocation (See DEC-554).
+Objdiff: 100%.
+
+## func_02061f10 — 156 bytes
+
+Clears the object's +0x50 word. When the signed +0xb0 state word is positive,
+it resets that state through `func_02125f60`, releases the object's slot,
+calls `func_0205fd10`, allocates `func_02062268(text) + 1` entries into +0x14
+through `Unk0d297c_Unk_0d3200`, calls `func_02063100`, sets +0xc to 3 and
+writes the two byte flags at +0x35/+0x36, returning the `func_0205fd10`
+result. Otherwise it calls `func_020633e0(object, value, a, b, text)` and
+returns that result. Callers pass the text handle, often -1/0/0, and the text
+pointer as the fifth argument (call sites include 0x02040028, 0x02065d84,
+0x020989d0 and 0x021101a8). Objdiff: 100%.
+
+## func_02062268 — 196 bytes
+
+Counts text halfwords through zero. A leading zero returns 0; otherwise each
+code is read before a nonzero command-payload countdown is decremented. A
+non-command code classified by `func_0204f9d8` loads its payload count from
+`func_0204f8c0`; zero returns the count; 0xffff starts a packed byte run whose
+halfwords count two until 0xfffe or zero, with a final zero high byte counting
+one. Used to size the text buffer at call sites 0x02061f64/0x02063420 and by
+`unit_020d297c.c` (0x020d2c90, 0x020d33dc). The previous-halfword byte-base
+expression keeps `index` in r4 (See DEC-555). Objdiff: 100%.
+
+## func_020633e0 — 176 bytes
+
+Resets the object through `func_02062044` and `func_02062a00`, clears +0x3c
+and +0x44, stores `a`/`b` in bytes +0x35/+0x36, clears the +0x4c/+0x4e pair,
+allocates the text buffer with `func_02062268(text) + 1` and calls
+`func_02063100`. It clears +0x18, adds `func_02060600(object, buffer)` when the
+child pointer at +0 is non-null or `func_020635a4` otherwise into +0x24, sets
++0xc to 3 and +0x10 to 1, stores `value` at +0x34 and returns 1. Call sites are
+0x02061f98 and 0x0206203c (through `func_02061fac`). Objdiff: 100%.
+
+## func_02063a6c — 156 bytes
+
+Resets the shared result singleton's state: clears the signed halfword pair at
++0x10/+0x12, halfwords +0x32/+0x34, words +0x2c/+0x38/+0x3c/+0x44/+0x50/+0x58/
++0x5c/+0x60/+0x64/+0x70 and +0x18/+0x20, sets +0x1c to 1, sets bytes
++0x54/+0x55 to 3 and clears bytes +0x30/+0x40/+0x48/+0x68/+0x74. On the child
+at +0 it writes -1 at +0x8c and clears +0x59, copies the word at
+`data_0216b9a8` to +0x6c, then tail-calls `func_020ba918(result)`. Call sites
+0x02065bf0 and 0x02065f98. Objdiff: 100%.
+
+## func_02064410 — 176 bytes
+
+Takes a signed index, obtains the shared result singleton and selects a strip
+offset from `index % 24`: 0 below 4, then 1, 2, 3, 4 and 3 for bands below 8,
+12, 16, 20 and 24 (0 otherwise). It calls `func_02058f10(2, 0x5e92,
+result->unk_0010, result->unk_0012 + offset, 8, 4, 19)`. Call site 0x02065410
+in `func_02065374`. Objdiff: 100%.
+
+## func_02065374 — 168 bytes
+
+Operates on the shared result singleton: returns when +0x8 or the word at
++0x4c is zero; configures the display state with `func_02057e18(31)`,
+`func_02057ddc(-1)` and `func_02057524(7)`; applies the +0x74 fade level when
++0x70 is set; calls `func_02064e14`; and when `func_0206433c` accepts it,
+runs state 1 only when signed +0xc is non-positive (falling through to state
+5) or state 5 directly: `func_02065078` then, when `func_02064218` accepts,
+draws the strip selected by +0x28 through `func_02064410`. It finishes with
+`func_020572d8`. Call sites 0x02065430/0x0206544c (through `func_0206541c`/
+`func_02065438`). Objdiff: 100%.
+
+## func_020658dc — 160 bytes
+
+Calls `func_020658b4(object, mode, value)`, gets the shared result singleton,
+then applies flag bits: bit 0 sets +0x60 to 1; bit 1 sets +0x64 to 1, otherwise
+bit 8 (0x100) sets +0x64 to 2 and calls `func_020bac48`; bit 2 calls
+`func_0206563c(1)`; bit 3 calls `func_020bab90`; bits 4/5/6 call
+`func_020bac34` with 0/1/2; bit 9 (0x200) sets the +0x68 byte to 10. Call
+sites span the message/task UI (for example 0x0203c840, 0x020d2238 and
+0x020f32b8). Objdiff: 100%.

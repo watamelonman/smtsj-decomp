@@ -1403,3 +1403,23 @@ The original computes the matched record's address with one `mla` before the
 pointer, filling through the array index and storing through integer address
 arithmetic reproduces the target under the DEC-029 pragmas; no other pragma is
 needed.
+
+
+## DEC-554 — Keep 02061828's registry base in lr
+
+`func_02061828` walks the four-entry font registry with `mla` and keeps the
+base pointer in `lr` while the computed record address lives in `ip`. Naming
+the base through a local `Unk061798Font *base = data_0216b4c0` before indexing
+`base[i]` under the DEC-029 scoped loop options reproduces that assignment.
+Indexing the global directly swaps `lr`/`ip` even though the loop shape is the
+same.
+
+## DEC-555 — Preserve 02062268's packed-text register assignment
+
+The packed 0xffff branch in `func_02062268` reads the final halfword through
+`((const u16 *)((const u8 *)text + index * 2))[-1]`. This is the same address
+as `text[index - 1]`, but the explicit byte-base expression matches the
+original `ldrh [text + index*2 - 2]` address and keeps `index` in `r4`; the
+plain subscript form makes mwcc swap the register assignment of `index`,
+`count` and `remaining`. The remaining initial state is assigned after the
+initial zero-code guard to match the target's delayed `r6` clear.

@@ -28,7 +28,9 @@ typedef struct Unk061798ResultB {
     u32 unk_0020;
     u32 unk_0024;
     u32 unk_0028;
-    u8 pad_002c[6];
+    u32 unk_002c;
+    u8 unk_0030;
+    u8 pad_0031;
     s16 unk_0032;
     s16 unk_0034;
     u8 pad_0036[2];
@@ -48,7 +50,9 @@ typedef struct Unk061798ResultB {
     s32 unk_005c;
     u32 unk_0060;
     u32 unk_0064;
-    u8 pad_0068[8];
+    u8 unk_0068;
+    u8 pad_0069[3];
+    u32 unk_006c;
     u32 unk_0070;
     u8 unk_0074;
 } Unk061798ResultB;
@@ -114,7 +118,9 @@ struct Unk061798Object {
     s16 unk_004c;
     u16 unk_004e;
     u32 unk_0050;
-    u8 pad_0054[8];
+    u8 pad_0054[5];
+    u8 unk_0059;
+    u8 pad_005a[2];
     u32 unk_005c;
     u8 pad_0060[8];
     s8 unk_0068;
@@ -125,8 +131,10 @@ struct Unk061798Object {
     u8 pad_0082[2];
     u32 unk_0084;
     u32 unk_0088;
-    u8 pad_008c[4];
+    s32 unk_008c;
     u8 unk_0090;
+    u8 pad_0091[0x1f];
+    s32 unk_00b0;
 };
 
 /* Returns the first borrowed font record with this id, or null if absent. */
@@ -401,4 +409,32 @@ void func_02063e3c(Unk061798ResultB *result);
 void func_02063ecc(Unk061798ResultB *result);
 /* Shows message 13 or 12 about id, according to the id's entry type. */
 void func_02065aa4(s32 id, s32 value);
+/* Registers a font record by id in a free registry slot, copies the 32-byte
+ * glyph table and stores the data, header and count fields; returns 1 on
+ * success or 0 when the id exists or no slot is free. */
+s32 func_02061828(u32 id, Unk061798FontData *data, u8 header0, u8 header1,
+                  const void *glyphs, u32 *table2c, u16 *table30, s32 count);
+/* Starts text processing: clears +0x50 and either resets the +0xb0 text state
+ * or falls back to func_020633e0; returns the selected provider result. */
+s32 func_02061f10(Unk061798Object *object, s8 value, u32 a, u32 b,
+                  const u16 *text);
+/* Counts the text halfwords through zero, command payloads and packed
+ * 0xffff..0xfffe byte runs; returns the character count. */
+u32 func_02062268(const u16 *text);
+/* Resets object text/buffer state and returns 1; forwards the text to
+ * func_02062268 and func_02063100 and accumulates the initial count at +0x24. */
+s32 func_020633e0(Unk061798Object *object, s8 value, u32 a, u32 b,
+                  const u16 *text);
+/* Resets the shared result singleton's text/render fields and prepares its
+ * child object; tail-calls func_020ba918. */
+void func_02063a6c(Unk061798ResultB *result);
+/* Draws one of four 8x4 strips at index % 24 of the shared result object. */
+void func_02064410(s32 index);
+/* Runs the active object state: prepares display, conditionally draws the
+ * strip from +0x28 and resets the sequence state. */
+void func_02065374(Unk061798ResultB *result);
+/* Applies mode/value through func_020658b4, then applies flag bits to the
+ * shared result singleton and its providers. */
+void func_020658dc(void *object, s32 mode, u32 value, u32 flags);
+
 #endif

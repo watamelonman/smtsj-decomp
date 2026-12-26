@@ -71,6 +71,9 @@ The same text-library views expose the singleton's signed halfword pair at
 activity words +0x18/+0x1c and mode +0x50. The slot reader returns the code
 consumed by the classifier, and setup forwards the chosen provider's result.
 These are borrowed views and existing provider contracts, without new ownership.
+The text-library views also name the render object's +0xb0 signed state word,
+child fields +0x59 and +0x8c, and the shared singleton's +0x2c/+0x30/+0x68/
++0x6c fields; all remain borrowed and provider/caller owned.
 `include/libs/NitroSDK/sdk_02058370.h` exposes a borrowed graphics-resource work
 view: the handle is at +0x2058 and associated state blocks begin at +0x205c and
 +0x2084. The wrapper depends only on SDK bank, geometry and resource providers;
