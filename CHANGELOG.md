@@ -5,6 +5,20 @@
   at 100% objdiff; verify the full 96-byte `func_02062208` candidate against the
   ROM, and keep the eight-function goal blocked on the documented human-owned
   symbol split that stores its unreachable epilogue as `func_02062264`.
+- M2-T955: match the ACSSVR_Init and ACSSVR_CreatSnd bodies, the entry reset, the slot start and the ACSFDR record step in `libs/CRI/cri_0208aba0.c`.
+- M2-T943: match the NitroSystem G3D resource default setup and joint SRT result evaluator plus the whole-frame and fixed-point joint rotation track evaluators in `libs/NitroSDK/sdk_0202546c.c`.
+- M2-T942: match seven more NitroSystem G3D routines in `libs/NitroSDK/sdk_0202546c.c`: dictionary lookup by name (data and index), the joint translation/scale track evaluators, the packed rotation-record decoder and the material-color channel evaluator; `getMdlRot_` (`func_02025ea0`) remains on the hard list at 99.23% for a register-allocation permutation.
+- M2-T954: match the ACSSVR_Finish, ACSSND_AttachAhx/DetachAhx and ACSSND_ApplyAllVol bodies, the ACSFDR record reset and the five internal start/command/slot dispatch helpers in `libs/CRI/cri_0208aba0.c`.
+- M2-T921: Match the last three `libs/unknown/lib_02049bac.c` functions: the state-adjusted record count, the work wait-state machine (with typed +0x1c timer and +0x38/+0x3c callbacks) and the cell-visit recorder (with the context's row-count tables).
+- M2-T920: Match eight more `libs/unknown/lib_02049bac.c` helpers: the record-count adjuster, the state-block installer, the packed-field query/clear pair, the entry transient reset, the seen-cell bitmap marker and the context re-arm. The entry now embeds the 27-record count table, the 12-byte state block and 48-byte blocks; the context gained its bitmaps and reset blocks. The mode-to-result mapper `func_0204ace4` also matches (a single `flag6 != 0 || flag4 == 0` test).
+- M2-T798: Match the eight-track initializer, transform record search and two interpolation updates in NitroSDK sdk_0205c3fc.
+- M2-T797: match all eight NitroSDK 0205c3fc sprite-submission wrappers and interpolation-track helpers (angle/scale forwarding, primary/secondary track publication, kind transitions, mask-selected payload caching) and extend the borrowed work layout to eight tracks plus the +0x120 point pairs.
+- M2-T639: match quad submission, rectangle drawing and display ID range selection and allocation in `sdk_020572f8`.
+- M2-T638: match eight camera projection, selection, display-reset and range-record helpers in `libs/NitroSDK/sdk_020572f8.c`.
+- M2-T234: match the NitroSDK 2x2/3x3/4x3 scale-apply and 3x3 vector-multiply
+  helpers in `libs/NitroSDK/sdk_02000d60.c` from the public FX matrix sources.
+- M2-T233: match the NitroSDK 2x2 and X-axis 3x3 rotation helpers and document
+  the compiled sizes of six unmatched matrix helpers on the hard list.
 - M2-T1055: re-verify the qsort candidate at 97.70% (85/87), record the
   toolchain/pragma sweep showing the 356-byte function cannot be reduced to
   the 348-byte symbol, and keep the card incomplete pending the protected
