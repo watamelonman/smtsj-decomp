@@ -193,6 +193,51 @@ records pack five 21-bit matrix elements with their low bits spread across the
 fifth word. Returns nonzero for the compact form, matching the original BOOL
 result.
 
+## func_0202546c — resource default setup (568 bytes)
+
+`NNS_G3dResDefaultSetup`. Accepts the NSBMD/NSBTX texture-bearing signatures
+and returns success for the five animation-only signatures. For NSBMD/NSBTX it
+resolves the texture block, allocates texture, 4x4 texture and palette VRAM
+keys through `data_0213d5e4`/`data_0213d5ec` with the required sizes from
+`func_020219e8`, `func_020219fc` and `func_02021b28`, and frees already
+allocated keys in reverse order when any allocation returns zero. On success it
+assigns the keys, loads texture and palette through the kernel helpers, and for
+NSBMD binds the model set through `func_02022194`. Unknown signatures return
+zero. Evidence: NitroSystem `util.c`; the signature tree, key stores and
+allocator call shapes agree with the original instructions.
+
+## func_02026020 — joint SRT result evaluator (948 bytes)
+
+`getJntSRTAnmResult_`. Resolves the joint tag at
+`pJntAnm + sizeof(NNSG3dResJntAnm) + dataIdx * 2` and evaluates the tag's
+translation, rotation and scale tracks into the caller-owned
+`NNSG3dJntAnmResult`. Identity tags set all three result flags and skip track
+reads; per-axis constant fields consume one word and animated fields consume two
+words. Interpolation is selected by object flag bit 0 and frame remainder.
+Rotation constants call `func_02027174` and derive the third matrix row by cross
+product; model fallbacks call `func_02025d78`, `func_02025ea0` and
+`func_02025e10`. The scale callback at render-state +0xe8 is called with the
+six scale/inverse-scale words and the `SCALE_ONE` SRT flag. Evidence: NitroSystem
+`anm/nsbca.c`.
+
+## func_02026a18 — rotation track (1048 bytes)
+
+`getRotData_`. Evaluates one joint rotation track at a whole frame. Step-1/2/4
+sampling blends one or two packed records decoded by `func_02027174` with the
+1/4 vs 3/4 weights chosen by `(frame & 2)`; rows 0 and 1 are normalized through
+`func_020023e0`, while the third row is either cross-product-derived for the
+compact form or blended and normalized separately. Evidence: NitroSystem
+`anm/nsbca.c`; the packed index reads and normalizer calls agree with the
+original instructions.
+
+## func_02026e30 — rotation track extended (836 bytes)
+
+`getRotDataEx_`. Fixed-point variant of the rotation evaluator. It handles the
+last frame separately, blending toward frame zero when the resource sets the
+end-to-start option, and otherwise applies step-1/2/4 interpolation with the
+quarter-frame remainder before the same row normalization/cross-product logic.
+Evidence: NitroSystem `anm/nsbca.c`.
+
 ## func_020272e0 — material color value (360 bytes)
 
 `GetMatColAnmValue_`. Evaluates one packed material-color channel track at a
@@ -202,7 +247,7 @@ bit is preserved.
 
 ## Validation and hard list
 
-Twenty-three of the twenty-four functions described here match at 100% in
+Twenty-seven of the twenty-eight functions described here match at 100% in
 objdiff; the checksum gate confirms the delink-based image is unchanged. No
 behavioral tests were added because this matching-only card does not require
 them. Hard list: `func_02025ea0` (`getMdlRot_`, 99.23%, register-allocation
