@@ -1,0 +1,47 @@
+--- before
++++ after
+@@ -80,6 +80,11 @@
+ extern void func_0208d710(const s16 *source, s32 sourceLength, s16 *destination, s32 length);
+ extern void func_0208d95c(Unk02084384Player *player, const s16 *source, s32 count);
+ extern void func_0208d9bc(Unk02084384Player *player, const s16 *source, s32 count, s16 **output);
++inline int inline_fn(u32 arg0)
++{
++  return arg0 * 2;
++}
++
+ void func_02084a10(Unk02084384Player *p)
+ {
+   Unk02084384Chunk chunk[2];
+@@ -111,18 +116,18 @@
+         length = chunk[0].size;
+         if (p->unk_005)
+         {
+-          if (((s32) used) >= (p->unk_032 * 2))
++          if (((s32) used) >= inline_fn(p->unk_032))
+           {
+             half = p->unk_032;
+-            if (length >= (p->unk_032 * 2))
+-            {
+-              consumed = (u16) (p->unk_032 * 2);
++            if (length >= inline_fn(p->unk_032))
++            {
++              consumed = (u16) inline_fn(p->unk_032);
+             }
+             else
+             {
+               func_020119a0(data_021750f4.work, source, length);
+               p->voices[0]->vtable->unk_020(p->voices[0], 0, &chunk[0]);
+-              consumed = (u16) ((half * 2) - length);
++              consumed = (u16) (inline_fn(half) - length);
+               p->voices[0]->vtable->unk_018(p->voices[0], 1, consumed, &chunk[0]);
+               func_020119a0(data_021750f4.work + (length / 2), chunk[0].data, chunk[0].size);
+               length = chunk[0].size;
+@@ -144,7 +149,7 @@
+           if (length != 0)
+           {
+             used = ((half * p->unk_005) / 100) & (~3);
+-            length = used * 2;
++            length = inline_fn(used);
+             func_0208d710(source, half, p->stage + p->unk_030, used);
+             p->unk_030 += used;
+             source = p->stage + p->unk_02e;

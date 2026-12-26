@@ -1,0 +1,10 @@
+--- before
++++ after
+@@ -221,6 +221,7 @@
+     else
+     {
+       consumed = used;
++      consumed = 0;
+     }
+   }
+   else

@@ -1,0 +1,13 @@
+--- before
++++ after
+@@ -154,8 +154,8 @@
+       }
+       else
+       {
+-        length = p->unk_02c;
+-        if (length == 0)
++        ;
++        if (p->unk_02c == 0)
+         {
+           return;
+         }
