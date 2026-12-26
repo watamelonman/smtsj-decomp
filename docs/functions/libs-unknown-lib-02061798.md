@@ -543,46 +543,13 @@ Returns 1 without a singleton and 0 for +0x8 states 3 and 4; otherwise 1 only wh
 
 Passes id 13 to `Unk0a0ce4_Unk_0a0da4`, sets message arguments 6 = `id` and 7 = byte +2 of `func_020a1428(id)`, shows message 0x51 for kind 1 or 0x50 otherwise through `func_0206597c`, and sets singleton +0x24.
 
-## func_020617c8 — 96 bytes — hard list (M2-T1067)
+## func_020617c8 — 96 bytes
 
-Not in the source; the delink still provides it. It scans the four 56-byte font
-records for `id` at +0x20, zeroes the first match with
-`func_02008848(entry, 0, 56)` and stores -1 in its id. The target keeps an `mla`
-loop with the table base in `ip` and recomputes the entry address after the call.
-Tried:
-
-- Plain `-O4` indexed, local-pointer and byte-offset loops: 84 or 92 bytes (the
-  compiler strength-reduces or reuses the offset).
-- The DEC-029 loop pragmas: 96 bytes, but the index lands in `lr` and the offset
-  is saved across the call.
-- `#pragma optimization_level 1` with an inline entry accessor: 96 bytes, closest
-  result. Differences: the base is in `r3` rather than `ip`, and -1 is built as
-  `sub r0, r0, #57` rather than `mvn r1, #0`.
-
-Closest candidate, for a human decomp.me scratch:
-
-```c
-static inline Unk061798Font *At(u32 i) { return &data_0216b4c0[i]; }
-
-#pragma push
-#pragma optimization_level 1
-void func_020617c8(u32 id)
-{
-    u32 i;
-    for (i = 0; i < 4; i++) {
-        if (id == At(i)->unk_0020) {
-            func_02008848(At(i), 0, 56);
-            At(i)->unk_0020 = -1;
-            return;
-        }
-    }
-}
-#pragma pop
-```
+Scans the four 56-byte font records for `id` at +0x20, zeroes the first match
+with `func_02008848(entry, 0, 56)` and stores -1 in its id. It uses the DEC-029
+loop pragmas and three spellings of the record address (DEC-553).
 
 ## Hard list
-
-- `func_020617c8` (M2-T1067): see its section above for attempts and the closest candidate.
 
 - `func_02062264` (4 bytes): the original instruction is only
   `pop {r3, r4, r5, r6, r7, pc}` (0xe8bd80f8). It is the unreachable trailing

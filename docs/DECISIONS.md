@@ -1357,3 +1357,12 @@ counting requests and again after exhausting the 64 flags. MWCC reuses
 the first load when both expressions name the same struct member. Reading
 the initial index through the byte offset preserves the second load and
 matches the original without making all state accesses volatile.
+
+## DEC-553 — Spell 020617c8's record address three ways
+
+The original computes the matched record's address with one `mla` before the
+`func_02008848` call and another after it. With a single spelling, mwcc
+2.0/sp1p5 saves the offset across the call. Comparing through a byte-stride
+pointer, filling through the array index and storing through integer address
+arithmetic reproduces the target under the DEC-029 pragmas; no other pragma is
+needed.

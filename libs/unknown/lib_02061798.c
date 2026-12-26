@@ -1020,3 +1020,27 @@ void func_02065b10(s32 kind, s32 id)
     func_0206597c(message);
     result->unk_0024 = 1;
 }
+
+/* Byte fill (destination, value, size). */
+extern void func_02008848(void *dst, int value, u32 size);
+
+/* Finds the registry entry whose +0x20 id matches, zeroes the whole record and
+ * stores -1 in its id so the slot reads as unused; does nothing when no entry
+ * matches. The three spellings of the record address keep the original's two
+ * separate mla computations, under the loop pragmas of DEC-029. See DEC-553. */
+#pragma push
+#pragma opt_strength_reduction off
+#pragma opt_rotateloops off
+void func_020617c8(u32 id)
+{
+    u32 i;
+    for (i = 0; i < 4; i++) {
+        if (id == ((Unk061798Font *)((u8 *)data_0216b4c0 +
+                                     i * sizeof(Unk061798Font)))->unk_0020) {
+            func_02008848(&data_0216b4c0[i], 0, 56);
+            ((Unk061798Font *)((u32)data_0216b4c0 + i * 56))->unk_0020 = -1;
+            return;
+        }
+    }
+}
+#pragma pop

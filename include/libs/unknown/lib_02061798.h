@@ -307,8 +307,11 @@ s32 func_02063610(Unk061798Object *object);
 s32 func_020642bc(Unk061798Object *object);
 /* Sets the alpha from a 0..16 fade level and draws a full-screen 256x192 quad. */
 void func_020643b4(s32 level);
-/* True when no singleton exists, or both of its +0x38/+0x44 words are idle. */
+/* Returns 1 when no singleton exists. Returns 0 when its +0x8 state is 3 or 4;
+ * otherwise 1 only if both its +0x38 and +0x44 words are idle. */
 s32 func_020654cc(void);
 /* Registers two message arguments for `id` and shows message 0x50 or 0x51. */
 void func_02065b10(s32 kind, s32 id);
+/* Zeroes the first registry record with this id and sets its id to -1. */
+void func_020617c8(u32 id);
 #endif
