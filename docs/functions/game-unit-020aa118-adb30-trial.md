@@ -7,7 +7,11 @@ Attempt 3 established that the target uses mwccarm 2.0/sp2p2 or later: under
 sp2p2/sp2p3/sp2p4 this same source compiles to the original 1316 bytes and the
 original fixed-point chains. The pinned sp1p5 build emits an extra dead
 high-word `mla` in each Q12 multiply, so 100% is unreachable without changing
-`config/toolchain.toml` (protected; see the main function document).
+`config/toolchain.toml` (protected; see the main function document). Manual
+unsigned-product plus sign-correction source works under sp1p5 only with a
+runtime 32-bit scale; inlining the literal 0x1800/0xc00/0xb33 constants makes
+sp1p5 emit the dead high-word `mla` again. A switch/phi constant route removes
+it but adds compare/branch instructions absent from the target.
 The code below appends to `src/game/unit_020aa118.c` for a local trial; it
 reuses that TU's private types and declarations. Extract the fenced C into
 a temporary file, concatenate the TU followed by that file, then run

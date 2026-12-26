@@ -559,6 +559,17 @@ unsigned casts, or manual high/low composition) removes the extra instruction
 under sp1p5. `config/toolchain.toml` pins `mwcc_dir = "tools/mwccarm/2.0/sp1p5"`,
 whose comment already records that the game-code service pack is unpinned.
 
+The same service-pack split is independently recorded for `func_0203675c` and
+`func_020368e8` in `docs/functions/game-unit-0202f2a8.md`, where the configured
+sp1p5 candidate stops at 96.63% and the same source is 100% under sp2p4. Further
+experiments here decomposed the Q12 multiply into a 32-bit unsigned product plus
+explicit sign correction: with a runtime `u32` scale this emits the target
+single-`mla` chain under sp1p5, but constant-folding the literal scales
+reintroduces the zero high-word `mla` terms. Routing the constant through a
+switch/phi avoids those terms only by leaving extra compare/branch instructions
+that the target does not contain. No honest C spelling tested produces the
+target multiply chain under sp1p5 without such extra instructions.
+
 This is an infrastructure decision, not a source rewrite: the card cannot be
 completed under sp1p5. With sp2p2 the trial reaches the correct 1316-byte size
 and the fixed-point chains match; only register/stack allocation differences
