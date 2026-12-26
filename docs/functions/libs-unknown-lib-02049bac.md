@@ -101,11 +101,10 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204a8cc` | Clears an entry whose leading byte-2 value is 2 and returns zero; otherwise zeroes the two bytes at +0x280 and, when asked, bumps the +0x1e0 counter and reinitialises the packed/state blocks via `func_02049998`/`func_02049a58`/`func_020497ac`. |
 | `func_0204b414` | Sets the bit for cell `x + y * 45` in one of the two 225-byte context bitmaps (+0x6f2 when the id equals the work-area halfword at +0x35c, +0x7d3 otherwise); the `smlabb` shows both coordinates are halfwords. |
 | `func_0204b518` | Re-arms the global context: clears the pending flag (calling `func_0204cbac`), resets the counters and 64/32-byte blocks, calls `func_0204b66c`, sets +0xa14 to -1 and +0xa18 to 1 and returns the context. |
+| `func_0204ace4` | Maps the +0x1f0 mode word to a result code: 13 for mode 2 with flag 0, 18 when flag 6 is set or flag 4 is clear, then 7/9, 8, 13, 11/12, 10 or the five-bit kind of the record keyed by +0x1f4 per mode, else 18. |
 
-All 95 documented functions match the original instructions.
+All 96 documented functions match the original instructions.
 
-Hard list: `func_0204ace4` (240 bytes). Everything matches except the early `return 18`
-after the two `func_0204a7f4` flag tests: the original emits `bne; mov r0,#18; pop`
-(not predicated) while mwcc always produces `moveq r0,#18; popeq`, 4 bytes short.
-Tried nested ifs, `||`/else, a `u32` flag local, `goto`, and reordering the switch cases
-(case order 1, 7, 2, 3, 5, 6 is correct). It is left in the delink for a decomp.me scratch.
+Hard list (pre-existing gap, not part of this card, absent from the table above):
+`func_02049d80` (420 bytes), `func_0204b054` (752 bytes) and `func_0204b7a8` (1012 bytes)
+are still unmatched.

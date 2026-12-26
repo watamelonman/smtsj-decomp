@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T920: Match seven more `libs/unknown/lib_02049bac.c` helpers: the record-count adjuster, the state-block installer, the packed-field query/clear pair, the entry transient reset, the seen-cell bitmap marker and the context re-arm. The entry now embeds the 27-record count table, the 12-byte state block and 48-byte blocks; the context gained its bitmaps and reset blocks. `func_0204ace4` is left unmatched.
+- M2-T920: Match eight more `libs/unknown/lib_02049bac.c` helpers: the record-count adjuster, the state-block installer, the packed-field query/clear pair, the entry transient reset, the seen-cell bitmap marker and the context re-arm. The entry now embeds the 27-record count table, the 12-byte state block and 48-byte blocks; the context gained its bitmaps and reset blocks. The mode-to-result mapper `func_0204ace4` also matches (a single `flag6 != 0 || flag4 == 0` test).
 - M2-T952: match the ACSSND StartFname/Stop/GetStat/GetAdxt/GetAixp bodies, the all-slots-idle query, ACSFDR_Create and the sample-step helper in `libs/CRI/cri_0208aba0.c`.
 - M2-T919: Match eight more `libs/unknown/lib_02049bac.c` helpers: the selector ratio query, the mode-gated state reset, the packed-field setter/clear pair, the mode acceptance predicate, the mode-zero increment validator, the ranked six-id scan and the source-rebuild wrapper.
 - M2-T918: Match eight more `libs/unknown/lib_02049bac.c` helpers: the table +4 lookup, the flag-5/state predicate, the entry reset, the resource-work init/release pair, the allocation replacement, the context-mode-2 dispatch and the origin-relative coordinate forwarder. The entry now embeds the 64-byte resource work at +0x294 and the global context has a typed prefix.
