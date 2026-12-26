@@ -131,6 +131,20 @@ typedef struct Unk02049bacStateSlots {
     Unk02049bacStateSlot slots[2];
 } Unk02049bacStateSlots;
 
+/** One 12-byte record of the table read by func_02049f24; only the leading
+ * word is read. Callers treat the value as a per-index count. */
+typedef struct Unk02049f24Record {
+    s32 value;
+    u8 pad_004[8];
+} Unk02049f24Record;
+
+/** Borrowed prefix of the 27-entry table at +0x30; units 0204d1bc and
+ * 020ab1b8 pass indices 0..26. */
+typedef struct Unk02049f24Table {
+    u8 pad_000[0x30];
+    Unk02049f24Record records[27];
+} Unk02049f24Table;
+
 /** Release an allocation through the SDK free routine. */
 extern void func_02053000(void *allocation);
 
@@ -753,4 +767,140 @@ int func_0204af3c(Unk02049bacWork *work, void *header, s32 mode)
         }
     }
     return 0;
+}
+
+/** Read the leading word of the 12-byte record selected by an index in 0..26.
+ * An out-of-range index or null table returns zero. Unit 0204d1bc divides by
+ * the result and unit 020ab1b8 multiplies by it. The boolean local preserves
+ * the original conditional-move schedule (as in Unk0b28e4_GetEntry34). */
+s32 func_02049f24(const Unk02049f24Table *table, s32 index)
+{
+    u32 ok = index >= 0;
+    if (ok == 0) {
+        return 0;
+    }
+    ok = index < 27;
+    if (ok == 0) {
+        return 0;
+    }
+    if (table == 0) {
+        return 0;
+    }
+    return table->records[index].value;
+}
+
+/** Clear the indexed bit in the four flag bytes at +0x280; a null work is
+ * ignored. The u8 mask keeps the original byte-width complement sequence. */
+void func_0204a7b4(Unk02049bacFlagSet *work, s32 bit)
+{
+    u8 mask;
+    if (work == 0) {
+        return;
+    }
+    mask = 1 << (bit % 8);
+    work->bits[bit / 8] &= ~mask;
+}
+
+/** Store the mode-one limit and set flag 3 / clear flag 4 for a non-null entry
+ * and nonzero value; returns one when the stored value is exactly one. */
+int func_0204aa28(Unk02049bacEntry *entry, s32 value)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    if (value == 0) {
+        return 0;
+    }
+    entry->modeOneLimit = value;
+    entry->flag_282_3 = 1;
+    entry->flag_282_4 = 0;
+    return value == 1;
+}
+
+/** Resolve the mode-one limit: flag 3 returns the stored +0x288 limit, flag 4
+ * returns zero, and otherwise the entry's +0x170 state is returned. A null
+ * entry returns zero. */
+s32 func_0204aa98(const Unk02049bacEntry *entry)
+{
+    if (entry == 0) {
+        return 0;
+    }
+    if (entry->flag_282_3) {
+        return entry->modeOneLimit;
+    }
+    if (entry->flag_282_4) {
+        return 0;
+    }
+    return func_0204a244(entry);
+}
+
+/** Mark flag 3 when value is nonzero, validate the mode-one increment through
+ * func_0204ab24, then add value to the mode-one base; returns the validation
+ * result. A null entry returns zero. */
+int func_0204aad4(Unk02049bacEntry *entry, s32 value)
+{
+    int ok;
+    if (entry == 0) {
+        return 0;
+    }
+    if (value != 0) {
+        func_0204a780((Unk02049bacFlagSet *)entry, 3);
+    }
+    ok = func_0204ab24(entry, value);
+    entry->modeOneBase += value;
+    return ok;
+}
+
+/** Validate a mode-zero increment; defined later in the same delinked unit. */
+extern int func_0204abd8(Unk02049bacEntry *entry, s32 value);
+
+/** Mark flag 2 when value is nonzero, validate the mode-zero increment through
+ * func_0204abd8, then add value to the mode-zero limit; returns the validation
+ * result. A null entry returns zero. */
+int func_0204ab58(Unk02049bacEntry *entry, s32 value)
+{
+    int ok;
+    if (entry == 0) {
+        return 0;
+    }
+    if (value != 0) {
+        func_0204a780((Unk02049bacFlagSet *)entry, 2);
+    }
+    ok = func_0204abd8(entry, value);
+    entry->modeZeroLimit += value;
+    return ok;
+}
+
+/** Select the first MTBL child of the resource at work +0x10. */
+extern void *func_0204fe68(const void *resource, u32 index);
+/** Resolve the selected MTBL child's id to a borrowed entry. */
+extern void *func_0204fed8(const void *resource, u32 id);
+
+/** Resolve the first MTBL child of the resource at work +0x10 and look up the
+ * supplied key; a null work or resource returns zero. Unit 0203aae8 passes a
+ * kind-0 object and a key. */
+void *func_0204b3cc(Unk02049bacWork *work, s32 key)
+{
+    if (work == 0) {
+        return 0;
+    }
+    if (work->allocation == 0) {
+        return 0;
+    }
+    return func_0204fed8(func_0204fe68(work->allocation, 0), key);
+}
+
+/** Report the global context state: one when no context is installed, zero
+ * when its first word is nonzero, otherwise whether its second word is
+ * nonzero. Units 02030240 and 0202f2a8 gate transitions on this result. */
+int func_0204b710(void)
+{
+    u32 *context = data_0215eea4.context;
+    if (context == 0) {
+        return 1;
+    }
+    if (context[0] != 0) {
+        return 0;
+    }
+    return context[1] != 0;
 }

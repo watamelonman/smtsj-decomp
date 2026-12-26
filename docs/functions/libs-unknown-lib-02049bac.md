@@ -70,5 +70,13 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204ab24` | Returns one when `func_02049d80(entry, 1)` is at most the +0x28c mode-one base plus the supplied value; a null entry returns zero. |
 | `func_0204add4` | Returns the +5 kind of the CampStatus entry named by the +0x1d8 halfword, or the current tier from `Unk02ee5c_GetTierFromField70` when that id is zero; a null entry returns zero. |
 | `func_0204af3c` | Stores the borrowed header at +4 and the mode word at +8, resolves the header's first record into +0x14, and returns one when resolution succeeds; null work or header returns zero. |
+| `func_02049f24` | Returns the leading word of the 12-byte record selected by an index in 0..26 at table +0x30; an out-of-range index or null table returns zero. Unit 0204d1bc divides by the result, unit 020ab1b8 multiplies by it. |
+| `func_0204a7b4` | Clears the indexed bit in the four flag bytes at +0x280 at byte index / 8 and bit index % 8; a null work is ignored. |
+| `func_0204aa28` | Stores the +0x288 mode-one limit, sets flag bit 3 and clears flag bit 4 for a non-null entry and nonzero value; returns one when the value is exactly one. |
+| `func_0204aa98` | Resolves the mode-one limit: flag bit 3 returns +0x288, flag bit 4 returns zero, otherwise the +0x170 state; a null entry returns zero. |
+| `func_0204aad4` | For a non-null entry, marks flag bit 3 when the value is nonzero, validates through func_0204ab24, adds the value to the +0x28c base and returns the validation result. |
+| `func_0204ab58` | For a non-null entry, marks flag bit 2 when the value is nonzero, validates through func_0204abd8, adds the value to the +0x284 limit and returns the validation result. |
+| `func_0204b3cc` | Resolves the first MTBL child of the resource at work +0x10 and looks up the supplied key; a null work or resource returns zero. Unit 0203aae8 passes a kind-0 object and a key. |
+| `func_0204b710` | Returns one when the global context is absent, zero when its first word is nonzero, otherwise whether its second word is nonzero. Units 02030240 and 0202f2a8 gate transitions on the result. |
 
-All 64 documented functions match the original instructions. Hard list: none.
+All 72 documented functions match the original instructions. Hard list: none.

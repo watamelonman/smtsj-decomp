@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T917: Match eight more `libs/unknown/lib_02049bac.c` helpers: the 27-entry table lookup, the indexed flag-bit clear, the mode-one limit store/resolve pair, the mode-one and mode-zero increment wrappers, the MTBL key lookup and the global-context state predicate.
 - M2-T916: Match eight more `libs/unknown/lib_02049bac.c` helpers: the state-6 value predicate, the clamped table lookup, the six-ID scan, the indexed flag-bit test, the two-block clear, the mode-one bound check, the CampStatus kind/tier fallback and the header installation.
 - M2-T890: Match the work-area release wrapper, five guarded predicates, the 0/0x80/0x100 selector and the version-logging builder in `sdk_0208e1f0.c`.
 - M2-T864: Match the CRI ADX header readers, decoder dispatcher, decimal formatter, stage runner and ADXT init/finish in `libs/CRI/cri_0207adc4.c`.
