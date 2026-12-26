@@ -36,7 +36,7 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204a160` | Reads the word at +0x184 with a 24-byte stride. Unit 020ea208 passes indices 0 and 1. Null returns zero. |
 | `func_0204a178` | Reads the unsigned byte at +0x18a with the same 24-byte stride. Null returns zero. |
 | `func_0204a230` | Returns zero for null or the signed halfword at +0x1b4 extended to a word. |
-| `func_0204a870` | Returns 1 if the word at +0x2a8 is nonzero and 0 otherwise. Unit 02044904 checks for null first. |
+| `func_0204a870` | Returns 1 if the inner-work pointer at +0x2a8 (resource work +0x294, field +0x14) is nonzero and 0 otherwise. Unit 02044904 checks for null first. |
 | `func_0204b504` | Stores 1 at data_0215eea4 +4. The relocation addresses the global storage directly, beside the context pointer used by lib_0204d1bc. |
 | `func_02049cb8` | Stores the three incoming vector words at +0x1c, paired with the copy out by func_02049cd4. |
 | `func_0204b4c4` | Returns the context pointer at data_0215eea4 unless the flag at +4 equals one, in which case it returns null. |
@@ -62,5 +62,48 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204ac74` | Clears the state words of the two 24-byte slots at +0x1f0 and +0x208 and returns one; null returns zero. |
 | `func_0204aff0` | Looks up a name through `func_0204b01c`; a missing name or failed lookup returns zero, otherwise `func_0204afe0` selects the index and its result is returned. |
 | `func_0204b3a0` | Releases the +0x10 allocation through `func_02053000`, clears +0x10 and +0x28, and returns one; null returns zero. |
+| `func_02049bd4` | Returns one only when bit zero at +0x27c is set, the +0x26c state equals 6, and the +0x270 word equals the supplied value. The nested guards preserve the original shared zero-return block. |
+| `func_02049fb4` | Returns `data_0214343c[clamp(entry[index + 0x1c4], 3)]`; a null entry returns table[0]. The original has two literal-pool relocations to the same table, so the two branches use distinct `extern "C"` declarations in C++ namespaces (see DEC-545). |
+| `func_0204a0e8` | Scans the six halfwords at +0x1b8 for the supplied value and returns one on a match, otherwise zero. The list comes from `func_0204a0d8`; the original does not guard a null entry. |
+| `func_0204a7f4` | Tests the indexed bit in the four flag bytes at +0x280 at byte index / 8 and bit index % 8; a null entry reads as clear. |
+| `func_0204aca4` | Zeroes the two 48-byte blocks at +0x1e8 and +0x218 with `func_02008848` and returns one; a null entry returns zero. |
+| `func_0204ab24` | Returns one when `func_02049d80(entry, 1)` is at most the +0x28c mode-one base plus the supplied value; a null entry returns zero. |
+| `func_0204add4` | Returns the +5 kind of the CampStatus entry named by the +0x1d8 halfword, or the current tier from `Unk02ee5c_GetTierFromField70` when that id is zero; a null entry returns zero. |
+| `func_0204af3c` | Stores the borrowed header at +4 and the mode word at +8, resolves the header's first record into +0x14, and returns one when resolution succeeds; null work or header returns zero. |
+| `func_02049f24` | Returns the leading word of the 12-byte record selected by an index in 0..26 at table +0x30; an out-of-range index or null table returns zero. Unit 0204d1bc divides by the result, unit 020ab1b8 multiplies by it. |
+| `func_0204a7b4` | Clears the indexed bit in the four flag bytes at +0x280 at byte index / 8 and bit index % 8; a null work is ignored. |
+| `func_0204aa28` | Stores the +0x288 mode-one limit, sets flag bit 3 and clears flag bit 4 for a non-null entry and nonzero value; returns one when the value is exactly one. |
+| `func_0204aa98` | Resolves the mode-one limit: flag bit 3 returns +0x288, flag bit 4 returns zero, otherwise the +0x170 state; a null entry returns zero. |
+| `func_0204aad4` | For a non-null entry, marks flag bit 3 when the value is nonzero, validates through func_0204ab24, adds the value to the +0x28c base and returns the validation result. |
+| `func_0204ab58` | For a non-null entry, marks flag bit 2 when the value is nonzero, validates through func_0204abd8, adds the value to the +0x284 limit and returns the validation result. |
+| `func_0204b3cc` | Resolves the first MTBL child of the resource at work +0x10 and looks up the supplied key; a null work or resource returns zero. Unit 0203aae8 passes a kind-0 object and a key. |
+| `func_0204b710` | Returns one when the global context is absent, zero when its first word is nonzero, otherwise whether its second word is nonzero. Units 02030240 and 0202f2a8 gate transitions on the result. |
+| `func_02049f6c` | Returns the +4 word of the 12-byte record selected by an index in 0..26 at table +0x30; an out-of-range index or null table returns zero. Same guards as `func_02049f24`. |
+| `func_0204a254` | Returns one when flag 5 (`func_0204a7f4`) is clear and the `func_0204a244` state is 1, 2, 5, 7 or 11 (jump table over 0..11); otherwise zero. |
+| `func_0204a884` | Resets an entry: when an inner work is installed, releases and re-initialises the resource work at +0x294, then clears all 0x2e0 bytes and the slots at +0x170/+0x17c through `func_020497ac`/`func_020497fc`. |
+| `func_0204ae84` | Clears the 64-byte resource work, sets +8 to -1 and +0x18 to one, clears +0/+0x20/+0x28/+0x2c and calls `func_0204ae74`; null is ignored. |
+| `func_0204af80` | Releases an installed inner work through `Unk039774_Unk_039b10`, clears the +0xc halfword, releases the allocation (`func_0204b3a0`) and frees the +4 file when the +0 word is set; returns one, null returns zero. |
+| `func_0204b344` | Between `func_02052f58(0)` and `func_02052f68`, frees the +0x10 allocation and replaces it with `func_02095a60(source, +0xc)`; returns one on success, zero for null work or failure. |
+| `func_0204b678` | In global context mode 2 with `func_0204ca1c` returning -1, passes the signed halfwords at +0xc/+0xe to `Unk04bb9c_Unk_04c404` when both are non-negative, otherwise sets the mode to zero. |
+| `func_0204b74c` | Subtracts the origin bytes (+8/+9 of the GameState body's +0x23c record) from x/y as 16-bit values and calls `func_0204b7a8` when both are non-negative. |
+| `func_02049ce8` | Returns zero for a selector outside 0..26 or a null entry, otherwise the `func_02049d58` ratio of `func_02049d80(entry, index)` to `func_02049f24(entry, index)`. |
+| `func_0204a3c4` | For a mode in 1..11 that equals the `func_0204a244` state and passes `func_0204a254`, clears the two state slots; always clears the 12-byte slot at +0x170, clears selector 20 when packed field b5 is set, and returns one; a mode outside the range returns zero. |
+| `func_0204a538` | Sets the packed field selected by 15..19: b0/b1/b2 to 2 for 15/16/17 and b3/b4 to 3 for 18/19; other selectors are ignored. |
+| `func_0204a694` | Clears packed b0/b1/b2 when they equal 2 and b3/b4 when they equal 3, leaving other values alone. |
+| `func_0204a968` | Returns one for a null entry, states 1 and 7, states 2/5/11 with a zero value, and otherwise when `func_02049d80(entry, 0)` is nonpositive. |
+| `func_0204abd8` | Validates the mode-zero increment: a null entry returns zero; a completed `func_0204a9ec` or mode-one `func_0204aa98` state accepts only a zero value; otherwise `func_02049d80(entry, 0)` must not exceed the +0x284 limit plus the increment. |
+| `func_0204ae08` | Scans the six ids at +0x1b8, resolves each through `func_020cb21c`, and returns the record with the highest nonzero two-bit rank at +0x26 (first wins ties); a null result means none ranked. |
+| `func_0204aecc` | For a zero mode enters the critical section, releases the work (`func_0204af80`), resolves the source (`func_02051610`) and installs the header/mode through `func_0204af3c`; a null work/source or unresolved header returns zero, and every path calls `func_02052f68`. |
+| `func_02049fec` | Adds a signed delta to the count at +0x2c + 12*index (0..26), clamped to 0 and the `func_02049f24` cap; when record 0 reaches zero a fresh state block from `Unk0afc28_Unk_0b0930(0, 0, 1)` is applied through `func_0204a2c0`. |
+| `func_0204a2c0` | Installs a state block (state 1..11) at +0x170 when `func_0204a254` and the flag helpers allow it; states 5/11 set the +0x1f0 mode word to 10 and state 1 zeroes the first record count and the packed block. Returns one on success. |
+| `func_0204a44c` | Reads the packed block at +0x17c: signed axis for selectors 12..14, field-set predicates for 15..21 (selectors 18/19 accept values 1 and 3, selector 20 accepts 1..3). |
+| `func_0204a5c4` | Clears the packed axis byte (12..14) or bit field (15..21, the `bic` masks 3, 0xc, 0x30, 0xc0, 0x300, 0x1c00, 0xe000). |
+| `func_0204a8cc` | Clears an entry whose leading byte-2 value is 2 and returns zero; otherwise zeroes the two bytes at +0x280 and, when asked, bumps the +0x1e0 counter and reinitialises the packed/state blocks via `func_02049998`/`func_02049a58`/`func_020497ac`. |
+| `func_0204b414` | Sets the bit for cell `x + y * 45` in one of the two 225-byte context bitmaps (+0x6f2 when the id equals the work-area halfword at +0x35c, +0x7d3 otherwise); the `smlabb` shows both coordinates are halfwords. |
+| `func_0204b518` | Re-arms the global context: clears the pending flag (calling `func_0204cbac`), resets the counters and 64/32-byte blocks, calls `func_0204b66c`, sets +0xa14 to -1 and +0xa18 to 1 and returns the context. |
+| `func_0204ace4` | Maps the +0x1f0 mode word to a result code: 13 for mode 2 with flag 0, 18 when flag 6 is set or flag 4 is clear, then 7/9, 8, 13, 11/12, 10 or the five-bit kind of the record keyed by +0x1f4 per mode, else 18. |
+| `func_02049d80` | Returns the running count (+0 of the 12-byte record at +0x2c) for selectors 0..26. Selectors 8..25 are doubled in state 2, scaled by 3/2 in state 4 and divided by 3 in state 7 (`func_0204a244`). For selectors 8..25 only, the result is also halved while `func_0204a7f4(entry, 0)` is set. Selectors 0 and 1 are limited by `func_02049f24`. The 0x55555556 and 0x51eb851f constants are the /3 and /100 divisions. |
+| `func_0204b054` | Runs one step of the work's wait state machine. The step word is at +0x18 and drives a 31-entry jump table. Most steps poll one provider and go back to step 1 (or to 10, 21, 23 or 29). Steps 21 and 23 count down the +0x1c timer. Step 7 calls the +0x38 poll and +0x3c hook with the work, then `func_0204ae74`. Step 1 finishes through `func_0204b3a0`, sets +0x20 and returns 0. Step 2 also returns 0, and every other step returns 1. |
+| `func_0204b7a8` | If `Unk04bb9c_IsKind02Or32to34` excludes the kind of body-relative cell (x, y), returns at once without touching bitmapA. Otherwise it marks the cell in context bitmapA (+0x6f2, 45 cells per row), then raises flag `func_0204ca38(kind)` through `Unk02f078_SetFlag380`. It then counts matching cells to the left of x, starting from the row count at context +0x12 (ungrouped) or +0x62 `[sub][group-1][row]`. That ordinal is set in the bitmap returned by `Unk02e000_Call_02e4dc` / `func_0202e4dc`, and a new bit is reported to `func_020352f4`. In the ungrouped path, value 980 is mapped to 0 before `func_0202e4dc` (original `cmp #980; moveq #0`); why 980 is special is not established. |
 
-All 56 documented functions match the original instructions. Hard list: none.
+All 99 documented functions match the original instructions. There are no remaining hard-list entries for this card.

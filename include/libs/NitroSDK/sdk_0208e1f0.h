@@ -13,7 +13,9 @@ typedef struct Sdk0208e1f0Work {
     u16 pad_1c;
     u16 unk_1e;
     u32 unk_20;
-    u8 pad_24[0x30];
+    u32 pad_24;
+    u32 unk_28;
+    u8 pad_2c[0x28];
     u32 unk_54;
 } Sdk0208e1f0Work;
 
@@ -77,5 +79,22 @@ u32 func_0208f1d0(Sdk0208e1f0Work *work);
 u32 func_0208f278(const Sdk0208e1f0Slots *record);
 /** Return the original work address saved in r4 across cleanup by func_0208f8d4. */
 Sdk0208e1f0Work *func_0208f314(Sdk0208e1f0Work *work);
+
+/** Release a non-null work area after cleanup; null is ignored. */
+void func_0208f168(Sdk0208e1f0Work *work);
+/** Return 1 only when func_0208fa78 reports exactly one, otherwise 0. */
+u32 func_0208f1e8(Sdk0208e1f0Work *work);
+/** Return 1 only when func_0208fbb0 reports exactly one, otherwise 0. */
+u32 func_0208f20c(Sdk0208e1f0Work *work);
+/** Return 1 only when func_0208fc94 reports exactly one, otherwise 0. */
+u32 func_0208f230(Sdk0208e1f0Work *work);
+/** Return 1 only when func_0208fe18 reports exactly one, otherwise 0. */
+u32 func_0208f254(Sdk0208e1f0Work *work);
+/** Return 1 only when func_0208fe68 reports exactly one, otherwise 0. */
+u32 func_0208f290(Sdk0208e1f0Work *work);
+/** Select a 0/0x80/0x100 value from the +0x20 and +0x28 work words. */
+u32 func_0208fa54(Sdk0208e1f0Work *work);
+/** Log the module version string, then build one object from source and context. */
+u32 func_0208f050(void *object, void *source, u32 context);
 
 #endif
