@@ -944,3 +944,132 @@ lineCheck:
             goto page;
 }
 
+
+/* Stream providers retain the input and font state. */
+extern s32 func_0204f8c0(s32 token);
+extern void func_0206357c(Unk060014TextObj *object, u32 value);
+extern s32 func_0206232c(Unk060014TextObj *object, s32 count);
+extern s32 func_02061eb4(Unk060014TextObj *object, u32 mask);
+extern void func_02061e98(Unk060014TextObj *object, u32 mask, s32 enabled);
+
+/* Alternate segments start ten glyphs into the line in mode two. */
+static inline int alternateSegment(Unk060014Layout *layout)
+{
+    if (layout->unk_003c != 2)
+        return 0;
+    if (!(layout->unk_0040 & 1))
+        return 0;
+    return 1;
+}
+
+static inline int pageFull(Unk060014Layout *layout)
+{
+    if (layout->unk_003c >= 0)
+        return 0;
+    if (layout->unk_0009 >= 3)
+        return 1;
+    return 0;
+}
+
+static inline int continuingPage(Unk060014Layout *layout)
+{
+    if (!layout->unk_0000)
+        return 0;
+    if (!layout->unk_0004)
+        return 0;
+    return 1;
+}
+
+/* Consume a command's operands in the borrowed halfword cursor. A nonzero
+ * result ends this page with the cursor already advanced past the command. */
+s32 func_02060274(Unk060014TextObj *object, s32 token, Unk060014Rect *rect,
+                  Unk060014Buffer *cursor, Unk060014Pair *position)
+{
+    s32 stop = 0;
+    Unk060014Layout *layout = (Unk060014Layout *)&object->unk_0050;
+    s32 count = position->unk_0004;
+    s32 index;
+    u32 value;
+
+    switch (token) {
+    case 0x8005:
+        if (layout->unk_0041 < 0)
+            layout->unk_0041 = position->unk_0000;
+        layout->unk_0040++;
+        func_0206357c(object, object->unk_002c);
+        break;
+    case 0x8001:
+        if (layout->unk_003c == 2) {
+            u8 pending = count;
+            if (layout->unk_0041 >= 0 && !alternateSegment(layout))
+                pending -= 10;
+            if (layout->unk_0042 < 10) {
+                layout->unk_0043[layout->unk_0042] = pending;
+                layout->unk_0042++;
+            }
+        }
+        if (alternateSegment(layout)) {
+            position->unk_0004 = 10;
+            rect->unk_0008 = func_0206232c(object, position->unk_0004);
+        } else {
+            position->unk_0000++;
+            position->unk_0004 = 0;
+            rect->unk_0008 = 0;
+        }
+        if (layout->unk_0000) {
+            index = (object->unk_0058 + 1 + object->unk_0059) % 5;
+            object->unk_005c[index] = object->unk_0020 + cursor->unk_0004 + 1;
+            index = (layout->unk_0008 + layout->unk_0009) % 5;
+            layout->unk_0020[index] = count;
+            layout->unk_0009++;
+            if (pageFull(layout)) {
+                if (continuingPage(layout)) {
+                    object->unk_0018 = object->unk_0024;
+                    object->unk_0020 = object->unk_005c[object->unk_0058];
+                }
+                if ((cursor->data + cursor->unk_0004)[1] == 0x8002)
+                    object->unk_0054 = 0;
+                else
+                    object->unk_0054 = 1;
+                object->unk_003c = 0;
+                object->unk_0010 = 2;
+                cursor->unk_0004++;
+                stop = 1;
+            }
+        }
+        break;
+    case 0x8002:
+        layout->unk_0004 = 0;
+        object->unk_003c = 0;
+        object->unk_0010 = 2;
+        cursor->unk_0004++;
+        stop = 1;
+        break;
+    case 0x8003:
+        cursor->unk_0004++;
+        value = Unk0d297c_Unk_0d32ac(cursor);
+        if (!value)
+            value = object->unk_002c;
+        func_0206357c(object, value);
+        break;
+    case 0x801e:
+        cursor->unk_0004++;
+        object->unk_00a0 = (s16)Unk0d297c_Unk_0d32ac(cursor);
+        break;
+    case 0x801f:
+        cursor->unk_0004++;
+        object->unk_00a0 = Unk0d297c_Unk_0d32ac(cursor);
+        object->unk_00a4 = 1;
+        break;
+    case 0x8020:
+        if (func_02061eb4(object, 0x20))
+            func_02061e98(object, 0x20, 0);
+        else
+            func_02061e98(object, 0x20, 1);
+        break;
+    default:
+        cursor->unk_0004 += func_0204f8c0(token);
+        break;
+    }
+    return stop;
+}

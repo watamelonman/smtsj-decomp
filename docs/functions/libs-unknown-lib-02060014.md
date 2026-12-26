@@ -313,8 +313,7 @@ packed word and returns 1.
 ## Hard list
 
 Through M2-T814 nothing was outstanding: all eight functions in M2-T814 match,
-and so do the thirty-two added by M2-T810 through M2-T813. M2-T815 adds the two
-text-stream functions listed in the hard list at the end of this file.
+and so do the thirty-two added by M2-T810 through M2-T813. The remaining M2-T815 scanner is described below.
 
 ## M2-T815 additions
 
@@ -376,27 +375,37 @@ advances the page pair. Evidence: the flag/0x8001 compares, the *5 wrap and the
 two identical func_02060ed8 calls. The page and draw labels are needed to keep
 the original branch shape (see DEC-544).
 
+### func_02060274 (908 bytes)
+
+Consumes page commands from the halfword cursor. The 0x8001 line break
+records up to ten pending counts and updates a five-entry ring of line starts
+and lengths. In mode two an odd segment starts at glyph ten, whose pixel
+offset comes from func_0206232c. A full wrapped page checks the following
+halfword for 0x8002 before setting the continuation flag. Both stop paths
+advance the cursor themselves. Otherwise the scanner advances past the token.
+The casts on 0x801e and 0x801f differ because only 0x801e sign-extends the
+operand. The inlined predicates preserve the separate Boolean results in
+the original branches.
+
 ### Hard list
 
-Two functions in this unit are left out of the C file and still link from the
-delinked object:
+#### func_02060600 (1032 bytes)
 
-- `func_02060274` (908 bytes) — the per-token command handler. A faithful C
-  version reaches ~87% in objdiff: the remaining differences are MWCC's
-  boolean materialisation (the original keeps `state == 2 ? (tick & 1) : 0`
-  and `(state < 0 && col >= 3)` in registers instead of collapsing them into
-  conditional branches), register rotation of the cached pair value, and the
-  resulting block order. The switch bounds (0x8001..0x8005, 0x801e..0x8020),
-  the 0x8001 pending-character path, the two column-array modulo-5 writes and
-  the 0x8002 look-ahead are decoded in the removed attempt and can seed a
-  decomp.me scratch (`tools/decompme.py`, nds_arm9).
-- `func_02060600` (1032 bytes) — the page scanner that runs func_02060274 for
-  each command token and draws each glyph. Not attempted within this card's
-  budget; it uses the same object/layout views added here and the
-  func_02061ae4/func_02061ec8 metric providers.
+Scans a halfword page, calls func_02060274 for commands, accumulates signed
+column widths, clips glyphs to the canvas and selects draw callbacks from
+the provider format. Flag 0x10 enables a second pass at (+1, +1).
+
+The C reconstruction reached 99.86% in objdiff. A separate inline layout
+reset matched the loop registers. The remaining difference follows the
+func_02061970 call at 0x02060810. The original computes the line height in
+r0 using spacing in r2, then multiplies by the row count in r1 and adds
+the rectangle top in r3, leaving the result in r1. MWCC swapped r1 and r2
+for the loads and wrote the result to r0. Splitting out the advance,
+reordering the product, extracting inline helpers and a bounded permuter
+search did not resolve it. Keep the scanner delinked. For a new scratch
+use tools/decompme.py with func_02060600 and a signed halfword view of
+layout +0x26 (ldrsh).
 
 ### Validation
 
-`python3 tools/checksum.py` reports all artifacts byte-identical to the
-original. `python3 tools/match_gate.py` reports all 43 C functions in the
-changed file at 100%. `python3 tools/anticheat.py` and the unit tests pass.
+Objdiff reports 100% for the six implemented M2-T815 functions.
