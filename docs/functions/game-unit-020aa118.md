@@ -446,3 +446,89 @@ word, zero-extends its low halfword with two shifts, then stores a full word
 at node +0x7c. The explicit `(u16)` conversion preserves that sequence.
 The two recovery-metadata blocks in `func_020ab62c` intentionally remain
 in place to preserve the verified instruction layout and register allocation.
+
+## M1-T1085
+
+Two of the four functions are retained in C and verify at 100% in the full
+objdiff report. The existing TU was extended. Request, context and record
+pointers are borrowed; temporary work and nodes are processed synchronously and
+released through the existing providers. The other two functions remain on the
+hard list below; no assembly, binary payload, configuration change or claimed
+match was substituted.
+
+- `func_020ae550` (824 B): configures a kind-six target node. A queried source
+  clears the node kind; a queried target is rejected unless
+  `Unk09974c_IsKind1or14(context)` succeeds. The packed 7-bit request at context
+  +0x2a consumes target state using the 12/13/14 special cases and exact-state
+  fallback; context halfword +0x24 and byte +0x28 (or +0x26 and +0x29) gate the
+  two provider-adjusted amount slots, with the second slot setting amount bit 5.
+  Context halfword +0x20 selects the two random outcomes: 61 may record provider
+  id 50/kind 3 and set node bit 12; 62 adds a clamped half amount and marks amount
+  bits 3..4. A node with neither amounts nor consumed state sets bit 8. Evidence:
+  the branch table and calls at 0x020ae550. The +0x20/+0x24 accesses now use the
+  typed `Unk0aa118Context` fields.
+- `func_020aadcc` (1276 B): resolves a request context and dispatches the
+  category-8 node builders. Operation 5 copies the provider table through its
+  +0x22 count; operation 6 rejects target kinds 6 and over-count requests before
+  applying the count. The context +0x23 byte selects builders 0..4/7/8/9; byte 8
+  has value cases 247 (no-op), 254/255 and 305..307. Value cases 51/145 build and
+  submit a temporary request; 254 resolves request 4 and stores its output words.
+  Context +0x34 bits 2/3 select the final record adjustment and optional request
+  25 submission. Evidence: the two jump tables and provider calls at 0x020aadcc.
+  Context +0x34 is read through the 1-bit fields `f2`/`f3`; the bitfield form is
+  required to reproduce the original `lsl`/`lsr` extraction and register pairing.
+  See DEC-552. Context, dispatch-context and output accesses use their typed
+  views.
+
+### Hard list: M1-T1085
+
+These two functions remain absent from C, so their original delinked
+implementations stay authoritative. Neither reached 100% under the pinned
+compiler. No trial source is retained in docs or the TU; a human can continue
+either function in a `tools/decompme.py` scratch.
+
+- `func_020adb30` (1316 B): reconstruction covers the initial owner guard,
+  classification/category collection, all three counter loops, table selection,
+  node construction, signed Q12 scaling, three-short dispatch, processing and
+  cleanup. Best candidate under pinned mwccarm 2.0/sp1p5: **96.39%**, 1336 B.
+  The same source compiled with 2.0/sp2p2/sp2p3/sp2p4 produces the original
+  1316-byte size and the original single-`mla` fixed-point chains; sp1p5 emits an
+  extra dead high-word `mla` for each constant Q12 multiply (0x1800, 0xc00,
+  0xb33), and no honest C spelling tested removes it. Under sp2p2 the candidate
+  still differs in register and stack-slot allocation, so further matching is
+  required after the service pack is settled.
+- `func_020ab97c` (4096 B): reconstruction covers the full dispatcher from
+  0x020ab97c, including both record guards, context/provider parameter paths,
+  repetition count, global Q12 scale, amount loop, context override precedence,
+  provider/critical/category/percentage adjustments, state cases 2/3/4, six-id
+  recovery scan, operation cases 2..7/18, deferred-state submission, termination
+  and final source adjustments. Best candidate under sp1p5: **89.75%**, 4072 B;
+  the same source is 4024 B under sp2p2. Remaining differences include branch
+  layout, fixed-point code generation and register/spill assignment.
+
+The sp1p5-vs-sp2p2/4 fixed-point split is independently recorded for
+`func_0203675c` and `func_020368e8` in
+`docs/functions/game-unit-0202f2a8.md`. `config/toolchain.toml` pins
+`mwcc_dir = "tools/mwccarm/2.0/sp1p5"` and is a protected file, so resolving the
+service-pack choice is an infrastructure decision outside this card.
+
+Attempt 3 isolated the blocker in a five-line standalone file compiled with the
+pinned flags. The original at 0x020adf5c is `umull; asr; mla; adds #0x800; adc`
+with exactly one `mla`. Under sp1p5, each of these spellings emits
+`mov rX,#0; mla rH,x,rX,rH` before the real `mla`, two instructions too many per
+multiply:
+`(s64)x * 0xc00`, `(s64)x * 0xc00LL`, `(s64)x * (u32)0xc00`,
+`(s64)x * (u64)0xc00u`, `(u64)(s64)x * (u32)0xc00`, a `const u32` local
+multiplier, a `u32` parameter multiplier, and a manual split into low and high
+products, which is worse. A signed variable multiplier gives `smull`, which is
+not the original either. The same thing happens with every operand, so no C
+spelling can reach 100% for either function under sp1p5. Further trials with
+union-based low/high words and unsigned-product plus sign-correction produced
+the target arithmetic sequence but left dead union stores or `orr #0`
+reconstruction instructions; no retained body matches. The card needs a
+maintainer decision on the toolchain, or it must be split or re-scoped.
+
+Validation: the two retained functions are 100% in the full objdiff report;
+build, anticheat, test and checksum gates pass. The match gate checks only
+C-defined functions, so it does not verify the two hard-listed delinked bodies.
+No new behavioral tests were required by this card.
