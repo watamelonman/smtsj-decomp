@@ -1,8 +1,8 @@
 # Changelog
 
 ## Unreleased
-- M2-T344: document four matched registration/request helpers and the remaining
-  packed-record expansion mismatch in `lib_020b8ac8`.
+- M2-T344: match five registration, request and packed-record expansion helpers
+  in `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
 - M2-T955: match the ACSSVR_Init and ACSSVR_CreatSnd bodies, the entry reset, the slot start and the ACSFDR record step in `libs/CRI/cri_0208aba0.c`.
 - M2-T943: match the NitroSystem G3D resource default setup and joint SRT result evaluator plus the whole-frame and fixed-point joint rotation track evaluators in `libs/NitroSDK/sdk_0202546c.c`.
 - M2-T942: match seven more NitroSystem G3D routines in `libs/NitroSDK/sdk_0202546c.c`: dictionary lookup by name (data and index), the joint translation/scale track evaluators, the packed rotation-record decoder and the material-color channel evaluator; `getMdlRot_` (`func_02025ea0`) remains on the hard list at 99.23% for a register-allocation permutation.

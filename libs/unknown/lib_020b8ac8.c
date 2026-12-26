@@ -236,19 +236,25 @@ typedef struct Unk020b8ac8Expanded {
     } entries[27];
 } Unk020b8ac8Expanded;
 
+/* One packed halfword of the source record: ten low bits, six high bits. */
+typedef struct Unk020b8ac8Packed {
+    u16 low : 10;
+    u16 high : 6;
+} Unk020b8ac8Packed;
+
 /* Returns a borrowed 38-byte record; the caller requests its 19 packed halfwords. */
 extern void *func_02049484(u32 index);
 
 /* ARM 020b8d6c splits bits 0..9/10..15 into rows 8..26, setting value 300. */
 s32 func_020b8d6c(void)
 {
-    u16 *packed = func_02049484(func_0203ac00(0));
+    Unk020b8ac8Packed *packed = func_02049484(func_0203ac00(0));
     Unk020b8ac8Expanded *output = (Unk020b8ac8Expanded *)func_020b8ad8();
     s32 i;
     for (i = 8; i <= 26; i++) {
-        output->entries[i].low = ((u32)packed[(u32)(i - 8)] << 22) >> 22;
+        output->entries[i].low = packed[i - 8].low;
         output->entries[i].value = 300;
-        output->entries[i].high = ((u32)packed[(u32)(i - 8)] << 16) >> 26;
+        output->entries[i].high = packed[i - 8].high;
     }
     return 1;
 }

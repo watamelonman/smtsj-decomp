@@ -83,19 +83,7 @@ packed-record expansion destination.
 ## Validation
 
 The original instruction sequences are the acceptance oracle; the card requires
-no new tests. Objdiff checks all eight definitions against the delinked object.
-Twenty-eight definitions report 100% in objdiff: the eight functions from each
-of M2-T341, M2-T342 and M2-T343, plus four from M2-T344. Direct inspection of
-`build/report.json` shows `func_020b8d6c` at 81.15385%, so M2-T344's full match
-criterion is not met. Build, anticheat, nine unit tests, the match gate and the
-original-image checksum pass; the match gate's current changed-file selection
-does not check this inherited TU. This documentation-only retry preserves the
-previous implementation as instructed by the feedback. The TU remains delinked.
-
-## Hard list
-
-`func_020b8d6c`: the inherited implementation uses a typed destination prefix
-and a loop over rows 8..26, extracting the low ten and high six bits with shifts
-and writing the middle word as 300. This produces 81.15385%, not an exact match.
-The loop/addressing instruction selection needs further investigation in a
-human-created decomp.me scratch using `tools/decompme.py`.
+no new tests. Objdiff reports 100% for all five M2-T344 functions.
+`func_020b8d6c` matches with the packed record read through 10-bit and 6-bit
+`u16` bitfields; explicit shifts on a plain halfword only reached 81.15%.
+The TU remains delinked.
