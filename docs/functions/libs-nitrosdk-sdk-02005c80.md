@@ -279,8 +279,10 @@ gate verifies the linked image, and the anticheat and unit-test gates pass.
   context+0x44, restore CPSR, then `mov r0, #1 ; stm r1, {r0-r14}` and store
   `pc+8` at context+0x40. A C body cannot read CPSR, switch the register bank
   or store the live r0..r14 frame, and mwccarm exposes no CPSR intrinsic (the
-  same limitation already recorded for OS_LoadContext above). It therefore
-  stays supplied by the delinked object.
+  same limitation already recorded for OS_LoadContext above). Probes of
+  `__get_CPSR()`, `__mrs(0)` and `__mcr` lowered to external helper calls rather
+  than `mrs`/`msr`/`mcr` instructions, so no C spelling can produce the required
+  sequence; it therefore stays supplied by the delinked object.
 - `func_02006c28` is DC_FlushAll from `os_cache.c`. The four-way loop
   drains the write buffer and cleans and invalidates each indexed cache line.
   Both CP15 transfers require assembly on this compiler (see DEC-547).

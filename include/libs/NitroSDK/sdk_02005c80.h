@@ -318,6 +318,11 @@ void func_02006b10(Unk05c80_Mutex *mutex);
 /** OS_Init equivalent: initializes every OS subsystem in the original order. */
 void func_02006d0c(void);
 
+/** OS_SaveContext saves the current register frame into `context` for a later
+ *  OS_LoadContext; the caller owns the frame. Hard-listed: the original body is
+ *  assembly-only, so it stays supplied by the delink. */
+void func_020067f0(Unk05c80_Context *context);
+
 /** OS_LoadContext resumes execution from a saved register frame. */
 void func_0200683c(Unk05c80_Context *context);
 
