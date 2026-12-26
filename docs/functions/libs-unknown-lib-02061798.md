@@ -696,8 +696,19 @@ Human correction: in `config/arm9/symbols.txt` change `func_02062208` from
 size 0x5c to 0x60 and remove the four-byte `func_02062264` symbol, then
 regenerate the delink/objdiff target. Those files are protected by AGENTS.md,
 so this worker cannot apply the correction. After it is applied, move the
-candidate above into the owned C file and expose the typed declaration in the
-owned header.
+candidate above into the owned C file and verify its 100% objdiff match.
+
+Attempt 3 rechecked the protected split: lines 2846-2847 still record
+`func_02062208` at 0x5c and `func_02062264` at 0x4. The typed candidate still
+compiles to the exact 24-instruction sequence (96 bytes) and fails the
+configured 92-byte comparison with `size 96 vs 92`. No owned-file C spelling
+can emit only the 23-instruction prefix: the conditional `return` already
+produces the target's inline `popeq`, while mwcc 3.0/131 still appends the
+general epilogue at function end for any function containing a return;
+marking the function `__declspec(noreturn)` suppresses callers' follow-on
+code but does not remove that internal epilogue. The typed declaration is now
+exposed in `include/libs/unknown/lib_02061798.h`, but the definition remains
+on the hard list until the symbol split is corrected.
 
 ## func_02063308 — 92 bytes
 
@@ -718,3 +729,10 @@ match gate reports 1703 compiled definitions in the changed files at 100%;
 and the nine repository unit tests also pass. These results exclude
 `func_02062208`, which remains omitted under the card's hard-list rule pending
 the human-owned split correction above.
+
+Attempt 3 validation after adding the typed header declaration and updating
+the hard-list notes: `ninja`, `tools/checksum.py`, `tools/anticheat.py`, the
+nine repository unit tests and `tools/match_gate.py` (all 78 selected C
+functions in the changed files at 100%) pass. `func_02062208` remains omitted
+solely because the protected symbol split has not been corrected; compiling
+the candidate still reports 96 bytes against the configured 92-byte target.

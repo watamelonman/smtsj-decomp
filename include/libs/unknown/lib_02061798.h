@@ -291,4 +291,8 @@ u16 func_02061bd4(u32 id, u16 code);
 void func_02061e44(u32 id, u16 *out, s32 letter);
 /* Advances past the signed threshold, repeatedly while it equals -1. */
 void func_02063308(Unk061798Object *object);
+/* Counts text halfwords through the zero terminator outside command
+ * payloads; the typed candidate remains on the hard list until the
+ * func_02062208/func_02062264 symbol split is corrected. */
+u32 func_02062208(const u16 *text);
 #endif
