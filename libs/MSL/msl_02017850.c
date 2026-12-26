@@ -380,6 +380,112 @@ int func_0201c2c4(const MslDecimal *left, const MslDecimal *right)
     return left->exponent < right->exponent;
 }
 
+/** Subtract decimal magnitude `right` from `left` into caller-owned `result`,
+ * where left >= right; rounds half-to-even on discarded right digits and trims
+ * leading/trailing zeros. Inputs contain numeric digits (0..9); `result` may
+ * alias neither input. Evidence: public MSL __minus_dec in zeldaret/tp
+ * ansi_fp.c matches the borrow, rounding and normalization loops byte for byte. */
+void func_0201c3a4(MslDecimal *z, const MslDecimal *x, const MslDecimal *y)
+{
+    int zlen, dexp;
+    u8 *ib, *i, *ie;
+    const u8 *jb, *j, *jn;
+
+    *z = *x;
+
+    if (y->digits[0] == 0)
+        return;
+
+    zlen = z->length;
+    if (zlen < y->length)
+        zlen = y->length;
+
+    dexp = z->exponent - y->exponent;
+    zlen += dexp;
+
+    if (zlen > 32)
+        zlen = 32;
+
+    while (z->length < zlen) {
+        z->digits[z->length++] = 0;
+    }
+
+    ib = z->digits;
+    i = ib + zlen;
+
+    if (y->length + dexp < zlen) {
+        i = ib + (y->length + dexp);
+    }
+
+    jb = y->digits;
+    j = jb + (i - ib - dexp);
+    jn = j;
+
+    while (i > ib && j > jb) {
+        i--;
+        j--;
+        if (*i < *j) {
+            u8 *k = i - 1;
+            while (*k == 0)
+                k--;
+            while (k != i) {
+                --*k;
+                *++k += 10;
+            }
+        }
+        *i -= *j;
+    }
+
+    if (jn - jb < y->length) {
+        int round_down = 0;
+        if (*jn < 5)
+            round_down = 1;
+        else if (*jn == 5) {
+            const u8 *ibPtr = y->digits + y->length;
+
+            for (j = jn + 1; j < ibPtr; j++) {
+                if (*j != 0)
+                    goto done;
+            }
+            i = ib + (jn - jb) + dexp - 1;
+            if (*i & 1)
+                round_down = 1;
+        }
+        if (round_down) {
+            if (*i < 1) {
+                u8 *k = i - 1;
+                while (*k == 0)
+                    k--;
+                while (k != i) {
+                    --*k;
+                    *++k += 10;
+                }
+            }
+            *i -= 1;
+        }
+    }
+done:
+    for (i = ib; *i == 0; ++i) {
+    }
+
+    if (i > ib) {
+        u8 dl = (u8)(i - ib);
+        z->exponent -= dl;
+        ie = ib + z->length;
+        for (; i < ie; ++i, ++ib)
+            *ib = *i;
+        z->length -= dl;
+    }
+
+    ib = z->digits;
+    for (i = ib + z->length; i > ib;) {
+        i--;
+        if (*i != 0)
+            break;
+    }
+    z->length = (u8)(i - ib + 1);
+}
+
 /** Multiply decimal magnitudes, retaining at most 32 digits with ties-to-even
  * rounding. Inputs contain numeric digits (0..9), rather than ASCII; the
  * caller supplies output storage distinct from both inputs.

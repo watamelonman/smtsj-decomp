@@ -237,11 +237,14 @@ Local verify/cmp now use `-z`. The project gates (objdump-free objdiff) were nev
 
 ## M2-T1102 (libs/MSL/msl_02017850)
 
-- `func_0201afd8` (sine kernel, 636 B): right size and structure, registers differ
-  from word 27. 1620 source shapes tried. Permuter (not run: not permitted to
-  this worker) or decomp.me candidate.
-- `func_0201c3a4` (`__minus_dec`, 676 B): register allocation differs; over 16000
-  randomised compiles did not match. Permuter (not run: not permitted to this
-  worker) or decomp.me candidate.
+- `func_0201afd8` (sine kernel, 636 B): left out. The exact public fdlibm
+  `k_sin.c` source compiles to the target's 636 bytes and register allocation,
+  but its `+` calls relocate to `_dadd` instead of `func_0201cff0` and its `-`
+  calls to `_dsub` instead of `_dadd`; explicit provider calls fix the
+  relocations but shift the callee-saved registers. 1620 source shapes and a
+  10-minute local `decomp-permuter` run (base score 670, no improvement) did
+  not close the gap. Needs a human runtime-symbol/compiler decision or
+  decomp.me scratch. `func_0201c3a4` (`__minus_dec`, 676 B) is now matched 100%
+  from the exact public MSL `ansi_fp.c` body.
 - `func_0201cff0` (binary64 add, 792 B), `_dmul` (868 B), `_dadd` (948 B):
   hand-written runtime assembly; no C attempt.

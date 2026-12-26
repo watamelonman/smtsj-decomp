@@ -480,7 +480,8 @@ report sizes 0/412 for `func_0201d8c4` and 0/540 for `_fadd`.
 
 ## M2-T1102 results
 
-Three of the eight functions match. The other five stay in the delink.
+Four of the eight functions match. `func_0201afd8` and the three binary64
+runtime routines stay in the delink.
 
 ### func_0201a0fc — cosine kernel, 800 bytes
 
@@ -503,30 +504,45 @@ converter `func_0201c648` and the structure of public MSL `ansi_fp.c`.
 **100% objdiff.** The halving is written as the explicit sign-bit addition and
 shift, because `exponent / 2` emits one instruction less than the original.
 
-### func_0201afd8 — sine kernel, 636 bytes; hard (near match)
-
-`double func_0201afd8(double x, double y, int iy)`: fdlibm `k_sin.c`. **Not
-matched.** A direct transcription (`z = x * x; v = z * x; r = S2 + z * (...);`
-then `x + v * (S1 + z * r)` when `iy == 0`, else
-`x - ((z * (0.5 * y - v * r) - y) - v * S1)`, with `func_0201cff0` for addition
-and `_dadd` for subtraction) has the right 636-byte size but different
-registers from word 27: the ROM keeps the high word of z in r6, ours in r7.
-A second search compiled 1620 source shapes (literal or `static const`
-coefficients, three high-word access forms, one-expression or stepwise
-polynomial, three branch shapes, three ix types, operand order and
-declaration order); none matched.
-
-### func_0201c3a4 — decimal subtraction (__minus_dec), 676 bytes; hard
+### func_0201c3a4 — decimal subtraction (__minus_dec), 676 bytes
 
 `void func_0201c3a4(MslDecimal *result, const MslDecimal *left,
 const MslDecimal *right)`: subtract magnitudes (left >= right), round half to
 even on digits of right that fall beyond the result, and trim zeros. Evidence:
-digit borrow loops, and public MSL `ansi_fp.c`. **Not matched.** The closest C
-differs in register allocation: the ROM holds `result->digits` in r3,
-`right->digits` in r1 and the right-hand cursor in lr. Declaration-order
-searches, with and without named digit pointers, did not converge. A later
-randomised search (over 16000 compiles, varying declarations, types, loop and
-pointer forms) stalled at 672 bytes against 676.
+public MSL `ansi_fp.c` `__minus_dec`. **100% objdiff.** Earlier hand-written
+variants differed in register allocation and were 672 bytes; the exact public
+body (named `ib`/`i`/`ie`, `jb`/`j`/`jn` pointers, reset `ib` before the
+trailing-zero trim, and the combined copy loop) reproduces the original. A
+bounded 10-minute `decomp-permuter` run on the earlier 672-byte variant found
+lower-scoring 684-byte candidates but no match; the public-body translation
+then matched byte for byte.
+
+### func_0201afd8 — sine kernel, 636 bytes; hard
+
+`double func_0201afd8(double x, double y, int iy)`: fdlibm `k_sin.c`. **Not
+matched** (hard). Two source forms were exercised:
+
+- The exact public fdlibm `k_sin.c` source compiled with mwccarm 2.0/sp1p5 has
+  the target's exact 636-byte instruction layout and register allocation, but
+  its ten double-arithmetic calls use compiler runtime names: six `+` calls
+  relocate to `_dadd` where the original calls `func_0201cff0`, and four `-`
+  calls relocate to `_dsub` where the original calls `_dadd` at 0x0201da78
+  (the same symbol-map mismatch recorded for `func_02017058`/`func_0201cff0`).
+  No C operator can select different runtime helper names.
+- Replacing additions/subtractions with explicit typed calls to the observed
+  providers fixes every relocation and keeps the 636-byte size, but changes
+  register allocation: the high word of `z` is kept in r7 instead of r6, and
+  `v`/`r` shift from r7/r8/r6 to r8/r6/r7. A 1620-shape search over literals vs
+  `static const`, high-word access form, stepwise polynomial, branch shape,
+  integer types, operand and declaration order did not converge. Local
+  `decomp-permuter import` + `timeout 600 decomp-permuter
+  nonmatchings/func_0201afd8 -j 4 --stop-on-zero` was then run per AGENTS.md;
+  it spent 10 minutes at base score 670 with no better candidate, confirming
+  the gap is the explicit-call AST shape rather than a tunable declaration.
+  Making `r` `volatile` changed the high-register choice to r6/r7 but forced
+  stack spills, and a `static` `r` shrunk the function to 624 bytes; neither is
+  a match. This joins the same runtime-symbol-name issue as `func_02017058`
+  and needs a human compiler/symbol-map decision or a decomp.me scratch.
 
 ### func_0201cff0 — binary64 addition, 792 bytes; hard
 
@@ -546,10 +562,11 @@ attempt was made.
 
 ### M2-T1102 hard list
 
-`func_0201afd8` and `func_0201c3a4` are good decomp.me or permuter candidates
-decomp-permuter was not run: `.claude/settings.json` does not allow
-`decomp-permuter`, so `decomp-permuter import` (with and without the `CPATH=`
-prefix) stops for approval, and `~/sj-tools` is outside the worker's allowed
-directories.
-`func_0201cff0`, `_dmul` and `_dadd` would need a per-function assembly
-exception.
+- `func_0201afd8` (sine kernel): exact fdlibm C matches instructions/registers
+  but needs the `+` helper to relocate to `func_0201cff0` instead of `_dadd`
+  and `-` to `_dadd` instead of `_dsub`; explicit calls preserve relocations
+  but change register allocation, and a 10-minute local permuter run (score
+  670) did not resolve it. Candidate for a human symbol-map/compiler decision
+  or decomp.me scratch.
+- `func_0201cff0`, `_dmul` and `_dadd` would need a per-function assembly
+  exception.

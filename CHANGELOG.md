@@ -1,8 +1,9 @@
 # Changelog
 
 ## Unreleased
-- MSL: matched the cosine kernel, ldexp and decimal power-of-two routines in
-  `libs/MSL/msl_02017850.c` (M2-T1102); five other functions stay delinked.
+- MSL: matched the cosine kernel, ldexp, decimal power-of-two and decimal
+  subtraction (`__minus_dec`) routines in `libs/MSL/msl_02017850.c` (M2-T1102);
+  the sine kernel and three hand-written runtime routines stay delinked.
 - Matched eight more `libs/unknown/lib_02061798` functions (text setup, skip and count helpers, transition countdowns; M2-T1068).
 - M2-T1067: match eight text-library registry, update, status, fade-quad and
   message helpers at 100% objdiff.

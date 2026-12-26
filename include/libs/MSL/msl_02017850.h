@@ -104,6 +104,10 @@ int func_0201c1e4(const MslDecimal *left, const MslDecimal *right);
  * are ignored, and both inputs must have a valid leading digit. */
 int func_0201c2c4(const MslDecimal *left, const MslDecimal *right);
 
+/** Subtract decimal magnitudes (`left - right`, left >= right) into
+ * caller-owned output, rounding half to even and trimming leading zeros. */
+void func_0201c3a4(MslDecimal *result, const MslDecimal *left, const MslDecimal *right);
+
 /** Format a double to ASCII decimal digits at at most 32 digits of precision.
  * Request and output are borrowed; special markers pass through unchanged. */
 void func_0201c7c8(const MslDecimalFormat *format, double number, MslDecimal *value);
