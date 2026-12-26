@@ -43,15 +43,18 @@ delinked unit prove:
 - `Cri0208aba0Entry` gained the byte flag at +0xac and the two words at
   +0xbc/+0xc0.
 - `Cri0208aba0Record` is a new borrowed prefix view for the two record
-  accessors. Only its signed byte at +0 and its word at +0x1c are observed, and
-  whether every caller passes the same record type is not established.
-- `Cri0208aba0Argument` is an opaque type: the three thunks forward their second
-  register untouched.
+  accessors. In M2-T945 only its signed byte at +0 and its word at +0x1c were
+  observed; later cards added more fields (see the M2-T953 layout list below).
+  Whether every caller passes the same record type is not established.
+- The second register of `func_0208abf8`/`func_0208ac1c` and
+  `func_0208ac58`/`func_0208ac7c` was first modelled as an opaque pointer. M2-T953
+  showed it is a plain `s32` (the ACSSND_Pause flag and the ACSSND_SetOutVol
+  volume), matching the `s32` its callers in `cri_02079238.c` pass.
 
 The thunks are `-interworking` tail calls, which mwccarm emits as
 `ldr ip,[pc]; bx ip` with the callee address as the literal, exactly as the
 original does. All callees (`func_0208b8f4`, `func_0208b944`, `func_0208b9ac`)
-are still supplied by the delink.
+are now defined in this unit (M2-T952, M2-T953).
 
 | Function | Bytes | Instruction evidence and contract |
 | --- | ---: | --- |
@@ -70,8 +73,8 @@ The same public CRI/ADX Nintendo DS reconstructions were checked for these entry
 points; no matching public source names them, so the neutral `func_` symbols
 stay. Each function is an `-interworking` tail call, which mwccarm emits as
 `ldr ip,[pc]; bx ip` with the callee address as the literal, exactly like the
-original. The callees `func_0208ba58`, `func_0208bac8` and `func_0208bb60` are
-still supplied by the delink; the five setters are defined earlier in this unit.
+original. The callees `func_0208ba58` and `func_0208bac8` are now defined in this
+unit (M2-T952, M2-T953) and `func_0208bb60` is still supplied by the delink; the five setters are defined earlier in this unit.
 
 | Function | Bytes | Instruction evidence and contract |
 | --- | ---: | --- |
@@ -176,8 +179,8 @@ this delinked unit prove:
   +0x38/+0x3c/+0x40 that `func_0208cf68` dispatches. This is the same object
   that `func_0208c8ec` passes to `func_0208cf68`, so the record and the callback
   record are overlapping borrowed views of one provider-owned object.
-- `func_0208b31c` is still supplied by the delink; it is declared with the
-  entry view its instructions dereference. `func_0208cf68` is now matched in
+- `func_0208b31c` is now defined in this unit (M2-T953) with the entry view
+  its instructions dereference. `func_0208cf68` is now matched in
   this unit under M2-T951.
 
 The five setter wrappers repeat the `func_0208aba0` shape: save both incoming
@@ -251,8 +254,10 @@ Types follow only what the instructions and the call sites prove:
   entry +0x18: `func_0208be60` clears exactly two of them, `func_0208b4fc`
   stores the play object at +0 and the ACSFDR record at +0x08, `func_0208b944`
   passes the element address to `func_0208c260` (which reads +0x08), and
-  `func_0208ba58`/`func_0208c758` read the +0x08 record. The word at +0x04 is
-  not touched by any reconstructed function.
+  `func_0208ba58`/`func_0208c758` read the +0x08 record. In M2-T952 the word at
+  +0x04 was not touched; M2-T953 showed it is the signed slot state
+  (`func_0208c39c` sets 3, `func_0208bac8` compares with 1) and that +0x05 is
+  copied from `func_0208c39c`'s fourth argument.
 - `Cri0208aba0StartArgs` is the 40-byte block at +0x30: `func_0208b8f4` clears
   +0x30 and copies the file name into the 0x100-byte buffer pointed at by +0x34,
   then hands the block to `func_0208bf54`. `func_0208be60` clears all 40 bytes.
@@ -283,6 +288,31 @@ because `func_0208bc98`'s result is handed to `func_02087f20` as its context;
 the instruction stream is unchanged. `func_0208aba0`/`func_0208abc4` take the
 file name as `const char *` because `func_0208b8f4` forwards that register to
 the string copy.
+
+## M2-T953: owner update, entry teardown, pause/volume and slot re-arm
+
+`func_0208b9ac` and `func_0208bac8` are the bodies of ACSSND_Pause and
+ACSSND_SetOutVol: their not-initialised paths log `data_021490e8`
+("E2003052902 ACSSND_Pause : Not initialized.") and `data_02149178`
+("E2003052903 ACSSND_SetOutVol : Not initialized."). The linker names stay
+the neutral `func_` symbols. The functions are defined at the end of the file
+(`func_0208c39c` before its caller `func_0208bac8`); with the callee after the
+caller, objdiff scored `func_0208bac8` at 99.82%.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0208b31c` | 124 | Returns unless `func_0208b458(owner)`; calls the +0x80 hook with +0x84; if `func_0208d308(+0x10)` is nonzero runs `func_0208d330(+0x10)`; calls `func_0208b398(owner, slot)` for each non-null pointer in the four-slot table; calls the +0x88 hook with +0x8c. +0x10 is the ACSVHL work here (DEC-548). |
+| `func_0208b398` | 128 | Returns unless the owner is active and `func_0208b8ec(entry)` is nonzero; `func_0208bdb0(entry)`; when the owner's work reports nonzero through `func_0208d308` and `func_0208d310` and `func_0208bac0(entry) == 1`, adds `func_0208d318(work)` with `func_0208bd98`; always ends with `func_0208bdc0(entry)`. |
+| `func_0208b868` | 132 | Returns unless +0x58 or +0x5c is 1 (`cmp; ldrne; cmpne; popne`); clears both, then for each of the +0xa8 slots resets the +0x08 record through `func_0208c814` and, for a non-null table object, calls its vtable +0x04 method and, when +0x9c is 0, `func_0208cfdc` on it. |
+| `func_0208b9ac` | 116 | ACSSND_Pause. Calls each slot object's vtable +0x20 method with the flag between `func_0208ae60`/`func_0208ae6c`, then stores the flag at +0x68. |
+| `func_0208bac8` | 112 | ACSSND_SetOutVol. Stores the volume at +0xc4; when the current slot's signed byte +4 is not 1, calls `func_0208c39c(entry, slot, 0, 0, volume)` (volume passed on the stack). |
+| `func_0208c39c` | 128 | `func_0208c41c(entry, 1)`; `func_0208c850(slot record, stack arg, +0xb8, r2, +0xc0)`; installs `func_0208c7b0`/entry with modes 2 and 5 through `func_0208ca00`/`func_0208ca10`; stores 3 at slot +4 and the r3 byte at slot +5. |
+| `func_0208c4c4` | 132 | Between the lock pair: only the vtable +0x20 call (argument 0) on the +0x08 object is guarded by `+0x68 == 0 && +0x6c == 1`; the index advance (+0x14 = +0x10, increment of +0x10 wrapping at +0xa8, refresh of the +0x0c/+0x08 object pointers) runs every time. |
+| `func_0208c850` | 120 | Saves record +0x24 into +0x28, stores the new start, sets +0x04 to `func_0208cab8(record, +0x1c, start, divisor)`, stores the two trailing values at +0x10/+0x14 and clears +0x08/+0x0c. If the divisor or +0x10 value is positive it sets state byte 1; otherwise state 2 and `func_0208c838(record, start)`. |
+
+Layout additions in `include/libs/CRI/cri_0208aba0.h`: slot +4/+5 bytes,
+entry +0x5c/+0x68/+0x6c/+0xc4 words, the +0x80..+0x8c hook/context pairs,
+vtable methods +0x04 and +0x20, and record words +0x04..+0x14 and +0x28.
 
 ## Validation
 

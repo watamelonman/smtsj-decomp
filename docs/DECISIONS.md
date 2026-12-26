@@ -527,6 +527,39 @@ symbol, unlike the neighboring state and callee literals. Retain a typed
 absolute data read rather than invent an unresolved external symbol. The
 address is data consumed by the wrapper, not encoded instructions.
 
+## DEC-541 — Keep MSL qsort delinked pending symbol-boundary correction
+
+Seven of the eight M2-T1055 targets have 100% matching C definitions.
+Only `func_02013c68` remains omitted: its reconstructed heapsort includes the
+frame restore at `func_02013dc4`, which the current symbol configuration splits
+into a separate eight-byte function. The reconstruction is byte-identical to
+the 348-byte qsort body and adds only that default epilogue, so objdiff scores
+85 of 87 instructions (97.70115%): objdiff subtracts insertions from the
+matched count, and only an 87-instruction function reaches 100%.
+
+The extra block cannot be removed from C with the pinned toolchain. MWCC
+2.0/sp1p5 appends a default epilogue to every framed function whose control
+flow ends in a loop, even when all returns already use conditional pops; every
+`opt_*` pragma (none yields 348 bytes), all 26 bundled mwccarm versions
+(none yields 348 bytes) and `__declspec(noreturn)` were tried. No B/BL in
+`extract/arm9/arm9.bin` targets 0x02013dc4, so the block is unreachable and
+belongs to qsort.
+
+A human must review the boundary in `config/arm9/symbols.txt`, merge the
+348-byte qsort body and its eight-byte restore into one 356-byte function if
+confirmed, regenerate the delink, and then revalidate the C reconstruction.
+The worker cannot edit this protected configuration. The reconstruction is
+not retained as a C definition; its hard-list entry records the prerequisite
+and the verified source.
+
+The implemented integer parsers also borrow classification and uppercase
+tables at 0x0212b01c and 0x0212af9c. Their external declarations reproduce the
+original literal loads, but those addresses currently lack linker symbols.
+A human must define the existing table symbols before linking this TU from C.
+The matching object alone does not prove that the TU can replace the delink.
+Keep the unit incomplete until the boundary, symbols, all eight matches and
+checksum have been validated together.
+
 ## DEC-029 — Keep the 02061798 registry loop indexed
 
 Scope `opt_strength_reduction off` and `opt_rotateloops off` to
@@ -1057,6 +1090,18 @@ In func_0200f2f8 the original branches directly to the single flag test at
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
 
+## DEC-549 — 0205c3fc track helpers depend on MWCC register and switch lowering
+
+`func_0205cbc0` must address the work tracks through `work->ch[]` directly.
+Using local `Unk05c3fc_Channel *` aliases makes MWCC keep the first cached
+payload in r1 and hoist the `mov r0,work` call setup; the direct form keeps it
+in r0 exactly as the ROM does. `func_0205cce8` must list the no-op mask values
+(1, 8, 16, 32, 64) as fallthrough cases to the zero payload. Without those
+labels MWCC emits a compare chain; with them it emits the original 0..8 jump
+table plus the 16/32/64/128 decision tree. Both forms are ordinary C and match
+the original instructions at 100%; they encode compiler behaviour, not a new
+runtime contract.
+
 ## DEC-547 — Leave the two sdk_02005c80 CP15 cache bodies on the hard list
 
 `func_02006c94` (`DC_FlushRange`) and `func_02006bfc` (`DC_StoreAll`) are
@@ -1207,3 +1252,11 @@ CPU read loops advance the same three fields by one page. Separate inline
 helpers preserve the unsigned pending flag in the interrupt handler and the
 direct branch on remaining length in the polling loop. With a single signed
 helper MWCC folds the interrupt handler's flag into the branch.
+
+## DEC-547 — Preserve the two active range reads in the display allocator
+
+In `func_02057fd8` the original reads the signed index at +0xfc before
+counting requests and again after exhausting the 64 flags. MWCC reuses
+the first load when both expressions name the same struct member. Reading
+the initial index through the byte offset preserves the second load and
+matches the original without making all state accesses volatile.

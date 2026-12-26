@@ -63,3 +63,46 @@ The calls in `src/game/unit_020372ac.c` establish the color packing and rectangl
 | `func_020577e0` | Fills eight words at 0x02168ae4 with successive density bytes spaced four apart. | 100% |
 | `func_02057854` | Truncates each of the top three color bytes to five bits and writes RGB555 with alpha at bit 16 to 0x04000358. | 100% |
 | `func_02057d54` | Sets four equal values around a call to 0x02057b50 and resets them to all ones afterwards. | 100% |
+
+## M2-T638
+
+Public-source lookup: the reconstructed NitroSDK matrix/projection providers already
+used by this tree (`sdk_02003e3c.c`, `sdk_02052b58.c`) establish the callee contracts,
+but no public NitroSDK, NitroSystem or MSL source was found for these wrappers. The
+contracts below come from the original ARM instructions and the existing callers
+(`src/CaveArea.c`, `libs/unknown/lib_0204915c.c`, `src/game/unit_020946e0.c`).
+
+| Function | Observed contract | Project objdiff |
+| --- | --- | --- |
+| `func_02057354` | Builds an orthographic projection from the record's +0x84..+0x90 offsets and +0xa4..+0xb0 rectangle words, using 0x64000 as the fixed Q12 depth scale, then selects the record as the view matrix and writes its +0x9c/+0xa0 word pair through func_02052b7c. | 100% |
+| `func_02057408` | Returns when the display state is already mode two. Otherwise rebuilds the default perspective projection from data_021683c8, selects data_021683dc as the view matrix and sets mode two. | 100% |
+| `func_02057544` | Returns early only when mode three already selects the same index. Applies the record's projection, optionally copies the 48 bytes at +0x24 to the caller's destination and records mode three with the index. | 100% |
+| `func_02057678` | Reads the signed scales at +0xb4/+0xb6 of the selected record, flips x/y for a negative scale, converts them to Q12 and right-shifts by the scale magnitude before storing them through func_020575f0. | 100% |
+| `func_020576e8` | Selects the default record in mode one, the vector block in mode two or the fallback, and the indexed 184-byte record in mode three. | 100% |
+| `func_020578d8` | Derives the display-control mode from the entry count (four selects one, larger counts select three, otherwise zero), writes each twenty-byte entry's RGB555 color and three halfword endpoint values, then clears the second control word. | 100% |
+| `func_02058090` | Clears the 64-byte flag table at +0x14, the words at +0x58/+0xfc and the eight twelve-byte entries at +0x5c, moving each entry's +0x5f byte to +0x60 before clearing it. | 100% |
+| `func_02057e58` | Stores `first` and the inclusive end `first + count - 1` in the start/end bytes of the indexed twelve-byte entry at data_02168b80 (+0x5c of the display state), then sets `count` bytes of the +0x14 flag table to one starting at `first`. No bounds checks. | 100% |
+
+No new optimizer pragmas were needed for this group.
+
+`func_02057e58` note: the entries are typed as a `DisplayRange` array at
+data_02168b80. Indexing a global struct array makes mwcc fold the `.end` offset
+into its own literal (the delinker names it data_02168b81). Both stores then
+target one object, so mwcc keeps them in source order. Two separate `u8` arrays
+(data_02168b80/data_02168b81) let the scheduler hoist the end store and only
+reached 88.96%.
+
+No hard-list entries for this group.
+
+## M2-T639
+
+The public [NitroSDK immediate geometry commands](https://github.com/ntrtwl/NitroSDK/blob/main/include/nitro/gx/g3imm.h)
+identify the geometry ports. The surrounding color, layer and range policies
+come from the original instructions and adjacent functions in this unit.
+
+| Symbol | Evidence and contract | Match |
+| --- | --- | --- |
+| `func_0205798c` | Starts quads at 0x04000500. Each 20-byte vertex supplies RGB555 from its upper color bytes, a packed texture pair at 0x04000488 and three signed ten-bit coordinates at 0x04000490. A zero third argument sends only the first color. | 100% |
+| `func_02057b50` | Uses the four colors at +4 through +16, constructs a centered Q12 unit quad and translates and scales it to pixel bounds. The layer providers supply integer depth and an optional rounded 0.05-unit increment per step. Calls `func_020578d8` before popping the matrix. | 100% |
+| `func_02057eb8` | Selects an inclusive range from the table written by `func_02057e58`, ignoring entries with a zero end. Saves the 64 flags on first selection. A negative index records peak demand and restores the saved flags if active. | 100% |
+| `func_02057fd8` | Scans the 64 flags and marks the first free ID, also writing +0x54. Exhaustion increments the global or range overflow word and returns 63. The caller in `src/game/unit_020c855c.c` consumes three return values. | 100% |
