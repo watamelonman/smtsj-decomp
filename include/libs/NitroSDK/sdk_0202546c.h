@@ -15,14 +15,32 @@ typedef struct Sdk2546cFileHeader {
     u16 dataBlocks;
 } Sdk2546cFileHeader;
 
-/** Borrowed resource dictionary prefix (NNSG3dResDict layout). */
+/** Borrowed dictionary tree node used when a dictionary has 16 or more entries
+ *  (NNSG3dResDictTreeNode layout). idxLeft/idxRight select child nodes by the
+ *  name bit named by refBit; idxEntry is the dictionary entry for a leaf. */
+typedef struct Sdk2546cDictTreeNode {
+    u8 refBit;
+    u8 idxLeft;
+    u8 idxRight;
+    u8 idxEntry;
+} Sdk2546cDictTreeNode;
+
+/** Borrowed resource dictionary prefix (NNSG3dResDict layout). The node array
+ *  starts at byte 8 and is only read for dictionaries with 16+ entries. */
 typedef struct Sdk2546cDict {
     u8 revision;
     u8 numEntry;
     u16 sizeDictBlk;
     u16 dummy_;
     u16 ofsEntry;
+    Sdk2546cDictTreeNode node[1];
 } Sdk2546cDict;
+
+/** Fixed-size resource name compared as four 32-bit words (NNSG3dResName). */
+typedef union Sdk2546cResName {
+    char name[16];
+    u32 val[4];
+} Sdk2546cResName;
 
 /** Borrowed dictionary entry header; payload records begin at data[0] and are
  *  sizeUnit bytes apart. */
@@ -169,13 +187,18 @@ typedef struct Sdk2546cDictMatCAnmData {
     u32 polygon_alpha;
 } Sdk2546cDictMatCAnmData;
 
+/** Borrowed 3x3 rotation matrix as produced by getRotDataByIdx_ (MtxFx33). */
+typedef struct Sdk2546cMtx33 {
+    s32 a[9];
+} Sdk2546cMtx33;
+
 /** Caller-owned joint animation result (NNSG3dJntAnmResult layout). */
 typedef struct Sdk2546cJntAnmResult {
     u32 flag;
     s32 scale[3];
     s32 scaleEx0[3];
     s32 scaleEx1[3];
-    s32 rot[9];
+    Sdk2546cMtx33 rot;
     s32 trans[3];
 } Sdk2546cJntAnmResult;
 
@@ -202,6 +225,15 @@ typedef struct Sdk2546cRenderState {
     u32 unk_ec;
     u32 unk_f0;
 } Sdk2546cRenderState;
+
+/** Look up a dictionary entry by its 16-byte name and return its data record
+ *  (NNS_G3dGetResDataByName). Small dictionaries use a linear scan; 16+ entry
+ *  dictionaries walk the name-bit tree. Returns null when not found. */
+void *func_020257ec(const Sdk2546cDict *dict, const Sdk2546cResName *name);
+
+/** Look up a dictionary entry index by its 16-byte name
+ *  (NNS_G3dGetResDictIdxByName). Returns -1 when not found. */
+int func_020259ac(const Sdk2546cDict *dict, const Sdk2546cResName *name);
 
 /** Return the first data block (the model set) of a resource file.
  *  Evidence: callers treat the result as the model-set dictionary container. */
@@ -250,10 +282,34 @@ void func_02025d78(Sdk2546cJntAnmResult *result);
  *  callback (getMdlScale_). Reads the shared render-state command cursor. */
 void func_02025e10(Sdk2546cJntAnmResult *result);
 
+/** Evaluate one joint translation track at a whole frame (getTransData_);
+ *  supports step-1/2/4 sampling and quarter-frame blending. */
+void func_020263d4(s32 *value, s32 frame, const u32 *data,
+                   const Sdk2546cResJntAnm *jntAnm);
+
+/** Evaluate one joint scale/inverse-scale track at a whole frame
+ *  (getScaleData_); supports step-1/2/4 sampling and quarter-frame blending. */
+void func_02026690(s32 *scale, s32 frame, const u32 *data,
+                   const Sdk2546cResJntAnm *jntAnm);
+
+/** Evaluate one joint scale/inverse-scale track at a fixed-point frame,
+ *  including the end-to-start interpolation option (getScaleDataEx_). */
+void func_02026884(s32 *scale, s32 frame, const u32 *data,
+                   const Sdk2546cResJntAnm *jntAnm);
+
 /** Evaluate one interpolated joint translation track at a fixed-point frame
  *  (getTransDataEx_). */
 void func_02026534(s32 *value, s32 frame, const u32 *data,
                    const Sdk2546cResJntAnm *jntAnm);
+
+/** Decode one packed rotation record into a 3x3 matrix (getRotDataByIdx_).
+ *  Returns nonzero when the record is the compact 5-word euler form. */
+int func_02027174(Sdk2546cMtx33 *rot, const void *rot3, const void *rot5,
+                  u32 info);
+
+/** Evaluate one packed material-color channel track at a whole frame
+ *  (GetMatColAnmValue_). */
+u16 func_020272e0(const Sdk2546cResMatCAnm *matAnm, u32 info, u32 frame);
 
 /** Evaluate one material-color track's alpha byte at a whole frame
  *  (GetMatColAnmuAlphaValue_). */
