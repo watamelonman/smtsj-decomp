@@ -1,6 +1,6 @@
-# sdk_0208e1f0 (M2-T887 through M2-T889)
+# sdk_0208e1f0 (M2-T887 through M2-T890)
 
-These cards reconstruct twenty-four small functions of the delinked
+These cards reconstruct thirty-two small functions of the delinked
 `libs/NitroSDK/sdk_0208e1f0.c` range (`0x0208e1f0..0x02090068`). A search of
 this repository and the known public reconstructs (pret/pokeplatinum, zeldaret
 NitroSDK) found no matching source for this unit, so the bodies are written
@@ -10,7 +10,8 @@ linked from `config/arm9/delinks.txt` until a human marks it `complete`.
 The unit operates on the BSS singleton `data_02175ce8`, returned by
 `func_0208e1f0`. `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed
 prefix view with only the members read by the singleton accessors: the word at `+0x18`, the
-halfword count at `+0x1e` the word at `+0x20` and the VRAM selector at `+0x54`. The provider owns the
+halfword count at `+0x1e`, the words at `+0x20` and `+0x28`, and the VRAM
+selector at `+0x54`. The provider owns the
 storage; the accessors add no lifetime guarantee. This delink owns only
 `.text`; the 0x80-byte BSS object is gap-filled by `_dsd_gap@main_3.o`, so the
 header declares it `extern` and the C file must not define it (See DEC-544).
@@ -41,10 +42,18 @@ header declares it `extern` and the C file must not define it (See DEC-544).
 | `func_0208f1d0` | Return zero for null, otherwise read the value selected from +0x20 and +0x28 through func_0208fa54. |
 | `func_0208f278` | Return zero for null, otherwise read the indexed slot through func_0208fe58. |
 | `func_0208f314` | Return the original work address saved in r4 across cleanup by func_0208f8d4. |
+| `func_0208f168` | For a non-null work area, run cleanup `func_0208f314` and release `func_0208f2d8`; a null pointer returns immediately. Evidence: `movs r4, r0` and the conditional `cmpne r4, #0` at `0208f17c..0208f184`, followed by the two calls. The original tests the pointer twice, so the C keeps both tests (See DEC-545). |
+| `func_0208f1e8` | Return `func_0208fa78(work) == 1`, or 0 for a null work area. Evidence: null guard at `0208f1e8..0208f1f4`, then `cmp r0, #1` with `moveq`/`movne` at `0208f1fc..0208f204`. |
+| `func_0208f20c` | Return `func_0208fbb0(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fbb0` at `0208f20c..0208f22c`. |
+| `func_0208f230` | Return `func_0208fc94(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fc94` at `0208f230..0208f250`. |
+| `func_0208f254` | Return `func_0208fe18(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fe18` at `0208f254..0208f274`. |
+| `func_0208f290` | Return `func_0208fe68(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fe68` at `0208f290..0208f2b0`. |
+| `func_0208fa54` | Return 0 when the `+0x20` word is zero; otherwise return 0x80 when the `+0x28` word is non-zero and 0x100 when it is zero. Evidence: `ldr r1, [r0, #0x20]` and the early return at `0208fa54..0208fa60`, then `ldr r0, [r0, #0x28]` with `movne`/`moveq` at `0208fa64..0208fa74`. |
+| `func_0208f050` | Pass the module version string to the empty provider `func_02000b9c`, then forward the three saved arguments to `func_0208f328` and return its result. Evidence: the literal `0x02000bdc` loaded at `0208f058` (BuildInfo + 0x3c, the Mobiclip identifier) before the first call, and the `r6`/`r5`/`r4` restores before the second. The literal has no relocation in the original object, so it stays a plain address (See DEC-028, DEC-545). The file declares `func_02000b9c` locally with the version-string pointer observed at the call site, because the provider's own header declares it with no parameters; the provider stays untouched. |
 
 ## Validation
 
-All twenty-four functions report 100% in objdiff against
+All thirty-two functions report 100% in objdiff against
 `build/delinks/libs/NitroSDK/sdk_0208e1f0.o`. The full checksum gate still
 reports every artifact byte-identical to the original, all repository unit
 tests pass, and no assembly, `INCLUDE_ASM`, pragma instruction selection,
