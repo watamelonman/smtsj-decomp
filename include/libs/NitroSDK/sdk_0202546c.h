@@ -265,6 +265,11 @@ const Sdk2546cTexPatAnmFV *func_02025c18(const Sdk2546cResTexPatAnm *patAnm,
  *  evaluate its tracks into the caller-owned result. */
 void func_02025d3c(void *result, const Sdk2546cAnmObj *anmObj, u32 dataIdx);
 
+/** Allocate and load a resource file's texture and palette VRAM keys
+ *  (NNS_G3dResDefaultSetup), binding model sets to the texture for NSBMD.
+ *  Returns zero on allocation failure or an unknown signature. */
+int func_0202546c(void *resData);
+
 /** Release the texture/palette VRAM keys owned by a resource file
  *  (NNS_G3dResDefaultRelease). Model-set binding is released first for NSBMD. */
 void func_020256a4(void *resData);
@@ -281,6 +286,12 @@ void func_02025d78(Sdk2546cJntAnmResult *result);
 /** Forward the current node's model scale/rotation data to the joint-scale
  *  callback (getMdlScale_). Reads the shared render-state command cursor. */
 void func_02025e10(Sdk2546cJntAnmResult *result);
+
+/** Evaluate one joint SRT tag and all of its tracks into the caller-owned
+ *  result, finishing through the render-state scale callback
+ *  (getJntSRTAnmResult_). */
+void func_02026020(const Sdk2546cResJntAnm *pJntAnm, u32 dataIdx,
+                   s32 Frame, void *result);
 
 /** Evaluate one joint translation track at a whole frame (getTransData_);
  *  supports step-1/2/4 sampling and quarter-frame blending. */
@@ -301,6 +312,15 @@ void func_02026884(s32 *scale, s32 frame, const u32 *data,
  *  (getTransDataEx_). */
 void func_02026534(s32 *value, s32 frame, const u32 *data,
                    const Sdk2546cResJntAnm *jntAnm);
+
+/** Evaluate one joint rotation track at a whole frame (getRotData_). */
+void func_02026a18(Sdk2546cMtx33 *pRot, s32 Frame, const u32 *pData,
+                   const Sdk2546cResJntAnm *pJntAnm);
+
+/** Evaluate one interpolated joint rotation track at a fixed-point frame
+ *  (getRotDataEx_). */
+void func_02026e30(Sdk2546cMtx33 *pRot, s32 Frame, const u32 *pData,
+                   const Sdk2546cResJntAnm *pJntAnm);
 
 /** Decode one packed rotation record into a 3x3 matrix (getRotDataByIdx_).
  *  Returns nonzero when the record is the compact 5-word euler form. */
