@@ -145,8 +145,13 @@ the "0 reads the whole file at once" contract.
 | `func_0202c4ec` | 156 | `NNS_SndArcPlayerSetup` applies each of the 32 player-info entries' seqMax and allocChBitFlag, then creates one sequence heap per sequence when heapSize and a heap are supplied. Returns false if any creation fails. |
 | `func_0202c588` | 172 | `NNS_SndArcPlayerStartSeqArcEx` resolves a sequence-archive entry and its sequence info, fills negative player/bank/priority from the sequence settings and calls `StartSeqArc` (0x0202c634). |
 | `func_0202c834` | 152 | `ForceStopStrm__SndArc` locks the archive-stream mutex and the optional thread-work mutex at +0x4c8, stops a started stream (0x0202ab84), calls `stopFunc` at +0x170 if active, shuts the player down and unlocks both mutexes. |
+| `func_0202b624` | 200 | `NNS_SndArcReadFile` seeks to the FAT entry's offset and reads up to `size` bytes in `loadBlockSize` chunks (whole request when zero), clamped to the file size. Returns the byte count, -1 for a bad file id or failed seek, or the read error. |
+| `func_0202b960` | 212 | `NNS_SndHeapLoadState` restores a saved level: level 0 clears the heap; otherwise it disposes the blocks of every newer section newest-first, rolls the frame heap back, waits for the driver if a callback ran and opens a new section. |
+| `func_0202bb10` | 260 | `NNSi_SndArcLoadGroup` loads each group item (0 sequence, 1 bank, 2 wave archive, 3 sequence archive) with its own load flags and address caching; returns 1 for a missing group or the first loader error. |
+| `func_0202bcf8` | 320 | `NNSi_SndArcLoadBank` loads or fetches the bank, then each of its four wave archives (0xffff = unused), loading single-load archives' waves through 0x0202c42c and linking every archive to the bank via 0x02009f30. |
+| `func_0202c634` | 196 | `StartSeqArc` allocates a sequence player, loads its bank without caching (flags 6) and, on failure, frees the player; otherwise starts the archive entry and sets volume, channel priority and archive id/index. |
 
-All fifty-six functions are at 100%; there is no hard list for this unit.
+Five more functions are matched above (sixty-one in total). Three remain unmatched and form the hard list for a human decomp.me scratch (tools/decompme.py): `func_0202c114` (LoadWaveArcTable; mwcc reuses the table size where the ROM recomputes it, leaving 4 bytes and the register order off), `func_0202c364` (LoadSingleWave; the ROM shares one base address for the two offset-table loads and uses conditional loads, every if/ternary form branches instead) and `func_0202c6f8` (archive stream per-frame update; only the operand order of the volume-table sum differs).
 The borrowed views in the header (`Unk02b124ArcInfo`, `Unk02b124SeqInfo`,
 `Unk02b124SeqArcSeqInfo`, `Unk02b124WaveArcInfo`, `Unk02b124PlayerInfo`,
 `Unk02b124ArcStrmPlayer`, `Unk02b124ArcStrmWork`, `Unk02b124ArcStrmCommand`,

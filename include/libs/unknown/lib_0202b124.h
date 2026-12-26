@@ -62,7 +62,12 @@ typedef struct Unk02b124SeqArcSeqInfo {
     Unk02b124SeqParam param;
 } Unk02b124SeqArcSeqInfo;
 
-typedef struct Unk02b124BankInfo Unk02b124BankInfo;
+/* Borrowed bank entry (nnsys/snd_arc_internal.h SndArcBankInfo): the bank
+ * file and its four wave-archive numbers, 0xffff marking an unused slot. */
+typedef struct Unk02b124BankInfo {
+    u32 fileId;
+    u16 waveArcNo[4];
+} Unk02b124BankInfo;
 
 /* The wave-archive entry packs its 24-bit file id below the 8-bit flags
  * (nnsys/snd_arc_internal.h SndArcWaveArcInfo). */
@@ -79,7 +84,20 @@ typedef struct Unk02b124PlayerInfo {
     u32 heapSize;
 } Unk02b124PlayerInfo;
 
-typedef struct Unk02b124GroupInfo Unk02b124GroupInfo;
+/* Borrowed group entry (nnsys/snd_arc_internal.h SndArcGroupInfo): count
+ * items, each naming an item type (0 sequence, 1 bank, 2 wave archive,
+ * 3 sequence archive), its load flags and the item number. */
+typedef struct Unk02b124GroupItem {
+    u8 type;
+    u8 loadFlag;
+    u16 padding;
+    u32 index;
+} Unk02b124GroupItem;
+
+typedef struct Unk02b124GroupInfo {
+    u32 count;
+    Unk02b124GroupItem items[];
+} Unk02b124GroupInfo;
 
 /* Opaque borrowed sequence player handle (NNSSndHandle); the player subsystem
  * owns the record and this unit only forwards it. */

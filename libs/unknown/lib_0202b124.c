@@ -471,9 +471,11 @@ typedef struct Unk02b124Entry {
     u32 unknown[2];
 } Unk02b124Entry;
 
-/** The provider stores the entry count immediately before the array at +32. */
+/** The provider stores the entry count immediately before the array at +32;
+ * the word before it is the sequence data's offset from the table start. */
 typedef struct Unk02b124Table {
-    u8 header[28];
+    u8 header[24];
+    u32 baseOffset;
     u32 count;
     Unk02b124Entry entries[];
 } Unk02b124Table;
@@ -991,4 +993,227 @@ void func_0202c8cc(Unk02b124ArcStrmPlayer *player)
         func_0202c954(&data_0215d0b0.threadWork->commandList, player);
     }
     func_0202c808((Unk02b124FlagOwner *)player);
+}
+
+/** FS_SeekFile and FS_ReadFile on the archive's open FSFile. */
+extern int func_0200bf14(void *file, s32 offset, int origin);
+extern s32 func_0200bf04(void *file, void *buffer, s32 length);
+/** SND_AssignWaveArc: link a bank's wave-archive slot to a loaded archive. */
+extern void func_02009f30(void *bank, int index, void *waveArc);
+/** Sequence player helpers from snd_player.c (lib_02029de4): allocate a
+ * player, get its heap, free it, prepare a sequence, set volume, channel
+ * priority and the sequence-archive id. */
+extern void *func_0202a414(Unk02b124SndHandle *handle, int playerNo, int prio);
+extern void *func_0202a57c(int playerNo, void *player);
+extern void func_0202a4ac(void *player);
+extern void func_0202a4b8(void *player, const void *seqBase, u32 seqOffset, void *bank);
+extern void func_0202a170(Unk02b124SndHandle *handle, int volume);
+extern void func_0202a1b0(Unk02b124SndHandle *handle, int prio);
+extern void func_0202a1d0(Unk02b124SndHandle *handle, int seqArcNo, int index);
+
+/** snd_arc.c NNS_SndArcReadFile: read size bytes of a FAT file starting at
+ * offset, in loadBlockSize chunks when one is set. Returns the bytes read,
+ * -1 for an invalid file or failed seek, or the FS_ReadFile error. */
+int func_0202b624(u32 fileId, void *buffer, int size, u32 offset)
+{
+    Unk02b124SndArc *arc = data_0215d070;
+    Unk02b124Fat *fat = arc->fat;
+    s32 total;
+    s32 blockSize;
+    Unk02b124File *file;
+
+    if (fileId >= fat->fileCount) {
+        return -1;
+    }
+    file = &fat->files[fileId];
+    blockSize = arc->loadBlockSize;
+    if (blockSize == 0) {
+        blockSize = size;
+    }
+    total = 0;
+    while (total < size) {
+        s32 len = size - total;
+        s32 result;
+
+        if (len > blockSize) {
+            len = blockSize;
+        }
+        if ((u32)len > file->size - offset) {
+            len = file->size - offset;
+        }
+        if (len == 0) {
+            break;
+        }
+        if (!func_0200bf14(arc->file, file->offset + offset, 0)) {
+            return -1;
+        }
+        result = func_0200bf04(arc->file, buffer, len);
+        if (result < 0) {
+            return result;
+        }
+        total += result;
+        offset += result;
+        buffer = (u8 *)buffer + result;
+    }
+    return total;
+}
+
+/** snd_heap.c NNS_SndHeapLoadState: level 0 clears the heap; otherwise
+ * dispose every block of the sections above level newest-first, roll the
+ * frame heap back, wait for the driver if a callback ran and open a fresh
+ * section. Returns whether that section was created. */
+int func_0202b960(Unk02b124SndHeap *heap, int level)
+{
+    Unk02b124SndHeapSection *section;
+    int needSync;
+    Unk02b124SndHeapBlock *block;
+
+    block = 0;
+    needSync = 0;
+    if (level == 0) {
+        return func_0202b7f0(heap);
+    }
+    while (level < heap->sectionList.count) {
+        section = func_0201fdf0(&heap->sectionList, 0);
+        block = func_0201fdf0(&section->blockList, block);
+        while (block) {
+            if (block->callback) {
+                block->callback(block + 1, block->size, block->data1, block->data2);
+                needSync = 1;
+            }
+            block = func_0201fdf0(&section->blockList, block);
+        }
+        func_0201fd78(&heap->sectionList, section);
+    }
+    func_02020744(heap->frmHeap, level);
+    if (needSync) {
+        func_0202bad8();
+    }
+    func_020206f4(heap->frmHeap, heap->sectionList.count);
+    return func_0202ba9c(heap);
+}
+
+/** snd_arc_loader.c NNSi_SndArcLoadBank: load (flag 2) or fetch the bank,
+ * then its wave archives; single-load archives with flag 4 load only the
+ * waves the bank uses; every loaded archive is linked to the bank. Returns 4
+ * for a missing bank, 8 for a failed bank load, 5 for a missing wave archive,
+ * 9 for a failed wave load, a wave archive loader error, or zero. */
+int func_0202bcf8(int bankNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAddress,
+    void **pData)
+{
+    const Unk02b124BankInfo *bankInfo = func_0202b46c(bankNo);
+    const Unk02b124WaveArcInfo *waveArcInfo;
+    void *bank;
+    void *waveArc;
+    int i;
+    int result;
+
+    if (!bankInfo) {
+        return 4;
+    }
+    if (loadFlag & 2) {
+        bank = func_0202c03c(bankInfo->fileId, heap, setAddress);
+        if (!bank) {
+            return 8;
+        }
+    } else {
+        bank = (void *)func_0202b6ec(bankInfo->fileId);
+    }
+    for (i = 0; i < 4; i++) {
+        if (bankInfo->waveArcNo[i] == 0xffff) {
+            continue;
+        }
+        waveArcInfo = func_0202b4d0(bankInfo->waveArcNo[i]);
+        if (!waveArcInfo) {
+            return 5;
+        }
+        result = func_0202be38(bankInfo->waveArcNo[i], loadFlag, heap, setAddress, &waveArc);
+        if (result) {
+            return result;
+        }
+        /* A successful single-wave load still falls through to the link
+         * below, as in the original instructions. */
+        if ((waveArcInfo->flags & 1) && (loadFlag & 4)) {
+            if (!func_0202c42c(waveArc, bank, i, waveArcInfo->fileId, heap)) {
+                return 9;
+            }
+        }
+        if (bank && waveArc) {
+            func_02009f30(bank, i, waveArc);
+        }
+    }
+    if (pData) {
+        *pData = bank;
+    }
+    return 0;
+}
+
+/** snd_arc_loader.c NNSi_SndArcLoadGroup: load every item of a group with
+ * its own load flags, caching addresses. Returns 1 for a missing group, the
+ * first item loader error, or zero on success. */
+int func_0202bb10(int groupNo, Unk02b124SndHeap *heap)
+{
+    const Unk02b124GroupInfo *groupInfo = func_0202b598(groupNo);
+    u32 i;
+    int result;
+
+    if (!groupInfo) {
+        return 1;
+    }
+    for (i = 0; i < groupInfo->count; i++) {
+        const Unk02b124GroupItem *item = &groupInfo->items[i];
+
+        switch (item->type) {
+        case 0:
+            result = func_0202bc14(item->index, item->loadFlag, heap, 1, 0);
+            if (result) {
+                return result;
+            }
+            break;
+        case 3:
+            result = func_0202bc98(item->index, item->loadFlag, heap, 1, 0);
+            if (result) {
+                return result;
+            }
+            break;
+        case 1:
+            result = func_0202bcf8(item->index, item->loadFlag, heap, 1, 0);
+            if (result) {
+                return result;
+            }
+            break;
+        case 2:
+            result = func_0202be38(item->index, item->loadFlag, heap, 1, 0);
+            if (result) {
+                return result;
+            }
+            break;
+        }
+    }
+    return 0;
+}
+
+/** snd_arc_player.c StartSeqArc: allocate a sequence player, load its bank
+ * without caching addresses, then start the sequence-archive entry and apply
+ * its volume, channel priority and archive/index. Returns false if no player
+ * is free or the bank load fails (the player is released again). */
+int func_0202c634(Unk02b124SndHandle *handle, int playerNo, int bankNo, int playerPrio,
+    const Unk02b124SeqArcSeqInfo *seqInfo, void *seqArc, int seqArcNo, int index)
+{
+    void *player = func_0202a414(handle, playerNo, playerPrio);
+    void *bank;
+
+    if (!player) {
+        return 0;
+    }
+    if (func_0202bcf8(bankNo, 6, func_0202a57c(playerNo, player), 0, &bank)) {
+        func_0202a4ac(player);
+        return 0;
+    }
+    func_0202a4b8(player, (u8 *)seqArc + ((const Unk02b124Table *)seqArc)->baseOffset,
+        seqInfo->offset, bank);
+    func_0202a170(handle, seqInfo->param.volume);
+    func_0202a1b0(handle, seqInfo->param.channelPrio);
+    func_0202a1d0(handle, seqArcNo, index);
+    return 1;
 }
