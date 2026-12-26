@@ -710,6 +710,21 @@ code but does not remove that internal epilogue. The typed declaration is now
 exposed in `include/libs/unknown/lib_02061798.h`, but the definition remains
 on the hard list until the symbol split is corrected.
 
+Attempt 4 re-verified the same boundary and tested whether reordering the
+zero test could suppress that epilogue. Testing `code == 0` before
+`func_0204f9d8(code)` does compile to 92 bytes with no trailing pop, proving
+that mwcc can omit the epilogue for some loop shapes. However, that order
+emits the zero compare and `popeq` before the command-classification call,
+whereas the ROM calls `func_0204f9d8` first and tests the zero only in its
+`beq` target block. Every C form that preserves the ROM's instruction order
+(else-if chains, nested blocks, explicit `goto` tails, `for`/`do` variants,
+switch wrapping, and post-loop returns) still emits the extra `pop` at +0x5c
+and compiles to 96 bytes. Thus the original compiler also placed that `pop`
+after the 92-byte symbol boundary; the split, not the C spelling, is the
+blocker. The definition remains on the hard list per the card's rule, with
+the verified candidate above and the typed prototype in
+`include/libs/unknown/lib_02061798.h`.
+
 ## func_02063308 — 92 bytes
 
 If signed byte +0x34 is -1, calls func_020621c0 and repeats while that byte
