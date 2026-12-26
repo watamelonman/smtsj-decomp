@@ -1240,3 +1240,11 @@ CPU read loops advance the same three fields by one page. Separate inline
 helpers preserve the unsigned pending flag in the interrupt handler and the
 direct branch on remaining length in the polling loop. With a single signed
 helper MWCC folds the interrupt handler's flag into the branch.
+
+## DEC-547 — Preserve the two active range reads in the display allocator
+
+In `func_02057fd8` the original reads the signed index at +0xfc before
+counting requests and again after exhausting the 64 flags. MWCC reuses
+the first load when both expressions name the same struct member. Reading
+the initial index through the byte offset preserves the second load and
+matches the original without making all state accesses volatile.

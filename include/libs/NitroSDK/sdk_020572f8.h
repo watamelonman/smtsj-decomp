@@ -89,4 +89,18 @@ void func_020578d8(const u8 *entries, s32 count);
  * of the display state at 0x02168b24. */
 void func_02058090(void);
 
+/** Draw quads from count aligned 20-byte records with Q12 positions and UVs.
+ * Uniform color mode reads the first record even for an empty draw. */
+void func_0205798c(const u8 *entries, s32 count, s32 perVertex);
+
+/** Draw a pixel rectangle with the current corner colors and layer depth. */
+void func_02057b50(s32 x, s32 y, s32 width, s32 height, s32 mode);
+
+/** Select range 0..7 for ID allocation. A negative index restores the global flags. */
+void func_02057eb8(s32 index);
+
+/** Claim the lowest free ID from 0..63. Exhaustion also returns 63 and increments
+ * the pool's overflow counter without changing the selected ID. */
+u32 func_02057fd8(void);
+
 #endif

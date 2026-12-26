@@ -93,3 +93,16 @@ target one object, so mwcc keeps them in source order. Two separate `u8` arrays
 reached 88.96%.
 
 No hard-list entries for this group.
+
+## M2-T639
+
+The public [NitroSDK immediate geometry commands](https://github.com/ntrtwl/NitroSDK/blob/main/include/nitro/gx/g3imm.h)
+identify the geometry ports. The surrounding color, layer and range policies
+come from the original instructions and adjacent functions in this unit.
+
+| Symbol | Evidence and contract | Match |
+| --- | --- | --- |
+| `func_0205798c` | Starts quads at 0x04000500. Each 20-byte vertex supplies RGB555 from its upper color bytes, a packed texture pair at 0x04000488 and three signed ten-bit coordinates at 0x04000490. A zero third argument sends only the first color. | 100% |
+| `func_02057b50` | Uses the four colors at +4 through +16, constructs a centered Q12 unit quad and translates and scales it to pixel bounds. The layer providers supply integer depth and an optional rounded 0.05-unit increment per step. Calls `func_020578d8` before popping the matrix. | 100% |
+| `func_02057eb8` | Selects an inclusive range from the table written by `func_02057e58`, ignoring entries with a zero end. Saves the 64 flags on first selection. A negative index records peak demand and restores the saved flags if active. | 100% |
+| `func_02057fd8` | Scans the 64 flags and marks the first free ID, also writing +0x54. Exhaustion increments the global or range overflow word and returns 63. The caller in `src/game/unit_020c855c.c` consumes three return values. | 100% |

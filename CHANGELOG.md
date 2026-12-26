@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T639: match quad submission, rectangle drawing and display ID range selection and allocation in `sdk_020572f8`.
 - M2-T638: match eight camera projection, selection, display-reset and range-record helpers in `libs/NitroSDK/sdk_020572f8.c`.
 - M2-T234: match the NitroSDK 2x2/3x3/4x3 scale-apply and 3x3 vector-multiply
   helpers in `libs/NitroSDK/sdk_02000d60.c` from the public FX matrix sources.
