@@ -6,12 +6,94 @@
 #include "libs/unknown/lib_0202b124.h"
 #include "libs/NitroSDK/sdk_020090c4.h"
 
-/** NNS_SndHeapClear: free every allocation in a sound heap. */
-extern void func_0202b7f0(Unk02b124SndHeap *heap);
 /** NNS_FndDestroyFrmHeap: release a foundation frame heap. */
 extern void func_02020650(void *frmHeap);
 /** NNS_FndInitList: initialize a caller-owned intrusive list. */
 extern void func_0201fc2c(Unk02b124FndList *list, u16 offset);
+
+/** NNS_FndGetPrevListObject: previous list object, or the tail for null. */
+extern void *func_0201fdf0(Unk02b124FndList *list, void *object);
+/** NNS_FndGetNextListObject: next list object, or the head for null. */
+extern void *func_0201fdd8(Unk02b124FndList *list, void *object);
+/** NNS_FndRemoveListObject: unlink an object from a list. */
+extern void func_0201fd78(Unk02b124FndList *list, void *object);
+/** NNS_FndCreateFrmHeap: create a frame heap in caller storage. */
+extern void *func_02020618(void *start, u32 size, u16 options);
+/** FS_ConvertPathToFileID: resolve a ROM path to a file id. */
+extern int func_0200bc70(Unk02b124FileId *fileId, const char *path);
+/** FS_InitFile: initialize an FSFile. */
+extern void func_0200ba88(void *file);
+/** FS_OpenFileFast: open a file by its id. */
+extern int func_0200bcf8(void *file, Unk02b124FileId fileId);
+/** snd_arc.c NNSi_SndArcLoadHeaderBlocks: read the archive header, FAT, info
+ * and optional symbol blocks into the sound heap. */
+extern int func_0202b1a4(Unk02b124SndArc *arc, Unk02b124SndHeap *heap, int symbolLoad);
+/** Loader-side disposal callback: the first user word is the archive and the
+ * second is the file id whose cached address is dropped. */
+typedef void (*Unk02b124LoadDisposeFunc)(void *mem, u32 size, Unk02b124SndArc *arc, u32 fileId);
+
+/** snd_heap.c EraseSync: wait until the driver is done with released data. */
+extern void func_0202bad8(void);
+/** snd_heap.c NewSection: append a frame-heap-owned section. */
+extern int func_0202ba9c(Unk02b124SndHeap *heap);
+/** snd_arc_loader.c LoadSeq: return the cached sequence or read it. */
+extern void *func_0202bf64(u32 fileId, Unk02b124SndHeap *heap, int setAddress);
+/** snd_arc_loader.c LoadWaveArc: return the cached wave archive or read it. */
+extern void *func_0202c0a8(u32 fileId, Unk02b124SndHeap *heap, int setAddress);
+/** snd_arc_strm.c ShutdownPlayer__SndArc: release a stream player. */
+extern void func_0202c8cc(Unk02b124ArcStrmPlayer *player);
+/** snd_arc_loader.c NNSi_SndArcLoadBank: load or fetch a bank. */
+extern int func_0202bcf8(int bankNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAddress,
+    void **pData);
+/** snd_arc_loader.c LoadWaveArcTable: load a wave archive header and table. */
+extern void *func_0202c114(u32 fileId, Unk02b124SndHeap *heap, int setAddress);
+/** snd_arc.c NNS_SndArcReadFile: read a file into a buffer. */
+extern int func_0202b624(u32 fileId, void *buffer, int size, u32 offset);
+/** DC_StoreRange: flush a CPU-written range to main memory. */
+extern void func_02006c78(void *address, u32 size);
+/** NNS_FndFreeToFrmHeap: release allocations back to a frame heap mark. */
+extern void func_02020690(void *frmHeap, s32 mode);
+/** OS_LockMutex and OS_UnlockMutex. */
+extern void func_02006a8c(Unk020090c4_Object *object);
+extern void func_02006b10(Unk020090c4_Object *object);
+/** NNS_SndStrmStop: stop a stream. */
+extern void func_0202ab84(void *stream);
+/** NNS_SndPlayerSetPlayableSeqCount, SetAllocatableChannel and CreateHeap. */
+extern void func_02029ff8(int playerNo, int seqCount);
+extern void func_0202a018(int playerNo, u32 chBitFlag);
+extern int func_0202a030(int playerNo, void *heap, u32 size);
+/** SND_GetNextInstData: advance to the next instrument in a bank. */
+extern int func_0200a0fc(const void *bank, void *instData, SdkInstrumentPosition *instPos);
+/** LoadSingleWave: load one wave of a wave archive. */
+extern int func_0202c364(void *table, int index, u32 fileId, Unk02b124SndHeap *heap);
+/** StartSeqArc: start a sequence from a sequence archive. */
+extern int func_0202c634(Unk02b124SndHandle *handle, int playerNo, int bankNo, int playerPrio,
+    const Unk02b124SeqArcSeqInfo *seqInfo, void *seqArc, int seqArcNo, int index);
+/** Archive info table getters used by the player helpers below. */
+extern const Unk02b124SeqArcInfo *func_0202b408(int index);
+extern const Unk02b124PlayerInfo *func_0202b534(int index);
+
+/** snd_arc.c NNS_SndArcInit: clear the cached blocks, open the archive file by
+ * path, load its header blocks and make it the current archive on success.
+ * Failures leave the archive closed or partially loaded; nothing is returned. */
+void func_0202b124(Unk02b124SndArc *arc, const char *path, Unk02b124SndHeap *heap, int symbolLoad)
+{
+    arc->info = 0;
+    arc->fat = 0;
+    arc->symbol = 0;
+    arc->loadBlockSize = 0;
+    if (!func_0200bc70(&arc->fileId, path)) {
+        return;
+    }
+    func_0200ba88(arc->file);
+    if (!func_0200bcf8(arc->file, arc->fileId)) {
+        return;
+    }
+    arc->fileOpen = 1;
+    if (func_0202b1a4(arc, heap, symbolLoad)) {
+        data_0215d070 = arc;
+    }
+}
 
 /** NNS_SndArcSetCurrent: make arc the current sound archive and return the
  * previous one. Evidence: snd_arc.c stores the argument in gSndCurrentArc and
@@ -98,6 +180,35 @@ int func_0202b75c(void *mem, u32 size, Unk02b124SndArc *arc, void *arg)
     (void)arg;
     arc->symbol = 0;
     return 0;
+}
+
+/** snd_heap.c NNS_SndHeapClear: release every block newest-first through its
+ * disposal callback, remove each section, free the whole frame heap and start
+ * a fresh section. The return value reports whether that new section exists. */
+int func_0202b7f0(Unk02b124SndHeap *heap)
+{
+    Unk02b124SndHeapSection *section;
+    int needSync = 0;
+    Unk02b124SndHeapBlock *block;
+
+    section = func_0201fdf0(&heap->sectionList, 0);
+    while (section) {
+        block = func_0201fdf0(&section->blockList, 0);
+        while (block) {
+            if (block->callback) {
+                block->callback(block + 1, block->size, block->data1, block->data2);
+                needSync = 1;
+            }
+            block = func_0201fdf0(&section->blockList, block);
+        }
+        func_0201fd78(&heap->sectionList, section);
+        section = func_0201fdf0(&heap->sectionList, 0);
+    }
+    func_02020690(heap->frmHeap, 3);
+    if (needSync) {
+        func_0202bad8();
+    }
+    return func_0202ba9c(heap);
 }
 
 /** NNS_SndHeapDestroy: clear the heap's allocations, then destroy the
@@ -385,6 +496,104 @@ const Unk02b124Entry *func_0202c9f0(const Unk02b124Table *table, int index)
     return entry;
 }
 
+/** Borrowed instrument record returned by SND_GetNextInstData; only the type,
+ * wave number and wave-archive slot are read here. */
+typedef struct Unk02b124InstData {
+    u8 type;
+    u8 padding;
+    u16 waveNo;
+    u16 waveArcIdx;
+    u8 unknown[4];
+} Unk02b124InstData;
+
+/** snd_arc_loader_wave.c LoadSingleWaves: walk the bank's instruments and
+ * load every PCM wave that belongs to the given wave-archive slot. Returns
+ * false when the bank is null or a wave cannot be loaded. */
+int func_0202c42c(void *table, const void *bank, int waveArcIdx, u32 fileId,
+    Unk02b124SndHeap *heap)
+{
+    SdkInstrumentPosition pos;
+    SdkInstrumentPosition first;
+    Unk02b124InstData instData;
+
+    first = func_0200a0dc((const Unk020090c4_Counted *)bank);
+    pos = first;
+    if (!bank) {
+        return 0;
+    }
+    while (func_0200a0fc(bank, &instData, &pos)) {
+        if (instData.type == 1 && waveArcIdx == instData.waveArcIdx) {
+            if (!func_0202c364(table, instData.waveNo, fileId, heap)) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+/** snd_arc_player.c NNS_SndArcPlayerSetup: apply each player-info entry's
+ * playable sequence count and channel mask, then create one sequence heap per
+ * sequence when the entry has a heap size and a heap was supplied. Returns
+ * false if any heap creation fails. */
+int func_0202c4ec(Unk02b124SndHeap *heap)
+{
+    int playerNo;
+
+    func_0202b394();
+    for (playerNo = 0; playerNo < 32; playerNo++) {
+        const Unk02b124PlayerInfo *playerInfo = func_0202b534(playerNo);
+
+        if (playerInfo) {
+            int i;
+
+            func_02029ff8(playerNo, playerInfo->seqMax);
+            func_0202a018(playerNo, playerInfo->allocChBitFlag);
+            if (playerInfo->heapSize && heap) {
+                for (i = 0; i < playerInfo->seqMax; i++) {
+                    if (!func_0202a030(playerNo, heap, playerInfo->heapSize)) {
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}
+
+/** snd_arc_player.c NNS_SndArcPlayerStartSeqArcEx: look up a sequence-archive
+ * entry, use the sequence's own player, bank and priority for negative
+ * arguments, then start the sequence through StartSeqArc. */
+int func_0202c588(Unk02b124SndHandle *handle, int playerNo, int bankNo, int playerPrio,
+    int seqArcNo, int index)
+{
+    const Unk02b124SeqArcInfo *seqArcInfo = func_0202b408(seqArcNo);
+    const Unk02b124SeqArcSeqInfo *seqInfo;
+    void *seqArc;
+
+    if (!seqArcInfo) {
+        return 0;
+    }
+    seqArc = (void *)func_0202b6ec(seqArcInfo->fileId);
+    if (!seqArc) {
+        return 0;
+    }
+    seqInfo = (const Unk02b124SeqArcSeqInfo *)func_0202c9f0(
+        (const Unk02b124Table *)seqArc, index);
+    if (!seqInfo) {
+        return 0;
+    }
+    if (playerPrio < 0) {
+        playerPrio = seqInfo->param.playerPrio;
+    }
+    if (bankNo < 0) {
+        bankNo = seqInfo->param.bankNo;
+    }
+    if (playerNo < 0) {
+        playerNo = seqInfo->param.playerNo;
+    }
+    return func_0202c634(handle, playerNo, bankNo, playerPrio, seqInfo, seqArc, seqArcNo, index);
+}
+
 /** snd_fader.c NNSi_SndFaderGet interpolates in frames, returning the target
  * immediately for a completed or zero-duration fade. */
 s32 func_0202ca70(Unk02b124Fader *fader)
@@ -497,6 +706,113 @@ const Unk02b124GroupInfo *func_0202b598(int index)
 /** Load a file into the sound heap and return it, or null on failure. */
 extern void *func_0202bfd0(u32 fileId, Unk02b124SndHeap *heap, int setAddress);
 
+/** snd_heap.c NNS_SndHeapCreate: build a sound heap at the 4-aligned start of
+ * caller storage, with a frame heap over the remainder. Null on failure. */
+Unk02b124SndHeap *func_0202b768(void *start, u32 size)
+{
+    u8 *end = (u8 *)start + size;
+    Unk02b124SndHeap *heap = (Unk02b124SndHeap *)(((u32)start + 3) & ~3);
+    void *frmHeap;
+
+    if ((u8 *)heap > end) {
+        return 0;
+    }
+    if ((u32)(end - (u8 *)heap) < sizeof(Unk02b124SndHeap)) {
+        return 0;
+    }
+    frmHeap = func_02020618(heap + 1, (u32)(end - (u8 *)heap) - sizeof(Unk02b124SndHeap), 0);
+    if (frmHeap == 0) {
+        return 0;
+    }
+    if (!func_0202ba68(heap, frmHeap)) {
+        func_02020650(frmHeap);
+        return 0;
+    }
+    return heap;
+}
+
+/** snd_heap.c NNS_SndHeapAlloc: allocate a 32-byte aligned block in the newest
+ * section, recording the disposal callback and its two user words. */
+void *func_0202b8ac(Unk02b124SndHeap *heap, u32 size, Unk02b124DisposeFunc callback, u32 data1, u32 data2)
+{
+    Unk02b124SndHeapSection *section;
+    Unk02b124SndHeapBlock *block = func_0202065c(heap->frmHeap,
+        ((size + 31) & ~31) + sizeof(Unk02b124SndHeapBlock), 32);
+
+    if (block == 0) {
+        return 0;
+    }
+    section = func_0201fdf0(&heap->sectionList, 0);
+    block->size = size;
+    block->callback = callback;
+    block->data1 = data1;
+    block->data2 = data2;
+    func_0201fc70(&section->blockList, block);
+    return block + 1;
+}
+
+/** snd_arc_loader.c NNSi_SndArcLoadSeq: load the sequence's bank first, then
+ * either load the sequence file or use its cached address. Returns the loader
+ * status unchanged for bank errors, 2 for a missing sequence, 6 for a failed
+ * sequence file load and zero on success. */
+int func_0202bc14(int seqNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAddress, void **pData)
+{
+    const Unk02b124SeqInfo *seqInfo = func_0202b3a4(seqNo);
+    int result;
+    u32 fileId;
+    void *data;
+
+    if (!seqInfo) {
+        return 2;
+    }
+    result = func_0202bcf8(seqInfo->param.bankNo, loadFlag, heap, setAddress, 0);
+    if (result) {
+        return result;
+    }
+    fileId = seqInfo->fileId;
+    if (loadFlag & 1) {
+        data = func_0202bf64(fileId, heap, setAddress);
+        if (!data) {
+            return 6;
+        }
+    } else {
+        data = (void *)func_0202b6ec(fileId);
+    }
+    if (pData) {
+        *pData = data;
+    }
+    return 0;
+}
+
+/** snd_arc_loader.c NNSi_SndArcLoadWaveArc: load the wave archive or return
+ * its cached address. A single-load archive goes through the header/table
+ * loader. Returns 5 for a missing entry and 9 when loading fails. */
+int func_0202be38(int waveArcNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAddress, void **pData)
+{
+    const Unk02b124WaveArcInfo *waveArcInfo = func_0202b4d0(waveArcNo);
+    void *data;
+
+    if (!waveArcInfo) {
+        return 5;
+    }
+    if (loadFlag & 4) {
+        if (waveArcInfo->flags & 1) {
+            data = func_0202c114(waveArcInfo->fileId, heap, setAddress);
+        } else {
+            data = func_0202c0a8(waveArcInfo->fileId, heap, setAddress);
+        }
+        if (!data) {
+            return 9;
+        }
+    } else {
+        data = (void *)func_0202b6ec(waveArcInfo->fileId);
+    }
+    if (pData) {
+        *pData = data;
+    }
+    return 0;
+}
+
 /** Load a sequence archive from the current sound archive, or return its
  * cached address when the load flag does not request loading. Evidence:
  * snd_arc_loader.c NNSi_SndArcLoadSeqArc. */
@@ -524,8 +840,140 @@ int func_0202bc98(int seqArcNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAdd
     return 0;
 }
 
-/** Remove a player's queued commands from a foundation list. */
-extern void func_0202c954(Unk02b124FndList *commandList, Unk02b124ArcStrmPlayer *player);
+/** snd_arc_loader.c NNSi_SndArcLoadFile: read a whole archive file into the
+ * sound heap, recording the disposal callback and its two user words. The
+ * allocator adds its own header beyond the extra 32 payload bytes. Returns null on failure. */
+void *func_0202bec4(u32 fileId, Unk02b124LoadDisposeFunc callback, Unk02b124SndArc *arc,
+    u32 data2, Unk02b124SndHeap *heap)
+{
+    u32 size = func_0202b5fc(fileId);
+    void *data;
+
+    if (!size) {
+        return 0;
+    }
+    if (!heap) {
+        return 0;
+    }
+    data = func_0202b8ac(heap, size + 32, (Unk02b124DisposeFunc)callback, (u32)arc, data2);
+    if (!data) {
+        return 0;
+    }
+    if (func_0202b624(fileId, data, size, 0) != (int)size) {
+        return 0;
+    }
+    func_02006c78(data, size);
+    return data;
+}
+
+/** snd_arc_loader.c LoadFile: return the cached file address, otherwise read
+ * the file into the heap with func_0202c274 as its disposal callback. With
+ * setAddress the current archive is passed to the callback and the new
+ * address is cached in the FAT. */
+void *func_0202bf64(u32 fileId, Unk02b124SndHeap *heap, int setAddress)
+{
+    void *data = (void *)func_0202b6ec(fileId);
+
+    if (data == 0) {
+        data = func_0202bec4(fileId, func_0202c274, setAddress ? func_0202b394() : 0, fileId, heap);
+        if (setAddress && data) {
+            func_0202b714(fileId, data);
+        }
+    }
+    return data;
+}
+
+/** snd_arc_loader.c LoadFile: return the cached file address, otherwise read
+ * the file into the heap with func_0202c274 as its disposal callback. With
+ * setAddress the current archive is passed to the callback and the new
+ * address is cached in the FAT. */
+void *func_0202bfd0(u32 fileId, Unk02b124SndHeap *heap, int setAddress)
+{
+    void *data = (void *)func_0202b6ec(fileId);
+
+    if (data == 0) {
+        data = func_0202bec4(fileId, func_0202c274, setAddress ? func_0202b394() : 0, fileId, heap);
+        if (setAddress && data) {
+            func_0202b714(fileId, data);
+        }
+    }
+    return data;
+}
+
+/** snd_arc_loader.c LoadFile: return the cached file address, otherwise read
+ * the file into the heap with func_0202c29c as its disposal callback. With
+ * setAddress the current archive is passed to the callback and the new
+ * address is cached in the FAT. */
+void *func_0202c03c(u32 fileId, Unk02b124SndHeap *heap, int setAddress)
+{
+    void *data = (void *)func_0202b6ec(fileId);
+
+    if (data == 0) {
+        data = func_0202bec4(fileId, func_0202c29c, setAddress ? func_0202b394() : 0, fileId, heap);
+        if (setAddress && data) {
+            func_0202b714(fileId, data);
+        }
+    }
+    return data;
+}
+
+/** snd_arc_loader.c LoadFile: return the cached file address, otherwise read
+ * the file into the heap with func_0202c2cc as its disposal callback. With
+ * setAddress the current archive is passed to the callback and the new
+ * address is cached in the FAT. */
+void *func_0202c0a8(u32 fileId, Unk02b124SndHeap *heap, int setAddress)
+{
+    void *data = (void *)func_0202b6ec(fileId);
+
+    if (data == 0) {
+        data = func_0202bec4(fileId, (Unk02b124LoadDisposeFunc)func_0202c2cc, setAddress ? func_0202b394() : 0, fileId, heap);
+        if (setAddress && data) {
+            func_0202b714(fileId, data);
+        }
+    }
+    return data;
+}
+
+/** snd_arc_strm.c: with interrupts disabled, remove and free every queued
+ * command in the list that refers to the given player. */
+void func_0202c954(Unk02b124FndList *commandList, Unk02b124ArcStrmPlayer *player)
+{
+    u32 state = func_02007a58();
+    Unk02b124ArcStrmCommand *command = func_0201fdd8(commandList, 0);
+
+    while (command) {
+        Unk02b124ArcStrmCommand *next = func_0201fdd8(commandList, command);
+
+        if (command->player == player) {
+            func_0201fd78(commandList, command);
+            func_0202c9c4(command);
+        }
+        command = next;
+    }
+    func_02007a6c(state);
+}
+
+/** snd_arc_strm.c ForceStopStrm__SndArc: under the archive-stream mutex (and
+ * the optional thread-work mutex), stop a started stream, call the stop
+ * callback if active, shut the player down and unlock both mutexes. */
+void func_0202c834(Unk02b124ArcStrmPlayer *player)
+{
+    func_02006a8c((Unk020090c4_Object *)&data_0215d728);
+    if (data_0215d0b0.threadWork) {
+        func_02006a8c((Unk020090c4_Object *)&data_0215d0b0.threadWork->mutex);
+    }
+    if (player->isStarted) {
+        func_0202ab84(player);
+    }
+    if (player->isActive) {
+        player->stopFunc(player);
+    }
+    func_0202c8cc(player);
+    func_02006b10((Unk020090c4_Object *)&data_0215d728);
+    if (data_0215d0b0.threadWork) {
+        func_02006b10((Unk020090c4_Object *)&data_0215d0b0.threadWork->mutex);
+    }
+}
 
 /** Release a sound archive stream player: drop a channel ref, call its dispose
  * callback, remove queued commands from the global and optional thread lists,
