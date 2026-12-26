@@ -81,19 +81,15 @@ contracts below come from the original ARM instructions and the existing callers
 | `func_020576e8` | Selects the default record in mode one, the vector block in mode two or the fallback, and the indexed 184-byte record in mode three. | 100% |
 | `func_020578d8` | Derives the display-control mode from the entry count (four selects one, larger counts select three, otherwise zero), writes each twenty-byte entry's RGB555 color and three halfword endpoint values, then clears the second control word. | 100% |
 | `func_02058090` | Clears the 64-byte flag table at +0x14, the words at +0x58/+0xfc and the eight twelve-byte entries at +0x5c, moving each entry's +0x5f byte to +0x60 before clearing it. | 100% |
+| `func_02057e58` | Stores `first` and the inclusive end `first + count - 1` in the start/end bytes of the indexed twelve-byte entry at data_02168b80 (+0x5c of the display state), then sets `count` bytes of the +0x14 flag table to one starting at `first`. No bounds checks. | 100% |
 
 No new optimizer pragmas were needed for this group.
 
-### Hard list
+`func_02057e58` note: the entries are typed as a `DisplayRange` array at
+data_02168b80. Indexing a global struct array makes mwcc fold the `.end` offset
+into its own literal (the delinker names it data_02168b81). Both stores then
+target one object, so mwcc keeps them in source order. Two separate `u8` arrays
+(data_02168b80/data_02168b81) let the scheduler hoist the end store and only
+reached 88.96%.
 
-`func_02057e58` (96 bytes) remains delinked. The target stores the record's first byte,
-then decrements the inclusive end and stores it, before initialising the loop counter.
-The natural source `data_02168b80[index*12] = first;
-data_02168b81[index*12] = first + count - 1;` compiles with the decrement and the two
-stores in a different order, and the loop header load is scheduled one position later.
-Declaration order, separate start/end temporaries, explicit decrement statements,
-pointer and array forms, `u8`/`s32`/`u32` parameter types, and both `for` and `do/while`
-loop forms all reached only 88.96% (the same 21 of 24 instructions). No source form
-tested reproduced the target store/decrement schedule without changing build-wide
-optimization behaviour, so the function is left out rather than faked. A decomp.me scratch
-(`tools/decompme.py`, platform `nds_arm9`) with the 0xb60 function would settle it.
+No hard-list entries for this group.

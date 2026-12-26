@@ -469,3 +469,29 @@ void func_02058090(void)
         p += 12;
     }
 }
+
+/** Twelve-byte entry of the eight-entry table at +0x5c of data_02168b24
+ * (cleared by func_02058090); only the inclusive flag range is typed here. */
+typedef struct {
+    u8 start;
+    u8 end;
+    u8 pad_0002[10];
+} DisplayRange;
+
+/** Entry table; typed as an array so mwcc folds the +1 field offset into a
+ * second literal (data_02168b81) and keeps the two byte stores in order. */
+extern DisplayRange data_02168b80[];
+
+/** Records the inclusive range [first, first + count - 1] in entry `index` and
+ * sets the matching `count` bytes of the +0x14 flag table to one. Neither the
+ * index nor the range is bounded here. */
+void func_02057e58(s32 index, s32 first, s32 count)
+{
+    s32 i;
+
+    data_02168b80[index].start = first;
+    data_02168b80[index].end = first + count - 1;
+    for (i = 0; i < count; i++) {
+        data_02168b24[0x14 + first + i] = 1;
+    }
+}

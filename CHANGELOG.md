@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T638: match seven camera projection, selection and display-reset helpers in `libs/NitroSDK/sdk_020572f8.c`; document the remaining range-record helper on the hard list.
+- M2-T638: match eight camera projection, selection, display-reset and range-record helpers in `libs/NitroSDK/sdk_020572f8.c`.
 - M2-T637: match eight camera, display-record, fog and rectangle helpers in `libs/NitroSDK/sdk_020572f8.c`.
 - M2-T1001: match the NitroSDK `sdk_0200a528.c` FS seek/read/write command helpers, archive and file initializers, file close, region clear after instruction and data cache invalidation and two-word file-id builder.
 - M1-T566: Match the remaining seven non-comparator functions in `game/unit_02118b04` (completion percentage, flag re-evaluation, group count/collect) and add typed `Unk118b04Entry`/`Unk118b04Entry2` row views.
