@@ -25,6 +25,24 @@ typedef struct {
     u32 index;
 } SdkInstrumentPosition;
 
+/** Public SND_bank_shared.h instrument parameter block (10 bytes). */
+typedef struct {
+    u16 wave[2];
+    u8 rootKey;
+    u8 envAttack;
+    u8 envDecay;
+    u8 envSustain;
+    u8 envRelease;
+    u8 pan;
+} SdkInstParam;
+
+/** One instrument entry produced by func_0200a0fc. */
+typedef struct {
+    u8 type;
+    u8 unk_01;
+    SdkInstParam param;
+} SdkInstData;
+
 /** Link in a wave archive's bank list. The bank owns the link; the archive
  *  head at +0x18 and the per-bank records point at it. */
 typedef struct SdkSoundWaveArcLink {
@@ -198,5 +216,12 @@ void func_02009dac(s32 message);
 void func_0200a094(Unk020090c4_Counted *archive);
 /** Install or clear the receiver for a PXI tag in the range 0..31. */
 void func_0200a430(u32 tag, SdkFifoCallback callback);
+/** Assign or replace the bank's wave archive at the given index. */
+void func_02009f30(SdkSoundBankData *bank, s32 index, SdkSoundWaveArc *waveArc);
+/** Produce the next instrument entry from a caller-owned bank cursor. */
+s32 func_0200a0fc(const SdkSoundBankData *bank, SdkInstData *instData,
+                  SdkInstrumentPosition *position);
+/** One-shot initialisation of the ARM9 PXI FIFO and receive interrupt. */
+void func_0200a330(void);
 
 #endif

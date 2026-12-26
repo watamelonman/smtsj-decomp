@@ -95,7 +95,28 @@ provide the acceptance oracle.
 
 ## Hard list
 
-None. All functions from all cards are implemented and match.
+- `func_020090c4` — incremental Huffman decompressor for resource format 0x20 (called from
+  `func_020515ac`). The tree/literal/bit-expansion algorithm is reconstructed and the resulting
+  C is semantically complete, but mwccarm 2.0/sp1p5 colours and schedules it differently from the
+  original: the original keeps all nine context fields in r3-r11 and reaches 364 bytes, while the
+  best source form matches about 35%. All 2.0 service packs (base..sp2p4) and 1.2 packs produce
+  the same mismatch. Left out of C so the delinked original stays linked.
+- `func_0200961c` — `SND_CommandInit` from SND_command.c. Matches the 256-record list build
+  (after scoping `opt_strength_reduction off` and `opt_rotateloops off`) and every state store;
+  the only remaining difference is that mwccarm emits the `sFreeListEnd` store before the
+  last-element `llNext = NULL` store (the original emits them in the opposite order). Tried the
+  two statement orders, local pointers, volatile stores, and `opt_*` pragmas. Left out of C.
+- `func_020096f0` — `SND_RecvCommandReply` from SND_command.c. Every instruction matches except
+  the queue-read sequence, where the original computes `read + 1` before loading
+  `sWaitingCommandListQueue[read]` and mwccarm schedules the load first. Tried post-increment,
+  pre-increment, split locals, `u32`/`s32` index, local queue pointer and pragmas. Left out of C.
+- `func_020098c0` — `SND_FlushCommand` from SND_command.c. The reserve-list drain/retry path is
+  reconstructed and reaches about 95%; the original caches the state and command-array addresses
+  in r4/r7 across the retry calls, while mwccarm reloads them (or, with local pointer copies,
+  allocates the whole body differently). Tried const/non-const local pointers, volatile reload of
+  `reserveList`, and the `opt_*`/optimization-level pragmas. Left out of C.
+
+All other functions in this unit remain at 100%.
 
 ## M2-T758
 
@@ -136,3 +157,19 @@ capture status +0xa, players at +0x20 and globals at +0x260) is now the shared-w
 message union and the two hardware registers stay private to the C file.
 
 Hard list: none for this card. All eight functions match and no scratch upload is needed.
+
+## M2-T760
+
+The same [pret/pokediamond NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
+identify the remaining bank and PXI entry points. Three of the seven functions in this card match
+byte-for-byte and stay in C.
+
+| Symbol | Source and evidence | Match |
+| --- | --- | --- |
+| `func_02009f30` | SND_bank.c `SND_AssignWaveArc`: under the sound mutex, unlink the previous archive at the bank index, push the bank link onto the new archive's chain, then publish the bank and archive with `DC_StoreRange`. | 100% |
+| `func_0200a0fc` | SND_bank.c `SND_GetNextInstData`: walks `instOffsets[program]`, expands PCM/PSG/noise/direct/dummy entries, drum tables (`maxKey - minKey + 1` entries) and key splits (eight keyed entries) from the caller-owned cursor. | 100% |
+| `func_0200a330` | PXI_fifo.c `PXI_InitFifo`: guarded by `data_02154184`, clears the ARM9 PXI handle bits and callback table, writes 0xc408 to `0x04000184`, installs `func_0200a528` for the receive IRQ and drains `0x04000180` with the 1000-iteration timeout loop. | 100% |
+
+The four functions that could not be brought to 100% are listed in the Hard list above. Their
+delink symbols remain undefined in C, so the delinked originals are still linked into the image
+and the `match` gate only checks the C definitions that do exist.

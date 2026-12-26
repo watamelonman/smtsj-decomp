@@ -54,7 +54,7 @@ struct SndCommand {
 
 extern SndCommand *func_02009800(u32 flags);
 extern SndCommand *func_020096f0(u32 flags);
-extern void func_020098c0(u32 flags);
+extern s32 func_020098c0(u32 flags);
 extern s32 func_02006880(void);
 extern SdkFifoCallback data_02154188[];
 
@@ -62,16 +62,45 @@ extern SdkFifoCallback data_02154188[];
  * reserve-list head at +8 (func_02009b64/func_02009ba0 count them), the
  * reserve-list tail at +0xc (func_02009888 appends there), the finished tag
  * at +4 and the current tag at +0x20; func_02009ca4 links through +0 and
- * clears the free-list end at +0x10. */
+ * clears the free-list end at +0x10. func_020096f0 reads the queue cursor at
+ * +0x14 and func_020098c0 reads the write cursor at +0x18 and the outstanding
+ * count at +0x1c, matching SND_command.c. */
 typedef struct {
     SndCommand *freeList;
     u32 finishedTag;
     SndCommand *reserveList;
     SndCommand *reserveListEnd;
     SndCommand *freeListEnd;
-    u8 pad_0014[0xc];
+    s32 queueRead;
+    s32 queueWrite;
+    s32 waitingCount;
     u32 currentTag;
 } CommandState;
+
+/* PXI_fifo.c's one-shot initialisation flag, which follows the shared-work
+ * pointer at data_02154180 in .bss. */
+extern u16 data_02154184;
+extern void func_02005a08(u32 mask);
+extern void func_020057d8(u32 mask, void (*handler)(void));
+extern void func_020059a8(u32 mask);
+extern void func_0200a528(void);
+
+/* SND_bank_shared.h drum and key-split layouts; the shared instrument entry
+ * types come from the unit header. */
+typedef struct {
+    u8 key[8];
+    SdkInstData instruments[];
+} SndKeySplit;
+
+typedef struct {
+    u8 minKey;
+    u8 maxKey;
+    SdkInstData instruments[];
+} SndDrumSet;
+
+s32 func_0200a0fc(const SdkSoundBankData *bank, SdkInstData *instData,
+                  SdkInstrumentPosition *position);
+void func_02009f30(SdkSoundBankData *bank, s32 index, SdkSoundWaveArc *waveArc);
 
 /* Set once by func_020095bc so the sound library initialises only once. */
 extern u32 data_02152624;
@@ -325,7 +354,7 @@ SdkInstrumentPosition func_0200a0dc(const Unk020090c4_Counted *bank)
 /* Test the shared PXI callback bit for tag 0..31 on processor 0 or 1. */
 s32 func_0200a47c(u32 tag, u32 processor)
 {
-    volatile u32 *systemWork = (volatile u32 *)0x027ffc00;
+    u32 *systemWork = (u32 *)0x027ffc00;
 
     return (systemWork[0x388 / sizeof(u32) + processor] & (1u << tag)) ? 1 : 0;
 }
@@ -780,4 +809,141 @@ s32 func_0200a4a0(s32 fifotag, u32 data, s32 err)
     reg_PXI_SEND_FIFO = fifomsg.raw;
     func_02007a6c(enabled);
     return 0;
+}
+
+/* SND_AssignWaveArc: under the sound mutex, unlink the bank's previous wave
+ * archive at this index, then push the bank's link onto the new archive's
+ * chain and publish the bank and archive. Evidence: SND_bank.c and the call
+ * pattern in lib_02029de4. */
+void func_02009f30(SdkSoundBankData *bank, s32 index, SdkSoundWaveArc *waveArc)
+{
+    SdkSoundWaveArc *selected;
+    SdkSoundWaveArcLink *cur;
+    SdkSoundWaveArcLink *oldHead;
+
+    func_020095f4();
+    selected = bank->waveArcLinks[index].waveArc;
+    if (selected != 0) {
+        if (waveArc == selected) {
+            func_02009608();
+            return;
+        }
+
+        if (&bank->waveArcLinks[index] == selected->waveArcLLHead) {
+            selected->waveArcLLHead = bank->waveArcLinks[index].waveArcLLnext;
+            func_02006c78(bank->waveArcLinks[index].waveArc, sizeof(SdkSoundWaveArc));
+        } else {
+            for (cur = selected->waveArcLLHead; cur != 0; cur = cur->waveArcLLnext) {
+                if (&bank->waveArcLinks[index] == cur->waveArcLLnext)
+                    break;
+            }
+            cur->waveArcLLnext = bank->waveArcLinks[index].waveArcLLnext;
+            func_02006c78(cur, sizeof(*cur));
+        }
+    }
+
+    oldHead = waveArc->waveArcLLHead;
+    waveArc->waveArcLLHead = &bank->waveArcLinks[index];
+    bank->waveArcLinks[index].waveArcLLnext = oldHead;
+    bank->waveArcLinks[index].waveArc = waveArc;
+    func_02009608();
+    func_02006c78(bank, sizeof(*bank));
+    func_02006c78(waveArc, sizeof(*waveArc));
+}
+
+/* SND_GetNextInstData: walks a bank's instrument table from the caller-owned
+ * cursor, expanding drum tables into their entry range and key splits into
+ * their keyed entries. Evidence: SND_bank.c and the instrument data layout
+ * in SND_bank_shared.h. */
+s32 func_0200a0fc(const SdkSoundBankData *bank, SdkInstData *instData,
+                  SdkInstrumentPosition *position)
+{
+    while (position->program < bank->instCount) {
+        u32 instOffset = bank->instOffsets[position->program];
+        u32 offset = instOffset >> 8;
+        SndDrumSet *drums;
+        SndKeySplit *keySplit;
+
+        instData->type = (u8)instOffset;
+        switch (instData->type) {
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+        case 5:
+            instData->param = *(SdkInstParam *)((const u8 *)bank + offset);
+            position->program++;
+            return 1;
+        case 16:
+            drums = (SndDrumSet *)((const u8 *)bank + offset);
+            for (; position->index < (u32)(drums->maxKey - drums->minKey + 1);) {
+                *instData = drums->instruments[position->index];
+                position->index++;
+                return 1;
+            }
+            break;
+        case 17:
+            keySplit = (SndKeySplit *)((const u8 *)bank + offset);
+            for (; position->index < 8;) {
+                if (keySplit->key[position->index] == 0)
+                    break;
+                *instData = keySplit->instruments[position->index];
+                position->index++;
+                return 1;
+            }
+            break;
+        }
+
+        position->program++;
+        position->index = 0;
+    }
+    return 0;
+}
+
+/* PXI_InitFifo: on first use, clears the ARM9 PXI callback bits and table,
+ * programs the FIFO control register, installs the receive interrupt, then
+ * drains the interrupt flags with the 1000-iteration timeout loop. Evidence:
+ * PXI_fifo.c and the register values in func_0200a430/func_0200a47c. */
+void func_0200a330(void)
+{
+    volatile u16 *fifoCtrl = (volatile u16 *)0x04000184;
+    volatile u16 *fifoInt = (volatile u16 *)0x04000180;
+    u32 *systemWork = (u32 *)0x027ffc00;
+    u32 state = func_02007a58();
+    s32 i;
+
+    if (data_02154184 == 0) {
+        data_02154184 = 1;
+        systemWork[0x388 / sizeof(u32)] = 0;
+
+        for (i = 0; i < 32; i++)
+            data_02154188[i] = 0;
+
+        *fifoCtrl = 0xc408;
+        func_02005a08(0x40000);
+        func_020057d8(0x40000, func_0200a528);
+        func_020059a8(0x40000);
+
+        {
+            s32 timeout;
+            s32 c;
+
+            for (i = 0; ; i++) {
+                c = *fifoInt & 15;
+                *fifoInt = (u16)(c << 8);
+
+                if (c == 0 && i > 4)
+                    break;
+
+                for (timeout = 1000; (*fifoInt & 15) == c; timeout--) {
+                    if (timeout == 0) {
+                        i = 0;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    func_02007a6c(state);
 }
