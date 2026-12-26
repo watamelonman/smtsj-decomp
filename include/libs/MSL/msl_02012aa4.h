@@ -46,4 +46,12 @@ s8 *func_02015450(const s8 *string, int character);
 /** Find the first occurrence of substring in string; empty matches the start. */
 u8 *func_02015498(const u8 *string, const u8 *substring);
 
+/** Copy through the source terminator; destination must have enough capacity.
+ * Returns the original destination, matching the MSL strcpy contract. */
+char *func_02015134(char *destination, const char *source);
+
+/** Parse bases 2..36 (or detect a base when zero); end may be null.
+ * Returns UINT_MAX and sets MSL errno to ERANGE on accumulation overflow. */
+u32 func_02016fa4(const char *string, char **end, s32 base);
+
 #endif
