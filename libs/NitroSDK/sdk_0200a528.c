@@ -429,10 +429,10 @@ int func_0200bdb0(Unk0200a528File *file)
     return 1;
 }
 
-/* Invalidates and flushes the data cache for the whole [base, base + offset +
+/* Invalidates the instruction and data caches over [base, base + offset +
  * size) span, then zero-fills [base + offset, base + offset + size). base is at
  * +0x04, offset at +0x08 and size at +0x0c. func_02006cd0/02006c5c are the
- * SDK's DC_InvalidateRange/DC_FlushRange and func_02008848 is its fill helper.
+ * SDK's IC_InvalidateRange/DC_InvalidateRange and func_02008848 is its fill helper.
  * Evidence: `ldr r1,[r0,#12]; ldmib r0,{r4,r5}; add r6,r5,r1`, the two cache
  * calls and `add r0,r4,r5; sub r2,r6,r5` before the fill at 0x0200c1f4. */
 void func_0200c1f4(Unk0200a528Work *work)
