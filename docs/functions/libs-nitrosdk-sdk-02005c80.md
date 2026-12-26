@@ -121,7 +121,7 @@ read or write the observed fields.
 | `func_020066c4` | `OS_SetSwitchThreadCallback` | Swaps the switch callback at data_02152260+0x30 with interrupts disabled and returns the previous callback. | 100% (40 bytes) |
 | `func_020070a0` | `DLExtract` | Unlinks a heap cell (prev +0, next +4); returns cell->next when it was the head, otherwise the incoming list pointer. | 100% (40 bytes) |
 | `func_02005ee0` | `OSi_RemoveSpecifiedLinkFromQueue` | Searches a caller-owned queue for `thread`, fixes head (+0), tail (+4) and the neighbours' +0x7c/+0x80 links, and returns the removed thread (NULL if absent). Caller in `OSi_ExitThread_Destroy`. | 100% (84 bytes) |
-| `func_02005f64` | `OSi_InsertThreadToList` | Inserts a thread into the priority-ordered scheduler list at data_02152260+0x2c, after the last entry with lower priority; equal priorities keep insertion order. | 100% (96 bytes) |
+| `func_02005f64` | `OSi_InsertThreadToList` | Inserts a thread into the priority-ordered scheduler list at data_02152260+0x2c before the first entry of equal or higher priority; new threads precede existing equal-priority threads. | 100% (96 bytes) |
 | `func_02006338` | `OSi_ExitThread_ArgSpecified` | With the destructor stack (data_02152260+0x1c) set, reinitializes the context to resume at `OSi_ExitThread` on that stack with `arg` in r0, ORs HW_PSR_IRQ_DISABLE, marks the thread READY and loads the context; otherwise calls `OSi_ExitThread(arg)`. | 100% (92 bytes) |
 | `func_020063cc` | `OSi_ExitThread_Destroy` | Disables the scheduler, unlocks all held mutexes, unlinks the running thread from its wait queue and the scheduler list, marks it TERMINATED, wakes its join queue, re-enables the scheduler, reschedules and terminates. | 100% (92 bytes) |
 | `func_02006428` | `OS_SleepThread` | `SDK_THREAD_INFINITY` branch: links the running thread into `queue` when non-NULL (setting thread->queue at +0x78), marks it WAITING, reschedules and restores the interrupt mode. | 100% (80 bytes) |
@@ -211,9 +211,16 @@ public functions:
 - `func_02005ee0` is `OSi_RemoveSpecifiedLinkFromQueue`. The loop returns the
   matching thread and fixes both ends of the caller-owned queue.
 - `func_02005f64` is `OSi_InsertThreadToList`. It reads the scheduler list at
-  data_02152260+0x2c and compares the +0x70 priority.
+  data_02152260+0x2c and compares the +0x70 priority. The strict less-than scan
+  stops at the first equal-or-higher priority thread, so new threads precede
+  existing equal-priority threads.
 - `func_02006338` is `OSi_ExitThread_ArgSpecified`. The +0x1c destructor-stack
   read selects the context-resume branch over the direct `OSi_ExitThread` call.
+- `Unk05c80_Context` in the header models the complete 0x64-byte storage that
+  OS_SaveContext/OS_LoadContext require: the 0x48-byte core register frame plus
+  the 0x1c bytes of opaque coprocessor state starting at +0x48 (written by
+  CP_SaveContext and restored by OS_LoadContext). Thread state follows at
+  +0x64.
 - `func_020063cc` is `OSi_ExitThread_Destroy`, confirmed by the sequence
   `OS_DisableScheduler` → `OSi_UnlockAllMutex` → queue/list removal →
   TERMINATED → join wake-up → `OS_EnableScheduler` → `OS_RescheduleThread` →

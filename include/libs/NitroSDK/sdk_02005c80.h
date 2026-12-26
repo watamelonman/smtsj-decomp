@@ -13,11 +13,14 @@ typedef struct Unk05c80_MutexQueue {
 } Unk05c80_MutexQueue;
 struct Unk05c80_Cell;
 
-/** Borrowed OSContext register frame. The original OS_SaveContext
- *  (func_020067f0) stores cpsr at +0, r0..r12 at +4..+0x34, sp at +0x38, lr at
- *  +0x3c, pc_plus4 at +0x40 and the SVC-bank sp at +0x44, so the frame is
- *  0x48 bytes and every OSThread starts with it (thread state follows at
- *  +0x64). The thread being resumed owns the frame. */
+/** Borrowed OSContext register frame and coprocessor save area. The original
+ *  OS_SaveContext (func_020067f0) stores cpsr at +0, r0..r12 at +4..+0x34,
+ *  sp at +0x38, lr at +0x3c, pc_plus4 at +0x40 and the SVC-bank sp at +0x44,
+ *  then saves coprocessor state through CP_SaveContext starting at +0x48. The
+ *  complete context storage requirement is therefore 0x64 bytes: 0x48 bytes
+ *  of core register frame plus 0x1c bytes of opaque coprocessor state, which
+ *  is why every OSThread starts with it and thread state follows at +0x64.
+ *  The thread being resumed owns the complete frame. */
 typedef struct Unk05c80_Context {
     u32 cpsr;                     /* +0x00 */
     u32 r[13];                    /* +0x04: r0..r12 */
@@ -25,6 +28,7 @@ typedef struct Unk05c80_Context {
     u32 lr;                       /* +0x3c */
     u32 pc_plus4;                 /* +0x40 */
     u32 spSvc;                    /* +0x44: SVC-bank stack pointer */
+    u8 coprocessor[0x1c];         /* +0x48: opaque coprocessor state */
 } Unk05c80_Context;
 
 /** Borrowed OSThreadQueue: head at +0 and tail at +4. The queue storage is
@@ -44,8 +48,7 @@ typedef struct Unk05c80_ThreadQueue {
  *  reads and writes the same +0x70 priority field). The thread storage itself
  *  remains owned by the OS thread subsystem. */
 typedef struct Unk05c80_Thread {
-    Unk05c80_Context context;     /* +0x00 */
-    u8 pad_0048[0x1c];
+    Unk05c80_Context context;     /* +0x00: complete 0x64-byte context */
     u32 state;                    /* +0x64 */
     struct Unk05c80_Thread *next; /* +0x68 */
     u32 id;                       /* +0x6c */
@@ -294,7 +297,8 @@ void func_02005dd4(u16 lockID);
 Unk05c80_Thread *func_02005ee0(Unk05c80_ThreadQueue *queue, Unk05c80_Thread *thread);
 
 /** OSi_InsertThreadToList equivalent: inserts `thread` into the priority-ordered
- *  scheduler list, keeping equal priorities in insertion order. */
+ *  scheduler list before the first thread of equal or higher priority; new
+ *  threads precede existing threads with the same priority. */
 void func_02005f64(Unk05c80_Thread *thread);
 
 /** OS_SleepThread equivalent: queues the running thread on `queue` (when not
@@ -318,8 +322,9 @@ void func_02006b10(Unk05c80_Mutex *mutex);
 /** OS_Init equivalent: initializes every OS subsystem in the original order. */
 void func_02006d0c(void);
 
-/** OS_SaveContext saves the current register frame into `context` for a later
- *  OS_LoadContext; the caller owns the frame. Hard-listed: the original body is
+/** OS_SaveContext saves the current 0x64-byte register and coprocessor frame
+ *  into `context` for a later OS_LoadContext; the caller must provide complete
+ *  Unk05c80_Context storage and owns it. Hard-listed: the original body is
  *  assembly-only, so it stays supplied by the delink. */
 void func_020067f0(Unk05c80_Context *context);
 

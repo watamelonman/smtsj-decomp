@@ -213,9 +213,10 @@ Unk05c80_Thread *func_02005ee0(Unk05c80_ThreadQueue *queue, Unk05c80_Thread *thr
 }
 
 /** OSi_InsertThreadToList in the public NitroSDK thread source: walks the
- * priority-ordered scheduler list (head at data_02152260+0x2c) and links
- * `thread` after the last entry with a lower priority, so equal priorities stay
- * in insertion order. The thread's next field is +0x68. */
+ * priority-ordered scheduler list (head at data_02152260+0x2c) while entries
+ * have strictly lower priority, so `thread` is linked before the first entry
+ * of equal or higher priority; new threads precede existing equal-priority
+ * threads. The thread's next field is +0x68. */
 void func_02005f64(Unk05c80_Thread *thread)
 {
     Unk05c80_Thread *t = data_02152260.list;
