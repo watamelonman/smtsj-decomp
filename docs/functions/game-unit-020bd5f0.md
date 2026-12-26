@@ -310,42 +310,24 @@ and installing one would fail the match gate, so none is in the TU.
 
 ### Hard list for M1-T1140
 
-The complete non-production candidates and the exact comparison commands are in
-[the scratch candidates artifact](game-unit-020bd5f0-candidates.md); the measured
-differences and failed experiments are in
-[the attempt-2 log](game-unit-020bd5f0-attempt2.md).
+These callbacks remain in the delink for follow-up in a decomp.me scratch.
 
 - `func_020c0d48` (1,740 bytes): kind-0 message callback. The best draft has the
   ROM's size and every instruction except one adjacent kind-6 pair: the ROM
   stores `p->unk_000c = 37` before materialising `&tmp`, while MWCC emits the
   address first. Getter, value-slot, address-expression, volatile, block and
-  `opt_*` trials did not change that order. The near body is preserved.
+  `opt_*` trials did not change that order.
 - `func_020c5dc0` (2,528 bytes): kind-3 drawing callback. The complete draft has
   the correct size and reached 99.80%; the remaining 21 differences are register
   choices in the visible-row loop (ROM: index r7 and row/coordinates r4/r5/r6;
   MWCC: index r4 and r5/r6/r7). Counter, pointer, coordinate, loop-form, scope
-  and declaration trials did not remove them. The first complete draft is
-  preserved; later trial output was not retained.
+  and declaration trials did not remove them.
 - `func_020bf240` (2,972 bytes): kind-0 update callback. A complete draft has the
   original size and 552-byte frame and reaches 99.45491%. The remaining
   difference is the state-8 global-load / state-store / fade-store schedule.
   Local pointer/value, access-order, global-array-type and volatile variants
-  did not reproduce it. The body is preserved.
+  did not reproduce it.
 - `func_020c5094` (3,372 bytes): kind-3 update callback. A complete draft reaches
   98.30605% at 3,328 bytes with a 724-byte local frame. The ROM keeps eleven
   four-byte setter temporaries that the candidate eliminates, shifting the frame
   and descriptor/buffer offsets. Typed pointer setters did not restore them.
-  The body is preserved.
-
-These four entries are the hard list for a human scratch via
-`tools/decompme.py`; no public upload was performed. The card's acceptance
-criteria require all eight targets at 100%, while its Notes allow leaving
-unmatched functions out and documenting them. For this card those instructions
-conflict; this delivery follows the Notes, so the human owner must either accept
-a partial 4/8 card or open the four scratches.
-
-Validation: `FORGE_BASE=main python3 tools/match_gate.py` rebuilds and passes
-(50 C functions in the changed file checked at 100% with that comparison base).
-The four retained card targets are individually confirmed at 100% in the
-generated report. `checksum` reports all artifacts byte-identical, anticheat
-passes, and all nine unit tests pass. No new tests were required by this card.

@@ -1,13 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Matched the M1-T1140 kind-3 message callback `func_020c6888` at 100% objdiff; an early return after its `value == 12` non-25 arm reproduces the original instruction schedule. Four targets remain deferred on the documented hard list.
-- Split the M1-T1140 candidate bodies into a dedicated scratch artifact, preserved the `func_020c0d48` and `func_020c5dc0` drafts, documented the collector's intentional one-row-short allocation, and labelled the validation comparison bases; five targets remain deferred.
-- Preserved complete M1-T1140 scratch candidates for both state callbacks and the kind-3 message callback, with measured objdiff results and concrete remaining differences; five targets remain deferred.
-- Clarified the allocation and output-buffer contracts of the three retained M1-T1140 C functions; reverified their individual objdiff matches.
-- Expanded the M1-T1140 hard list with drawing-callback register differences and message-slot experiments; five unmatched functions continue to use the original delink.
-- Narrowed the M1-T1140 `func_020c0d48` hard-list entry to a single kind-6 scheduler swap after reproducing its stack value slot, getters, and descriptor code.
-- Matched three M1-T1140 functions in `game/unit_020bd5f0` at 100% objdiff (`func_020bd630`, `func_020c2110`, and the id-range row collector `func_020c760c`). The other five are on the hard list in the function doc.
+- Matched both screen initializers, the ID-range collector and the kind-3 message callback in `game/unit_020bd5f0` (M1-T1140). Four callbacks remain on the hard list.
 - M1-T564: match `func_02118da0` (bitset test at work +0x0f) in `src/game/unit_02118b04.c` and verify the other seven listed functions at 100%; `Unk118b04_Unk_118ba8`/`_118e50` bodies tidied without raw-offset casts.
 - Verified all eight M1-T563 game/unit_02118b04 functions at 100% objdiff; documented typed call contracts, table offsets, and the entry-key null result.
 - M2-T951: match the provider index-query wrapper, both callback dispatchers, the slot/state reset, the pause/count queries and the slot removal/allocation helpers in `libs/CRI/cri_0208aba0.c`.
