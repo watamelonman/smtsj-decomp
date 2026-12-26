@@ -40,6 +40,30 @@ All also verify at 100%: `Unk118b04_SetFlag`, `Unk118b04_Unk_118ba8`,
 `Unk118b04_Unk_119434`. Their source comments record the observed table, entry,
 and copy contracts. Their presence does not mark the whole TU complete.
 
+## M1-T565
+
+The following seven functions match at 100%. Table numbers come from the
+second argument of `func_020445d0(45, table)`. All table storage is borrowed.
+
+| Symbol | Size | Observed behavior |
+| --- | ---: | --- |
+| `func_02118c6c` | 108 B | Reject negative indices and indices ≥120 separately, then test the selected bit in the first 15 work bytes. Unsigned boolean temporaries preserve the two comparisons against zero. |
+| `func_02118cd8` | 92 B | Scan table 1 for the first matching halfword and return its index or −1. |
+| `func_02118d34` | 108 B | Use that index to set or clear one bit at work +0x0f. Leave the work area untouched for an unknown id. |
+| `func_02118dec` | 100 B | Scan 12-byte table 0 rows for halfwords 5 at +4 and id at +6. Return the first index or −1. |
+| `func_02118e8c` | 104 B | Skip zero ids in table 1 and require each remaining id to pass `func_02118da0`. An empty list succeeds. |
+| `func_02118f30` | 88 B | For signed ids 128 through 217, return table 2 row (id − 128) at stride 6 if below count. Otherwise return null. |
+| `Unk118b04_Unk_118f88` | 80 B | Reverified the existing scan of indices 0 through 105. Every present table 0 row with matching byte +9 must have flag bit 0 set. |
+
 ## Hard list
+
+- M1-T565 — `func_02119504` (88 B, 97.50%, omitted). Compare two pointers to
+  signed ids by subtracting unsigned halfwords at table 0 offset +10 for ids
+  below 128 or table 2 offset +4 otherwise. Break ties by subtracting ids.
+  Explicit branches, ternaries, inline key helpers, output parameters and
+  alternative local types reproduced the operations but did not match register
+  allocation. The original keeps the first key in r4 and ids in r5/r6. The
+  closest candidate used r6 for the key and r4/r5 for ids. A narrowed result
+  after an inline lookup put the ids in r5/r6 but introduced extra shifts.
 
 None for M1-T563 or M1-T564. The unit still links from the delink until a human marks it complete.

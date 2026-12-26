@@ -134,7 +134,7 @@ void Unk118b04_Unk_119434(u32 arg0,u32 arg1)
   func_02008848(arg0,0,0xf);
 }
 
-u16 *func_02118f30(u32 id);
+u16 *func_02118f30(int id);
 int func_02036654(u16 key);
 
 /* A set bit 0 succeeds immediately; otherwise query the entry's first u16.
@@ -183,4 +183,110 @@ int func_02118da0(u32 id)
     }
     w = (Unk118b04Bits *)Unk02e000_Unk_02e228();
     return (w->unk_000f[bit / 8] & (u8)(1 << (bit % 8))) != 0;
+}
+
+/* Test one of the first 120 work bits. Out-of-range indices return false. */
+int func_02118c6c(int bit)
+{
+    const u8 *work;
+    u32 valid = (bit >= 0);
+    if (valid <= 0) {
+        return 0;
+    }
+    valid = (bit < 120);
+    if (valid <= 0) {
+        return 0;
+    }
+    work = (const u8 *)Unk02e000_Unk_02e228();
+    return ((u8)(1 << (bit % 8)) & work[bit / 8]) != 0;
+}
+
+/* Return the first index of id in resource 45's halfword list, or -1. */
+int func_02118cd8(u32 id)
+{
+    u32 handle = func_020445d0(45, 1);
+    const u16 *ids = (const u16 *)func_0204fde0(handle);
+    int count = func_0204fe18(handle);
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (id == ids[i]) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* Set or clear the mapped bit at work +0x0f, ignoring unknown ids. */
+void func_02118d34(u32 id, int enabled)
+{
+    int bit = func_02118cd8(id);
+    int index;
+    u8 mask;
+    Unk118b04Bits *work;
+
+    if (bit < 0) {
+        return;
+    }
+    index = bit / 8;
+    mask = (u8)(1 << (bit % 8));
+    work = (Unk118b04Bits *)Unk02e000_Unk_02e228();
+    if (enabled) {
+        work->unk_000f[index] |= mask;
+    } else {
+        work->unk_000f[index] &= ~mask;
+    }
+}
+
+/* Find the first 12-byte entry with halfwords 5 and id at +4 and +6.
+ * Return -1 if resource 45 has no such entry. */
+int func_02118dec(u32 id)
+{
+    u32 handle = func_020445d0(45, 0);
+    const u16 *entry = (const u16 *)func_0204fde0(handle);
+    int count = func_0204fe18(handle);
+    int i;
+
+    for (i = 0; i < count; i++, entry += 6) {
+        if (entry[2] == 5 && entry[3] == id) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* Require the mapped bit for every nonzero id in resource 45's list. */
+int func_02118e8c(void)
+{
+    u32 handle = func_020445d0(45, 1);
+    const u16 *ids = (const u16 *)func_0204fde0(handle);
+    int count = func_0204fe18(handle);
+    int i;
+
+    for (i = 0; i < count; i++, ids++) {
+        if (*ids != 0 && !func_02118da0(*ids)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Borrow a six-byte entry from resource 45, table 2. Reject ids outside
+ * 128..217 and indices past the end of the loaded table. */
+u16 *func_02118f30(int id)
+{
+    u32 handle = func_020445d0(45, 2);
+    u8 *entries = (u8 *)func_0204fde0(handle);
+    int count = func_0204fe18(handle);
+    int index;
+
+    if (id >= 128 && id <= 217) {
+        index = id - 128;
+    } else {
+        return 0;
+    }
+    if (index >= count) {
+        return 0;
+    }
+    return (u16 *)(entries + index * 6);
 }
