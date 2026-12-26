@@ -31,11 +31,15 @@ typedef struct Cri0208aba0Record Cri0208aba0Record;
  * func_0208b4fc fills an element's +0 word with the play object it also stores
  * in the entry's +0x00 table and its +0x08 word with the ACSFDR record created
  * by func_0208c7cc. func_0208b944 passes the element address to func_0208c260,
- * which reads the record at element +0x08. The word at +0x04 is not touched by
- * any function this unit reconstructs, so it stays unnamed. */
+ * which reads the record at element +0x08. The byte at +0x04 is the signed
+ * slot state: func_0208c39c sets it to 3 and func_0208bac8 compares it with 1
+ * (`ldrsb`). The byte at +0x05 is copied from func_0208c39c's fourth argument.
+ * The two bytes at +0x06 are not observed. */
 typedef struct Cri0208aba0Slot {
     Cri0208aba0Object *unk_000; /* +0x00: play object, also in the entry slot table */
-    u32 unk_004;                /* +0x04: not observed in this unit */
+    s8 unk_004;                 /* +0x04: slot state; func_0208c39c sets 3, func_0208bac8 skips 1 */
+    u8 unk_005;                 /* +0x05: byte stored by func_0208c39c from its fourth argument */
+    u8 pad_006[2];
     Cri0208aba0Record *unk_008; /* +0x08: ACSFDR record created by func_0208c7cc */
 } Cri0208aba0Slot;
 
@@ -56,7 +60,10 @@ typedef struct Cri0208aba0StartArgs {
  * func_0208b4a0.
  *
  * Offsets come from the instructions in this translation unit: +0x00..+0x0f is
- * the four-slot table walked by func_0208b0c4 and cleared by func_0208b420,
+ * the four-slot table walked by func_0208b0c4 and cleared by func_0208b420;
+ * its elements [2] and [3] (+0x08/+0x0c) double as the current and previous
+ * play object, which func_0208c4c4 refreshes from the slot array and
+ * func_0208ba58/func_0208b944 dispatch through,
  * +0x10/+0x14 are the current and previous play-slot indices used by
  * func_0208c4c4 and by the two index queries below, +0x18 holds the two 12-byte
  * play slots that func_0208be60 clears, +0x30 is the start-parameter block, +0x58
@@ -75,21 +82,28 @@ typedef struct Cri0208aba0Entry {
     Cri0208aba0Slot unk_018[2]; /* +0x18 two play slots, cleared by func_0208be60 */
     Cri0208aba0StartArgs unk_030; /* +0x30 start-parameter block */
     s32 unk_058;    /* state flag: 0 before setup, 1 after func_0208b4fc */
-    u8 pad_05c[0x18];
+    s32 unk_05c;    /* second state flag, cleared with +0x58 by func_0208b868 */
+    u8 pad_060[8];
+    s32 unk_068;    /* pause flag stored by func_0208b9ac, tested by func_0208c4c4 */
+    s32 unk_06c;    /* word compared with 1 by func_0208c4c4 */
+    u8 pad_070[4];
     s32 unk_074;    /* positive count tested by func_0208b458 */
     s32 unk_078;    /* activity flag set to 1 by func_0208ae80 */
     s32 unk_07c;    /* cleared by func_0208b420 */
-    s32 unk_080;    /* cleared by func_0208b420 */
-    s32 unk_084;    /* cleared by func_0208b420 */
-    s32 unk_088;    /* cleared by func_0208b420 */
-    s32 unk_08c;    /* cleared by func_0208b420 */
+    void (*unk_080)(void *context); /* pre-update hook called by func_0208b31c; cleared by func_0208b420 */
+    void *unk_084;                  /* context passed to unk_080 */
+    void (*unk_088)(void *context); /* post-update hook called by func_0208b31c; cleared by func_0208b420 */
+    void *unk_08c;                  /* context passed to unk_088 */
     u8 pad_090[4];
     s8 unk_094;     /* signed state byte returned by func_0208bac0 */
     u8 pad_095[7];
     s32 unk_09c;    /* pause state compared with 1 by func_0208bcfc */
     s32 unk_0a0;
     s32 unk_0a4;
-    s32 unk_0a8;    /* value returned by func_0208bcfc when not paused */
+    s32 unk_0a8;    /* value returned by func_0208bcfc when not paused; also the
+                     * slot count bounding the loops in func_0208b868/func_0208b9ac,
+                     * the wrap point in func_0208c4c4 and the index limit in
+                     * func_0208bc98/func_0208bd34 */
     u8 unk_0ac;     /* byte flag written by func_0208c41c (callers pass 0/1) */
     u8 pad_0ad[3];
     s32 unk_0b0;    /* first setter word, written by func_0208bb38 */
@@ -97,7 +111,8 @@ typedef struct Cri0208aba0Entry {
     s32 unk_0b8;    /* third setter word, written by func_0208bb48 */
     s32 unk_0bc;    /* fourth setter word, written by func_0208bb50 */
     s32 unk_0c0;    /* fifth setter word, written by func_0208bb58 */
-    u8 pad_0c4[8];
+    s32 unk_0c4;    /* output volume stored by func_0208bac8 (ACSSND_SetOutVol) */
+    u8 pad_0c8[4];
     s32 unk_0cc;    /* counter cleared by func_0208bdb0 */
     s32 unk_0d0;    /* companion word cleared by func_0208bdb0 */
     u8 pad_0d4[8];
@@ -122,38 +137,40 @@ typedef struct Cri0208aba0Object {
  * results are compared with 0 and 3) and +0x40 by func_0208bc98/func_0208bd34
  * (whose result is forwarded as a provider context). */
 typedef struct Cri0208aba0ObjectVtable {
-    u8 pad_000[0x24];
+    u8 pad_000[4];
+    void (*unk_004)(Cri0208aba0Object *object); /* stop/teardown, func_0208b868 */
+    u8 pad_008[0x18];
+    void (*unk_020)(Cri0208aba0Object *object, s32 paused); /* pause, func_0208b9ac/func_0208c4c4 */
     s32 (*unk_024)(Cri0208aba0Object *object);
     s32 (*unk_028)(Cri0208aba0Object *object);
     u8 pad_02c[0x14];
     void *(*unk_040)(Cri0208aba0Object *object);
 } Cri0208aba0ObjectVtable;
 
-/** Borrowed argument forwarded unchanged to the provider entry points by the
- * thunks func_0208abec/func_0208ac1c.
- *
- * The thunks never dereference or size it, and no caller in this unit exposes
- * its layout, so it stays an opaque type. It is not used by the
- * func_0208aba0/func_0208abc4/func_0208b8f4 chain: func_0208b8f4 passes that
- * second register to the string copy func_0208d69c, so that chain takes a file
- * name instead. */
-typedef struct Cri0208aba0Argument Cri0208aba0Argument;
-
 /** Borrowed prefix view of the caller-owned CRI record read by the accessors
- * func_0208c828 and func_0208c830.
+ * func_0208c828 and func_0208c830 and configured by func_0208c850.
  *
- * Only two fields are observed in this unit: the signed byte at +0 (compared
- * against 0 and 1, and cleared with a byte store by other code in the unit)
- * and the word at +0x1c (used arithmetically as a length/offset multiplier).
- * Whether every caller passes the same record type is not established, so the
- * fields are not given descriptive names. */
+ * Observed fields: the signed byte at +0 is the record state (compared against
+ * 0 and 1 by callers of func_0208c828, and set to 1 or 2 by func_0208c850);
+ * +0x04 is derived by func_0208cab8 in func_0208c850; +0x08/+0x0c are cleared
+ * and +0x10/+0x14 store the two trailing arguments of func_0208c850; +0x1c is
+ * used arithmetically as a length/offset multiplier; func_0208c850 saves the
+ * old +0x24 into +0x28 before storing the new start; +0x2c..+0x40 hold the two
+ * callback triples. Whether every caller passes the same record type is not
+ * established, so the fields are not given descriptive names. */
 typedef struct Cri0208aba0Record {
     s8 unk_000;     /* signed status byte returned by func_0208c828 */
-    u8 pad_001[0x1b];
+    u8 pad_001[3];
+    s32 unk_004;    /* result of func_0208cab8, stored by func_0208c850 */
+    s32 unk_008;    /* cleared by func_0208c850 */
+    s32 unk_00c;    /* cleared by func_0208c850 */
+    s32 unk_010;    /* fourth argument of func_0208c850 */
+    s32 unk_014;    /* fifth argument of func_0208c850 */
+    u8 pad_018[4];
     s32 unk_01c;    /* word returned by func_0208c830; length set by func_0208c838 */
     s32 unk_020;    /* word produced by func_0208c838 from func_0208cd30 */
     s32 unk_024;    /* length source func_0208c8c8 feeds back into func_0208c838 */
-    u8 pad_028[4];
+    s32 unk_028;    /* previous unk_024, saved by func_0208c850 */
     Cri0208aba0Handler unk_02c; /* first callback handler dispatched by func_0208cf3c */
     void *unk_030;              /* context passed to unk_02c */
     s32 unk_034;                /* second argument passed to unk_02c */
@@ -184,13 +201,13 @@ typedef struct Cri0208aba0Callback {
 void func_0208ae30(void);
 
 /* Provider wrappers that run a provider entry point between the empty lock
- * pair: func_0208aba0 forwards a file name, func_0208abf8 an argument block,
+ * pair: func_0208aba0 forwards a file name, func_0208abf8 the pause flag,
  * func_0208ac28 returns the provider result and func_0208ad78/func_0208ada0
  * take the entry alone. */
 void func_0208aba0(Cri0208aba0Entry *entry, const char *fileName);
-void func_0208abf8(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208abf8(Cri0208aba0Entry *entry, s32 argument);
 s32 func_0208ac28(Cri0208aba0Entry *entry);
-void func_0208ac58(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208ac58(Cri0208aba0Entry *entry, s32 argument);
 void func_0208ad78(Cri0208aba0Entry *entry);
 void func_0208ada0(Cri0208aba0Entry *entry);
 
@@ -232,9 +249,9 @@ void func_0208c838(Cri0208aba0Record *record, s32 value);
 void func_0208abd0(Cri0208aba0Entry *entry);
 void func_0208abc4(Cri0208aba0Entry *entry, const char *fileName);
 void func_0208abec(Cri0208aba0Entry *entry);
-void func_0208ac1c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208ac1c(Cri0208aba0Entry *entry, s32 argument);
 s32 func_0208ac4c(Cri0208aba0Entry *entry);
-void func_0208ac7c(Cri0208aba0Entry *entry, Cri0208aba0Argument *argument);
+void func_0208ac7c(Cri0208aba0Entry *entry, s32 argument);
 void func_0208ac88(Cri0208aba0Entry *entry, s32 value);
 void func_0208acac(Cri0208aba0Entry *entry, s32 value);
 void func_0208acb8(Cri0208aba0Entry *entry, s32 value);
@@ -281,5 +298,18 @@ void *func_0208bd34(Cri0208aba0Entry *entry, s32 index);
 s32 func_0208c758(Cri0208aba0Entry *entry);
 Cri0208aba0Record *func_0208c7cc(Cri0208aba0Record *record, u32 size);
 s32 func_0208cab8(Cri0208aba0Record *record, s32 from, s32 to, s32 divisor);
+
+/* M2-T953 provider update, teardown and voice-control bodies. func_0208b9ac
+ * and func_0208bac8 are ACSSND_Pause and ACSSND_SetOutVol (their ROM error
+ * strings); see libs/CRI/cri_0208aba0.c. */
+void func_0208b398(Cri0208aba0Entry *owner, Cri0208aba0Entry *entry);
+void func_0208b868(Cri0208aba0Entry *entry);
+void func_0208b9ac(Cri0208aba0Entry *entry, s32 paused);
+void func_0208bac8(Cri0208aba0Entry *entry, s32 volume);
+void func_0208c39c(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot, s32 length,
+    s32 slotByte, s32 start);
+void func_0208c4c4(Cri0208aba0Entry *entry);
+void func_0208c850(Cri0208aba0Record *record, s32 start, s32 divisor,
+    s32 value10, s32 value14);
 
 #endif
