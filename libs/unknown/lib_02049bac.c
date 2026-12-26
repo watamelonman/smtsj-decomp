@@ -36,15 +36,15 @@ typedef struct Unk02049bacWork {
     u8 pad_00e[2];
     void *allocation;
     Unk02049bacInnerWork *inner;
-    u32 unk_018;
-    u8 pad_01c[4];
+    u32 unk_018; /* step of the func_0204b054 state machine */
+    s32 timer; /* countdown for steps 21 and 23 */
     s32 state;
     u8 pad_024[4];
     u32 unk_028;
     u32 unk_02c;
     u8 pad_030[8];
-    u32 unk_038;
-    u32 unk_03c;
+    s32 (*unk_038)(struct Unk02049bacWork *work); /* step-7 readiness poll */
+    void (*unk_03c)(struct Unk02049bacWork *work); /* step-7 completion hook */
 } Unk02049bacWork;
 
 /** One 12-byte count record: the running count at +0, the cap read by
@@ -416,7 +416,8 @@ typedef struct Unk02049bacContext {
     s16 unk_00c;
     s16 unk_00e;
     s16 unk_010;
-    u8 pad_012[0x6e0];
+    u16 rows[40]; /* per-row counts of ungrouped cells; 40 rows from the 0x50 gap */
+    u16 groupRows[3][7][40]; /* [sub][group - 1][row]; outer size from the gap to bitmapA */
     u8 bitmapA[225];
     u8 bitmapB[225];
     u8 block_8b4[64];
@@ -1147,12 +1148,66 @@ void func_0204b74c(s32 x, s32 y, s32 value)
     func_0204b7a8(dx, dy, value);
 }
 
+/** Return the running count of record `selector` (0..26) adjusted for the entry's
+ * state: selectors 8..25 are doubled in state 2, scaled by 3/2 in state 4 and
+ * divided by 3 in state 7, then halved while flag bit 0 of +0x280 is set.
+ * Selectors 0 and 1 are further limited by func_02049f24. Evidence: the
+ * `cmp #27` index guard, the 12-byte stride from +0x2c, the func_0204a244
+ * state compares and the 0x55555556/0x51eb851f division constants. */
+s32 func_02049d80(const Unk02049bacEntry *entry, s32 selector)
+{
+    s32 value;
+    s32 cap;
+    u32 ok = selector >= 0;
+    if (ok == 0) {
+        return 0;
+    }
+    ok = selector < 27;
+    if (ok == 0) {
+        return 0;
+    }
+    if (entry == 0) {
+        return 0;
+    }
+    value = entry->counts.records[selector].current;
+    switch (selector) {
+    case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15: case 16:
+    case 17: case 18: case 19: case 20: case 21: case 22: case 23: case 24: case 25:
+        switch (func_0204a244(entry)) {
+        case 2:
+            value *= 2;
+            break;
+        case 7:
+            value /= 3;
+            break;
+        case 4:
+            value = value * 3 / 2;
+            break;
+        }
+        break;
+    }
+    if (func_0204a7f4((const Unk02049bacFlagSet *)entry, 0)) {
+        switch (selector) {
+        case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15: case 16:
+        case 17: case 18: case 19: case 20: case 21: case 22: case 23: case 24: case 25:
+            value = value * 50 / 100;
+            break;
+        }
+    }
+    if ((u32)selector <= 1) {
+        cap = func_02049f24(&entry->counts, selector);
+        if (cap < value) {
+            value = cap;
+        }
+    }
+    return value;
+}
+
 /** Resolve a selector against the packed state at +0x17c. Returns the scaled
  * ratio of the selector value to the per-index count; out-of-range selectors
  * or a missing entry return zero. Evidence: the `movs`/`movpl` index guard,
  * the `cmp #27` bound, then `func_02049d80` and `func_02049f24` feeding
  * `func_02049d58`. */
-extern s32 func_02049d80(const Unk02049bacEntry *entry, s32 selector);
 
 s32 func_02049ce8(const Unk02049bacEntry *entry, s32 index)
 {
@@ -1171,6 +1226,26 @@ s32 func_02049ce8(const Unk02049bacEntry *entry, s32 index)
     value = func_02049d80(entry, index);
     return func_02049d58(value, func_02049f24((const Unk02049f24Table *)entry, index));
 }
+
+int func_0204b3a0(Unk02049bacWork *work);
+int func_0204b710(void);
+extern int func_020654cc(void);
+extern int func_02065cd0(void);
+extern void func_02065c80(void);
+extern void func_020655b4(int flag);
+extern int func_0206557c(void);
+extern int func_0206559c(void);
+extern int Unk0a23f4_IsField210Zero(void);
+extern int Unk09d42c_Unk_09e274(void);
+extern int Unk04bb9c_IsCtxUnk8Clear(void);
+extern int Unk0de678_Thunk_02124e04(void);
+extern int Unk116598_Unk_116804(void);
+extern int Unk116598_Thunk_021172fc(void);
+extern int ImageObj_Unk_077708(void);
+extern int Unk0fc584_Unk_0fc7f4(void);
+extern void Unk0fc584_Unk_0fc84c(int value);
+extern int Unk0fc584_IsFieldCZero(void);
+extern int Unk11fc20_IsState4(void);
 
 /** Add a signed delta to the running count of record `index` (0..26), clamping
  * to [0, cap] where the cap is func_02049f24. A null entry or bad index returns
@@ -1665,4 +1740,266 @@ int func_0204ace4(Unk02049bacEntry *entry)
         return func_020cb1a0(entry->block_1e8.unk_00c)->kind;
     }
     return 18;
+}
+
+/** Run one step of the work's wait state machine (step word at +0x18).
+ * Each step polls one external provider and returns to step 1 (or a follow-up
+ * step) once it reports completion; steps 21 and 23 count down the +0x1c timer.
+ * Step 1 polls the inner script; when it finishes, the allocation is released,
+ * +0x20 is set and 0 is returned. Step 2 also returns 0; all other steps
+ * return 1. Evidence: the 31-entry jump table on +0x18, the +0x38/+0x3c
+ * callbacks and the func_0204b044/func_0204b3a0 calls. */
+s32 func_0204b054(Unk02049bacWork *work)
+{
+    switch (work->unk_018) {
+    case 1:
+        switch (func_0204b044(work)) {
+        case 1:
+            break;
+        case 2:
+            func_0204b3a0(work);
+            work->state = 1;
+            return 0;
+        }
+        break;
+    case 3:
+    case 4:
+        if (func_020654cc()) {
+            work->unk_018 = 1;
+        }
+        break;
+    case 28:
+        if (func_02065cd0()) {
+            work->unk_018 = 1;
+        }
+        break;
+    case 30:
+        if (func_02065cd0()) {
+            func_02065c80();
+            work->unk_018 = 1;
+        }
+        break;
+    case 5:
+    case 6:
+        if (func_020654cc()) {
+            work->unk_018 = 29;
+        }
+        break;
+    case 29:
+        if (func_02065cd0()) {
+            func_020655b4(0);
+            func_02065c80();
+            work->unk_018 = 1;
+        }
+        break;
+    case 9:
+        if (func_0206557c()) {
+            work->unk_018 = 10;
+        }
+        break;
+    case 10:
+        if (func_0206559c() == 1) {
+            work->unk_018 = 1;
+        }
+        break;
+    case 14:
+        if (Unk0a23f4_IsField210Zero()) {
+            work->unk_018 = 1;
+        }
+        break;
+    case 15:
+        if (Unk09d42c_Unk_09e274()) {
+            work->unk_018 = 1;
+        }
+        break;
+    case 16:
+        if (Unk09d42c_Unk_09e274()) {
+            work->unk_018 = 21;
+        }
+        break;
+    case 17:
+        if (Unk04bb9c_IsCtxUnk8Clear()) {
+            work->unk_018 = 1;
+        }
+        break;
+    case 18:
+        if (Unk0de678_Thunk_02124e04()) {
+            work->unk_018 = 21;
+        }
+        break;
+    case 19:
+        if (Unk116598_Unk_116804()) {
+            work->unk_018 = 21;
+        }
+        break;
+    case 20:
+        if (Unk116598_Thunk_021172fc()) {
+            work->unk_018 = 21;
+        }
+        break;
+    case 7:
+        if (work->unk_038 != 0 && work->unk_038(work) == 0) {
+            break;
+        }
+        if (work->unk_03c != 0) {
+            work->unk_03c(work);
+        }
+        func_0204ae74(work);
+        work->unk_018 = 1;
+        break;
+    case 8:
+        if (ImageObj_Unk_077708()) {
+            work->unk_018 = 1;
+        }
+        break;
+    case 21:
+        if (work->timer < 1) {
+            work->unk_018 = 1;
+        }
+        work->timer--;
+        break;
+    case 22:
+        if (Unk0fc584_Unk_0fc7f4() == 0) {
+            work->unk_018 = 23;
+        }
+        break;
+    case 23:
+        if (work->timer < 1) {
+            Unk0fc584_Unk_0fc84c(0);
+            work->unk_018 = 1;
+        }
+        work->timer--;
+        break;
+    case 24:
+        if (func_0204b710()) {
+            work->unk_018 = 1;
+        }
+        break;
+    case 26:
+        if (Unk0fc584_IsFieldCZero()) {
+            work->unk_018 = 1;
+        }
+        break;
+    case 27:
+        if (Unk11fc20_IsState4()) {
+            work->unk_018 = 1;
+        }
+        break;
+    case 2:
+        return 0;
+    }
+    return 1;
+}
+
+/** Borrowed game-state prefix: the map owner passed to Unk02f2a8_Unk_034970
+ * begins at +4 (its size is not established here). */
+typedef struct Unk02049bacGameState {
+    u32 unk_000;
+    u8 map[4];
+} Unk02049bacGameState;
+
+extern Unk02049bacGameState *GetGameState(void);
+extern void *Unk02f2a8_Unk_034970(void *map, int x, int y);
+extern u8 *Unk038fbc_Unk_039160(void *block, int x, int y);
+extern int Unk04bb9c_IsKind02Or32to34(int kind);
+extern int func_0204ca38(int kind);
+extern int Unk02f078_TestFlag380(int flag);
+extern void Unk02f078_SetFlag380(int flag);
+extern u8 Unk04bb9c_Unk_04cbe8(int x, int y);
+extern int Unk02f2a8_Unk_035c14(int value, int group);
+extern int Unk02f2a8_GetRes36Unk1b(int value, int group);
+extern u8 *Unk02e000_Call_02e4dc(int resource, int sub);
+extern u8 *func_0202e4dc(int value);
+extern void func_020352f4(int group, int sub);
+
+/** Kind byte of the map cell at body-relative (x, y), or 0 when absent. */
+static inline int Unk02049bac_CellKind(s16 x, s16 y)
+{
+    void *block = Unk02f2a8_Unk_034970(GetGameState()->map,
+        x + GameState_GetBody()->origin->x, y + GameState_GetBody()->origin->y);
+    u8 *cell = Unk038fbc_Unk_039160(block,
+        x + GameState_GetBody()->origin->x, y + GameState_GetBody()->origin->y);
+    return cell != 0 ? *cell : 0;
+}
+
+/** Mark the cell (x, y) (body-relative, 45 cells per row) as visited in the
+ * context's bitmapA and, unless its kind is excluded by
+ * Unk04bb9c_IsKind02Or32to34, record it: the per-row ordinal of the cell among
+ * cells of the same group (or of ungrouped cells) selects a bit in the bitmap
+ * returned by Unk02e000_Call_02e4dc / func_0202e4dc; a newly set bit is
+ * reported through func_020352f4. Evidence: the 45-wide index into
+ * context +0x6f2, the row counts at +0x12/+0x62 and the call sequence. */
+void func_0204b7a8(s16 x, s16 y, s32 value)
+{
+    int kind = Unk02049bac_CellKind(x, y);
+    s32 flag;
+    s32 sub;
+    s32 group;
+    u16 count;
+    s16 i;
+    u16 index;
+    u16 byte;
+    u16 bit;
+    u8 *p;
+
+    if (Unk04bb9c_IsKind02Or32to34(kind)) {
+        return;
+    }
+    /* byte/bit are the /8 and %8 halves of the index, written as shifts to
+     * match the original's shift sequence. */
+    index = y * 45 + x;
+    byte = index >> 3;
+    bit = index - (byte << 3);
+    p = data_0215eea4.context->bitmapA;
+    if (((p[byte] >> bit) & 1) == 0) {
+        p[byte] += 1 << bit;
+    }
+    flag = func_0204ca38(kind);
+    if (flag > 0 && !Unk02f078_TestFlag380(flag)) {
+        Unk02f078_SetFlag380(flag);
+    }
+    count = 0;
+    group = Unk04bb9c_Unk_04cbe8(x, y);
+    if (group != 0) {
+        sub = Unk02f2a8_Unk_035c14(value, group);
+        if (y > 0) {
+            count = data_0215eea4.context->groupRows[sub][group - 1][y - 1];
+        }
+        for (i = 0; i < x; i++) {
+            int cellKind = Unk02049bac_CellKind(i, y);
+            s32 cellGroup = Unk04bb9c_Unk_04cbe8(i, y);
+            s32 cellSub = Unk02f2a8_Unk_035c14(value, cellGroup);
+            if (!Unk04bb9c_IsKind02Or32to34(cellKind) && cellGroup != 0 && sub == cellSub) {
+                count++;
+            }
+        }
+        p = Unk02e000_Call_02e4dc(Unk02f2a8_GetRes36Unk1b(value, group), sub);
+        byte = count >> 3;
+        bit = count - (byte << 3);
+        if ((p[byte] >> bit) & 1) {
+            return;
+        }
+        p[byte] += 1 << bit;
+        func_020352f4(group, sub);
+    } else {
+        if (y > 0) {
+            count = data_0215eea4.context->rows[y - 1];
+        }
+        for (i = 0; i < x; i++) {
+            if (!Unk04bb9c_IsKind02Or32to34(Unk02049bac_CellKind(i, y)) && Unk04bb9c_Unk_04cbe8(i, y) == 0) {
+                count++;
+            }
+        }
+        if (value == 980) {
+            value = 0;
+        }
+        p = func_0202e4dc(value);
+        byte = count >> 3;
+        bit = count - (byte << 3);
+        if ((p[byte] >> bit) & 1) {
+            return;
+        }
+        p[byte] += 1 << bit;
+        func_020352f4(0, 0);
+    }
 }

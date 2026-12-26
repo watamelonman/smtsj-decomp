@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T921: Match the last three `libs/unknown/lib_02049bac.c` functions: the state-adjusted record count, the work wait-state machine (with typed +0x1c timer and +0x38/+0x3c callbacks) and the cell-visit recorder (with the context's row-count tables).
 - M2-T920: Match eight more `libs/unknown/lib_02049bac.c` helpers: the record-count adjuster, the state-block installer, the packed-field query/clear pair, the entry transient reset, the seen-cell bitmap marker and the context re-arm. The entry now embeds the 27-record count table, the 12-byte state block and 48-byte blocks; the context gained its bitmaps and reset blocks. The mode-to-result mapper `func_0204ace4` also matches (a single `flag6 != 0 || flag4 == 0` test).
 - M2-T798: Match the eight-track initializer, transform record search and two interpolation updates in NitroSDK sdk_0205c3fc.
 - M2-T797: match all eight NitroSDK 0205c3fc sprite-submission wrappers and interpolation-track helpers (angle/scale forwarding, primary/secondary track publication, kind transitions, mask-selected payload caching) and extend the borrowed work layout to eight tracks plus the +0x120 point pairs.
