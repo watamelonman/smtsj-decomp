@@ -1057,7 +1057,7 @@ In func_0200f2f8 the original branches directly to the single flag test at
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
 
-## DEC-544 — Leave the two sdk_02005c80 CP15 cache bodies on the hard list
+## DEC-547 — Leave the two sdk_02005c80 CP15 cache bodies on the hard list
 
 `func_02006c94` (`DC_FlushRange`) and `func_02006bfc` (`DC_StoreAll`) are
 `asm void` bodies in the pinned NitroSDK `os_cache.c`. Their only meaningful

@@ -20,7 +20,7 @@
  *   OS_SelectThread, OS_SetSwitchThreadCallback in libraries/os/src/os_thread.c
  * - DLExtract in libraries/os/src/os_alloc.c
  * The remaining card functions are CP15 cache-maintenance bodies
- * (DC_FlushRange and DC_StoreAll) and stay on the hard list; see
+ * (DC_FlushRange and DC_StoreAll) and stay on the hard list (See DEC-547); see
  * docs/functions/libs-nitrosdk-sdk-02005c80.md. */
 
 /* Defined in the following unit (0x02007444): OS_EnableInterrupts (clears the

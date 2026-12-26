@@ -224,12 +224,12 @@ Unk05c80_Cell *func_020070a0(Unk05c80_Cell *list, Unk05c80_Cell *cell);
 
 /** DC_FlushRange equivalent: cleans and invalidates each 0x20-byte cache line
  *  covering [startAddr, startAddr + nBytes). The caller owns the range; the
- *  original body is a CP15 cache-maintenance loop and stays in the delink. */
+ *  original body is a CP15 cache-maintenance loop and stays in the delink (See DEC-547). */
 void func_02006c94(const void *startAddr, u32 nBytes);
 
 /** DC_StoreAll equivalent: cleans every cache line of the four 0x40000000
  *  regions. It takes no arguments and owns no storage; the original body is a
- *  CP15 cache-maintenance loop and stays in the delink. */
+ *  CP15 cache-maintenance loop and stays in the delink (See DEC-547). */
 void func_02006bfc(void);
 
 #endif
