@@ -1,8 +1,10 @@
 # Changelog
 
 ## Unreleased
-- M2-T1055: document attempt 3 verification of the outstanding qsort symbol
-  boundary and unresolved table prerequisites; the card remains incomplete.
+- M2-T1055: re-verify the qsort candidate at 97.70% (85/87), record the
+  toolchain/pragma sweep showing the 356-byte function cannot be reduced to
+  the 348-byte symbol, and keep the card incomplete pending the protected
+  symbol-boundary and table-symbol handoff.
 - M2-T1001: match the NitroSDK `sdk_0200a528.c` FS seek/read/write command helpers, archive and file initializers, file close, region clear after instruction and data cache invalidation and two-word file-id builder.
 - M1-T566: Match the remaining seven non-comparator functions in `game/unit_02118b04` (completion percentage, flag re-evaluation, group count/collect) and add typed `Unk118b04Entry`/`Unk118b04Entry2` row views.
 - M1-T565: Match seven resource 45 and work-bit functions in `game/unit_02118b04` and document the remaining comparator register mismatch.

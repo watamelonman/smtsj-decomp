@@ -201,16 +201,22 @@ Attempt 3 verification: the requested human-owned configuration changes have
 not landed. `config/arm9/symbols.txt` still declares qsort as 0x15c bytes and
 its restore as a separate eight-byte function, and contains neither table
 symbol. `readelf -Ws build/libs/MSL/msl_02012aa4.o` confirms both table
-references remain undefined. No production source was changed in this attempt.
+references remain undefined.
+
+The attempt-3 candidate was rebuilt and diffed again: 356 bytes, byte-identical
+to the target for the first 348 bytes, objdiff 97.70115% (85/87). The
+toolchain sweep in the hard-list entry shows that no source form, pragma or
+bundled compiler version yields the required 87-instruction function, so the
+candidate is again not retained as a C definition. No production source was
+changed in this attempt.
 
 The anticheat gate, nine unit tests, match gate and checksum gate pass locally.
 The match gate reports 20 defined C functions across changed files; the unit's
 report independently shows seven requested targets at 100% and the omitted
-`func_02013c68` at 0%. The previous 95.3% figure describes the discarded
-candidate, not the current object. Checksum success validates the retained
-delink, not resolution of the C table references. These results do not satisfy
-the card's eight-target acceptance criterion; the card must remain incomplete
-until the human handoff below is resolved and the resulting C is validated.
+`func_02013c68` at 0%. Checksum success validates the retained delink, not
+resolution of the C table references. These results do not satisfy the card's
+eight-target acceptance criterion; the card must remain incomplete until the
+human handoff below is resolved and the resulting C is validated.
 
 Human-owned configuration handoff:
 
@@ -236,7 +242,7 @@ match the qsort symbol while also emitting the block the original compiler place
 after it. Both blocks are left in the delinked object; revisit only if the symbol
 boundary itself is corrected.
 
-Attempt 4 re-derived the candidate from the zeldaret/tp MSL qsort. The swap
+Attempt 3 re-derived the candidate from the zeldaret/tp MSL qsort. The swap
 loop needs `signed char` elements (for `ldrsb`) and `n = size` as the first
 for-initialiser (for the `mov r2, r8` ordering). With those, `tools/hand/cmp.py`
 shows all 87 instructions identical, and the C body has only one extra
@@ -299,10 +305,35 @@ void func_02013c68(void *base, u32 count, u32 size, MslCompareFn compare)
 
 Status: the candidate matches the original instruction for instruction across
 the 348 bytes of the current `func_02013c68` symbol. It is not a match: objdiff
-scores it 97.70%, and the submitted object leaves the target at 0% because the
-function is not in the TU. A full match depends on a maintainer checking the
-boundary and, if warranted, merging `func_02013dc4` into a 0x164-byte
-`func_02013c68` in `config/arm9/symbols.txt` and regenerating the delink. After
-that, append this implementation at the end of the TU and confirm 100% with
-objdiff before marking the target done.
+scores it 97.70%. The aligned diff marks all 87 target instructions as matches
+and the two extra base instructions (`add sp, sp, #16; pop`) as
+`DIFF_INSERT`, but objdiff subtracts insertions from the score: 85/87 =
+97.70115%, so only an 87-instruction function can reach 100%. The submitted
+object leaves the target at 0% because the function is not in the TU.
+
+Attempt 3 verified that no source form can remove that trailing block with the
+pinned toolchain:
+
+- MWCC 2.0/sp1p5 emits the function's default epilogue unconditionally. Every
+  framed loop shape tried (`for (;;)`, `while (1)`, `do/while`, `goto`,
+  nested loops, with and without an early return, with an unreachable
+  post-loop `return`, `__declspec(noreturn)`) still ends with the two extra
+  instructions, even though all real returns are already conditional pops.
+- Every `opt_*` pragma named in `mwccarm.exe` was applied off/on around the
+  function. None yields 348 bytes: `opt_rotateloops`/`opt_propagation` give a
+  344-byte function with a changed loop layout, `optimize_for_size`
+  gives 284 bytes, `opt_dead_code off` is an internal compiler error, and all
+  others keep 356 bytes.
+- All 26 bundled mwccarm version directories (1.2/*, 2.0/*, dsi/*) were tried
+  with the project flags. None produces the 348-byte function, so this is not
+  a version selection issue that the TU could fix.
+- A scan of all B/BL instructions in `extract/arm9/arm9.bin` finds zero
+  branches to 0x02013dc4, confirming the eight-byte block is qsort's
+  unreachable epilogue and not a shared entry point.
+
+A full match therefore depends on a maintainer editing `config/arm9/symbols.txt`
+(protected for workers), merging the eight-byte `func_02013dc4` into a
+0x164-byte `func_02013c68`, and regenerating the delink. After that, append the
+implementation above to the TU and confirm 100% with objdiff before marking the
+target done.
 
