@@ -88,4 +88,29 @@ void func_02052828(void *context);
  * selects the opposite edge, two carries overflow, other modes clamp. */
 int func_02051b18(s32 *value, s32 step, s32 lower, s32 upper, u32 mode);
 
+/* Steps intensity up (operation 1, to 32) or down (2, to 0); returns one once saturated. */
+int func_020528e4(u32 operation);
+/* Draws a rectangle of height 7*intensity from the top (null context) or bottom edge. */
+void func_020529dc(void *context);
+/* Reconfigures VRAM, capture and BG control for the alternate display setup. */
+void func_020520a0(void);
+/* Advances the context's file-load state machine; returns zero once loading is done. */
+int func_02051a44(Unk0519e8Context *context, s32 size);
+/* Fills and uploads the sub-engine OAM with a 4x3 grid of 64x64 bitmap objects. */
+void func_02051ef0(void);
+/* Starts an intensity operation and applies the selected brightness mode at once. */
+void func_0205264c(u32 operation, u32 mode, u8 value, u8 delay, u8 step);
+/* Selects display mode 0..3, applying the named VRAM resource for modes 0-2. */
+void func_02051dd0(u32 mode, const char *name);
+/* Consumes a pending display switch when GX is idle and advances frame state. */
+void func_020523b8(void);
+/* Resets display/3D state and reinitializes providers; zero mode also resets displays. */
+void func_02051c2c(u32 mode);
+/* Configures the alternate display setup (POWCNT bit 15, capture, sub BG2). */
+void func_02051fb8(void);
+/* Per-frame display update: counters, brightness, 3D buffer swap and tick delta. */
+void func_02052198(void);
+/* Advances the active brightness operation by one frame. */
+void func_02052738(void);
+
 #endif
