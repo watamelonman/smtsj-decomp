@@ -4,6 +4,8 @@ The register addresses, operation order and shifts agree with
 [pret/pokediamond FX_cp.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/FX_cp.c),
 [FX_vec.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/FX_vec.c),
 [FX_atan.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/FX_atan.c)
+[FX_mtx43.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/FX_mtx43.c),
+[FX_mtx44.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/FX_mtx44.c)
 and [GX_g3_util.c](https://github.com/pret/pokediamond/blob/master/arm9/lib/NitroSDK/src/GX_g3_util.c).
 The C definitions retain the delink symbols, and every reconstructed function
 below matches at 100% in objdiff. Other functions in this TU remain delinked for
@@ -15,6 +17,10 @@ flags and results remain volatile (see DEC-544).
 
 | Symbol | SDK routine | Contract |
 | --- | --- | --- |
+| `func_0200101c` | MTX_Inverse43 | Inverts a Q12 affine transform. A zero rounded determinant returns -1 without changing the output. In-place inversion copies back 48 bytes on success. |
+| `func_020013a8` | MTX_Concat43 | Composes affine transforms and adds the right translation after truncating each translation dot product to Q12. Either input can hold the result. |
+| `func_020017e4` | MTX_Concat44 | Multiplies two Q12 matrices with four-term 64-bit dot products. Cached left rows and a temporary for right-side aliasing permit in-place use. |
+| `func_02001f94` | G3i_OrthoW_ body | Builds a scaled Q12 orthographic projection using reciprocals of right minus left, top minus bottom and near minus far. The caller supplies the matrix and there is no GX load. |
 | `func_0200219c` | FX_Div | Starts division and calls `func_02002204` for the rounded Q12 quotient. |
 | `func_020021ac` | FX_Sqrt | Returns zero for nonpositive Q12 inputs. Otherwise writes the high parameter word and waits for the rounded root. |
 | `func_020021e0` | FX_GetDivResultFx64c | Polls DIVCNT bit 15 and reads the stable signed Q32 quotient at 0x040002a0 in one register pair. |

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T789: Match NitroSDK affine inversion, 4x3 and 4x4 matrix multiplication and orthographic projection in `sdk_0200101c.c`.
 - M2-T782: Match eight NitroSDK CARD initialization, backup stream, ROM read, DMA and removal routines in `sdk_0200f064.c`.
 - M2-T781: match eight NitroSDK CARD lock, ROM command/DMA/ID, init and pull-out helpers in `libs/NitroSDK/sdk_0200f064.c`.
 - M2-T759: Match NitroSDK timer stop, command allocation/wait, PXI init/send, shared-work initialization with local and global variables set to -1, channel-volume lookup and bank teardown in `sdk_020090c4.c`.

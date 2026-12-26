@@ -309,3 +309,232 @@ u16 func_020024f8(s32 y, s32 x)
     }
     return base - data_0212a29c[func_0200219c(num, den) >> 5];
 }
+
+/* MI_Copy48B copies an in-place inverse back to its caller. */
+extern void func_020087f8(void *source, void *destination);
+
+/* MTX_Inverse43 in pokediamond FX_mtx43.c uses the divider on the rounded Q12 determinant. A singular matrix
+ * returns -1 without writing inv. */
+s32 func_0200101c(const Mtx43Fx *mtx, Mtx43Fx *inv)
+{
+    Mtx43Fx tempmat;
+    Mtx43Fx *dst;
+    s32 minor00, minor01, minor02, det;
+    s32 minor10, minor20, minor11, minor21;
+    if (mtx == inv)
+        dst = &tempmat;
+    else
+        dst = inv;
+
+    /* Round the first-row minors before expanding the determinant. */
+    minor00 = (s32)(((s64)mtx->m[1][1] * mtx->m[2][2] - (s64)mtx->m[1][2] * mtx->m[2][1] + 0x800) >> 12);
+    minor01 = (s32)(((s64)mtx->m[1][0] * mtx->m[2][2] - (s64)mtx->m[1][2] * mtx->m[2][0] + 0x800) >> 12);
+    minor02 = (s32)(((s64)mtx->m[1][0] * mtx->m[2][1] - (s64)mtx->m[1][1] * mtx->m[2][0] + 0x800) >> 12);
+    det = (s32)(((s64)mtx->m[0][0] * minor00 - (s64)mtx->m[0][1] * minor01 + (s64)mtx->m[0][2] * minor02 + 0x800) >>
+                12);
+
+    if (det == 0)
+        return -1;
+
+    func_0200223c(det);
+
+    minor10 = (s32)(((s64)mtx->m[0][1] * mtx->m[2][2] - (s64)mtx->m[2][1] * mtx->m[0][2]) >> 12);
+    minor20 = (s32)(((s64)mtx->m[0][1] * mtx->m[1][2] - (s64)mtx->m[1][1] * mtx->m[0][2]) >> 12);
+    minor11 = (s32)(((s64)mtx->m[0][0] * mtx->m[2][2] - (s64)mtx->m[2][0] * mtx->m[0][2]) >> 12);
+    minor21 = (s32)(((s64)mtx->m[0][0] * mtx->m[1][2] - (s64)mtx->m[1][0] * mtx->m[0][2]) >> 12);
+
+    s32 invDet = func_02002204();
+    dst->m[0][0] = (s32)(((s64)invDet * minor00) >> 12);
+    dst->m[0][1] = -(s32)(((s64)invDet * minor10) >> 12);
+    dst->m[0][2] = (s32)(((s64)invDet * minor20) >> 12);
+    dst->m[1][0] = -(s32)(((s64)invDet * minor01) >> 12);
+    dst->m[1][1] = (s32)(((s64)invDet * minor11) >> 12);
+    dst->m[1][2] = -(s32)(((s64)invDet * minor21) >> 12);
+
+    dst->m[2][0] = (s32)(((s64)invDet * minor02) >> 12);
+    s32 minor12 = (s32)(((s64)mtx->m[0][0] * mtx->m[2][1] - (s64)mtx->m[2][0] * mtx->m[0][1]) >> 12);
+    dst->m[2][1] = -(s32)(((s64)invDet * minor12) >> 12);
+    s32 minor22 = (s32)(((s64)mtx->m[0][0] * mtx->m[1][1] - (s64)mtx->m[1][0] * mtx->m[0][1]) >> 12);
+    dst->m[2][2] = (s32)(((s64)invDet * minor22) >> 12);
+    dst->m[3][0] = -(s32)(((s64)dst->m[0][0] * mtx->m[3][0] + (s64)dst->m[1][0] * mtx->m[3][1] +
+                           (s64)dst->m[2][0] * mtx->m[3][2]) >>
+                          12);
+    dst->m[3][1] = -(s32)(((s64)dst->m[0][1] * mtx->m[3][0] + (s64)dst->m[1][1] * mtx->m[3][1] +
+                           (s64)dst->m[2][1] * mtx->m[3][2]) >>
+                          12);
+    dst->m[3][2] = -(s32)(((s64)dst->m[0][2] * mtx->m[3][0] + (s64)dst->m[1][2] * mtx->m[3][1] +
+                           (s64)dst->m[2][2] * mtx->m[3][2]) >>
+                          12);
+
+    if (dst == &tempmat)
+        func_020087f8(&tempmat, inv);
+    return 0;
+}
+
+/* MTX_Concat43 in pokediamond FX_mtx43.c composes Q12 affine transforms. Cache rows for c == a and defer writes for
+ * c == b. */
+void func_020013a8(const Mtx43Fx *a, const Mtx43Fx *b, Mtx43Fx *c)
+{
+    Mtx43Fx temp;
+    Mtx43Fx *dst;
+    s32 a0, a1, a2;
+    s32 b0, b1, b2;
+
+    if (c == b)
+        dst = &temp;
+    else
+        dst = c;
+
+    a0 = a->m[0][0];
+    a1 = a->m[0][1];
+    a2 = a->m[0][2];
+    dst->m[0][0] = (s32)(((s64)a0 * b->m[0][0] + (s64)a1 * b->m[1][0] + (s64)a2 * b->m[2][0]) >> 12);
+    dst->m[0][1] = (s32)(((s64)a0 * b->m[0][1] + (s64)a1 * b->m[1][1] + (s64)a2 * b->m[2][1]) >> 12);
+    b0 = b->m[0][2];
+    b1 = b->m[1][2];
+    b2 = b->m[2][2];
+    dst->m[0][2] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2) >> 12);
+    a0 = a->m[1][0];
+    a1 = a->m[1][1];
+    a2 = a->m[1][2];
+    dst->m[1][2] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2) >> 12);
+    dst->m[1][1] = (s32)(((s64)a0 * b->m[0][1] + (s64)a1 * b->m[1][1] + (s64)a2 * b->m[2][1]) >> 12);
+    b0 = b->m[0][0];
+    b1 = b->m[1][0];
+    b2 = b->m[2][0];
+    dst->m[1][0] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2) >> 12);
+    a0 = a->m[2][0];
+    a1 = a->m[2][1];
+    a2 = a->m[2][2];
+    dst->m[2][0] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2) >> 12);
+    dst->m[2][1] = (s32)(((s64)a0 * b->m[0][1] + (s64)a1 * b->m[1][1] + (s64)a2 * b->m[2][1]) >> 12);
+    b0 = b->m[0][2];
+    b1 = b->m[1][2];
+    b2 = b->m[2][2];
+    dst->m[2][2] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2) >> 12);
+    a0 = a->m[3][0];
+    a1 = a->m[3][1];
+    a2 = a->m[3][2];
+    dst->m[3][2] = (s32)((((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2) >> 12) + b->m[3][2]);
+    dst->m[3][1] = (s32)((((s64)a0 * b->m[0][1] + (s64)a1 * b->m[1][1] + (s64)a2 * b->m[2][1]) >> 12) + b->m[3][1]);
+    dst->m[3][0] = (s32)((((s64)a0 * b->m[0][0] + (s64)a1 * b->m[1][0] + (s64)a2 * b->m[2][0]) >> 12) + b->m[3][0]);
+    if (dst == &temp)
+        *c = temp;
+}
+
+/* MTX_Concat44 in pokediamond FX_mtx44.c multiplies Q12 matrices, truncating each dot product once. Either input
+ * may alias c. */
+void func_020017e4(const Mtx44Fx *a, const Mtx44Fx *b, Mtx44Fx *c)
+{
+    Mtx44Fx temp;
+    Mtx44Fx *dst;
+    s32 a0, a1, a2, a3;
+    s32 b0, b1, b2, b3;
+
+    if (c == b)
+        dst = &temp;
+    else
+        dst = c;
+
+    a0 = a->m[0][0];
+    a1 = a->m[0][1];
+    a2 = a->m[0][2];
+    a3 = a->m[0][3];
+    dst->m[0][0] =
+        (s32)(((s64)a0 * b->m[0][0] + (s64)a1 * b->m[1][0] + (s64)a2 * b->m[2][0] + (s64)a3 * b->m[3][0]) >> 12);
+    dst->m[0][1] =
+        (s32)(((s64)a0 * b->m[0][1] + (s64)a1 * b->m[1][1] + (s64)a2 * b->m[2][1] + (s64)a3 * b->m[3][1]) >> 12);
+    dst->m[0][3] =
+        (s32)(((s64)a0 * b->m[0][3] + (s64)a1 * b->m[1][3] + (s64)a2 * b->m[2][3] + (s64)a3 * b->m[3][3]) >> 12);
+    b0 = b->m[0][2];
+    b1 = b->m[1][2];
+    b2 = b->m[2][2];
+    b3 = b->m[3][2];
+    dst->m[0][2] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2 + (s64)a3 * b3) >> 12);
+    a0 = a->m[1][0];
+    a1 = a->m[1][1];
+    a2 = a->m[1][2];
+    a3 = a->m[1][3];
+    dst->m[1][2] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2 + (s64)a3 * b3) >> 12);
+    dst->m[1][1] =
+        (s32)(((s64)a0 * b->m[0][1] + (s64)a1 * b->m[1][1] + (s64)a2 * b->m[2][1] + (s64)a3 * b->m[3][1]) >> 12);
+    dst->m[1][3] =
+        (s32)(((s64)a0 * b->m[0][3] + (s64)a1 * b->m[1][3] + (s64)a2 * b->m[2][3] + (s64)a3 * b->m[3][3]) >> 12);
+    b0 = b->m[0][0];
+    b1 = b->m[1][0];
+    b2 = b->m[2][0];
+    b3 = b->m[3][0];
+    dst->m[1][0] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2 + (s64)a3 * b3) >> 12);
+    a0 = a->m[2][0];
+    a1 = a->m[2][1];
+    a2 = a->m[2][2];
+    a3 = a->m[2][3];
+    dst->m[2][0] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2 + (s64)a3 * b3) >> 12);
+    dst->m[2][1] =
+        (s32)(((s64)a0 * b->m[0][1] + (s64)a1 * b->m[1][1] + (s64)a2 * b->m[2][1] + (s64)a3 * b->m[3][1]) >> 12);
+    dst->m[2][3] =
+        (s32)(((s64)a0 * b->m[0][3] + (s64)a1 * b->m[1][3] + (s64)a2 * b->m[2][3] + (s64)a3 * b->m[3][3]) >> 12);
+    b0 = b->m[0][2];
+    b1 = b->m[1][2];
+    b2 = b->m[2][2];
+    b3 = b->m[3][2];
+    dst->m[2][2] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2 + (s64)a3 * b3) >> 12);
+    a0 = a->m[3][0];
+    a1 = a->m[3][1];
+    a2 = a->m[3][2];
+    a3 = a->m[3][3];
+    dst->m[3][2] = (s32)(((s64)a0 * b0 + (s64)a1 * b1 + (s64)a2 * b2 + (s64)a3 * b3) >> 12);
+    dst->m[3][1] =
+        (s32)(((s64)a0 * b->m[0][1] + (s64)a1 * b->m[1][1] + (s64)a2 * b->m[2][1] + (s64)a3 * b->m[3][1]) >> 12);
+    dst->m[3][0] =
+        (s32)(((s64)a0 * b->m[0][0] + (s64)a1 * b->m[1][0] + (s64)a2 * b->m[2][0] + (s64)a3 * b->m[3][0]) >> 12);
+    dst->m[3][3] =
+        (s32)(((s64)a0 * b->m[0][3] + (s64)a1 * b->m[1][3] + (s64)a2 * b->m[2][3] + (s64)a3 * b->m[3][3]) >> 12);
+    if (dst == &temp)
+        *c = temp;
+}
+
+/* G3i_OrthoW_ in pokediamond GX_g3_util.c pipelines three divider reciprocals for a scaled Q12 orthographic matrix.
+ * This variant only writes memory. */
+void func_02001f94(s32 top, s32 bottom, s32 left, s32 right, s32 near, s32 far, s32 scale, Mtx44Fx *mtx)
+{
+    s64 invWidth, invHeight, invDepth;
+    s32 translateX, translateY, translateZ;
+
+    func_0200223c(right - left);
+    mtx->m[0][1] = 0;
+    mtx->m[0][2] = 0;
+    mtx->m[0][3] = 0;
+    mtx->m[1][0] = 0;
+    mtx->m[1][2] = 0;
+    mtx->m[1][3] = 0;
+    mtx->m[2][0] = 0;
+    mtx->m[2][1] = 0;
+    mtx->m[2][3] = 0;
+    mtx->m[3][3] = scale;
+
+    invWidth = func_020021e0();
+    DIV_NUMERATOR = (s64)0x1000 << 32;
+    DIV_DENOMINATOR = (u32)(top - bottom);
+    if (scale != 0x1000)
+        invWidth = (invWidth * scale) / 0x1000;
+    mtx->m[0][0] = (s32)((0x2000 * invWidth + (1LL << 31)) >> 32);
+
+    invHeight = func_020021e0();
+    DIV_NUMERATOR = (s64)0x1000 << 32;
+    DIV_DENOMINATOR = (u32)(near - far);
+    if (scale != 0x1000)
+        invHeight = (invHeight * scale) / 0x1000;
+    mtx->m[1][1] = (s32)((0x2000 * invHeight + (1LL << 31)) >> 32);
+
+    invDepth = func_020021e0();
+    if (scale != 0x1000)
+        invDepth = (invDepth * scale) / 0x1000;
+    mtx->m[2][2] = (s32)((0x2000 * invDepth + (1LL << 31)) >> 32);
+    translateX = (s32)(((-(right + left)) * invWidth + (1LL << 31)) >> 32);
+    translateY = (s32)(((-(top + bottom)) * invHeight + (1LL << 31)) >> 32);
+    translateZ = (s32)(((far + near) * invDepth + (1LL << 31)) >> 32);
+    mtx->m[3][0] = translateX;
+    mtx->m[3][1] = translateY;
+    mtx->m[3][2] = translateZ;
+}
