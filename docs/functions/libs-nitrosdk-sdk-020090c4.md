@@ -1,4 +1,4 @@
-# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755, M2-T756, M2-T757, M2-T758
+# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755, M2-T756, M2-T757, M2-T758, M2-T759
 
 Public-source lookup: the sound-command helpers in this range line up with the NitroSDK
 `SND_` driver interface already reconstructed in `libs/unknown/lib_02029de4.c` (the
@@ -14,7 +14,7 @@ getter loads. The command-state block at `data_02152640` holds the free-list hea
 (counted by `func_02009b64`), the finished tag at +4, the reserve-list head at +8 (counted
 by `func_02009ba0`), the free-list end at +0x10 and the current tag at +0x20; `func_02009ca4`
 links through +0 and clears +0x10. `data_02154180` is the shared sound-work pointer whose
-+0 player status and +4 channel status are invalidated before each read.
++0 finished command tag and +4 player status are invalidated before each read.
 
 `func_02009578(command, arg0, arg1, arg2, arg3)` is the shared five-word command push used by
 these wrappers (`func_02009550` also forwards to it with command 6). The M2-T754 wrappers below
@@ -58,8 +58,8 @@ The M2-T756 helpers map directly to the public NitroSDK sound sources:
 | `func_02009ae8` | `SND_GetCurrentCommandTag` in SND_command.c: returns the finished tag when the reserve list is empty, otherwise the current tag, with IRQs masked. | 100% |
 | `func_02009c7c` | `RequestCommandProc` in SND_command.c: retries the tag-7 FIFO request while `func_0200a4a0` returns a negative (busy) result. | 100% |
 | `func_02009d2c` | `SND_AlarmInit` in SND_alarm.c: clears the callback, argument and id of all eight twelve-byte records at `data_02154120`. | 100% |
-| `func_02009df0` | `SND_GetChannelStatus` in SND_work.c: invalidates the shared channel status before reading it; this build reads the word at +4. | 100% |
-| `func_02009e1c` | `SND_GetPlayerStatus` in SND_work.c: invalidates the shared player status before reading it; this build reads the word at +0. | 100% |
+| `func_02009df0` | `SND_GetPlayerStatus` in SND_work.c: invalidates the shared player status before reading it; this build reads the word at +4 (SND_work_shared.h) and returns it as u32. | 100% |
+| `func_02009e1c` | `SNDi_GetFinishedCommandTag` in SND_work.c: invalidates the shared finished-command tag before reading it; this build reads the word at +0. The channel-status getter is not present in this build. | 100% |
 | `func_020095bc` | `SND_Init` in SND_main.c: guarded by the flag at `data_02152624`, initialises the mutex at `data_02152628` (`func_02006a74`), the command queue (`func_0200961c`) and the alarm table (`func_02009d2c`). | 100% |
 | `func_02009888` | `SND_PushCommand` step in SND_command.c: appends a command to the reserve list (head +8, tail +0xc of `data_02152640`) with IRQs masked and clears its link. | 100% |
 | `func_02009b64` | `SND_CountFreeCommand` in SND_command.c: counts the free list at `data_02152640` +0 with IRQs masked. | 100% |
@@ -81,11 +81,11 @@ SND_alarm.c supplies the alarm-table clear, and SND_work.c supplies the two shar
 status getters. For M2-T757, SND_main.c, SND_command.c, SND_bank.c and SND_alarm.c
 supply SND_Init, the command list helpers, the wave-data address accessors and the alarm setup.
 
-The build compares 40 C functions. The ROM still links the original unit until a human marks it complete.
+The build compares 55 C functions. The ROM still links the original unit until a human marks it complete.
 
 ## Validation
 
-- `python3 tools/match_gate.py`: all 40 functions are 100% in objdiff.
+- `python3 tools/match_gate.py`: all 55 C functions are 100% in objdiff.
 - `python3 tools/checksum.py`: all artifacts byte-identical to the original.
 - `python3 tools/anticheat.py`: passed.
 - `python3 -m unittest discover -s tests -t . -q`: nine tests passed.
@@ -112,3 +112,27 @@ provide the following identifications, checked against the delinked ARM code.
 | `func_02009dac` | SND_alarm.c checks the second payload byte against the selected alarm ID before invoking its callback. | 100% |
 | `func_0200a094` | SND_bank.c DestroyWaveArc follows the head at +0x18 and clears and flushes each eight-byte link under the mutex. | 100% |
 | `func_0200a430` | PXI_fifo.c SetFifoRecvCallback updates the callback table and ARM9 readiness bit at system work +0x388. | 100% |
+
+## M2-T759
+
+The [pret/pokediamond NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
+provide the following identifications, checked instruction by instruction against the delinked
+ARM code.
+
+| Symbol | Source and evidence | Match |
+| --- | --- | --- |
+| `func_02009350` | SND_interface.c `SND_StopTimer`: walks the alarm mask up to eight bits, calls `SNDi_IncAlarmId` for each set bit, then sends command 13 with the four arguments. | 100% |
+| `func_02009800` | SND_command.c `SND_AllocCommand`: probes command support, allocates a free record, drains replies when the wait-queue count is positive or flushes the reserve list otherwise, then retries via the command-processor request. | 100% |
+| `func_02009a7c` | SND_command.c `SND_WaitForCommandProc`: returns when the tag is finished, drains nonblocking replies, requests the command processor and finally blocks on replies until the tag finishes. | 100% |
+| `func_02009c1c` | SND_command.c `InitPXI`: registers `PxiFifoCallback` (here `func_02009bf8`) for `PXI_FIFO_TAG_SOUND` (7), returns if commands are unavailable, then spins in 100-tick waits until `PXI_PROC_ARM7` (1) reports ready. | 100% |
+| `func_02009e44` | SND_work.c `SNDi_InitSharedWork`: zeros the finished tag, status fields and sixteen tick counters, sets all local and global variables to -1, then flushes the 0x280-byte block. | 100% |
+| `func_02009ec0` | SND_util.c `SND_CalcChannelVolume`: clamps to [-723, 0], looks up the low byte in the ROM volume table at 0x0212ac10 and selects the 0..3 high byte from the four decibel ranges. The table word has no relocation in the delinked object, so the function scopes `opt_propagation off` around the literal table pointer (same technique as DEC-022). | 100% |
+| `func_02009ffc` | SND_bank.c `SND_DestroyBank`: under the sound mutex, detaches each of the bank's four wave-archive links, either by moving the archive head or by unlinking the predecessor, and publishes the changed 0x3c-byte archive or eight-byte link. | 100% |
+| `func_0200a4a0` | PXI_fifo.c `PXI_SendWordByFifo`: packs the 5-bit tag, error bit and 26-bit data, then performs the FIFO error/full checks and writes the send register. This also confirms the ARM9 FIFO control/send registers are 0x04000184/0x04000188. | 100% |
+
+The public `SND_work_shared.h` layout (finished tag +0, player status +4, channel status +8,
+capture status +0xa, players at +0x20 and globals at +0x260) is now the shared-work view used by
+`func_02009e44`; it also corrects the earlier identification of the two getters above. The PXI
+message union and the two hardware registers stay private to the C file.
+
+Hard list: none for this card. All eight functions match and no scratch upload is needed.
