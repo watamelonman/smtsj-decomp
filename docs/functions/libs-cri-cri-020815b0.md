@@ -190,3 +190,14 @@ name. Separate scan/result locals preserve the allocator's original register
 lifetimes. The signed/unsigned mode comparison preserves the original separate
 equality checks. No new module boundary is introduced. Tests are exempt; objdiff
 directly checks instructions and relocations.
+
+## M2-T705 descriptor return
+
+| Function | Size | Observed contract | objdiff |
+| --- | ---: | --- | --- |
+| `func_02081da4` | 272 | Validate object and descriptor (empty/null ignored); mode 1 moves position back by the descriptor size (clamped at 0), grows remaining up to the +0x18 initial size and reports -3 if the descriptor did not start at the new position; mode 0 reports -3; other modes clear the descriptor and report -3. | 100% |
+
+It is the inverse of `func_02081be4`'s split and is reached through the protected
+wrapper `func_02081d78`. The descriptor size is read once for the position update
+and reread for the remaining update, as in the original. The neutral linker name
+stays because no API identity is proven. M2-T705 hard list: none.

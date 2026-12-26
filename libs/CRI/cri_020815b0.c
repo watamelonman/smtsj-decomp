@@ -135,6 +135,7 @@ extern const char data_02146924[], data_02146930[], data_0214694c[], data_021469
 extern const char data_02146978[], data_02146984[], data_021469a0[], data_021469ac[];
 extern const char data_021469cc[], data_021469d8[], data_021469f4[], data_02146a00[];
 extern const char data_02146a20[], data_02146a2c[], data_02146a48[], data_02146a54[];
+extern const char data_02146a74[], data_02146a80[], data_02146a9c[], data_02146aa8[];
 extern const char data_02146ac8[], data_02146ad4[], data_02146af0[], data_02146afc[];
 extern const char data_02146b1c[];
 extern const char data_02146b64[], data_02146b8c[], data_02146b94[];
@@ -701,6 +702,40 @@ void func_02081ce4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffe
     buffer->size = 0;
     buffer->data = 0;
     if (object->callback != 0) object->callback(object->context, -3);
+}
+
+/** Validate a borrowed object and descriptor, then return the descriptor's
+ * bytes in mode 1: move position back by its size (clamped at zero), grow
+ * remaining up to the initial size, and report error -3 if the descriptor did
+ * not start at the new position. Mode 0 reports -3; other modes clear the
+ * descriptor and report -3. Empty or null descriptors are ignored.
+ * Evidence: ARM 02081da4 reads +0x10 position, +0x0c remaining, +0x14 base,
+ * +0x18 initial size and the +0x1c callback; 02081be4 is the matching split. */
+void func_02081da4(Cri020815b0Object *object, s32 mode, Cri020815b0Buffer *buffer)
+{
+    s32 size;
+    s32 position;
+    s32 remaining;
+    if (object == 0) { func_02081738(data_02146a74, data_02146a80); return; }
+    if (object->active == 0) { func_02081738(data_02146a9c, data_02146aa8); return; }
+    size = buffer->size;
+    if (size <= 0) return;
+    if (buffer->data == 0) return;
+    if (mode == 0) {
+        if (object->callback != 0) object->callback(object->context, -3);
+    } else if (mode == 1) {
+        position = object->position - size;
+        if (position <= 0) position = 0;
+        object->position = position;
+        remaining = object->remaining + buffer->size;
+        object->remaining = object->size < remaining ? object->size : remaining;
+        if (position != (u8 *)buffer->data - object->base && object->callback != 0)
+            object->callback(object->context, -3);
+    } else {
+        buffer->size = 0;
+        buffer->data = 0;
+        if (object->callback != 0) object->callback(object->context, -3);
+    }
 }
 
 /** Validate a borrowed object, compute zero (mode 0) or the signed clamped
