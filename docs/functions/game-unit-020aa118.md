@@ -512,6 +512,19 @@ The sp1p5-vs-sp2p2/4 fixed-point split is independently recorded for
 `mwcc_dir = "tools/mwccarm/2.0/sp1p5"` and is a protected file, so resolving the
 service-pack choice is an infrastructure decision outside this card.
 
+Attempt 3 isolated the blocker in a five-line standalone file compiled with the
+pinned flags. The original at 0x020adf5c is `umull; asr; mla; adds #0x800; adc`
+with exactly one `mla`. Under sp1p5, each of these spellings emits
+`mov rX,#0; mla rH,x,rX,rH` before the real `mla`, two instructions too many per
+multiply:
+`(s64)x * 0xc00`, `(s64)x * 0xc00LL`, `(s64)x * (u32)0xc00`,
+`(s64)x * (u64)0xc00u`, `(u64)(s64)x * (u32)0xc00`, a `const u32` local
+multiplier, a `u32` parameter multiplier, and a manual split into low and high
+products, which is worse. A signed variable multiplier gives `smull`, which is
+not the original either. The same thing happens with every operand, so no C
+spelling can reach 100% for either function under sp1p5. The card needs a
+maintainer decision on the toolchain, or it must be split or re-scoped.
+
 Validation: the two retained functions are 100% in the full objdiff report;
 build, anticheat, test and checksum gates pass. The match gate checks only
 C-defined functions, so it does not verify the two hard-listed delinked bodies.
