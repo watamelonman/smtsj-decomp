@@ -1,60 +1,22 @@
 # libs/MSL/msl_02017850.c
 
-## Current worker verification
+## M2-T1101 status
 
-Retained all six matching card definitions and clarified the numeric-digit,
-output-storage and special-value contracts in their C comments. No new
-matching definition was obtained for square root or float addition.
+Six of the eight card functions match at 100% objdiff (`func_0201b27c`,
+`func_0201b8d4`, `func_0201c648`, `func_0201bc40`, `func_0201b40c`,
+`func_020186d4`). `func_0201d8c4` and `func_0201de2c` (`_fadd`) have no C
+definition; both are on the hard list below and need a human decision
+(decomp.me scratch or an acceptance-scope revision). Note that
+`tools/match_gate.py` only checks definitions present in changed files, so a
+passing gate does not cover the two absent functions.
 
-Two additional square-root normalization probes used ordinary unsigned C:
-a left-shift loop counting leading zeros, and a binary search testing the
-upper 16, 8, 4, 2 and 1 bits. With the project's mwccarm 2.0/sp1p5 flags,
-these compiled to 48 and 84 bytes respectively; neither emitted CLZ.
-These probes were compiled outside the repository. Together with the earlier
-intrinsic probes, they leave the original CLZ normalization unresolved.
-
-Fresh inspection of the delink confirms `_fadd + 8` branches to section
-offset `0x7518` without a relocation, outside this unit's text. The existing
-cross-unit relocation issue below remains for human investigation.
-
-The objdiff report confirms 100% for `func_0201b27c`, `func_0201b8d4`,
-`func_0201c648`, `func_0201bc40`, `func_0201b40c` and `func_020186d4`;
-`func_0201d8c4` and `_fadd` still report 0%. The eight-function acceptance
-criterion remains unmet, despite preserving all six existing matches.
-
-Validation after these edits: anticheat passes; all nine unit tests pass;
-the match gate builds successfully and reports all 26 definitions in the
-changed C file at 100%; checksum reports all artifacts byte-identical.
-The two missing definitions are excluded from that gate's count.
-
-## M2-T1101 public-source verification
-
-The current checkout already contains six matching C definitions for this card.
-The two hard cases below remain unresolved; this update adds source evidence,
-not additional C matches. Public-source lookup found both routines in
-pret/pokediamond at commit `b623abef1b4dfe204ca50aab42447ac00c134290`:
-
-- [`RUNTIME_d_sqrt.s`](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/RUNTIME_d_sqrt.s):
-  `_dsqrt` assembles to exactly the target's 412 bytes, including all constants,
-  with the unresolved errno word zero in both objects. This establishes the
-  identity of `func_0201d8c4`; the external errno relocation must still be
-  checked separately when comparing linked code.
-- [`RUNTIME_f_add.s`](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/RUNTIME_f_add.s):
-  the first 540 bytes match `_fadd` except the branch instruction at offset 8.
-  The public source explicitly branches to `__fsub_start`, confirming the
-  cross-unit interior entry described below. Its final eight bytes are an
-  additional unreferenced NaN return, outside this target's 540-byte function.
-
-These comparisons were performed by assembling the public sources in `/tmp`
-after adapting only assembler directives and conditional mnemonic spelling,
-then comparing `.text` bytes against the delinked object. No assembly source,
-binary assets, or unmatched replacement C were added to the repository.
-Both sources are assembly and therefore cannot serve as the card's required
-readable C implementations. The existing hard list remains applicable.
-
-Validation: anticheat, all nine unit tests, match (17 definitions selected by
-the gate), and checksum pass. This does not fulfill the requirement for eight
-matching card functions: square root and `_fadd` still lack C definitions.
+Public-source identity (pret/pokediamond `b623abef`): both are hand-written
+runtime assembly, not C:
+[`RUNTIME_d_sqrt.s`](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/RUNTIME_d_sqrt.s)
+assembles to exactly the target's 412 bytes, and
+[`RUNTIME_f_add.s`](https://github.com/pret/pokediamond/blob/b623abef1b4dfe204ca50aab42447ac00c134290/arm9/asm/RUNTIME_f_add.s)
+matches `_fadd`'s 540 bytes apart from its branch to `__fsub_start`. These were
+assembled only in `/tmp` for comparison; no assembly was added.
 
 Twenty functions in this delink unit are reconstructed as readable C and match
 the delinked original at 100% with mwccarm 2.0/sp1p5. Twelve further routines
@@ -449,16 +411,16 @@ Evidence: public MSL `__timesdec`, which reproduces the original exactly.
 388-byte size but different register allocation; the public C loop's separate
 length temporary and pointer increments resolve it.
 
-### func_0201d8c4 — square root, 412 bytes; hard
+### func_0201d8c4 — square root (`_dsqrt`), 412 bytes; hard
 
-Expected signature: `double func_0201d8c4(double x)`. Evidence: exponent
-normalization and restoring square-root loops, with signed-zero and domain
-handling. **Not retained.** The public fdlibm `e_sqrt.c` bit-by-bit algorithm
-adapted to the ARM word order compiled to 724 bytes versus 412. The target
-uses CLZ normalization, ADC/SBC carry chains, RRX rounding and a shared
-exception path; the C candidate uses explicit carry tests and additional
-rounding operations. Original remains delinked. A dedicated ARM matching
-scratch is needed; no assembly or instruction data was added.
+Expected signature: `double func_0201d8c4(double x)`. **Not matched.** The
+original uses CLZ normalization, ADCS/SBCS carry chains and RRX rounding.
+Experiments with the project flags: fdlibm `e_sqrt.c` gave 724 bytes; a
+restoring-loop u64 rewrite gave 512 bytes (extra spills, loop normalization).
+No CLZ could be produced: ten candidate intrinsic names (extern calls and
+`__has_intrinsic`) and three C leading-zero idioms (48/84/32 bytes) all
+compiled to ordinary shifts, branches or calls.
+
 
 ### func_0201b40c — floor, 448 bytes
 
@@ -479,155 +441,21 @@ pointer version emitted 464 bytes.
 
 ### func_0201de2c / _fadd — binary32 addition, 540 bytes; hard
 
-Expected signature: `float _fadd(float left, float right)`; the current symbol
-map already uses `_fadd`. Evidence: operand sign split, exponent alignment,
-sticky-bit accumulation, normalization and nearest-even rounding in the
-original. **Not retained.** A C candidate promoted operands to double, called
-the existing binary64 addition provider and narrowed the result. It compiled
-to 56 bytes of conversion/helper calls rather than the 540-byte ARM body.
-That approach also does not establish the original NaN payload conventions.
-The target uses caller registers, condition flags and RRX to implement its
-own arithmetic; a normal float addition would recursively call this intrinsic.
-Original remains delinked; a dedicated integer-arithmetic scratch is needed.
+Expected signature: `float _fadd(float left, float right)`. **Not matched.**
+At `0x0201de34` the original has `bmi 0x0201ed68`, entering `_fsub + 12` in
+`libs/NitroSDK/sdk_0201ed5c` past its sign dispatch. C cannot branch into
+another function's interior, and the delink has no relocation for this branch
+(needs human configuration follow-up). Experiments: promoting to double and
+calling `_dadd` gave 56 bytes of helper calls; an integer-only rewrite gave
+400 bytes with different operand swapping, register use and rounding.
 
-### M2-T1101 hard list additions
+### M2-T1101 hard list
 
-- `func_0201d8c4`: square root, 724-byte fdlibm C candidate versus 412-byte target.
-- `func_0201de2c` (`_fadd`): hand-written binary32 addition, C promotion candidate
-  emits helper calls rather than the original arithmetic.
+- `func_0201d8c4` (`_dsqrt`): CLZ/carry-chain runtime assembly; no C path to CLZ.
+- `func_0201de2c` (`_fadd`): runtime assembly entering `_fsub + 12`; missing
+  relocation at `0x0201de34` needs human configuration review.
 
 ### M2-T1101 validation
 
-The six retained functions each report 100% in objdiff, including relocations.
-The full build/checksum, anticheat and project unit tests pass. This card does
-not require new tests; instruction comparison is the acceptance oracle.
-The unit continues to link from its original delink, as required by the card.
-
-### M2-T1101 attempt 2 — unresolved acceptance blocker
-
-The reviewer requires both remaining functions or an explicit scope revision.
-Neither function has been matched; the existing hard list is not approval to
-claim this card complete.
-
-A fresh square-root candidate expressed the original two restoring loops with
-unsigned 64-bit remainder, trial, partial-root and result values, including the
-original errno 33 and NaN-bit path. With the project's exact mwccarm 2.0/sp1p5
-flags it produced 512 bytes, compared with the original 412. Disassembly shows
-additional stack spills, generic 64-bit comparisons, and loop-based subnormal
-normalization instead of the target's CLZ path. This improves on the previous
-724-byte fdlibm candidate but does not establish a match.
-
-A fresh integer-only float-add candidate split the sign, delegated opposite
-signs to the existing `_fsub`, aligned extended significands with sticky bits,
-and rounded ties to even. It produced 400 bytes compared with the original
-540. It still differs in operand swapping, exceptional paths, register use,
-and carry/rotate rounding. It is an experimental candidate, not a verified
-replacement for the original NaN conventions. Neither scratch candidate is
-retained in production or claimed as complete.
-
-Direct object comparisons confirm that both scratch objects fail the exact
-instruction comparison. The scratch sources and objects were compiled outside
-the repository; no assembly, instruction arrays or unmatched C were added.
-
-Infrastructure limitation: `tools/match_gate.py` enumerates only definitions
-present in changed C files. It does not require all task-card symbols to be
-present. Consequently a passing match gate validates the six retained card
-functions but cannot prove this eight-function card complete. The gate and
-human-owned configuration were not modified. An explicit acceptance-scope
-revision is still required to approve the two deferrals; otherwise the card
-remains incomplete.
-
-### M2-T1101 attempt 3 — compiler and delink investigation
-
-The two-function acceptance blocker remains unresolved. No scope revision has
-been received, and no additional production C definition is claimed as matched.
-
-For square root, the original instructions at `0x0201d9d4` and `0x0201d9ec`
-are CLZ instructions used to normalize subnormal operands. Seven standalone
-probes were compiled with the exact project flags (`-O4,p -proc arm946e
--enum int -lang c99 -Cpp_exceptions off -interworking -gccinc -nolink
--msgstyle gcc -sym on`) using mwccarm 2.0/sp1p5. Each probe declared
-`extern unsigned NAME(unsigned);` and returned `NAME(x)` from a typed wrapper.
-The tested names were `__clz`, `__CLZ`, `__builtin_clz`,
-`__count_leading_zeros`, `__cntlzw`, `_CountLeadingZeros`, and
-`__builtin_arm_clz`. Every object contained a 12-byte indirect tail call and an
-`R_ARM_ABS32` relocation to the declared name; none emitted CLZ. These probes
-rule out those spellings as compiler intrinsics under the current flags; they
-do not prove that every possible C formulation fails.
-
-For `_fadd`, inspecting the delinked object exposed an additional infrastructure
-problem. The instruction at `0x0201de34` (object `.text + 0x65e4`) is
-`bmi 0x0201ed68`, entering `_fsub + 12` in
-`libs/NitroSDK/sdk_0201ed5c`. The target skips `_fsub`'s sign-dispatch prefix
-and starts at its unsigned operand subtraction. `arm-none-eabi-readelf -r`
-shows no relocation at that branch, and the protected relocation configuration
-has no entry for its source address. In the delinked MSL object the instruction
-therefore points outside its `.text` section (`0x7518`, section size `0x6afc`).
-A normal C reference to an external helper would emit a relocation, so this
-cross-unit entry needs human configuration investigation in addition to the
-remaining instruction-matching work. No protected configuration was changed.
-
-The public-source lookup was repeated against pret/pokeheartgold's current
-tree and its pre-library-cleanup tree
-[`763ea28d`](https://github.com/pret/pokeheartgold/tree/763ea28d0e6b5c2e1cab786c174146caabac175b/lib/MSL_C).
-No replacement matching C body for either missing function was found there.
-The compiler probes remained outside the repository.
-
-Validation rerun: the build invoked by `tools/match_gate.py` succeeded;
-anticheat, all nine project tests, match, and checksum passed. The report
-individually confirms the six retained card functions at 100%, while
-`func_0201d8c4` and `_fadd` remain at 0%. Thus these passing commands do not
-satisfy this card's eight-function acceptance criterion.
-
-### Reviewer follow-up — decision reference and remaining blocker
-
-The MSL subtraction relocation decision now uses the unique identifier DEC-541;
-the graphics-wrapper DEC-032 is unchanged. Both MSL references use DEC-541.
-
-A further compiler capability probe used mwccarm's own `__has_intrinsic` operator,
-rather than externally declaring a possible builtin. With the project flags,
-it returned zero for `__clz`, `__CLZ`, `__builtin_clz`,
-`__count_leading_zeros`, `__cntlzw`, `_CountLeadingZeros`,
-`__builtin_arm_clz`, `_clz`, `__builtin_clzll` and `__builtin_arm_clz32`.
-Each probe compiled to `mov r0, #0; bx lr`. This confirms that these names
-are not advertised intrinsics; it does not prove a C match is impossible.
-The scratch source/object remain outside the repository.
-
-The requested implementations of `func_0201d8c4` and `_fadd` are still absent.
-No explicit scope revision has been obtained. The card remains incomplete.
-Human infrastructure follow-up: investigate the missing relocation from
-`0x0201de34` to `_fsub + 12` (`0x0201ed68`) in the protected ARM9 relocation
-configuration. Correcting this alone would not supply either missing C match.
-
-The final worker follow-up also tested compiler recognition of three ordinary
-C leading-zero algorithms with the exact project flags: a left-shift loop,
-successive 16/8/4/2/1-bit mask tests, and a right-shift bit-count loop. The
-resulting bodies were respectively 48, 84 and 32 bytes; disassembly contains
-shifts and branches, with no CLZ instruction. This checks optimization of C
-idioms in addition to the earlier intrinsic-name probes. Scratch code stayed
-outside the repository. It does not establish that all C formulations fail.
-The `_fadd` branch and absent relocation were rechecked in the delinked object;
-the infrastructure issue remains. Neither requested missing definition has
-been supplied, so the reviewer blocker remains unresolved.
-
-Final worker validation: `ninja` succeeds, anticheat passes, all nine unit
-tests pass, match reports all 26 selected C definitions at 100%, and checksum
-reports all artifacts byte-identical. The selected-definition gate result
-does not cover either absent definition or satisfy the eight-function card.
-
-Follow-up validation: anticheat, all nine unit tests, match (1,588 selected
-definitions across changed files), and checksum pass; checksum reports all
-artifacts byte-identical. The fresh report individually confirms the six card
-matches at 100% and both missing functions at 0%. A passing gate therefore
-does not resolve the reviewer blocker. `git diff --check` also passes.
-
-### M2-T1101 attempt 4 (claude) — status recheck
-
-Rebuilt and re-compared each card function with `tools/hand/cmp.py`: the six
-retained functions (`func_0201b27c`, `func_0201b8d4`, `func_0201c648`,
-`func_0201bc40`, `func_0201b40c`, `func_020186d4`) report OK. `func_0201d8c4`
-and `_fadd` are still absent; the ROM square root contains CLZ/RRX/ADCS/SBCS
-sequences that mwcc 2.0/sp1p5 does not emit from C (see the probes above),
-and `_fadd` branches without a relocation into `_fsub + 12` in another unit.
-Both stay on the hard list for a human decision (decomp.me scratch or an
-acceptance-scope revision). Gates: anticheat, tests, match and checksum pass.
+Anticheat, unit tests, match and checksum pass; checksum reports all artifacts
+byte-identical. `tools/hand/cmp.py` confirms the six retained functions.

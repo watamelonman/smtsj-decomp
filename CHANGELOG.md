@@ -1,10 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T1101: record three additional C normalization probes and final validation;
-  square root and binary32 addition remain unresolved matching blockers.
-- M2-T1101: disambiguate the MSL subtraction decision as DEC-541 and record
-  compiler capability evidence for the two unresolved runtime matches.
+- M2-T1101: match six MSL functions in `libs/MSL/msl_02017850.c` (cosine, sine, floor, log10, `__timesdec`, `__num2dec_internal`); `func_0201d8c4` (`_dsqrt`) and `_fadd` remain unmatched hand-written runtime assembly on the hard list.
 - M2-T1001: match the NitroSDK `sdk_0200a528.c` FS seek/read/write command helpers, archive and file initializers, file close, region clear after instruction and data cache invalidation and two-word file-id builder.
 - M1-T566: Match the remaining seven non-comparator functions in `game/unit_02118b04` (completion percentage, flag re-evaluation, group count/collect) and add typed `Unk118b04Entry`/`Unk118b04Entry2` row views.
 - M1-T565: Match seven resource 45 and work-bit functions in `game/unit_02118b04` and document the remaining comparator register mismatch.
@@ -144,15 +141,10 @@
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
-- Revalidated the six M2-T1101 MSL matches, clarified decimal contracts, and recorded two further unsuccessful C normalization probes for the square-root hard case.
 
-- Identified public MSL assembly equivalents for the two remaining M2-T1101 hard cases; documented byte comparisons and the unresolved C matching requirement.
 
-- M2-T1101 attempt 3: document CLZ compiler probes and the missing cross-unit `_fadd` branch relocation; both outstanding matches remain unresolved.
 
-- M2-T1101 attempt 2: record new integer square-root and float-add matching experiments and the unresolved two-function acceptance blocker.
 
-- M2-T1101: match MSL cosine, sine, floor, log10, decimal multiplication and binary64-to-decimal conversion; document square-root and float-add hard cases.
 - M2-T341: match eight shared command accessors and script wrappers in `libs/unknown/lib_020b8ac8.c`.
 
 - M2-T333: match eight 56-byte record initialization, submission and provider wrappers in `libs/unknown/lib_0204f064.c`.
