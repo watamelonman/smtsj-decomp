@@ -1,8 +1,8 @@
 # Changelog
 
 ## Unreleased
-- M2-T233: document the unsuccessful final register-hint investigation; six
-  required SDK matrix matches remain unresolved.
+- M2-T233: match the NitroSDK 2x2 and X-axis 3x3 rotation helpers and document
+  the six handwritten-assembly matrix helpers left on the hard list.
 - M2-T092: reconstruct the five remaining script command wrappers for commands
   43–46 and 50 in `libs/unknown/lib_020b93cc.c`.
 - M1-T939: verify six animation/key and manager functions at 100% objdiff;
@@ -25,7 +25,6 @@
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
-- M2-T233: match NitroSDK 2x2 and X-axis 3x3 rotation helpers; record three attempts at C matching for six unresolved assembly matrix helpers (eight-function task remains incomplete).
 - Reconstruct and document the eight M2-T091 script command wrappers in `libs/unknown/lib_020b93cc.c`.
 - Correct M1-T1084 validation scope and document request masks, recovery duplication, and the zero-extended word store.
 

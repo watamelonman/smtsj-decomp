@@ -1,7 +1,8 @@
 #include "types.h"
 
-/* The other six requested assembly SDK helpers remain in the delink; see
- * docs/functions/libs-nitrosdk-sdk-02000d60.md for matching attempts. */
+/* The other six requested helpers are handwritten assembly in the public
+ * NitroSDK reference and remain in the delink; see
+ * docs/functions/libs-nitrosdk-sdk-02000d60.md for the hard list. */
 
 #pragma thumb on
 
