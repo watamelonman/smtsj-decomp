@@ -2,6 +2,11 @@
 
 ## Unreleased
 - M2-T1001: match the NitroSDK `sdk_0200a528.c` FS seek/read/write command helpers, archive and file initializers, file close, region clear after instruction and data cache invalidation and two-word file-id builder.
+- M1-T566: Match the remaining seven non-comparator functions in `game/unit_02118b04` (completion percentage, flag re-evaluation, group count/collect) and add typed `Unk118b04Entry`/`Unk118b04Entry2` row views.
+- M1-T565: Match seven resource 45 and work-bit functions in `game/unit_02118b04` and document the remaining comparator register mismatch.
+- M1-T564: match `func_02118da0` (bitset test at work +0x0f) in `src/game/unit_02118b04.c` and verify the other seven listed functions at 100%; `Unk118b04_Unk_118ba8`/`_118e50` bodies tidied without raw-offset casts.
+- Verified all eight M1-T563 game/unit_02118b04 functions at 100% objdiff; documented typed call contracts, table offsets, and the entry-key null result.
+- M2-T951: match the provider index-query wrapper, both callback dispatchers, the slot/state reset, the pause/count queries and the slot removal/allocation helpers in `libs/CRI/cri_0208aba0.c`.
 - M2-T950: match the five provider setter wrappers, the provider query wrapper, the record re-sample/reset routine and the null-checked per-frame restart callback in `libs/CRI/cri_0208aba0.c`.
 - M2-T1000: match the NitroSDK `sdk_0200a528.c` cursor reset, two buffer copy wrappers, paired word setter, one-shot filesystem initializer guard, card-mode dispatch wrapper and the two shared-state accessors.
 - M2-T949: match the six provider lock-pair wrappers, the null-checked +0xdc handler dispatch and the voice work-area release helper in `libs/CRI/cri_0208aba0.c`.

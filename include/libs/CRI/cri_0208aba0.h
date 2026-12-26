@@ -24,20 +24,35 @@ typedef void (*Cri0208aba0Handler)(void *context, s32 argument);
 /** Borrowed view of the 0xe0-byte CRI provider entry allocated by
  * func_0208b4a0.
  *
- * Offsets come from the instructions in this translation unit: +0x58 is the
- * state flag tested by func_0208b8ec, +0x94 is the signed state byte returned
- * by func_0208bac0, +0xac is the byte flag written by func_0208c41c, the words
- * at +0xb0..+0xc0 are the five provider setter fields, and +0xdc is the handler
- * invoked by func_0208c7b0. The entry is caller/provider owned; this unit only
- * reads or writes the listed fields. */
+ * Offsets come from the instructions in this translation unit: +0x00..+0x0f is
+ * the four-slot table walked by func_0208b0c4 and cleared by func_0208b420,
+ * +0x10 is the voice work area, +0x58 is the state flag tested by
+ * func_0208b8ec, +0x9c/+0xa8 are the pause state and value read by
+ * func_0208bcfc, +0x94 is the signed state byte returned by func_0208bac0,
+ * +0xac is the byte flag written by func_0208c41c, the words at +0xb0..+0xc0 are
+ * the five provider setter fields, and +0xdc is the handler invoked by
+ * func_0208c7b0. The entry is caller/provider owned; this unit only reads or
+ * writes the listed fields. */
 typedef struct Cri0208aba0Entry {
-    u8 pad_000[0x58];
+    void *unk_000[4]; /* +0x00 slot table: func_0208b0c4 walks it, func_0208b420 clears it */
+    void *unk_010;    /* +0x10 voice work area attached by func_0208ae80 */
+    u8 pad_014[0x44];
     s32 unk_058;    /* state flag: 0 before setup, 1 after func_0208b4fc */
     u8 pad_05c[0x18];
-    s32 unk_074;    /* positive count tested by func_0208b458 (+0x78 is a pointer) */
-    u8 pad_078[0x1c];
+    s32 unk_074;    /* positive count tested by func_0208b458 */
+    s32 unk_078;    /* activity flag set to 1 by func_0208ae80 */
+    s32 unk_07c;    /* cleared by func_0208b420 */
+    s32 unk_080;    /* cleared by func_0208b420 */
+    s32 unk_084;    /* cleared by func_0208b420 */
+    s32 unk_088;    /* cleared by func_0208b420 */
+    s32 unk_08c;    /* cleared by func_0208b420 */
+    u8 pad_090[4];
     s8 unk_094;     /* signed state byte returned by func_0208bac0 */
-    u8 pad_095[0x17];
+    u8 pad_095[7];
+    s32 unk_09c;    /* pause state compared with 1 by func_0208bcfc */
+    s32 unk_0a0;
+    s32 unk_0a4;
+    s32 unk_0a8;    /* value returned by func_0208bcfc when not paused */
     u8 unk_0ac;     /* byte flag written by func_0208c41c (callers pass 0/1) */
     u8 pad_0ad[3];
     s32 unk_0b0;    /* first setter word, written by func_0208bb38 */
@@ -51,6 +66,24 @@ typedef struct Cri0208aba0Entry {
     u8 pad_0d4[8];
     Cri0208aba0Handler unk_0dc; /* handler invoked by func_0208c7b0 */
 } Cri0208aba0Entry;
+
+/** Borrowed view of the object reached through slot 2 of a provider entry,
+ * dispatched by func_0208ba20.
+ *
+ * Evidence: the original loads the entry word at +0x08, dereferences it to get
+ * a vtable pointer at +0 of the object and then calls the vtable entry at
+ * +0x24 with the object as the only argument. The rest of the object and of
+ * the vtable stays opaque because only that one call is observed here. */
+typedef struct Cri0208aba0Object {
+    void **vtable; /* +0x00 method table of the slot object */
+} Cri0208aba0Object;
+
+/** Borrowed view of the method table used by func_0208ba20. Only the method at
+ * +0x24 is called, with the slot object as its only argument. */
+typedef struct Cri0208aba0ObjectVtable {
+    u8 pad_000[0x24];
+    s32 (*unk_024)(Cri0208aba0Object *object);
+} Cri0208aba0ObjectVtable;
 
 /** Borrowed argument block forwarded unchanged to the provider entry points by
  * the thunks func_0208abc4/func_0208abec/func_0208ac1c.
@@ -73,7 +106,10 @@ typedef struct Cri0208aba0Record {
     s32 unk_01c;    /* word returned by func_0208c830; length set by func_0208c838 */
     s32 unk_020;    /* word produced by func_0208c838 from func_0208cd30 */
     s32 unk_024;    /* length source func_0208c8c8 feeds back into func_0208c838 */
-    u8 pad_028[0x10];
+    u8 pad_028[4];
+    Cri0208aba0Handler unk_02c; /* first callback handler dispatched by func_0208cf3c */
+    void *unk_030;              /* context passed to unk_02c */
+    s32 unk_034;                /* second argument passed to unk_02c */
     Cri0208aba0Handler unk_038; /* second callback handler dispatched by func_0208cf68 */
     void *unk_03c;              /* context passed to unk_038 */
     s32 unk_040;                /* second argument passed to unk_038 */
@@ -122,7 +158,13 @@ void func_0208ae7c(void);
 
 /* Provider accessors and setters; see libs/CRI/cri_0208aba0.c. */
 void *func_0208b418(Cri0208aba0State *state);
+Cri0208aba0Entry *func_0208b4a0(Cri0208aba0Entry *entry, u32 size);
+void func_0208b420(Cri0208aba0Entry *entry);
 s32 func_0208b458(Cri0208aba0Entry *entry);
+s32 func_0208ba20(Cri0208aba0Entry *entry);
+s32 func_0208bcfc(Cri0208aba0Entry *entry);
+void func_0208b0c4(Cri0208aba0Entry *owner, Cri0208aba0Entry *entry);
+s32 func_0208adc8(Cri0208aba0Entry *entry, s32 index);
 void func_0208b4e8(Cri0208aba0Entry *entry);
 s32 func_0208b8ec(Cri0208aba0Entry *entry);
 s8 func_0208bac0(Cri0208aba0Entry *entry);
@@ -171,7 +213,8 @@ s32 func_0208b46c(Cri0208aba0Entry *entry);
 void func_0208b494(const char *message);
 void func_0208bdb0(Cri0208aba0Entry *entry);
 void func_0208c8c8(Cri0208aba0Record *record);
-void func_0208cf68(Cri0208aba0Record *record);
+s32 func_0208cf3c(Cri0208aba0Record *record);
+s32 func_0208cf68(Cri0208aba0Record *record);
 void func_0208ca00(Cri0208aba0Callback *callback, void (*handler)(void *context),
     void *context, s32 mode);
 void func_0208ca10(Cri0208aba0Callback *callback, void (*handler)(void *context),

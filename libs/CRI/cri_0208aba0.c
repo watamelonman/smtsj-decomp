@@ -25,7 +25,8 @@ extern void func_0208b31c(Cri0208aba0Entry *entry);
 extern void func_0208be60(Cri0208aba0Entry *entry);
 extern void func_0208ca20(Cri0208aba0Record *record);
 extern s32 func_0208cd30(Cri0208aba0Record *record, s32 value);
-extern void func_0208cf68(Cri0208aba0Record *record);
+extern s32 func_0208cf68(Cri0208aba0Record *record);
+extern void func_0208b868(Cri0208aba0Entry *entry);
 
 /** Releases the voice work area between the empty lock pair. Evidence: the
  * original is `push {r3,lr}; bl func_0208ae78; bl func_0208ae44; bl
@@ -585,4 +586,151 @@ void func_0208ca10(Cri0208aba0Callback *callback, void (*handler)(void *context)
     callback->handler2 = handler;
     callback->context2 = context;
     callback->mode2 = mode;
+}
+
+/* M2-T951: provider lifecycle, dispatch and work-area helpers. The four
+ * diagnostic strings are the ROM's own CRI messages, so the error paths pass
+ * the existing global symbols instead of creating new literals. */
+extern const char data_02148f00[];
+extern const char data_02148f34[];
+extern const char data_02149114[];
+extern const char data_02149298[];
+
+/** Runs the provider index query through the empty lock pair and returns its
+ * result. Evidence: the original is `push {r3,r4,r5,lr}; mov r5,r0; mov r4,r1;
+ * bl func_0208ae78; mov r0,r5; mov r1,r4; bl func_0208adf4; mov r4,r0; bl
+ * func_0208ae7c; mov r0,r4; pop {r3,r4,r5,pc}`, so both arguments are kept in
+ * r5/r4 and the result overwrites r4 across the unlock. Only caller 020798b0
+ * forwards an entry and an index. */
+s32 func_0208adc8(Cri0208aba0Entry *entry, s32 index)
+{
+    s32 result;
+
+    func_0208ae78();
+    result = func_0208adf4(entry, index);
+    func_0208ae7c();
+    return result;
+}
+
+/** Dispatches the record's first callback triple and reports whether it ran.
+ * Evidence: the original loads +0x2c, returns 0 when it is null
+ * (`moveq r0,#0; popeq`), otherwise loads the context at +0x30 and the mode at
+ * +0x34 and calls them with `blx r2`, then returns 1. Caller 0208c92c in
+ * func_0208c8ec passes the provider record that func_0208ca00 fills in. */
+s32 func_0208cf3c(Cri0208aba0Record *record)
+{
+    if (record->unk_02c == 0)
+        return 0;
+    record->unk_02c(record->unk_030, record->unk_034);
+    return 1;
+}
+
+/** Dispatches the record's second callback triple at +0x38/+0x3c/+0x40 and
+ * reports whether it ran. Evidence: the original is the same shape as
+ * func_0208cf3c but loads the three words 12 bytes further on. Callers are
+ * func_0208c8c8 at 0208c8e4 and func_0208c8ec at 0208c9f4, both on the
+ * provider record that func_0208ca10 fills in. */
+s32 func_0208cf68(Cri0208aba0Record *record)
+{
+    if (record->unk_038 == 0)
+        return 0;
+    record->unk_038(record->unk_03c, record->unk_040);
+    return 1;
+}
+
+/** Clears the provider's four pointer slots and the seven words from +0x74 to
+ * +0x8c. Evidence: the original is a `str r1,[r0,r2,lsl #2]` loop for r2 =
+ * 0..3 followed by seven `str r1,[r0,#0x74..#0x8c]` stores of the same zero.
+ * Caller 0208aea4 in func_0208ae80 runs it just before marking +0x78 active,
+ * so this is the reusable part of the provider's reset. */
+void func_0208b420(Cri0208aba0Entry *entry)
+{
+    s32 i;
+
+    for (i = 0; i < 4; i++)
+        entry->unk_000[i] = 0;
+    entry->unk_074 = 0;
+    entry->unk_078 = 0;
+    entry->unk_07c = 0;
+    entry->unk_080 = 0;
+    entry->unk_084 = 0;
+    entry->unk_088 = 0;
+    entry->unk_08c = 0;
+}
+
+/** Queries the slot object's pause state method. Evidence: the original tests
+ * the ready flag at +0x58 and, when zero, logs data_02149114 ("E2003062001
+ * ACSSND_GetStatPause : Not initialized.") and returns 4; otherwise it loads
+ * the slot object at +0x08, its vtable at +0 of that object, and calls the
+ * method at +0x24 with the object in r0 (`blx r1`). Only caller 0208d3a4
+ * forwards the entry unchanged. */
+s32 func_0208ba20(Cri0208aba0Entry *entry)
+{
+    Cri0208aba0Object *object;
+
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149114);
+        return 4;
+    }
+    object = (Cri0208aba0Object *)entry->unk_000[2];
+    return ((Cri0208aba0ObjectVtable *)object->vtable)->unk_024(object);
+}
+
+/** Returns the provider's ADXT count, or 0 when it is not initialised or is
+ * paused. Evidence: the original tests +0x58 and logs data_02149298
+ * ("E2003052907 ACSSND_GetNumAdxt : Not initialized.") before returning 0,
+ * then returns 0 when +0x9c equals 1 and otherwise returns +0xa8
+ * (`moveq r0,#0; ldrne r0,[r0,#0xa8]`). Caller is the thunk func_0208ae24. */
+s32 func_0208bcfc(Cri0208aba0Entry *entry)
+{
+    if (entry->unk_058 == 0) {
+        func_0208b494(data_02149298);
+        return 0;
+    }
+    if (entry->unk_09c == 1)
+        return 0;
+    return entry->unk_0a8;
+}
+
+/** Removes an entry from an owner's four-slot table. Evidence: the original
+ * returns immediately when the entry is null (`movs r5,r1; popeq`), runs the
+ * slot teardown func_0208b868 on it, then scans `owner->unk_000[i]` for i =
+ * 0..3; on a match it calls func_0208b4e8 on the slot value (the value already
+ * loaded in r0) and clears that slot. Callers are func_0208af40 (0208af8c)
+ * and both failure paths of func_0208afe8 (0208b070/0208b0ac). */
+void func_0208b0c4(Cri0208aba0Entry *owner, Cri0208aba0Entry *entry)
+{
+    s32 i;
+
+    if (entry == 0)
+        return;
+    func_0208b868(entry);
+    for (i = 0; i < 4; i++) {
+        if (owner->unk_000[i] == entry) {
+            func_0208b4e8((Cri0208aba0Entry *)owner->unk_000[i]);
+            owner->unk_000[i] = 0;
+            return;
+        }
+    }
+}
+
+/** Allocates a provider entry out of caller-supplied work memory. Evidence:
+ * the original returns 0 and logs data_02148f00 ("E2003091205 ACSSND_Create :
+ * Work pointor is NULL.") when the pointer is null, and returns 0 and logs
+ * data_02148f34 ("E2003091206 ACSSND_Create : Work size is too small.") when
+ * the size is below 0xe0 (`cmp r1,#224; bcs` accepts the rest). On success it
+ * initialises the block with func_0208be60 and returns the pointer. Caller
+ * 0208b034 in func_0208afe8 passes one 0xe0-byte slice of the work area. */
+Cri0208aba0Entry *func_0208b4a0(Cri0208aba0Entry *entry, u32 size)
+{
+    if (entry == 0) {
+        func_0208b494(data_02148f00);
+        return 0;
+    }
+    if (size < 0xe0) {
+        func_0208b494(data_02148f34);
+        return 0;
+    }
+    func_0208be60(entry);
+    return entry;
 }
