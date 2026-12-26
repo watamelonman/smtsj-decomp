@@ -218,9 +218,6 @@ void func_0200a094(Unk020090c4_Counted *archive);
 void func_0200a430(u32 tag, SdkFifoCallback callback);
 /** Assign or replace the bank's wave archive at the given index. */
 void func_02009f30(SdkSoundBankData *bank, s32 index, SdkSoundWaveArc *waveArc);
-/** Produce the next instrument entry from a caller-owned bank cursor. */
-s32 func_0200a0fc(const SdkSoundBankData *bank, SdkInstData *instData,
-                  SdkInstrumentPosition *position);
 /** One-shot initialisation of the ARM9 PXI FIFO and receive interrupt. */
 void func_0200a330(void);
 

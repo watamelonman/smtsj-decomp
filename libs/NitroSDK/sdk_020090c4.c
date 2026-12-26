@@ -947,3 +947,78 @@ void func_0200a330(void)
 
     func_02007a6c(state);
 }
+
+/* The ninth ring slot distinguishes wraparound with eight lists in flight. */
+extern SndCommand data_02152920[256];
+extern SndCommand *data_02152664[9];
+
+/** SND_FlushCommand in snd_command.c sends the reserved chain to ARM7. Bit 0
+ * permits waiting for FIFO space and bit 1 requests immediate processing. */
+s32 func_020098c0(u32 flags)
+{
+    u32 interruptState = func_02007a58();
+
+    if (data_02152640.reserveList == 0) {
+        (void)func_02007a6c(interruptState);
+        return 1;
+    }
+
+    if (data_02152640.waitingCount >= 8) {
+        if ((flags & 1) == 0) {
+            (void)func_02007a6c(interruptState);
+            return 0;
+        }
+
+        do {
+            (void)func_020096f0(1);
+        } while (data_02152640.waitingCount >= 8);
+
+        if (data_02152640.reserveList == 0) {
+            (void)func_02007a6c(interruptState);
+            return 1;
+        }
+    }
+
+    func_02006c94(data_02152920, sizeof(data_02152920));
+    if (func_0200a4a0(7, (u32)data_02152640.reserveList, 0) < 0) {
+        if ((flags & 1) == 0) {
+            (void)func_02007a6c(interruptState);
+            return 0;
+        }
+
+        while (data_02152640.waitingCount >= 8 ||
+               func_0200a4a0(7, (u32)data_02152640.reserveList, 0) < 0) {
+
+            (void)func_02007a6c(interruptState);
+            (void)func_020096f0(0);
+            interruptState = func_02007a58();
+
+            func_02006c94(data_02152920, sizeof(data_02152920));
+
+            if (data_02152640.reserveList == 0) {
+
+                (void)func_02007a6c(interruptState);
+                return 1;
+            }
+        }
+    }
+
+    data_02152664[data_02152640.queueWrite] = data_02152640.reserveList;
+    data_02152640.queueWrite++;
+    if (data_02152640.queueWrite > 8)
+        data_02152640.queueWrite = 0;
+
+    data_02152640.reserveList = 0;
+    data_02152640.reserveListEnd = 0;
+
+    data_02152640.waitingCount++;
+    data_02152640.currentTag++;
+
+    (void)func_02007a6c(interruptState);
+
+    if (flags & 2) {
+        func_02009c7c();
+    }
+
+    return 1;
+}
