@@ -11,7 +11,7 @@ it `complete` in `config/arm9/delinks.txt`.
 The private work-area view in `libs/CRI/cri_0207ca2c.c` exposes only offsets
 established by these instructions: the words at
 +0x2c/+0x30/+0x34/+0x38/+0x3c/+0x40/+0x44, the callback/context pair at
-+0x48/+0x4c and the state halfword at +0x98. The same offsets match the
++0x48/+0x4c, the state halfword at +0x98 and the flag halfword at +0x9a. The same offsets match the
 neighbouring unit `libs/CRI/cri_02079ea0.c`, where +0x2c/+0x30/+0x34 and
 +0x3c/+0x40/+0x44 are the provider query words and position/setup words; the
 +0x98 halfword there is the signed state read by `func_0207a6ec`. The player

@@ -275,13 +275,23 @@ The CRI setup/result paths additionally expose signed row boundaries +0x40/+0x44
 and divisors/scales +0x50/+0x54/+0x58. They bound requests using the existing
 child submission providers and shift caller-owned rows through the existing
 halfword helpers; no new module dependency or ownership transfer is introduced.
-`libs/CRI/cri_0207ca2c.c` keeps a private borrowed work-area prefix for the
-words at +0x2c..+0x44 and the callback/context pair at +0x48/+0x4c, plus a
-two-word player-handle view whose +4 slot points at that work area. Its seven
-accessors take the work area directly; the tail-call wrapper forwards the
-handle's work pointer to the existing signed-halfword reader in
-`cri_02079ea0.c`. All storage stays with the caller, and the unit introduces no
-new dependency.
+`libs/CRI/cri_0207ca2c.c` keeps private borrowed views of the CRI work area
+and the 0xb4-byte player record at `data_02172dac`. The work view exposes the
+words at +0x2c..+0x44, the callback/context pair at +0x48/+0x4c, and the
+state halfword at +0x98 plus the flag halfword at +0x9a read by
+`func_0207ca2c`. The player view exposes the borrowed work pointer at +4, the
+stream at +8, the two channel pointers at +0x0c/+0x10, the input block at
++0x14, the per-channel blocks at +0x1c/+0x24, the position words at
++0x2c..+0x44, the callback/context pairs at +0x48/+0x4c, +0x50/+0x54 and
++0x58/+0x5c, the 64-byte header buffer at +0x60, and the counters at
++0xa0..+0xb0. The unit now calls neighbouring CRI and buffer helpers
+(`func_020820d8`, `func_020119a0`/`func_020119c0`, `func_0207ae14`/
+`func_0207ae20`, `func_0207b70c`, `func_020815b0`, `func_0207c23c` and the
+existing `cri_02079ea0.c` work-area queries); it gains those call dependencies
+but all storage remains with the caller and ownership does not transfer.
+Its seven accessors take the work area directly; the tail-call wrappers and
+`func_0207d748` take the player handle and forward the borrowed work pointer
+at +4 to the existing `cri_02079ea0.c` readers.
 
 `libs/NitroSDK/sdk_020054d0.c` also keeps private borrowed GX texture-load and
 12-byte IRQ callback record views. The shared GX state at `data_021521dc`

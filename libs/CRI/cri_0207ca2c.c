@@ -236,11 +236,11 @@ void func_0207ca2c(Cri0207ca2cPlayer *self)
 }
 
 /** Fills the player's buffers with silence and accounts for the consumed
- * samples (0207ccb0). This is the callback installed by func_0207a6d8: every
- * channel first releases any pending output block, then the first channel's
- * block establishes the byte offset and sample count. The output pointers are
- * caller-owned; the third reports 0x1fffffff while the player limit is
- * unset. */
+ * samples (0207ccb0). This is the callback installed by func_0207a6d8: each
+ * channel reads a pending block at mode 0 with size 0x4000, then the first
+ * channel's block establishes the byte offset and sample count. The output
+ * pointers are caller-owned; the third reports 0x1fffffff while the player
+ * limit is unset. Ends by calling func_0207a6e4(work). */
 void func_0207ccb0(Cri0207ca2cPlayer *self, s32 *first, s32 *second,
                    s32 *third)
 {
