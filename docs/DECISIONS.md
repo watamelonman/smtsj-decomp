@@ -992,7 +992,7 @@ order at 100%, without compiler overrides or assembly.
 **What would make us revisit.** A shorter readable C expression that also
 matches both instruction order and register allocation.
 
-## DEC-538 — Read the context +0x34 flags through 1-bit fields
+## DEC-552 — Read the context +0x34 flags through 1-bit fields
 
 **Date:** 2026-10-29 · **Status:** Active
 **Context.** In `func_020aadcc`, the two tests at 0x020aadcc read bits 2 and 3 of
@@ -1006,6 +1006,7 @@ the original `ldr r0; lsl r1; lsr r1` / `lsl r0` sequence and matches at 100%.
 `unk_0034.raw` and remain byte-identical.
 **What would make us revisit.** A plain shift expression that reproduces the
 same source/destination register pairing.
+
 ## DEC-538 — Preserve CampStatus previous-value local widths
 
 `func_020da2cc` borrows signed 16-bit HP/MP pairs. Its previous HP local is

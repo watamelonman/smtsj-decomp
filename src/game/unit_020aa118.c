@@ -1345,8 +1345,12 @@ void func_020ad108(u8 *context, u32 *source, u32 *entry)
 typedef struct Unk0aa118Context {
     u8 pad_0000[0x20];
     u16 unk_0020;
-    u8 pad_0022[2];
-    u32 unk_0024;
+    u8 unk_0022;
+    u8 unk_0023;
+    union {
+        u32 raw;
+        struct { u16 low; u16 high; } half;
+    } unk_0024;
     u8 unk_0028;
     u8 unk_0029;
     struct { u8 request : 7; u8 rest : 1; } unk_002a;
@@ -1358,7 +1362,7 @@ typedef struct Unk0aa118Context {
         u16 raw;
         struct { u16 amount : 12; u16 request : 4; } bits;
     } unk_0032;
-    /* See DEC-538: the 1-bit f2/f3 fields are required for the original
+    /* See DEC-552: the 1-bit f2/f3 fields are required for the original
      * lsl/lsr extraction and register pairing. */
     union {
         u32 raw;
@@ -1687,7 +1691,7 @@ int func_020ad30c(Unk0aa118Node *node, u8 *context, u32 id, u32 *entry)
     }
     value = ctx->unk_002c;
     kind = ctx->unk_002b;
-    operation = (ctx->unk_0024 << 15) >> 27;
+    operation = (ctx->unk_0024.raw << 15) >> 27;
     modifier = ctx->unk_002d;
     if (value == 254) value = Unk0aa118_Unk_0ab930(context, (u32)target);
     if ((ctx->unk_0034.raw << 8) >> 31) {
@@ -1894,7 +1898,7 @@ void func_020ae550(Unk0aa118Node *node, u8 *context, u32 id, u32 *entry)
             func_0204aa64(target, 1);
         }
     }
-    if ((FIELD(u16, context, 0x24) || ctx->unk_0028) && func_0204aa98(target) != 7) {
+    if ((ctx->unk_0024.half.low || ctx->unk_0028) && func_0204aa98(target) != 7) {
         int amount = Unk0b0b5c_Unk_0b0c30(target,
             func_020e6de4(context, (s16)func_02049f24(target, 0)));
         ((Unk0aa118Amount *)((u8 *)node + 0x0c))[node->unk_0008].value = amount;
@@ -1902,7 +1906,7 @@ void func_020ae550(Unk0aa118Node *node, u8 *context, u32 id, u32 *entry)
         func_0204ab58(target, -amount);
     }
     value = 0;
-    if ((FIELD(u16, context, 0x26) || ctx->unk_0029) && func_0204aa98(target) != 7) {
+    if ((ctx->unk_0024.half.high || ctx->unk_0029) && func_0204aa98(target) != 7) {
         value = Unk0b0b5c_Unk_0b0cac(target,
             func_020e6e20(context, (s16)func_02049f24(target, 1)));
         ((Unk0aa118Amount *)((u8 *)node + 0x0c))[node->unk_0008].value = value;
@@ -1910,7 +1914,7 @@ void func_020ae550(Unk0aa118Node *node, u8 *context, u32 id, u32 *entry)
         node->unk_0008++;
         func_0204aad4(target, -value);
     }
-    switch (FIELD(u16, context, 0x20)) {
+    switch (ctx->unk_0020) {
     case 61:
         if (func_02050074(0, 99) < 25 &&
             func_020b04b4(3, 255, 18, target, target) != 0) {
@@ -1920,9 +1924,9 @@ void func_020ae550(Unk0aa118Node *node, u8 *context, u32 id, u32 *entry)
         break;
     case 62:
         if (func_02050074(0, 99) < 25) {
+            Unk0aa118FlagWord *fw;
             value += func_02049d80(target, 1);
             if (value > func_02049f24(target, 1)) value = func_02049f24(target, 1);
-            Unk0aa118FlagWord *fw;
             ((Unk0aa118Amount *)((u8 *)node + 0x0c))[node->unk_0008].value = value / 2;
             fw = (Unk0aa118FlagWord *)((u8 *)node + 0x10);
             fw[node->unk_0008].flags = (fw[node->unk_0008].flags & ~24) | 8;
@@ -1949,11 +1953,11 @@ int func_020aadcc(u32 *request)
     value = 0;
     id = request[0];
     /* -1 is the "no pending request" sentinel tested below at word 1. */
-    ((u32 *)data_02176b18)[1] = value - 1;
+    ((Unk0aa118Output *)data_02176b18)[0].value = value - 1;
     context = 0;
     if (request[2] == 5) {
         u8 *p = (u8 *)Unk09974c_Unk_099d14(request[3]);
-        value = FIELD(u16, p, 0x22);
+        value = ((Unk0aa118DispatchContext *)p)->unk_0022;
         func_02008904(func_020cb1a0(value), buffer, 64);
         buffer[0x2a] = 0xff;
         context = buffer;
@@ -1964,25 +1968,25 @@ int func_020aadcc(u32 *request)
         record = (u32 *)func_02044ec4(id);
         if (func_0204a244(record) == 6) {
             func_0204f0d4();
-            /* Failure report: class 32, id 9, kind-6 rejection path. */
+            /* Rejects kind-6 records with provider code 9. */
             func_0204f158(0, 32, 9, 0);
             return 0;
         }
         {
             int limit = func_02049d80(record, 1);
-            if (FIELD(u8, context, 0x22) > limit) {
+            if (((Unk0aa118Context *)context)->unk_0022 > limit) {
                 func_0204f0d4();
-                /* Failure report: class 32, id 10, count-over-limit path. */
+                /* Rejects counts above the record limit with provider code 10. */
                 func_0204f158(0, 32, 10, 0);
                 return 0;
             }
         }
         {
             u32 *record2 = (u32 *)func_02044ec4(id);
-            func_0204aad4(record2, FIELD(u8, context, 0x22));
+            func_0204aad4(record2, ((Unk0aa118Context *)context)->unk_0022);
         }
     }
-    if (FIELD(u8, context, 0x23) == 8) {
+    if (((Unk0aa118Context *)context)->unk_0023 == 8) {
         u32 kind;
         accepted = 0;
         func_02008904((u32)context, buffer, 64);
@@ -2000,23 +2004,23 @@ int func_020aadcc(u32 *request)
             break;
         case 254: {
             u32 resolved = func_020b12c8(0, 4, 0, 0, id);
-            ((u32 *)data_02176b18)[0] = resolved;
-            if (((resolved >> 16) & 0xff) == 0) ((u32 *)data_02176b18)[0] = id;
-            ((u32 *)data_02176b18)[1] = 0;
-            ((u32 *)data_02176b18)[3] = ~0U;
+            ((Unk0aa118Output *)data_02176b18)[0].id = resolved;
+            if (((resolved >> 16) & 0xff) == 0) ((Unk0aa118Output *)data_02176b18)[0].id = id;
+            ((Unk0aa118Output *)data_02176b18)[0].value = 0;
+            ((Unk0aa118Output *)data_02176b18)[1].value = ~0U;
             break;
         }
         }
         if (accepted) {
             if (context == 0) return 1;
-            FIELD(u16, buffer, 0x20) = (u16)value;
+            ((Unk0aa118Context *)buffer)->unk_0020 = (u16)value;
         }
     }
-    if (((u32 *)data_02176b18)[1] == ~0U) {
+    if (((Unk0aa118Output *)data_02176b18)[0].value == ~0U) {
         func_020aa76c(request, context,
-            (FIELD(u32, context, 0x24) << 23) >> 28, 0, 0);
+            (((Unk0aa118Context *)context)->unk_0024.raw << 23) >> 28, 0, 0);
     }
-    switch (FIELD(u8, context, 0x23)) {
+    switch (((Unk0aa118Context *)context)->unk_0023) {
     case 8:
         switch (value) {
         case 247: break;
@@ -2037,7 +2041,7 @@ int func_020aadcc(u32 *request)
     if (Unk0aa118_Unk_0ab4b8()) func_020adb30(request);
     /* Inverted guard preserves the original shared return-1 epilogue. */
     if (!func_0204abd8((u32 *)func_02044ec4(request[0]), 0)) {
-        /* See DEC-538: f2/f3 are 1-bit context fields. */
+        /* See DEC-552: f2/f3 are 1-bit context fields. */
         if (((Unk0aa118Context *)context)->unk_0034.bits.f2) {
             u32 *record;
             int amount;
@@ -2048,7 +2052,7 @@ int func_020aadcc(u32 *request)
             func_0204f24c(0, request[0], amount, 0, 0, 1);
             if (func_0204ab58(record, amount)) {
                 int flag;
-                if (((FIELD(u32, Unk044904_Get_data_0215ee98(), 0x40) << 20) >> 31) &&
+                if ((((Unk0aa118Global *)Unk044904_Get_data_0215ee98())->unk_0040 << 20) >> 31 &&
                     func_020b081c(2)) flag = 1;
                 else flag = 0;
                 /* Submit request id 25 with the adjustment's success flag. */

@@ -449,10 +449,12 @@ in place to preserve the verified instruction layout and register allocation.
 
 ## M1-T1085
 
-Two functions are retained in C and verify at 100% in the full objdiff report.
-The existing TU was extended. Request, context and record pointers are borrowed;
-temporary work and nodes are processed synchronously and released through the
-existing providers.
+Two of the four functions are retained in C and verify at 100% in the full
+objdiff report. The existing TU was extended. Request, context and record
+pointers are borrowed; temporary work and nodes are processed synchronously and
+released through the existing providers. The other two functions remain on the
+hard list below; no assembly, binary payload, configuration change or claimed
+match was substituted.
 
 - `func_020ae550` (824 B): configures a kind-six target node. A queried source
   clears the node kind; a queried target is rejected unless
@@ -463,7 +465,8 @@ existing providers.
   Context halfword +0x20 selects the two random outcomes: 61 may record provider
   id 50/kind 3 and set node bit 12; 62 adds a clamped half amount and marks amount
   bits 3..4. A node with neither amounts nor consumed state sets bit 8. Evidence:
-  the branch table and calls at 0x020ae550.
+  the branch table and calls at 0x020ae550. The +0x20/+0x24 accesses now use the
+  typed `Unk0aa118Context` fields.
 - `func_020aadcc` (1276 B): resolves a request context and dispatches the
   category-8 node builders. Operation 5 copies the provider table through its
   +0x22 count; operation 6 rejects target kinds 6 and over-count requests before
@@ -474,112 +477,42 @@ existing providers.
   25 submission. Evidence: the two jump tables and provider calls at 0x020aadcc.
   Context +0x34 is read through the 1-bit fields `f2`/`f3`; the bitfield form is
   required to reproduce the original `lsl`/`lsr` extraction and register pairing.
-  See DEC-538.
+  See DEC-552. Context, dispatch-context and output accesses use their typed
+  views.
 
 ### Hard list: M1-T1085
 
-These functions remain absent from C, so their original delinked
-implementations stay authoritative. No assembly inclusion was added.
+These two functions remain absent from C, so their original delinked
+implementations stay authoritative. Neither reached 100% under the pinned
+compiler. No trial source is retained in docs or the TU; a human can continue
+either function in a `tools/decompme.py` scratch.
 
-- `func_020adb30` (1316 B): the candidate collects category/classification
-  matching ids from the ten global slots, increments the +0x1e4 counters,
-  builds an amount-scaled kind-three work list and applies the three-short
-  provider values. The attempt-2 candidate scores **96.38602%** (1336 B) with
-  the pinned compiler; the earlier attempt-1 96.25% figure is superseded and
-  is not relied on. See the compiler-version note below: recompiling the same
-  candidate with mwccarm 2.0/sp2p2 produces the original 1316-byte size and the
-  original fixed-point instruction chains; the remaining differences are
-  register and stack-slot allocation.
-- `func_020ab97c` (4096 B): absent from production C. Attempt 1 inspected the
-  request/kind dispatcher but produced no candidate. Attempt 2 reconstructs
-  the complete dispatcher and measures it at 89.74512%; see the source and
-  remaining differences below. The original delink remains authoritative.
+- `func_020adb30` (1316 B): reconstruction covers the initial owner guard,
+  classification/category collection, all three counter loops, table selection,
+  node construction, signed Q12 scaling, three-short dispatch, processing and
+  cleanup. Best candidate under pinned mwccarm 2.0/sp1p5: **96.39%**, 1336 B.
+  The same source compiled with 2.0/sp2p2/sp2p3/sp2p4 produces the original
+  1316-byte size and the original single-`mla` fixed-point chains; sp1p5 emits an
+  extra dead high-word `mla` for each constant Q12 multiply (0x1800, 0xc00,
+  0xb33), and no honest C spelling tested removes it. Under sp2p2 the candidate
+  still differs in register and stack-slot allocation, so further matching is
+  required after the service pack is settled.
+- `func_020ab97c` (4096 B): reconstruction covers the full dispatcher from
+  0x020ab97c, including both record guards, context/provider parameter paths,
+  repetition count, global Q12 scale, amount loop, context override precedence,
+  provider/critical/category/percentage adjustments, state cases 2/3/4, six-id
+  recovery scan, operation cases 2..7/18, deferred-state submission, termination
+  and final source adjustments. Best candidate under sp1p5: **89.75%**, 4072 B;
+  the same source is 4024 B under sp2p2. Remaining differences include branch
+  layout, fixed-point code generation and register/spill assignment.
 
+The sp1p5-vs-sp2p2/4 fixed-point split is independently recorded for
+`func_0203675c` and `func_020368e8` in
+`docs/functions/game-unit-0202f2a8.md`. `config/toolchain.toml` pins
+`mwcc_dir = "tools/mwccarm/2.0/sp1p5"` and is a protected file, so resolving the
+service-pack choice is an infrastructure decision outside this card.
 
-### M1-T1085 attempt 2: reconstruction evidence and acceptance status
-
-**Incomplete: the four-function acceptance criterion is not satisfied.**
-The hard-function exception permits leaving unmatched bodies delinked after
-real effort. This submission uses that exception to preserve scratch work;
-it does not establish or claim approval of reduced acceptance scope. Two
-retained functions still match; the other two need further matching work or
-an explicit scope decision by the task owner. Passing the match/checksum
-gates alone does not establish completion of this card.
-
-- `func_020adb30`: rebuilt a complete candidate covering the initial owner
-  guard, classification/category collection, all three counter loops, table
-  selection, node construction, signed Q12 scaling, three-short dispatch,
-  processing and cleanup. The full objdiff report scores **96.38602%**;
-  compiled size is **1336 B**, original **1316 B**. Typed indexed global/work
-  views removed strength-reduced offset induction variables. Moving `all = 1`
-  after the empty-owner guard restored its initialization placement. Remaining
-  differences include source/classification/category/count register allocation,
-  spill ordering and redundant high-word multiply terms in fixed-point scaling.
-  Direct expressions, an inline helper, 64-bit literals and unsigned constant
-  casts did not eliminate those multiply terms. The previous 96.25% candidate
-  is not relied on as evidence for this attempt. Reproducible source:
-  [adb30 trial](game-unit-020aa118-adb30-trial.md).
-- `func_020ab97c`: reconstructed the entire dispatcher from 0x020ab97c through
-  0x020ac96c, including both early record guards; context/provider parameter
-  paths; randomized repetition count; global Q12 scale; amount loop; context
-  override precedence; provider, critical, category and percentage adjustments;
-  state cases 2/3/4; six-id random recovery scan; operation cases 2..7/18;
-  deferred-state submission; termination and final source adjustments. The
-  first compiled candidate was **4060 B / 89.50781%**. Replacing raw amount
-  blocked/mode accesses with the existing bitfields reached **4072 B /
-  89.74512%**, versus **4096 B** original. Remaining instruction differences
-  include raw node/context bit extraction, branch layout, fixed-point code
-  generation and register/spill assignment. Full candidate source:
-  [ab97c trial](game-unit-020aa118-ab97c-trial.md). This supersedes the prior
-  inspection-only hard-list entry; a human can use `tools/decompme.py` with
-  this source without reconstructing the dispatcher again.
-
-The trials were compiled together in the owning TU for full-report measurement;
-`func_020ae550` and `func_020aadcc` remained at 100%. Both unmatched trial bodies
-were then removed from production. No assembly, binary payload, configuration
-change or claimed match was substituted for either function.
-
-### M1-T1085 attempt 3: compiler service-pack blocker
-
-The two hard functions cannot reach 100% with the pinned build compiler while
-remaining honest C. The `func_020adb30` trial is the decisive evidence: compile
-the same source with every installed 2.0 service pack and compare the emitted
-size against the original 1316 bytes.
-
-| mwccarm 2.0 pack | compiled size |
-| --- | --- |
-| base, sp1, sp1p2, sp1p5, sp1p6, sp1p7, sp2 | 1336 B |
-| sp2p2, sp2p3, sp2p4 | 1316 B |
-
-The 1336-byte output contains an extra high-word `mla` for each signed Q12
-multiply (0x1800, 0xc00, 0xb33). sp2p2 and later omit those dead terms and emit
-the original's `umull`/`asr`/`mla` sign-correction chain. No C spelling tried
-(direct expressions, a 64-bit local, inline helper, `LL`/`s64` constants,
-unsigned casts, or manual high/low composition) removes the extra instruction
-under sp1p5. `config/toolchain.toml` pins `mwcc_dir = "tools/mwccarm/2.0/sp1p5"`,
-whose comment already records that the game-code service pack is unpinned.
-
-The same service-pack split is independently recorded for `func_0203675c` and
-`func_020368e8` in `docs/functions/game-unit-0202f2a8.md`, where the configured
-sp1p5 candidate stops at 96.63% and the same source is 100% under sp2p4. Further
-experiments here decomposed the Q12 multiply into a 32-bit unsigned product plus
-explicit sign correction: with a runtime `u32` scale this emits the target
-single-`mla` chain under sp1p5, but constant-folding the literal scales
-reintroduces the zero high-word `mla` terms. Routing the constant through a
-switch/phi avoids those terms only by leaving extra compare/branch instructions
-that the target does not contain. No honest C spelling tested produces the
-target multiply chain under sp1p5 without such extra instructions.
-
-This is an infrastructure decision, not a source rewrite: the card cannot be
-completed under sp1p5. With sp2p2 the trial reaches the correct 1316-byte size
-and the fixed-point chains match; only register/stack allocation differences
-remain, which are addressable once the build uses the matching service pack.
-`func_020ab97c` is in the same TU and therefore also compiled by sp2p2; its
-source still needs the additional 72 bytes that sp2p2 folds out of the current
-reconstruction. Both remain on the hard list and the delink stays authoritative.
-
-Final validation after removing trial bodies: `ninja` (through the match gate)
-and all four prescribed gates pass. The match gate checks 111 retained C
-functions, unittest runs nine tests, anticheat passes, and checksum reports
-all artifacts byte-identical. These results do not verify the two hard-listed
-functions as C matches. No new tests were required by this card.
+Validation: the two retained functions are 100% in the full objdiff report;
+build, anticheat, test and checksum gates pass. The match gate checks only
+C-defined functions, so it does not verify the two hard-listed delinked bodies.
+No new behavioral tests were required by this card.
