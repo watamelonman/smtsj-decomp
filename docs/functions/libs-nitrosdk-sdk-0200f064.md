@@ -113,5 +113,22 @@ All eight match at 100% in objdiff.
 | func_020104e0 | 84 | CARD_pullOut.c CARDi_PulledOutCallback: only accepts command 17, sets the pulled-out flag once, consults the user hook and terminates when requested. |
 | func_020105d0 | 96 | CARD_pullOut.c CARDi_CheckPulledOutCore: reads the boot card ID through `0x027ffc10` and reports removal through the callback when it differs. |
 
+## M2-T782 — CARD requests and reads
+
+Compared with [pret/pokediamond's NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src).
+The original object establishes the 96-byte command size and the byte limit
+on transfers from the card data port.
+
+| Function | Bytes | Evidence and behavior |
+| --- | ---: | --- |
+| func_0200f1b0 | 272 | CARD_common.c initializes the shared command, lock and queues, starts a priority-4 worker with a 1024-byte stack and registers the FS FIFO handler. Multiboot children skip the header copy and enable call. |
+| func_0200f974 | 232 | CARD_backup.c records the stream, retries and callback. Asynchronous submissions return immediately, synchronous ones check the command result. |
+| func_0200fbe8 | 140 | CARD_rom.c copies at most the remaining bytes of a cached page and returns whether more data is needed. |
+| func_0200fd28 | 208 | CARD_rom.c stops DMA on each page interrupt. The final page clears the interrupt and completes the request. |
+| func_0200ff84 | 240 | CARD_rom.c reads aligned pages directly and stages partial or unaligned reads through the cache at +0x20. |
+| func_020100d0 | 152 | CARD_rom.c checks the cache before dispatching through the accessor, verifies the card ID and releases waiters before calling back. |
+| func_02010168 | 248 | CARD_rom.c adds the ROM base to the source offset, tries DMA and selects worker or caller for the fallback. |
+| func_02010544 | 140 | CARD_pullOut.c stops four DMA channels, retries power-off while busy on a closed lid and sends the termination command unless power-off succeeded. |
+
 ## Hard list
-None.
+None. All eight functions match at 100% in objdiff.

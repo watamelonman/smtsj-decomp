@@ -20,7 +20,7 @@ typedef struct Unk0200f064Command {
     u32 len;
     u32 totalSize;
     u32 sectorSize;
-    u32 pad_20[8];
+    u32 pad_20[16];
 } Unk0200f064Command;
 
 /* Shared card-provider state at data_021543c0, matching the CARDiCommon layout:
@@ -48,7 +48,7 @@ typedef struct Unk0200f064State {
     u32 priority;
     void *busyQueue[2];
     volatile u32 flags;
-    u8 pad_118[8];
+    u32 cacheStart, cacheEnd;
     u8 backupCachePageBuf[256];
 } Unk0200f064State;
 
@@ -60,13 +60,13 @@ typedef struct Unk0200f064RomBase {
     Unk0200f064Accessor readFunc;
 } Unk0200f064RomBase;
 
-/* Card ROM status record at data_02154a00; only ctrl (+4) is used here. */
+/* Card ROM status record at data_02154a00; cache data starts at +0x20. */
 typedef struct Unk0200f064RomStat {
     Unk0200f064Accessor readFunc;
     u32 ctrl;
     u8 *cachePage;
     u32 pad_10[5];
-    u8 cacheBuf[512];
+    u32 cacheBuf[128];
 } Unk0200f064RomStat;
 
 extern Unk0200f064State data_021543c0;
@@ -456,3 +456,284 @@ void func_0200f0a0(s32 owner, s32 target)
     p->cmd->result = 0;
     func_02007a6c(bakPsr);
 }
+
+extern Unk0200f064Command data_02154360;
+extern struct {
+    u32 reserved;
+    void *current;
+} data_02152284;
+extern void func_0200870c(u32 value, void *dst, u32 size);
+extern void func_02006c94(void *ptr, u32 size);
+extern void func_02008904(const void *src, void *dst, u32 size);
+extern void func_0200621c(void *thread, void (*entry)(void *), void *arg,
+                          void *stackTop, u32 size, u32 priority);
+extern void func_020081e0(u32 dma);
+extern u32 func_020059d8(u32 mask);
+extern u32 func_02005a08(u32 mask);
+extern u32 func_0200e03c(void);
+extern void func_02007ac8(u32 cycles);
+extern int func_0200fdf8(Unk0200f064RomStat *rom);
+extern void func_0200f784(Unk0200f064State *state);
+/* CARD_backup.c passes the SDK backup marker to OSi_ReferSymbol. */
+extern void func_02000b9c(const void *symbol);
+
+static inline void clearCommand(void *dst, u32 size)
+{
+    func_0200870c(0, dst, size);
+}
+
+static inline int isChild(void)
+{
+    return *(volatile u16 *)0x027ffc40 == 2;
+}
+
+/* CARD_common.c initialises the shared command and worker. Multiboot children
+ * skip the boot header copy and card enable step. */
+void func_0200f1b0(void)
+{
+    Unk0200f064State *const p = &data_021543c0;
+
+    /* Preserve the shared owner and reference write order. See DEC-546. */
+    volatile Unk0200f064State *lock = p;
+    lock->lockOwner = -3;
+    lock->lockRef = 0;
+    p->lockTarget = 0;
+    p->cmd = &data_02154360;
+    clearCommand(&data_02154360, sizeof(data_02154360));
+    func_02006c94(&data_02154360, sizeof(data_02154360));
+    p->cacheStart = ~0U;
+    p->cacheEnd = ~0U;
+    if (!isChild()) {
+        func_02008904((void *)0x027ffe00, (void *)0x027ffa80, 0x160);
+    }
+    p->lockQueue[0] = p->lockQueue[1] = 0;
+    p->busyQueue[0] = p->busyQueue[1] = 0;
+    p->priority = 4;
+    func_0200621c(p->thread, func_02010310, 0, &data_021549e0, 1024, p->priority);
+    func_020064e0(p->thread);
+    func_0200a430(FIFO_FS, func_020102dc);
+    if (!isChild()) {
+        func_0200f2e8(1);
+    }
+}
+
+/* CARD_pullOut.c stops all DMA and requests power-off on a closed lid.
+ * Busy power requests retry after one hundredth of a second. */
+void func_02010544(void)
+{
+    int halt = 1;
+    func_020081e0(0);
+    func_020081e0(1);
+    func_020081e0(2);
+    func_020081e0(3);
+    if ((*(volatile u16 *)0x027fffa8 & 0x8000) >> 15) {
+        u32 result;
+        while ((result = func_0200e03c()) == 4) {
+            func_02007ac8(670279);
+        }
+        if (!result) {
+            halt = 0;
+        }
+    }
+    if (halt) {
+        func_02010630(1, 1);
+    }
+    func_02007e94();
+}
+
+/* CARD_rom.c consumes the cached page up to the request boundary.
+ * A nonzero return means more bytes remain. */
+int func_0200fbe8(Unk0200f064RomStat *rom)
+{
+    Unk0200f064State *c = &data_021543c0;
+    u32 page = c->src & ~511U;
+    if (page == (u32)rom->cachePage) {
+        u32 offset = c->src - page;
+        u32 count = 512 - offset;
+        if (count > c->len) {
+            count = c->len;
+        }
+        func_02008904((u8 *)rom->cacheBuf + offset, (void *)c->dst, count);
+        c->src += count;
+        c->dst += count;
+        c->len -= count;
+    }
+    return c->len != 0;
+}
+
+/* Both read paths release waiters before invoking the saved callback. */
+static inline void finishRomRead(void)
+{
+    Unk0200f064State *const c = &data_021543c0;
+    u32 irq;
+    void *arg;
+    void (*callback)(void *);
+
+    func_020105d0(func_02010074());
+    c->cmd->result = 0;
+    callback = c->callback;
+    arg = c->callbackArg;
+    irq = func_02007a58();
+    c->flags &= ~(CARD_BUSY | CARD_TASK | 0x40);
+    func_02006478(c->busyQueue);
+    if (c->flags & 0x10) {
+        func_020064e0(c->thread);
+    }
+    func_02007a6c(irq);
+    if (callback) {
+        callback(arg);
+    }
+}
+
+/* A direct transfer always consumes one whole ROM page. */
+static inline int advancePage(void)
+{
+    Unk0200f064State *c = &data_021543c0;
+    c->src += 512;
+    c->dst += 512;
+    c->len -= 512;
+    return c->len != 0;
+}
+
+/* The interrupt path materializes an unsigned pending flag. See DEC-546. */
+static inline u32 advanceDmaPage(void)
+{
+    Unk0200f064State *const c = &data_021543c0;
+    c->src += 512;
+    c->dst += 512;
+    c->len -= 512;
+    return c->len != 0;
+}
+
+/* CARD_rom.c DMA interrupt handler rearms the next page or clears
+ * the card data interrupt before completing the request. */
+void func_0200fd28(void)
+{
+    func_020081e0(data_021543c0.dma);
+    if (!advanceDmaPage()) {
+        func_020059d8(1 << 19);
+        func_02005a08(1 << 19);
+        finishRomRead();
+    } else {
+        func_0200fcd4();
+    }
+}
+
+/* CARD_rom.c polls the data port, staging partial pages and unaligned
+ * destinations in the accessor's 512-byte cache. */
+void func_0200ff84(void *request)
+{
+    Unk0200f064RomStat *rom = request;
+    Unk0200f064State *const c = &data_021543c0;
+    for (;;) {
+        u32 page = c->src & ~511U;
+        u32 *dst;
+        u32 index;
+        u32 ctrl;
+        if (page != c->src || (c->dst & 3) || c->len < 512) {
+            dst = rom->cacheBuf;
+            rom->cachePage = (u8 *)page;
+        } else {
+            dst = (u32 *)c->dst;
+        }
+        func_0200fc74(0xb7000000 | (page >> 8), page << 24);
+        index = 0;
+        *(volatile u32 *)0x040001a4 = rom->ctrl;
+        do {
+            ctrl = *(volatile u32 *)0x040001a4;
+            if (ctrl & 0x00800000) {
+                u32 word = *(volatile u32 *)0x04100010;
+                if (index * 4 < 512) {
+                    dst[index++] = word;
+                }
+            }
+        } while (ctrl & 0x80000000);
+        if (dst == (u32 *)c->dst) {
+            if (advancePage()) {
+                continue;
+            }
+            break;
+        } else if (!func_0200fbe8(rom)) {
+            return;
+        }
+    }
+}
+
+/* CARD_rom.c synchronous task consults the cache before calling the
+ * installed accessor. The worker always passes the shared state. */
+void func_020100d0(Unk0200f064State *state)
+{
+    Unk0200f064RomStat *rom = &data_02154a00;
+    (void)state;
+    if (func_0200fbe8(rom)) {
+        rom->readFunc(rom);
+    }
+    finishRomRead();
+}
+
+/* Claim the single CARD request slot before publishing its callback. */
+static inline void waitTask(Unk0200f064State *c, void (*callback)(void *), void *arg)
+{
+    u32 irq = func_02007a58();
+    while (c->flags & CARD_BUSY) {
+        func_02006428(c->busyQueue);
+    }
+    c->flags |= CARD_BUSY;
+    c->callback = callback;
+    c->callbackArg = arg;
+    func_02007a6c(irq);
+}
+
+/* CARD_backup.c queues a byte stream request or runs it on the caller's
+ * thread. Async success indicates submission only. */
+int func_0200f974(u32 src, u32 dst, u32 len, void (*callback)(void *), void *arg,
+                  int async, int type, int retry, int mode)
+{
+    Unk0200f064State *const c = &data_021543c0;
+    func_02000b9c((void *)0x02000bc4);
+    waitTask(c, callback, arg);
+    c->src = src;
+    c->dst = dst;
+    c->len = len;
+    c->reqType = type;
+    c->reqRetry = retry;
+    c->reqMode = mode;
+    if (async) {
+        func_0200f064(func_0200f784);
+        return 1;
+    }
+    data_021543c0.currentThread = data_02152284.current;
+    func_0200f784(c);
+    return c->cmd->result == 0;
+}
+
+#pragma push
+#pragma optimization_level 2
+/* CARD_rom.c starts a byte range read relative to the ROM base, falling
+ * back to the worker or caller when DMA cannot be used. See DEC-543. */
+void func_02010168(u32 dma, const void *src, void *dst, u32 len,
+                   void (*callback)(void *), void *arg, int async)
+{
+    Unk0200f064RomStat *rom = &data_02154a00;
+    Unk0200f064State *const c = &data_021543c0;
+    func_0200f2d0();
+    waitTask(c, callback, arg);
+    c->dma = dma;
+    c->src = (u32)src + data_021549e0.cardiRomBase;
+    c->dst = (u32)dst;
+    c->len = len;
+    if (dma <= 3) {
+        func_020081e0(dma);
+    }
+    if (func_0200fdf8(rom)) {
+        if (!async) {
+            func_020102c4();
+        }
+    } else if (async) {
+        func_0200f064(func_020100d0);
+    } else {
+        c->currentThread = data_02152284.current;
+        func_020100d0(c);
+    }
+}
+#pragma pop

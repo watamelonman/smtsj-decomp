@@ -1105,3 +1105,13 @@ and this entry record the public mapping rather than renaming protected symbols.
 **What would make us revisit.** A configured symbol/name table that identifies
 the FS library for this unit, allowing the public names to replace the neutral
 ones.
+
+## DEC-546 — Preserve CARD lock and page update order
+
+The CARD initializer writes the shared lock owner and reference count in
+order before publishing its command. A local volatile view keeps that order
+without changing accesses in existing lock helpers. The DMA interrupt and
+CPU read loops advance the same three fields by one page. Separate inline
+helpers preserve the unsigned pending flag in the interrupt handler and the
+direct branch on remaining length in the polling loop. With a single signed
+helper MWCC folds the interrupt handler's flag into the branch.

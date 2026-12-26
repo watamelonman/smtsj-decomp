@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T782: Match eight NitroSDK CARD initialization, backup stream, ROM read, DMA and removal routines in `sdk_0200f064.c`.
 - M2-T781: match eight NitroSDK CARD lock, ROM command/DMA/ID, init and pull-out helpers in `libs/NitroSDK/sdk_0200f064.c`.
 - M2-T759: Match NitroSDK timer stop, command allocation/wait, PXI init/send, shared-work initialization with local and global variables set to -1, channel-volume lookup and bank teardown in `sdk_020090c4.c`.
 - M2-T728: match the display-frame helpers `func_02051c2c`, `func_02051fb8`, `func_02052198` and `func_02052738` in `libs/NitroSDK/sdk_020519e8.c` at 100% objdiff.
