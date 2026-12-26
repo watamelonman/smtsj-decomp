@@ -155,6 +155,17 @@ source, declaration/type permutations, local aliases, cached flags, dead
 increments and every mwcc 2.0 service pack; all give the same instruction
 sequence with the swapped registers. Needs a decomp.me scratch.
 
+Attempt-1 retry notes (same 99.23% result): the pivot index must be
+`(u32)((flag & 0xf0) >> 4)` (cast outside the shift gives the ROM's `asr`).
+Declaration order, `register`, branch order, caller-side null checks and
+alternative dictionary-lookup inlines do not move the swap. Two lookup shapes
+do give the ROM's allocation (node in r5, pivot index in r4), but they change
+the prologue: a node-info inline with no `info != 0` check (`data = lookup;
+return data ? node : 0;`) is 8 bytes short, because it loses the ROM's second
+`beq`. Initialising `data = 0` before the guarded lookup hoists an extra
+`mov r4,#0`. The ROM shape needs both the info null check and that
+allocation. A scratch should start from these two shapes.
+
 ## func_020263d4 — translation track (352 bytes)
 
 `getTransData_`. Evaluates one joint translation track at a whole frame.
