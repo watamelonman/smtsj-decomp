@@ -1,13 +1,15 @@
 # sdk_0200a528
 
-The functions reconstructed here are the small file-transfer and state helpers in
-the `0x0200a528..0x0200d084` translation unit. The neutral names from
-`config/arm9/symbols.txt` are retained because the library identity is not proven
-for this region. Public-source lookups covered the NitroSDK-derived code
-reconstructed in [pret/pokeplatinum](https://github.com/pret/pokeplatinum) and
-[zeldaret/ph](https://github.com/zeldaret/ph); no matching implementation of
-these wrappers was identified, so the C below is reconstructed from the delinked
-ARM instructions and the existing callers.
+The functions reconstructed here are the small file-transfer, FS command and
+state helpers in the `0x0200a528..0x0200d084` translation unit. The neutral
+names from `config/arm9/symbols.txt` are retained because the symbol table does
+not identify the library for this region. Most wrappers were reconstructed from
+the delinked ARM instructions and the existing callers; the FS command and
+file-lifecycle bodies (`func_0200a93c`, `func_0200a970`, `func_0200a99c`,
+`func_0200b708`, `func_0200ba88` and `func_0200bdb0`) also match the public
+NitroSDK FS sources in
+[pret/pokediamond](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
+(`FS_command_default.c`, `FS_archive.c` and `FS_file.c`).
 
 The translation unit is still linked from the delink (`complete: false`), so the
 functions not defined in `libs/NitroSDK/sdk_0200a528.c` continue to be supplied
@@ -33,6 +35,14 @@ by the original object. The remaining callees (for example `func_0200bbf4`,
 | `func_0200c1b8` | Forwards the shared state `data_02154234` and the caller's `buffer`/`size` to `func_0200b898`, returning its result. Evidence: the tail call at 0x0200c1b8 loads `data_02154234` into r0 and moves the original r0/r1 into r1/r2; `func_02051378` uses the result as the required buffer size. |
 | `func_0200c1d8` | When bit 24 of the +0x1c word is set, returns its low 24 bits; otherwise returns the word at +0x08. Evidence: `ldr r1,[r0,#0x1c]; lsr r2,r1,#24; tst r2,#1; lslne/lsrne #8; ldreq r0,[r0,#8]` at 0x0200c1d8. |
 | `func_0200c754` | Releases a block through `func_0200c664` (the free-list merge rooted at `data_02155d44`) and always returns 1. `func_0200c7b8` tests the result as a success flag. |
+| `func_0200a93c` | Sets file status bit 2, fills the seek argument (`+0x30` archive, `+0x34` 16-bit id, `+0x36` zero index, `+0x38` zero position) and dispatches command 2. Matches the public NitroSDK `FSi_SeekDirDirect`; evidence: the `orr #4`, `strh +0x34/+0x36` and `mov r1,#2; bx ip` at 0x0200a93c. |
+| `func_0200a970` | Runs a queued read: snapshots `prop.file.pos` (+0x2c), `arg.readfile.len` (+0x38) and `arg.readfile.dst` (+0x30), advances the position, then calls the archive `read_func` (+0x48) with `(archive, dst, old pos, len)`. Matches public `FSi_ReadFileCommand`; evidence: the four loads, `add ip,r2,r3; str ip,[r0,#44]` and `ldr ip,[lr,#72]` at 0x0200a970. |
+| `func_0200a99c` | The write counterpart of `func_0200a970`: snapshots `prop.file.pos`, `arg.writefile.len` and `arg.writefile.src`, advances the position, then calls archive `write_func` (+0x4c) with `(archive, src, old pos, len)`. Matches public `FSi_WriteFileCommand`; evidence: `ldr ip,[lr,#76]` at 0x0200a99c. |
+| `func_0200b708` | Zero-fills the 0x5c-byte archive record and clears both thread-queue heads/tails. The chained assignments preserve the original tail-before-head stores. Matches public `FS_InitArchive`; evidence: the 0x5c fill and `+0x10/+0xc/+0x18/+0x14` stores at 0x0200b708. |
+| `func_0200ba88` | Initializes an `FSFile`: clears `link.next/prev`, the queue head/tail, archive pointer and status, and sets command 14 (`FS_COMMAND_INVALID`). Chained queue assignment preserves the `+0x1c`-before-`+0x18` store order. Matches public `FS_InitFile`; evidence: the seven stores and `mov r1,#14` at 0x0200ba88. |
+| `func_0200bdb0` | Closes an `FSFile`: sends command 8 through `func_0200b564` (`FSi_SendCommand`) and returns 0 on failure; otherwise clears the archive pointer, resets command to 14 and clears status bits 4/5. Matches public `FS_CloseFile`; evidence: the `mov r1,#8` call and `bic #48` at 0x0200bdb0. |
+| `func_0200c1f4` | Invalidates the instruction and data caches over `[base, base+offset+size)` and then zero-fills `[base+offset, base+offset+size)`, reading base/offset/size from `+4/+8/+0xc`. Evidence: the `IC_InvalidateRange`/`DC_InvalidateRange` calls (`func_02006cd0`/`func_02006c5c`) then `add r0,r4,r5; sub r2,r6,r5` before the fill at 0x0200c1f4. |
+| `func_0200c230` | Builds a two-word file identifier from the shared archive at `data_02154234` and source+0x18; caller `func_020519fc` forwards it to `func_0200bcf8` as the two-word file-id argument, matching the `FS_OpenFileFast` path. The local copy explains the temporary stack pair. Evidence: the +0x18 load, literal and pair stores at 0x0200c230. |
 
 The `func_0200bbf4` callee clamps the requested size to the space between its
 `+44` and `+40` cursors, stores destination/requested/clamped sizes at
@@ -43,7 +53,7 @@ function itself is still supplied by the delink.
 ## Hard list
 
 Nothing from the matching cards for this translation unit remains on the hard
-list. All sixteen reconstructed functions compare instruction-for-instruction
+list. All twenty-four reconstructed functions compare instruction-for-instruction
 and by relocation against the delinked original and report 100% in objdiff.
 
 ## Validation
