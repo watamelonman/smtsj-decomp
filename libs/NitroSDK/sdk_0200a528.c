@@ -72,6 +72,27 @@ typedef struct Unk0200a528FileId {
     u32 file_id;
 } Unk0200a528FileId;
 
+/* Borrowed FSArchiveFAT record (archive.h): the image top/bottom pair read
+ * for an index in the archive FAT. */
+typedef struct Unk0200a528Fat {
+    u32 top;
+    u32 bottom;
+} Unk0200a528Fat;
+
+/* Borrowed FSiSyncReadParam (fs_command_default.c): table-read request with
+ * the owning archive and the running table position. */
+typedef struct Unk0200a528SyncReadParam {
+    Unk0200a528Archive *arc;
+    u32 pos;
+} Unk0200a528SyncReadParam;
+
+/* Archive list link in the FSArchive layout: unlike FSFile's link, the
+ * archive list stores prev at +0x20 and next at +0x24. */
+typedef struct Unk0200a528ArchiveLink {
+    Unk0200a528File *prev;
+    Unk0200a528File *next;
+} Unk0200a528ArchiveLink;
+
 typedef struct Unk0200a528Queue {
     void *head;
     void *tail;
@@ -115,6 +136,9 @@ struct Unk0200a528File {
             u16 index;
             u32 pos;
         } seekdir;
+        struct {
+            Unk0200a528FileId id;
+        } openfilefast;
         struct {
             u32 top;
             u32 bottom;
@@ -180,7 +204,7 @@ struct Unk0200a528Archive {
     Unk0200a528Queue sync_q;
     Unk0200a528Queue stat_q;
     u32 flag;
-    Unk0200a528FileLink list;
+    Unk0200a528ArchiveLink list;
     u32 base;
     u32 fat;
     u32 fat_size;
@@ -213,6 +237,39 @@ typedef struct Unk0200a528Hash1 {
     u32 index;
 } Unk0200a528Hash1;
 
+/* SHA-1 (DGT_Hash2) context layout from include/nitro/dgt/dgt.h: five state
+ * words, 64-bit bit count, current block index, 64-byte block buffer and the
+ * computed/corrupted flags. The HMAC wrapper owns a local one. */
+typedef struct Unk0200a528Hash2Context {
+    u32 state[5];
+    u32 length_low;
+    u32 length_high;
+    s32 index;
+    u32 block[16];
+    s32 computed;
+    s32 corrupted;
+} Unk0200a528Hash2Context;
+
+/* Internal HMAC descriptor passed by DGT_Hash2CalcHmac (func_0200cba4) to
+ * HmacCalc (func_0200cc38): digest/block sizes, the hash context, the inner
+ * digest buffer and the reset/update/digest callbacks. */
+typedef struct Unk0200a528HmacContext {
+    s32 digest_len;
+    s32 block_len;
+    Unk0200a528Hash2Context *context;
+    void *inner_digest;
+    void (*reset)(Unk0200a528Hash2Context *context);
+    void (*update)(Unk0200a528Hash2Context *context, const void *src, u32 len);
+    void (*digest)(Unk0200a528Hash2Context *context, void *out);
+} Unk0200a528HmacContext;
+
+/* Key pointer/length pair at data_0213ce64 used by FSi_CompareDigest. */
+typedef struct Unk0200a528DigestKey {
+    const void *key;
+    u32 key_len;
+} Unk0200a528DigestKey;
+extern Unk0200a528DigestKey data_0213ce64;
+
 /* Same-unit providers still supplied by the delink. */
 extern int func_0200a69c(Unk0200a528File *file, u32 command);
 extern void func_0200a640(Unk0200a528File *file, int result);
@@ -222,7 +279,7 @@ extern u32 func_0200b1cc(const char *name, int name_len);
 extern int func_0200bab0(Unk0200a528File *file, const char *path,
     Unk0200a528FileId *file_id, void *dir_pos);
 extern int func_0200bcf8(Unk0200a528File *file, Unk0200a528FileId file_id);
-extern void func_0200b9dc(void *arc, u32 result);
+extern void func_0200b9dc(Unk0200a528Archive *arc, u32 result);
 extern void func_0200c070(u32 mode);
 extern u32 func_02010534(void);
 extern int func_0200b898(Unk0200a528Work *work, void *buffer, u32 size);
@@ -256,7 +313,14 @@ extern Unk0200a528RomState data_0215421c;
  * the requested size at +52 and the clamped size at +56, and returns the
  * transferred byte count (or -1 on failure). Evidence: the delinked body
  * 0x0200bbf4 and its use of the +40/+44/+48/+52/+56 members. */
-extern int func_0200bbf4(void *work, void *destination, u32 size, int flag);
+extern s32 func_0200bbf4(Unk0200a528File *file, void *destination, s32 len, int async);
+extern int func_0200a87c(Unk0200a528SyncReadParam *param, void *dst, u32 len);
+extern int func_0200bdec(Unk0200a528File *file);
+extern void func_0200c854(Unk0200a528Hash2Context *context, const void *data, u32 len);
+extern void func_0200c9a8(Unk0200a528Hash2Context *context, void *digest);
+extern void func_0200cba4(void *digest, void *bin_ptr, s32 bin_len, void *key_ptr, s32 key_len);
+extern void func_0200cc38(void *digest, void *bin_ptr, s32 bin_len, void *key_ptr, s32 key_len,
+    Unk0200a528HmacContext *hmac);
 
 /* Walks the allocation free list rooted at data_02155d44 and merges the
  * released block back into its neighbours. Evidence: the delinked body at
@@ -848,4 +912,227 @@ void func_0200c804(Unk0200a528Hash1 *context)
     context->length_low = 0;
     context->length_high = 0;
     context->index = 0;
+}
+
+/* FSi_OpenFileFastCommand: read the FAT entry for the file id stored in the
+ * file's openfilefast argument, copy its top/bottom image bounds into the
+ * openfiledirect argument and translate command 7. A FAT offset beyond
+ * fat_size returns FS_RESULT_FAILURE, and a table-read error is propagated.
+ * Reproduces the public NitroSDK FS_command_default.c body. Evidence: the
+ * fat_size compare with index*8, the FSi_ReadTable call through
+ * func_0200a87c and the command 7 translation at 0x0200b11c. */
+int func_0200b11c(Unk0200a528File *file)
+{
+    Unk0200a528Archive *const arc = file->arc;
+    const u32 index = file->arg.openfilefast.id.file_id;
+    const u32 pos = index * sizeof(Unk0200a528Fat);
+    int result;
+
+    if (pos >= arc->fat_size) {
+        result = 1;
+    } else {
+        Unk0200a528Fat fat;
+        Unk0200a528SyncReadParam param;
+
+        param.arc = arc;
+        param.pos = arc->fat + pos;
+        result = func_0200a87c(&param, &fat, sizeof(fat));
+        if (result == 0) {
+            file->arg.openfiledirect.top = fat.top;
+            file->arg.openfiledirect.bottom = fat.bottom;
+            file->arg.openfiledirect.index = index;
+            result = func_0200a69c(file, 7);
+        }
+    }
+    return result;
+}
+
+/* FSi_ExecuteAsyncCommand: walk the archive's pending files, marking each
+ * file operating, switching it to async unless it is in sync mode and
+ * translating its queued command. Sync-mode files wake their queue and stop;
+ * an async command also stops the walk; otherwise move to the next archive
+ * command via func_0200b278. Reproduces the public NitroSDK FS_archive.c body.
+ * Evidence: the +0x40/+0x8 status writes, the +0x4 sync test and the
+ * func_0200a69c/func_0200b278 loop at 0x0200b48c. */
+void func_0200b48c(Unk0200a528File *file)
+{
+    Unk0200a528Archive *const arc = file->arc;
+
+    while (file != 0) {
+        volatile Unk0200a528File *volatile_file = file;
+        u32 state = func_02007a58();
+        int sync_mode;
+
+        file->stat |= 0x40;
+        sync_mode = (volatile_file->stat & 0x4) ? 1 : 0;
+        if (sync_mode) {
+            func_02006478(&file->queue);
+            func_02007a6c(state);
+            break;
+        } else {
+            file->stat |= 0x8;
+        }
+        func_02007a6c(state);
+        if (func_0200a69c(file, file->command) == 6)
+            break;
+        file = func_0200b278(arc);
+    }
+}
+
+/* FS_NotifyArchiveAsyncEnd: report an asynchronous or synchronous archive
+ * operation end. In async mode clear IS_ASYNC, release the head file with the
+ * result and continue the next queued command; in sync mode store the result
+ * in the head file, clear IS_SYNC under interrupts and wake the sync queue.
+ * Reproduces the public NitroSDK FS_archive.c body. Evidence: the +0x100 flag
+ * test, +0x24 list head load, func_0200a640/func_0200b278 calls and else-branch
+ * wakeup at 0x0200b9dc. */
+void func_0200b9dc(Unk0200a528Archive *arc, u32 result)
+{
+    const volatile Unk0200a528Archive *volatile_arc = arc;
+    int is_async = (volatile_arc->flag & 0x100) ? 1 : 0;
+
+    if (is_async) {
+        Unk0200a528File *file = arc->list.next;
+
+        arc->flag &= ~0x100u;
+        func_0200a640(file, result);
+        file = func_0200b278(arc);
+        if (file != 0)
+            func_0200b48c(file);
+    } else {
+        Unk0200a528File *file = arc->list.next;
+        u32 state = func_02007a58();
+
+        file->error = result;
+        arc->flag &= ~0x200u;
+        func_02006478(&arc->sync_q);
+        func_02007a6c(state);
+    }
+}
+
+/* FSi_ReadFileCore: clamp the requested read length to the remaining file
+ * bytes, store the destination and requested/clamped lengths in the file's
+ * readfile argument, mark synchronous requests and send command 0 (READFILE).
+ * Synchronous calls wait through func_0200bdec and return the bytes advanced,
+ * or -1 on failure; asynchronous calls return the clamped length immediately.
+ * Reproduces the public NitroSDK FS_file.c body. Evidence: the +0x28/+0x2c
+ * clamp, +0x30/+0x34/+0x38 argument stores, command 0 and func_0200bdec wait
+ * at 0x0200bbf4. */
+s32 func_0200bbf4(Unk0200a528File *file, void *destination, s32 len, int async)
+{
+    const s32 pos = (s32)file->prop.file.pos;
+    const s32 rest = (s32)file->prop.file.bottom - pos;
+    const u32 org = (u32)len;
+
+    if (len > rest)
+        len = rest;
+    if (len < 0)
+        len = 0;
+
+    file->arg.readfile.dst = destination;
+    file->arg.readfile.len_org = org;
+    file->arg.readfile.len = (u32)len;
+
+    if (!async) {
+        file->stat |= 0x4;
+    }
+    func_0200b564(file, 0);
+    if (!async) {
+        if (func_0200bdec(file))
+            len = (s32)file->prop.file.pos - pos;
+        else
+            len = -1;
+    }
+    return len;
+}
+
+/* FS_OpenFileFast: attach the archive and two-word file id to the file, send
+ * command 6 (OPENFILEFAST), and on success mark the handle as a file and not a
+ * directory. A null archive pointer fails before sending. Reproduces the
+ * public NitroSDK FS_file.c body. Evidence: the null arc test, +0x08/+0x30/
+ * +0x34 stores, command 6 call and +0x0c status updates at 0x0200bcf8. */
+int func_0200bcf8(Unk0200a528File *file, Unk0200a528FileId file_id)
+{
+    if (file_id.arc == 0)
+        return 0;
+
+    file->arc = file_id.arc;
+    file->arg.openfilefast.id = file_id;
+    if (!func_0200b564(file, 6))
+        return 0;
+
+    file->stat |= 0x10;
+    file->stat &= ~0x20u;
+    return 1;
+}
+
+/* FS_LoadOverlayImage: open the overlay's ROM file, compute its binary size,
+ * clear the overlay image area, read the image into ram_address and close the
+ * handle. Returns 0 if opening or reading the full size fails. Reproduces the
+ * public NitroSDK FS_overlay.c body. Evidence: the 0x48-byte local FSFile,
+ * func_0200c230 id build, func_0200bcf8 open, func_0200c1d8/c1f4 helpers and
+ * func_0200bf04 read against the size at 0x0200c44c. */
+int func_0200c44c(Unk0200a528OverlayInfo *info)
+{
+    Unk0200a528File file;
+    Unk0200a528FileId id;
+    s32 size;
+
+    func_0200ba88(&file);
+    func_0200c230(&id, (Unk0200a528PairSource *)info);
+    if (!func_0200bcf8(&file, id))
+        return 0;
+
+    size = (s32)func_0200c1d8((Unk0200a528Work *)info);
+    func_0200c1f4((Unk0200a528Work *)info);
+    if (func_0200bf04(&file, info->ram_address, (u32)size) != size) {
+        func_0200bdb0(&file);
+        return 0;
+    }
+    func_0200bdb0(&file);
+    return 1;
+}
+
+/* DGT_Hash2CalcHmac: build the SHA-1 HMAC descriptor (20-byte digest, 64-byte
+ * block, a local DGT_Hash2 context, a local inner-digest buffer and the
+ * reset/update/digest callbacks) and run HmacCalc (func_0200cc38). Reproduces
+ * the public NitroSDK DGT Hash2 HMAC body. Evidence: the 28-byte template copy,
+ * the three callback relocations func_0200c804/0200c854/0200c9a8 and the
+ * func_0200cc38 call at 0x0200cba4. */
+void func_0200cba4(void *digest, void *bin_ptr, s32 bin_len, void *key_ptr, s32 key_len)
+{
+    Unk0200a528Hash2Context context;
+    u8 inner_digest[20];
+    Unk0200a528HmacContext hmac = { 20, 64 };
+
+    hmac.context = &context;
+    hmac.inner_digest = inner_digest;
+    hmac.reset = (void (*)(Unk0200a528Hash2Context *))func_0200c804;
+    hmac.update = func_0200c854;
+    hmac.digest = func_0200c9a8;
+    func_0200cc38(digest, bin_ptr, bin_len, key_ptr, key_len, &hmac);
+}
+
+/* FSi_CompareDigest: clear a 20-byte digest, copy the SDK HMAC key through
+ * func_02008904, compute the overlay HMAC with the key/length pair stored at
+ * data_0213ce64 and compare the result word-by-word with the expected digest.
+ * Returns 1 only when all 20 bytes match. Reproduces the public NitroSDK
+ * FS_overlay.c body. Evidence: the 20-byte clear, 64-byte key copy from
+ * data_0213ce64, HMAC call func_0200cba4 and 4-byte comparison loop at
+ * 0x0200c4dc. */
+int func_0200c4dc(const u8 *spec_digest, void *src, int len)
+{
+    int i;
+    u8 digest[20];
+    u8 digest_key[64];
+
+    func_02008848(digest, 0, sizeof(digest));
+    func_02008904(data_0213ce64.key, digest_key, data_0213ce64.key_len);
+    func_0200cba4(digest, src, len, digest_key, (s32)data_0213ce64.key_len);
+
+    for (i = 0; i < sizeof(digest); i += sizeof(u32)) {
+        if (*(const u32 *)(digest + i) != *(const u32 *)(spec_digest + i))
+            break;
+    }
+    return i == sizeof(digest);
 }

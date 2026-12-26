@@ -37,6 +37,7 @@
   at 100% objdiff; verify the full 96-byte `func_02062208` candidate against the
   ROM, and keep the eight-function goal blocked on the documented human-owned
   symbol split that stores its unreachable epilogue as `func_02062264`.
+- M2-T1004: match the NitroSDK `sdk_0200a528.c` FS fast-open command/file open, async command walker, archive async-end handler, read-file core and overlay image loader, plus the overlay digest comparison and Hash2 HMAC wrapper.
 - M2-T1003: match the NitroSDK `sdk_0200a528.c` release-command/archive/path and ROM-archive helpers, file seek/load-archive/overlay-load helpers, packed-name/string compare and SHA-1 reset; document `func_0200c570` on the hard list for its duplicate same-symbol literal relocation.
 - M1-T1085: matched 2 of 4 functions in `game/unit_020aa118` (`func_020ae550`
   and `func_020aadcc` at 100% objdiff); `func_020adb30` and `func_020ab97c`
