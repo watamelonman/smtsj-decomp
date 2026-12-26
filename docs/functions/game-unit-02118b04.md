@@ -27,24 +27,4 @@ and copy contracts. Their presence does not mark the whole TU complete.
 
 ## Hard list
 
-None for M1-T563. The earlier hard-list entry for `GetEntryKey` was stale:
-the inherited null-check/unsigned-halfword-load candidate matches at 100%.
-Unimplemented functions outside this card continue to come from the delink;
-no completion configuration was changed.
-
-## Validation
-
-- `python3 tools/match_gate.py`: all 16 existing C definitions match at 100%.
-- `python3 tools/anticheat.py`: passes.
-- `python3 -m unittest discover -s tests -t . -q`: all 9 tests pass.
-- `python3 tools/checksum.py`: all artifacts byte-identical to the original.
-- No new tests are required by this card; exact objdiff comparison checks the bodies.
-- Attempt 2 revalidated all four gates. Ninja removes the tracked empty
-  `.ninja_lock` during builds; it was restored afterward to avoid an out-of-scope
-  deletion. No C changes were needed.
-- This worker revalidated the inherited implementation: all eight requested
-  report entries are 100%, anticheat passes, all nine tests pass, and checksum
-  confirms identical artifacts. The match gate passes for all 16 C definitions
-  with `FORGE_BASE=c220620a` (before the inherited partial-work commits).
-  Its default `HEAD~1` base includes only documentation changes and therefore
-  reports that no changed C definitions were checked.
+None for M1-T563. The unit still links from the delink until a human marks it complete.

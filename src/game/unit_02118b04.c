@@ -12,10 +12,10 @@ void func_02118974(void);
 void Unk118b04_Nop_118b20(void);
 void Unk118b04_Thunk_02118974(void);
 void Unk118b04_Thunk_0206146c(void);
-void Unk118b04_Set_data_02151b28(u32 arg0);
-int Unk118b04_Unk_118b78(u32 arg0);
-int Unk118b04_Unk_118b90(int arg0,int arg1);
-u32 Unk118b04_Unk_118e74(int arg0);
+void Unk118b04_Set_data_02151b28(u32 value);
+int Unk118b04_Unk_118b78(u32 index);
+int Unk118b04_Unk_118b90(const u8 *work, u32 index);
+u32 Unk118b04_Unk_118e74(int index);
 
 /* Original at 0x02118b20 only returns; this callback has no side effects. */
 void Unk118b04_Nop_118b20(void) { }
@@ -27,9 +27,9 @@ void Unk118b04_Thunk_02118974(void) { func_02118974(); }
 void Unk118b04_Thunk_0206146c(void) { func_0206146c(); }
 
 /* Store the caller's word in data_02151b28 (original literal relocation). */
-void Unk118b04_Set_data_02151b28(u32 arg0)
+void Unk118b04_Set_data_02151b28(u32 value)
 {
-  *data_02151b28 = arg0;
+    *data_02151b28 = value;
 }
 
 u32 func_020445d0(int resource, int index);
@@ -51,32 +51,28 @@ void Unk118b04_SetFlag(int i, int f)
     }
 }
 
-/* Fetch the borrowed work area and query bit 0 at +0x94 + arg0.
- * Original call relocations identify the getter and the explicit-area helper. */
-int Unk118b04_Unk_118b78(u32 arg0)
+/* The two call relocations show that this wrapper supplies the current
+ * borrowed work area. The caller supplies a valid flag index. */
+int Unk118b04_Unk_118b78(u32 index)
 {
-  u32 value;
-  value = Unk02e000_Unk_02e228();
-  return Unk118b04_Unk_118b90(value,arg0);
+    const u8 *work = (const u8 *)Unk02e000_Unk_02e228();
+    return Unk118b04_Unk_118b90(work, index);
 }
 
-/* Original byte load at +0x94 tests bit 0 and normalizes to 0 or 1.
- * arg0 is a borrowed work address; arg1 must index its byte table. */
-int Unk118b04_Unk_118b90(int arg0,int arg1)
+/* The byte load at +0x94 and bit test normalize flag 0 to 0 or 1.
+ * The index must be in range for the borrowed work area's flag table. */
+int Unk118b04_Unk_118b90(const u8 *work, u32 index)
 {
-  return (*(u8 *)(arg0 + arg1 + 0x94) & 1) != 0;
+    return ((work + index)[0x94] & 1) != 0;
 }
 
-/* Read word arg0 from the borrowed work area at +0x14 (original load).
- * The caller must provide a valid word-table index. */
-u32 Unk118b04_Unk_118e74(int arg0)
+/* The scaled load reads a word from the borrowed table at +0x14.
+ * The caller supplies a valid word index. */
+u32 Unk118b04_Unk_118e74(int index)
 {
-  int value;
-  value = Unk02e000_Unk_02e228();
-  return *(u32 *)(value + arg0 * 4 + 0x14);
+    const u32 *work = (const u32 *)Unk02e000_Unk_02e228();
+    return work[0x14 / sizeof(u32) + index];
 }
-
-
 
 /* Query bit 1 of the +0x94 byte table; arg0 must be a valid index. */
 int Unk118b04_Unk_118ba8(int arg0)
