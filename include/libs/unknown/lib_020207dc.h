@@ -2,6 +2,9 @@
 #define LIB_020207DC_H
 #include "types.h"
 
+typedef struct Unk02020b54Bank Unk02020b54Bank;
+typedef struct Unk02020964Block Unk02020964Block;
+
 /** Indexed bank view; entries are 16 bytes wide when flag bit 0 is set and
  * 8 bytes wide otherwise.
  * Evidence: func_0202092c loads the u16 limit at +0, the entry array at +4,
@@ -11,26 +14,30 @@ typedef struct {
     u16 count;
     u16 flags;
     void *entries;
+    u32 reserved8;
+    Unk02020b54Bank *extension;
+    u32 reserved10;
+    Unk02020964Block *extended;
 } Unk0202092cBank;
 
 /** Offset bank reached through the CEBK block selected by func_02020974.
  * Evidence: func_02020b54 loads the u16 entry count at +0 (ldrh [r0]) and the
  * self-relative offset table at +4 (ldr [r0,#4]), then relocates each 32-bit
  * table entry in place. The +2 halfword is not read by the matched code. */
-typedef struct {
+struct Unk02020b54Bank {
     u16 count;
     u16 reserved;
     u32 offsetTable;
-} Unk02020b54Bank;
+};
 
 /** Borrowed wrapper around the bank embedded eight bytes into a resource block.
  * Evidence: func_02020974/func_02020964 address the embedded bank at +8, the
  * same +8 forwarding used by public UnPackExtendedData_. */
-typedef struct {
+struct Unk02020964Block {
     u32 signature;
     u32 size;
     Unk02020b54Bank bank;
-} Unk02020964Block;
+};
 
 /** "CHAR" character bank; +0x14 holds a self-relative pointer.
  * Public identity: func_02020ab0 matches NNS_G2dUnpackNCG in
@@ -50,16 +57,35 @@ typedef struct {
     u32 pointer0c;
 } Unk02020afcNCL;
 
+/** Borrowed eight-byte frame; +4 is its duration (02020cb0 ldrh). */
+typedef struct {
+    void *content;
+    u16 duration;
+    u16 reserved;
+} Unk02020cb0Frame;
+
+/** Borrowed sequence; 02020cb0 bounds the index by +0 and reads frames at +12. */
+typedef struct {
+    u16 count;
+    u16 start;
+    u32 reserved4[2];
+    Unk02020cb0Frame *frames;
+} Unk02020cb0Sequence;
+
 /** Animation controller whose +0x10 word is the accumulated frame time and
  * whose +0x1c word holds the selected animation resource.
  * Evidence: func_02020f1c reads +0x1c as the resource and func_02020f7c stores
  * the new selection there; func_02020ea8 clears +0x10 when the current frame
  * changes. Words this unit does not touch stay reserved. */
 typedef struct {
-    u8 reserved0[0x10];
+    Unk02020cb0Frame *current;
+    Unk02020cb0Frame *active;
+    u32 reverse;
+    u32 enabled;
     u32 frameTime;
-    u8 reserved14[0x8];
-    const void *resource;
+    s32 speed;
+    u32 reserved18;
+    const Unk02020cb0Sequence *resource;
 } Unk02020f7cAnimation;
 
 /** Frame state block reached through the controller's +0x3c word.
@@ -193,5 +219,62 @@ void func_0202124c(Unk02020f7cAnimation *animation, u32 index);
  * Evidence: func_02021608 fills the returned record's +0x24/+0x28/+0x2c slots;
  * the record array base is the registry's +8 pointer and the stride is 48. */
 Unk020215f0Record *func_020215f0(u32 index);
+
+/** Unpack the CEBK bank at block+8, or clear the output on absence.
+ * Evidence: tag 0x4345424b and the relocation call at 02020974. */
+int func_02020974(void *resource, Unk0202092cBank **output);
+
+/** Return a borrowed cell entry, choosing its stride from flag bit zero.
+ * Evidence: 020209b0 bounds by +0 and selects shifts four/three using +2. */
+void *func_020209b0(Unk0202092cBank *bank, u32 index);
+
+/** Unpack a borrowed CHAR bank, clearing output when the tag is absent.
+ * Public source: NNS_G2dGetUnpackedCharacterData in pret/pokediamond
+ * arm9/asm/NNS_G2D_g2d_ncg_load.s (same tag, +8 and unpack sequence). */
+int func_02020a74(void *resource, Unk02020ab0NCG **output);
+
+/** Select a frame when in range; zero-duration frames leave active unchanged.
+ * Evidence: 02020cb0 reads sequence +0/+12 and tests frame halfword +4. */
+int func_02020cb0(Unk02020f7cAnimation *animation, u32 index);
+
+/** Store two caller-supplied halfwords only for state one.
+ * Evidence: 0202104c sets flag 8 at +18 before writing +12/+14. */
+void func_0202104c(Unk020210b0Bank *bank, u16 value0, u16 value1);
+
+/** Reset the caller-owned frame fields and install Q12 identity limits.
+ * Evidence: 020210c0 fills +4..+27 then stores 4096 at +4/+8. */
+void func_020210c0(Unk020210b0Bank *bank);
+
+/** Restart and enable the controller before refreshing its derived state.
+ * Evidence: 0202126c calls the restart provider, writes one at +12, refreshes. */
+void func_0202126c(Unk02020f7cAnimation *animation);
+
+/** Reset a borrowed callback record's slot and install its argument words.
+ * Evidence: 02021608 writes -1/+36 and caller arguments at +40/+44. */
+void func_02021608(u32 index, u32 argument0, u32 argument1);
+
+/** Borrowed cell-animation object; original 020211d8 writes +52/+56/+60. */
+typedef struct { u8 controller[52]; void *cells; s32 index; Unk020210b0Bank state; } Unk020211d8;
+
+/** Unpack a borrowed PLTT block, clearing output on failure. */
+int func_02020ac0(void *resource, Unk02020afcNCL **output);
+/** Find a block by signature in a borrowed binary resource. */
+void *func_02020b0c(void *resource, u32 signature);
+/** Relocate the caller's bank-relative offset table in place, exactly once. */
+void func_02020b54(Unk02020b54Bank *bank);
+/** Initialize caller-owned controller storage, including its inline callback at +32. */
+void func_02020ec4(Unk02020f7cAnimation *animation);
+/** Restart the selected sequence according to speed and direction; return tick status. */
+int func_02020f1c(Unk02020f7cAnimation *animation);
+/** Relocate borrowed cell-bank entries and optional extensions in place, exactly once. */
+void func_020209d8(Unk0202092cBank *bank);
+/** Bind borrowed sequence and cell-bank storage to the caller-owned animation object. */
+void func_020211d8(Unk020211d8 *object, const void *resource, void *cells);
+/** Reset provider-owned G2D cache arrays to their initial sentinel values. */
+void func_02020f8c(void);
+
+/** Handle a reached playback boundary; storage and callback remain provider-owned.
+ * Modes 3/4 reverse direction and modes 2/4 restart; the cursor is clamped. */
+void func_02020b9c(Unk02020f7cAnimation *animation);
 
 #endif
