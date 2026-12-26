@@ -69,3 +69,23 @@ entries remain for this card.
 | `func_020805d8` | 92 | Sets +0x60 to -1 and the +0x01 state to 6 when the +0x08 object reports state 4 through 0207dddc or the +0x94 object reports state 3 through 0208d664; both objects are optional. |
 | `func_02080634` | 108 | Requires the +0x08 object and a non-zero 0207f020 result, then switches on the +0x02 stage: stages 0/1 release the +0x04 provider when 0207dddc reports 3, stage 2 always releases it through 0207c9e8. |
 | `func_020806bc` | 128 | Reports data_0214634c for a null record, otherwise dispatches the +0x01 state 3/1/2/4/5 to 020804cc/0207ffb4/02080378/020805a0/020805d4 and finishes with 02080634 and 020805d8. |
+
+## M2-T734
+
+All eight routines match at 100% in objdiff; no hard-list entries. The record
+view gains the +0x14 stream, the +0x18 per-channel stream array (length 2 is a
+guess), the words at +0x48/+0x4c/+0x50/+0x90/+0x9c/+0xa0/+0xc0 and the flag
+bytes at +0x6c/+0x70..+0x72. Stream objects are called through a method table;
+only the slots at +0x14/+0x18/+0x20/+0x24 are named. Names stay neutral: no
+string or caller establishes an API name.
+
+| Function | Bytes | Evidence and contract |
+| --- | ---: | --- |
+| `func_0207f654` | 236 | Null record reports data_021461ac. Resolves the source through 0208d648 into the +0xac buffer, returning early on a non-zero result. Without a +0x08 object, formats the name (0207c360, 16 bytes) into data_021461d8 via 0207c23c, sets +0x60 to -1 and state 6. Otherwise stores the three returned words at +0xb4/+0xb8/+0xbc, sets +0x01/+0xa8/+0x02 to 1 and notifies 0207f5e8. |
+| `func_0207f850` | 132 | Rejects null record/buffer or negative size (data_0214622c). Opens the buffer with 02081858 between 0207ae14/0207ae20; a null result reports data_02146258, otherwise sets stage 2, attaches via 0207eda4 and notifies 0207f5e8. |
+| `func_0207f900` | 232 | Same as 0207f850 for entry `index` of a big-endian table (count at +4, 8-byte entries from +8 holding an offset from the table start), opened with size 0x40000000. Indices at or past the count return silently. Messages data_02146284/data_021462b0. |
+| `func_0207f9e8` | 132 | Reads three provider positions (0207d7f0/0207d800/0207d81c), resets it (0207d8dc, 0207d770), stores end-start at +0x90 and feeds it to 0207d768, then 0207d778/0207d740, and registers 0207fa6c with self through 0207d75c (literal pool word). |
+| `func_0207fa6c` | 356 | Provider callback. Stages 2/3 without +0x6c stop the provider (0207d768 -1). Otherwise requests a +0x50-byte chunk from the +0x14 stream, reports data_021462e0 if short, releases it, repeats the 0207f9e8 range reset, cycles the stream again in stage 2, calls 0207d8ec and increments +0x4c. |
+| `func_0207fbd0` | 140 | Needs both +0x04 provider and +0x08 object. Stage 4, or a clear +0x6c flag, sends 0x7fffffff to the object through 0207dfdc (with the flag clear, first stopping the provider once 0207d730 reaches +0xc0); with the flag set sends the 0207d800 position divided by 2048 via 0207de08. |
+| `func_02080378` | 340 | Dispatch state 2. When the player's 020839b4 count reaches min(+0x48, 2048), its 020839c0 count is not above 0207d7c0, or the provider is in state 3: unless +0x70, (unless +0x72: 020839a8(player,1), clear +0x9c, copy data_02172a64 to +0xa0) and set state 3; always set +0x71. While the provider is in state 3, zero-fills a (+0x48 * count * 2)-byte chunk of each of the 0207f068 channel streams. |
+| `func_020804cc` | 212 | Dispatch state 3. Without +0x6c and with a non-zero +0xc0 limit, stops the provider once 0207d730 reaches it. If the provider is in state 3, stores its 0207d7a0 channel count in data_021734ec, calls 02083a20, polls each channel stream's +0x24 method into data_021734e8 and stops at the first value >= 64; if none, calls 0208399c(player,0) and sets state 4. |
