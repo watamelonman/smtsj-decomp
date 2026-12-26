@@ -60,20 +60,24 @@ s32 func_0205c00c(s32 bytes)
     return bytes & ~3;
 }
 
+/** Passes one chunk to the range provider func_02006c94, then to the transfer provider. */
+static inline void Unk05bf18_CopyChunk(u8 *destination, const u8 *source, s32 bytes, Unk05bf18_Copy copy)
+{
+    func_02006c94(source, bytes);
+    copy(source, destination, bytes);
+}
+
 /** Processes a scanline-budgeted chunk; original offsets establish byte progress. */
 int func_0205c064(Unk05bf18_Request *request, Unk05bf18_Copy copy)
 {
-    u32 remaining;
     s32 bytes;
-    if (request->progress >= request->size) return 1;
+    s32 remaining;
+    if (request->progress >= request->size)
+        return 1;
     remaining = request->size - request->progress;
-    bytes = func_0205c00c(remaining);
-    if (bytes > 0) {
-        u32 offset = request->size - remaining;
-        const u8 *source = request->source;
-        u8 *destination = request->destination;
-        func_02006c94(source + offset, bytes);
-        copy(source + offset, destination + offset, bytes);
+    if ((bytes = func_0205c00c(remaining)) > 0) {
+        Unk05bf18_CopyChunk(request->destination + (request->size - remaining),
+                            request->source + (request->size - remaining), bytes, copy);
         request->progress += bytes;
     }
     return request->progress >= request->size;

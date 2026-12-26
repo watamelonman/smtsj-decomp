@@ -188,7 +188,7 @@
 
 - M2-T224 follow-up: remove the inherited nonmatching chunk-helper candidate and record the unresolved sixth-function investigation.
 
-- M2-T224: match five stack and scanline-budgeted transfer-ring helpers in `sdk_0205bf18`; document the remaining chunk helper on the hard list, including the unsuccessful second-attempt register-allocation investigation.
+- M2-T224: match all six stack and scanline-budgeted transfer-ring helpers in `sdk_0205bf18`.
 - M2-T1055 review: correct DEC-541 and record the protected configuration handoff; card remains incomplete pending qsort and table-symbol validation.
 - M2-T1055: match seven of eight targeted MSL functions, including public-source strcpy and unsigned 32/64-bit scanners; document the qsort split epilogue and character-table symbol prerequisite.
 - M2-T341: match eight shared command accessors and script wrappers in `libs/unknown/lib_020b8ac8.c`.
