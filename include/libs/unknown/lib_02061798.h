@@ -28,11 +28,21 @@ typedef struct Unk061798ResultB {
     u32 unk_0020;
     u32 unk_0024;
     u32 unk_0028;
-    u8 pad_002c[0x20];
+    u8 pad_002c[6];
+    s16 unk_0032;
+    s16 unk_0034;
+    u8 pad_0036[2];
+    u32 unk_0038;
+    u32 unk_003c;
+    s8 unk_0040;
+    u8 pad_0041[3];
+    u32 unk_0044;
+    s8 unk_0048;
+    u8 pad_0049[3];
     u32 unk_004c;
     u32 unk_0050;
     u8 unk_0054;
-    s8 unk_0055;
+    u8 unk_0055;
     u8 pad_0056[2];
     u32 unk_0058;
     s32 unk_005c;
@@ -95,7 +105,7 @@ struct Unk061798Object {
     s8 unk_0034;
     s8 unk_0035;
     s8 unk_0036;
-    u8 pad_0037;
+    s8 unk_0037;
     u32 unk_0038;
     u32 unk_003c;
     u8 pad_0040[4];
@@ -314,4 +324,81 @@ s32 func_020654cc(void);
 void func_02065b10(s32 kind, s32 id);
 /* Zeroes the first registry record with this id and sets its id to -1. */
 void func_020617c8(u32 id);
+/* Borrowed view of the fields reset by func_02061fac. It is kept apart from
+ * Unk061798Object because the two disagree on the widths at +0x58..+0x80.
+ * The array lengths are the loop bounds of the original. */
+typedef struct Unk061798Setup {
+    u8 pad_0000[0x50];
+    u32 unk_0050;
+    u32 unk_0054;
+    u8 unk_0058;
+    u8 unk_0059;
+    u8 unk_005a;
+    u8 pad_005b;
+    u32 unk_005c[5];
+    u8 unk_0070[5];
+    u8 pad_0075;
+    u16 unk_0076[5];
+    u8 unk_0080;
+    s8 unk_0081;
+    u8 pad_0082[2];
+    u32 unk_0084;
+    u32 unk_0088;
+    u32 unk_008c;
+    u8 pad_0090[2];
+    u8 unk_0092;
+    u8 unk_0093[10];
+    u8 pad_009d[3];
+    s32 unk_00a0;
+    u32 unk_00a4;
+} Unk061798Setup;
+
+/* Borrowed source description of a queued graphics transfer; the word roles
+ * follow the descriptor filled by func_02062140. */
+typedef struct Unk061798Source {
+    u32 unk_0000;
+    u32 unk_0004;
+    u32 unk_0008;
+    u32 unk_000c;
+    u32 unk_0010;
+} Unk061798Source;
+
+/* Borrowed view of the child object: its transfer source and the bounds record
+ * handed to func_0205aa78. */
+typedef struct Unk061798Canvas {
+    u8 pad_0000[0x14];
+    Unk061798Source *unk_0014;
+    u8 unk_0018[1]; /* size not established */
+} Unk061798Canvas;
+
+/* Caller-owned 36-byte record queued through func_0205b234; this unit writes
+ * only the first six words. */
+typedef struct Unk061798Transfer {
+    u32 unk_0000[6];
+    u32 unk_0018[3];
+} Unk061798Transfer;
+
+/* Halfword text and the current index into it. */
+typedef struct Unk061798Cursor {
+    const u16 *unk_0000;
+    u32 unk_0004;
+} Unk061798Cursor;
+
+/* Resets the object's text state, then forwards the first five arguments to
+ * func_020633e0; flags is stored at +0x8c. */
+void func_02061fac(Unk061798Setup *object, s8 value, u32 a, u32 b, u32 c, u32 flags);
+/* Queues a transfer of the child object's source into its bounds. */
+void func_02062140(Unk061798Object *object);
+/* Consumes the next text code and returns one when func_020632c0 stops. */
+s32 func_020623b8(Unk061798Object *object);
+/* Skips count - 1 text entries; on reaching 0xffff, stops at the next 0xfffe. */
+void func_02063364(Unk061798Cursor *cursor, u8 count);
+/* Counts slot codes up to the first one that stops the run. */
+s32 func_020635a4(Unk061798Object *object);
+/* Advances the +0x38 transition countdown and finishes it when it expires. */
+void func_02063e3c(Unk061798ResultB *result);
+/* Advances the +0x44 transition countdown and finishes it when it expires. */
+void func_02063ecc(Unk061798ResultB *result);
+/* Shows message 13 or 12 about id, according to the id's entry type. */
+void func_02065aa4(s32 id, s32 value);
 #endif

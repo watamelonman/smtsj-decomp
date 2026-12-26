@@ -789,3 +789,52 @@ nine repository unit tests and `tools/match_gate.py` (all 78 selected C
 functions in the changed files at 100%) pass. `func_02062208` remains omitted
 solely because the protected symbol split has not been corrected; compiling
 the candidate still reports 96 bytes against the configured 92-byte target.
+
+## M2-T1068
+
+All eight match at 100%. Names stay neutral linker symbols: no string or public
+SDK source identifies them. `func_02062140` follows the descriptor layout of
+the transfer wrappers in `libs/NitroSDK/sdk_0205b900.c`.
+
+## func_02061fac — 152 bytes
+
+Sets +0x50 to 1, stores the second argument at +0x81 and the sixth at +0x8c,
+clears the mode bytes and the five- and ten-entry arrays, sets +0xa0 to -1 and
+forwards the first five arguments to `func_020633e0`. Uses its own view
+(`Unk061798Setup`) because the field widths differ from `Unk061798Object`.
+
+## func_02062140 — 128 bytes
+
+Reads the child's bounds sizes (`func_0205aa78`) and queues six source words
+through `func_0205b234` with callback `Unk05ae50_Unk_05b228`.
+
+## func_020623b8 — 124 bytes
+
+Unless the cursor at +0x18 already stops the run, advances +0x18 and +0x37,
+sets +0x44, and restarts the +0x4c counter (limit 12) when `func_02062350`
+accepts the slot. Returns whether `func_020632c0` returned 1.
+
+## func_02063364 — 124 bytes
+
+Skips `count - 1` halfwords. On 0xffff it moves to the next 0xfffe and returns.
+
+## func_020635a4 — 108 bytes
+
+Counts slot codes, including a leading 0x8002, up to a later 0x8002 or a code
+accepted by `func_0204f9fc`.
+
+## func_02063e3c — 144 bytes
+
+Counts down +0x40 while +0x38 is 1 or 3. On expiry it sets +0x38/+0x3c to 2,
+or copies +0x34 to +0x32 and clears both; then clears the child's +0x48.
+
+## func_02063ecc — 136 bytes
+
+The same countdown for +0x48 and +0x44. State 1 copies +0x55 to +0x54 before
+entering state 2. +0x55 is typed `u8` because the original loads it with `ldrb`.
+
+## func_02065aa4 — 108 bytes
+
+Plays sound 19, registers message arguments 8 (id) and 1 (low half of the
+value), shows message 13 for entry type 0 or 2 and 12 otherwise, and sets the
+singleton's +0x24.
