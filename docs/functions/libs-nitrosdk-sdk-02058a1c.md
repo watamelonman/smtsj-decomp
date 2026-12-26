@@ -57,6 +57,11 @@ human-owned; contracts below come from the original ARM instructions.
 | `func_020598ac` | Programs the geometry registers 0x040004a8/0x040004ac/0x040004a4 from the draw state's +0x18 format and +0x00/+0x04/+0x08 words plus the display state returned by `func_02057dc0`; flags bits 16/18/19/20/21/22 select the origin, the direct 0x60030000 command, the format bits and the size source. | 100% |
 | `func_020599c4` | Writes four 20-byte corners (x0,y0),(x0,y1),(x1,y1),(x1,y0) in 4096ths, each shifted by the display scroll value at data_0215f05c+0x1c modulo the rectangle width/height; flags bits 8/9 pick the positive/negative horizontal remainder and bits 10/11 the vertical one. | 100% |
 | `func_02059d5c` | Allocates a texture into the first free data_02169974 slot: stores format and size shifts at +0x18/+0x1c/+0x20, names it with `func_02013c3c` and "CreateTex %dx%d" (data_02143bbc), creates the entry, parses the +0x18 parameter block, allocates and clears the two data halves and links them at entry +0x0c/+0x10/+0x58; returns the slot or null after `func_02007e94`. | 100% |
+| `func_02059ae8` | Flips four 20-byte corners by swapping pairs with a -0x1000 offset; flags 0x1000/0x2000/0x4000 select the horizontal, vertical or combined swap sequence. | not matched (hard list) |
+| `func_02058d04` | Builds a 56-byte draw descriptor from a record, mode, coordinates, scale and flags, fills the bounds from the record's +0x50 table or +0x28/+0x2a fallback, selects a geometry mode and submits slot 0 between the matrix push/pop writes. | not matched (hard list) |
+| `func_0205a3d8` | 4-bit texel blit that writes only zero destination texels, with the style colour override. | not matched (hard list) |
+| `func_0205a508` | 2-bit texel blit that overwrites destination texels, with the style colour override. | not matched (hard list) |
+| `func_0205a644` | 2-bit texel blit that writes only zero destination texels, with the style colour override. | not matched (hard list) |
 
 No new module boundary was added: the borrowed global, table and object views live in the source
 file, and the original linker symbols keep their relocation targets. The new functions add a
@@ -98,12 +103,18 @@ remaining difference is not reachable by source order alone with the pinned tool
   exactly (95.96%); only the two temporaries differ (original r3/r2, ours ip/r3). Tried: two
   temps with every declaration order, block-scoped and initialized temps, `u32`/`s32`,
   `register`, one reused temp, a struct temp, and sequential `return` form. The `-O1,p` compile
-  gives r3/r2 but a different schedule; `-O4,p` always gives ip/r3 for this source shape.
+  gives r3/r2 but a different schedule; `-O4,p` always gives ip/r3 for this source shape. A
+  two-step `b->x = x; b->x -= 0x1000;` variant does reach the original r3/r2/r0 allocation, but
+  the subtraction is still emitted as `sub r0, r3` after the `a->y` store instead of
+  `sub r3, r3` before it (three instructions differ); every statement permutation of that form
+  was tried.
 - `func_02058d04` (draw-state packet submission): the descriptor build, the 0x400a8001 base
   word, the 1.0f scale check, the mode jump table and the matrix push/pop all match (94.99%);
   only the +0x50 table branch's four halfword loads and the +0x28/+0x2a fallback colouring
   differ (original r3/r2/r1/r0, ours ip/r4/r3/r2). Tried: direct field reads, `u16` locals in
-  several orders, `u32` locals, and an explicit `case 0`/`default` merge.
+  several orders, `u32` locals, an explicit `case 0`/`default` merge, direct `record->unk_50[mode]`
+  indexing, and a `u8` selector; the table branch's `entry` pointer still lands in r2 instead
+  of r4, which cascades into the halfword colouring and the prologue's callee-saved set.
 - `func_0205a3d8` (4-bit blit, write only zero destination texels): format check, source and
   destination index arithmetic, nibble parity and the colour override match (62.67%). The
   prologue (original pushes r3 and uses 8 bytes, ours 12) and the loop's register colouring
@@ -112,7 +123,10 @@ remaining difference is not reachable by source order alone with the pinned tool
 - `func_0205a508` (2-bit blit, overwrite): the format check, the 2-bit shift/mask sequence and
   the destination write match (65.84%). Original keeps x/y in r9/r8 and src data in fp; ours
   keeps them in lr/r4 and spills src data. Tried: declaration orders for x/y/width/height/span,
-  colour in the outer loop, `value & 0xff` inline, and the `(u8)(3 << shift)` mask form.
+  colour in the outer loop, `value & 0xff` inline, and the `(u8)(3 << shift)` mask form. Also
+  tried all 120 permutations of the setup statements (width/height/span/src/dst); the target's
+  two-slot frame requires `span` in r7 and `color` in r5, while the pinned allocator puts
+  `span` in r5 and spills `color` (or `src`), giving a three-slot frame.
 - `func_0205a644` (2-bit blit, write only zero destination texels): the destination-zero guard,
   the two 2-bit readers and the masked write match (64.91%); the prologue and loop colouring
   differ as in `func_0205a508`. Tried the same declaration/colour/mask variants.
