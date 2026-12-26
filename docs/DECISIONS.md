@@ -1115,3 +1115,28 @@ CPU read loops advance the same three fields by one page. Separate inline
 helpers preserve the unsigned pending flag in the interrupt handler and the
 direct branch on remaining length in the polling loop. With a single signed
 helper MWCC folds the interrupt handler's flag into the branch.
+
+## DEC-547 — Preserve CARD backup, request and DMA code-generation layout
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** The five CARD routines added to `libs/NitroSDK/sdk_0200f064.c`
+follow the public NitroSDK CARD sources, but their bodies depend on several
+observable compiler layout constraints. In `func_0200f784` the backup-cache
+page address is held in a `u32` local declared between `size` and `reqType`;
+a pointer local is rematerialized last and exchanges the original `r6`/`r7`
+assignment, while the `goto next_chunk` form keeps the original verification
+branch polarity. In `func_0200f400` each capability update is written as an
+individual OR statement so MWCC picks the original immediate split and
+scheduling (for example `0x40` then `0x4300`). In `func_0200fdf8` the ITCM
+base keeps the `func_01ff8000` symbol relocation and the comparison operands
+are written in the order that keeps the original branch and conditional-move
+sequence. In `func_02010360`, `cardSendPxi` is the public `CARDi_SendPxi`
+inline helper and the request loop uses the public `switch` shape; this makes
+MWCC spill `retryCount` and keep the interrupt state in `r8`, matching the
+target.
+**Decision.** Keep these source forms. They preserve the same C behaviour and
+produce 100% objdiff for all five routines without assembly or raw byte data.
+**Cost accepted.** The locals and comparison order are not the shortest way to
+spell the same expressions; they are code-generation constraints.
+**What would make us revisit.** A simpler C form that still reproduces every
+instruction and register allocation under mwccarm 2.0/sp1p5.
