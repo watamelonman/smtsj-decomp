@@ -1090,6 +1090,18 @@ In func_0200f2f8 the original branches directly to the single flag test at
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
 
+## DEC-549 — 0205c3fc track helpers depend on MWCC register and switch lowering
+
+`func_0205cbc0` must address the work tracks through `work->ch[]` directly.
+Using local `Unk05c3fc_Channel *` aliases makes MWCC keep the first cached
+payload in r1 and hoist the `mov r0,work` call setup; the direct form keeps it
+in r0 exactly as the ROM does. `func_0205cce8` must list the no-op mask values
+(1, 8, 16, 32, 64) as fallthrough cases to the zero payload. Without those
+labels MWCC emits a compare chain; with them it emits the original 0..8 jump
+table plus the 16/32/64/128 decision tree. Both forms are ordinary C and match
+the original instructions at 100%; they encode compiler behaviour, not a new
+runtime contract.
+
 ## DEC-547 — Leave the two sdk_02005c80 CP15 cache bodies on the hard list
 
 `func_02006c94` (`DC_FlushRange`) and `func_02006bfc` (`DC_StoreAll`) are
