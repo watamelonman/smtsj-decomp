@@ -511,6 +511,44 @@ array indexing for the return reproduce the original register allocation;
 loop strength reduction and rotation are disabled locally. See DEC-031.
 Objdiff: 100%.
 
+## M2-T1067 matches
+
+No matching public SDK/MSL source was identified for these game-text helpers, so they use neutral names.
+
+## func_02062350 — 104 bytes
+
+Returns nonzero only when the slot at +0x14 reads code 0x8001, the signed byte at +0x34 is not -1, the second reader of the slot does not return 0x8002, and the +0x50 word is nonzero.
+
+## func_02062948 — 100 bytes
+
+Per-step update: clears +0x44 and stops if +0x48 is 1. While the signed halfword at +0x4c is below the unsigned one at +0x4e it only increments it; otherwise state 1 at +0x10 runs `func_02063308`, and +0x8 is incremented. The empty cases 0 and 3 keep the original compare sequence. +0x4c is now typed `s16` (`ldrsh`).
+
+## func_02063610 — 104 bytes
+
+With +0x50 nonzero: returns 0 if +0x88 is set, else sets +0x84 to 1 and the threshold to -1 and returns 1. Otherwise state 1 at +0x10 calls `func_020621c0` until it returns nonzero and returns 1; other states return 0.
+
+## func_020642bc — 96 bytes
+
+Status code for +0x50 mode 2 (else 0): 1 if `func_0206557c` is false, 2 while the +0x68 countdown is positive, 4 if +0x8 is 5, else 5 or 3 by whether +0x5c is nonzero.
+
+## func_020643b4 — 92 bytes
+
+Passes `level * 24 / 16` (as u8) to `func_02057e18`, calls `func_02057fd8`, draws through `func_02057d54(0, 0, 0, 256, 192, 17)` and restores 31. The fade/alpha reading rests on those arguments and the other callers passing 31 to `func_02057e18`.
+
+## func_020654cc — 96 bytes
+
+Returns 1 without a singleton and 0 for +0x8 states 3 and 4; otherwise 1 only when both `func_0206433c` and `func_0206431c` hold.
+
+## func_02065b10 — 100 bytes
+
+Passes id 13 to `Unk0a0ce4_Unk_0a0da4`, sets message arguments 6 = `id` and 7 = byte +2 of `func_020a1428(id)`, shows message 0x51 for kind 1 or 0x50 otherwise through `func_0206597c`, and sets singleton +0x24.
+
+## func_020617c8 — 96 bytes
+
+Scans the four 56-byte font records for `id` at +0x20, zeroes the first match
+with `func_02008848(entry, 0, 56)` and stores -1 in its id. It uses the DEC-029
+loop pragmas and three spellings of the record address (DEC-553).
+
 ## Hard list
 
 - `func_02062264` (4 bytes): the original instruction is only
@@ -751,3 +789,52 @@ nine repository unit tests and `tools/match_gate.py` (all 78 selected C
 functions in the changed files at 100%) pass. `func_02062208` remains omitted
 solely because the protected symbol split has not been corrected; compiling
 the candidate still reports 96 bytes against the configured 92-byte target.
+
+## M2-T1068
+
+All eight match at 100%. Names stay neutral linker symbols: no string or public
+SDK source identifies them. `func_02062140` follows the descriptor layout of
+the transfer wrappers in `libs/NitroSDK/sdk_0205b900.c`.
+
+## func_02061fac — 152 bytes
+
+Sets +0x50 to 1, stores the second argument at +0x81 and the sixth at +0x8c,
+clears the mode bytes and the five- and ten-entry arrays, sets +0xa0 to -1 and
+forwards the first five arguments to `func_020633e0`. Uses its own view
+(`Unk061798Setup`) because the field widths differ from `Unk061798Object`.
+
+## func_02062140 — 128 bytes
+
+Reads the child's bounds sizes (`func_0205aa78`) and queues six source words
+through `func_0205b234` with callback `Unk05ae50_Unk_05b228`.
+
+## func_020623b8 — 124 bytes
+
+Unless the cursor at +0x18 already stops the run, advances +0x18 and +0x37,
+sets +0x44, and restarts the +0x4c counter (limit 12) when `func_02062350`
+accepts the slot. Returns whether `func_020632c0` returned 1.
+
+## func_02063364 — 124 bytes
+
+Skips `count - 1` halfwords. On 0xffff it moves to the next 0xfffe and returns.
+
+## func_020635a4 — 108 bytes
+
+Counts slot codes, including a leading 0x8002, up to a later 0x8002 or a code
+accepted by `func_0204f9fc`.
+
+## func_02063e3c — 144 bytes
+
+Counts down +0x40 while +0x38 is 1 or 3. On expiry it sets +0x38/+0x3c to 2,
+or copies +0x34 to +0x32 and clears both; then clears the child's +0x48.
+
+## func_02063ecc — 136 bytes
+
+The same countdown for +0x48 and +0x44. State 1 copies +0x55 to +0x54 before
+entering state 2. +0x55 is typed `u8` because the original loads it with `ldrb`.
+
+## func_02065aa4 — 108 bytes
+
+Plays sound 19, registers message arguments 8 (id) and 1 (low half of the
+value), shows message 13 for entry type 0 or 2 and 12 otherwise, and sets the
+singleton's +0x24.

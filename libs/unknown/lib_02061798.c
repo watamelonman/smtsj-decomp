@@ -11,12 +11,10 @@ extern void func_02061c28(u32 id, u16 *out, const char *text);
 extern s32 func_020bab80(void);
 extern void func_0205a21c(Unk061798Object *object, u32 value);
 extern void func_02059ec8(Unk061798Object *object, u32 value);
-extern void func_02062140(Unk061798Object *object);
 extern void func_02007e94(void);
 extern u32 Unk0d297c_Unk_0d32ac(void **slot);
 extern s32 func_0204f9d8(u32 code);
 extern s32 func_02062434(Unk061798Object *object);
-extern s32 func_020623b8(Unk061798Object *object);
 
 /* Appends a character code; returns the result object that func_02063a44
  * forwards (distinct from func_02063a50's singleton). */
@@ -740,7 +738,8 @@ void func_02064370(Unk061798ResultB *result)
     func_02062140(result->unk_0000);
 }
 
-/* Clamps mode to three and updates both mode bytes only outside a transition (+0x58). */
+/* Clamps mode to three and updates both mode bytes only outside a transition
+ * (+0x58). The (s8) cast keeps the original's untruncated byte stores. */
 void func_02065454(u32 mode)
 {
     Unk061798ResultB *result = func_02063a60();
@@ -749,7 +748,7 @@ void func_02065454(u32 mode)
     if (result->unk_0058 != 0) return;
     func_0206435c((Unk061798Object *)result);
     result->unk_0054 = mode;
-    result->unk_0055 = mode;
+    result->unk_0055 = (s8)mode;
 }
 
 /* Sets +0x70 once and clears +0x74 on first enable; zero disables without resetting the byte. */
@@ -894,3 +893,328 @@ void func_02063308(Unk061798Object *object)
 }
 
 #pragma pop
+
+/* Display-list and polygon-attribute providers used by the fade quad; the six
+ * arguments of func_02057d54 are x, y, z, width, height and 17. */
+extern void func_02057e18(u32 alpha);
+extern void func_02057fd8(void);
+extern void func_02057d54(s32 x, s32 y, s32 z, s32 width, s32 height, s32 last);
+/* Second reader of the same slot that Unk0d297c_Unk_0d32ac reads. */
+extern u32 Unk0d297c_Unk_0d32c0(void **slot);
+/* Sound-effect request, table lookup and message-argument setter. */
+extern void Unk0a0ce4_Unk_0a0da4(s32 se);
+extern u8 *func_020a1428(s32 id);
+extern void func_0204faf0(s32 group, s32 value);
+
+/* Tests the two consecutive slot codes 0x8001/0x8002 against the threshold
+ * byte and reports whether the +0x50 mode is active. */
+s32 func_02062350(Unk061798Object *object)
+{
+    if (Unk0d297c_Unk_0d32ac(&object->unk_0014) != 0x8001) return 0;
+    if (object->unk_0034 == -1) return 0;
+    if (Unk0d297c_Unk_0d32c0(&object->unk_0014) == 0x8002) return 0;
+    return object->unk_0050 != 0;
+}
+
+/* Per-step update: clears +0x44, then advances the +0x4c counter toward +0x4e;
+ * once it gets there, state 1 runs func_02063308 and +8 is incremented. */
+void func_02062948(Unk061798Object *object)
+{
+    object->unk_0044 = 0;
+    if (object->unk_0048 == 1) return;
+    if (object->unk_004c < object->unk_004e) {
+        object->unk_004c++;
+        return;
+    }
+    switch (object->unk_0010) {
+    case 0:
+        break;
+    case 1:
+        func_02063308(object);
+        break;
+    case 3:
+        break;
+    }
+    object->unk_0008++;
+}
+
+/* In +0x50 mode, raises the +0x84 flag and sets the threshold to -1 unless
+ * +0x88 is set; otherwise, in state 1, steps the text until setup reports a
+ * stop. */
+s32 func_02063610(Unk061798Object *object)
+{
+    if (object->unk_0050 != 0) {
+        if (object->unk_0088 != 0) return 0;
+        object->unk_0084 = 1;
+        func_02063584(object, -1);
+        return 1;
+    }
+    if (object->unk_0010 == 1) {
+        while (func_020621c0(object) == 0) {
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* Status code for mode 2: 1 when func_0206557c is false, 2 while the countdown
+ * runs, 4 for +8 state 5, else 5 or 3 by the +0x5c word. */
+s32 func_020642bc(Unk061798Object *object)
+{
+    if (object->unk_0050 != 2) return 0;
+    if (func_0206557c() == 0) return 1;
+    if (func_020642a8(object) != 0) return 2;
+    if (object->unk_0008 == 5) return 4;
+    return object->unk_005c != 0 ? 5 : 3;
+}
+
+/* Scales level by 24/16 into the polygon alpha, draws a 256x192 quad and then
+ * restores alpha 31. */
+void func_020643b4(s32 level)
+{
+    func_02057e18((u8)(level * 24 / 16));
+    func_02057fd8();
+    func_02057d54(0, 0, 0, 256, 192, 17);
+    func_02057e18(31);
+}
+
+/* Reports the singleton as idle: absent is idle, +8 states 3 and 4 are not,
+ * and otherwise both func_0206433c and func_0206431c must hold. */
+s32 func_020654cc(void)
+{
+    Unk061798ResultB *result = func_02063a50();
+    u32 state;
+    if (result == 0) return 1;
+    state = result->unk_0008;
+    switch (state) {
+    case 2:
+        break;
+    case 3:
+    case 4:
+        return 0;
+    }
+    if (func_0206433c((Unk061798Object *)result) == 0) return 0;
+    return func_0206431c((Unk061798Object *)result) != 0;
+}
+
+/* Sets message arguments 6 (id) and 7 (byte +2 of the record for id), shows
+ * message 0x51 for kind 1 or 0x50 otherwise, and sets the singleton's +0x24. */
+void func_02065b10(s32 kind, s32 id)
+{
+    Unk061798ResultB *result = func_02063a60();
+    s32 message;
+    u8 value;
+    Unk0a0ce4_Unk_0a0da4(13);
+    value = func_020a1428(id)[2];
+    func_0204faf0(6, id);
+    func_0204faf0(7, value);
+    message = 0x50;
+    switch (kind) {
+    case 0:
+        break;
+    case 1:
+        message = 0x51;
+        break;
+    }
+    func_0206597c(message);
+    result->unk_0024 = 1;
+}
+
+/* Byte fill (destination, value, size). */
+extern void func_02008848(void *dst, int value, u32 size);
+
+/* Finds the registry entry whose +0x20 id matches, zeroes the whole record and
+ * stores -1 in its id so the slot reads as unused; does nothing when no entry
+ * matches. The three spellings of the record address keep the original's two
+ * separate mla computations, under the loop pragmas of DEC-029. See DEC-553. */
+#pragma push
+#pragma opt_strength_reduction off
+#pragma opt_rotateloops off
+void func_020617c8(u32 id)
+{
+    u32 i;
+    for (i = 0; i < 4; i++) {
+        if (id == ((Unk061798Font *)((u8 *)data_0216b4c0 +
+                                     i * sizeof(Unk061798Font)))->unk_0020) {
+            func_02008848(&data_0216b4c0[i], 0, 56);
+            ((Unk061798Font *)((u32)data_0216b4c0 + i * 56))->unk_0020 = -1;
+            return;
+        }
+    }
+}
+#pragma pop
+
+/* Providers for the text setup, transfer and message helpers below. */
+extern void func_020633e0(Unk061798Setup *object, s8 value, u32 a, u32 b, u32 c);
+extern void func_0205aa78(void *bounds, u32 *first, u32 *second, s16 *a, s16 *b);
+extern void Unk05ae50_Unk_05b228(void);
+extern void func_0205b234(Unk061798Transfer *transfer, void (*callback)(void),
+                          Unk061798Source *source);
+extern u16 *Unk0d297c_Unk_0d32f8(void **slot);
+extern u8 Unk09974c_GetEntryUnk08(u32 id);
+
+/* Resets mode, counters and per-entry arrays, sets +0xa0 to -1, then hands the
+ * first five arguments to func_020633e0. */
+void func_02061fac(Unk061798Setup *object, s8 value, u32 a, u32 b, u32 c, u32 flags)
+{
+    s32 j, i;
+    object->unk_0050 = 1;
+    object->unk_0081 = value;
+    object->unk_008c = flags;
+    object->unk_0054 = 0;
+    object->unk_0058 = 0;
+    object->unk_0059 = 0;
+    object->unk_005a = 0;
+    object->unk_0080 = 0;
+    object->unk_0084 = 0;
+    object->unk_0088 = 0;
+    for (i = 0; i < 5; i++) {
+        object->unk_005c[i] = 0;
+        object->unk_0070[i] = 0;
+        object->unk_0076[i] = 0;
+    }
+    object->unk_0092 = 0;
+    for (j = 0; j < 10; j++) {
+        object->unk_0093[j] = 0;
+    }
+    object->unk_00a0 = -1;
+    object->unk_00a4 = 0;
+    func_020633e0(object, value, a, b, c);
+}
+
+/* Reads the child's bounds sizes and queues its source words for transfer. */
+void func_02062140(Unk061798Object *object)
+{
+    Unk061798Canvas *canvas = (Unk061798Canvas *)object->unk_0000;
+    Unk061798Transfer transfer;
+    u32 first, second;
+    func_0205aa78(canvas->unk_0018, &first, &second, 0, 0);
+    transfer.unk_0000[0] = canvas->unk_0014->unk_000c;
+    transfer.unk_0000[1] = canvas->unk_0014->unk_0000;
+    transfer.unk_0000[2] = first;
+    transfer.unk_0000[3] = canvas->unk_0014->unk_0010;
+    transfer.unk_0000[4] = canvas->unk_0014->unk_0004;
+    transfer.unk_0000[5] = second;
+    func_0205b234(&transfer, Unk05ae50_Unk_05b228, canvas->unk_0014);
+}
+
+/* Steps to the next code unless the current one already stops the run; a code
+ * accepted by func_02062350 restarts the +0x4c counter with a limit of 12. */
+s32 func_020623b8(Unk061798Object *object)
+{
+    if (object->unk_0018 >= 0 && func_020632c0(object) == 1) return 1;
+    object->unk_0018++;
+    object->unk_0037++;
+    object->unk_0044 = 1;
+    if (func_02062350(object) != 0) {
+        object->unk_004e = 12;
+        object->unk_004c = 0;
+    }
+    return func_020632c0(object) == 1;
+}
+
+/* Skips count - 1 halfwords; a 0xffff entry moves the index to the following
+ * 0xfffe and ends the skip. */
+void func_02063364(Unk061798Cursor *cursor, u8 count)
+{
+    for (count--; count != 0; count--) {
+        if (cursor->unk_0000[cursor->unk_0004] == 0xffff) {
+            while (cursor->unk_0000[cursor->unk_0004] != 0xfffe) {
+                cursor->unk_0004++;
+            }
+            return;
+        }
+        cursor->unk_0004++;
+    }
+}
+
+/* Counts codes from the slot, including a leading 0x8002, until a later 0x8002
+ * or a code accepted by func_0204f9fc. */
+s32 func_020635a4(Unk061798Object *object)
+{
+    u16 *text = Unk0d297c_Unk_0d32f8(&object->unk_0014);
+    s32 count = 0;
+    if (*text == 0x8002) {
+        text++;
+        count++;
+    }
+    if (func_0204f9fc(*text) == 0) {
+        do {
+            if (*text == 0x8002) {
+                count++;
+                break;
+            }
+            count++;
+        } while (func_0204f9fc(*++text) == 0);
+    }
+    return count;
+}
+
+/* Counts down +0x40 while +0x38 is 1 or 3; on expiry moves to state 2, or back
+ * to 0 after copying +0x34 to +0x32, and clears the child's +0x48. */
+void func_02063e3c(Unk061798ResultB *result)
+{
+    switch (result->unk_0038) {
+    case 1:
+        result->unk_0040--;
+        if (result->unk_0040 < 1) {
+            result->unk_0040 = 0;
+            result->unk_003c = result->unk_0038 = 2;
+            func_0206359c(result->unk_0000, 0);
+        }
+        break;
+    case 3:
+        result->unk_0040--;
+        if (result->unk_0040 < 1) {
+            result->unk_0040 = 0;
+            result->unk_0032 = result->unk_0034;
+            result->unk_0038 = 0;
+            result->unk_003c = 0;
+            func_0206359c(result->unk_0000, 0);
+        }
+        break;
+    }
+}
+
+/* Counts down +0x48 while +0x44 is 1 or 3; on expiry moves to state 2 after
+ * copying +0x55 to +0x54, or back to 0, and clears the child's +0x48. */
+void func_02063ecc(Unk061798ResultB *result)
+{
+    switch (result->unk_0044) {
+    case 1:
+        result->unk_0048--;
+        if (result->unk_0048 < 1) {
+            result->unk_0054 = result->unk_0055;
+            result->unk_0048 = 0;
+            result->unk_0044 = 2;
+            func_0206359c(result->unk_0000, 0);
+        }
+        break;
+    case 3:
+        result->unk_0048--;
+        if (result->unk_0048 < 1) {
+            result->unk_0048 = 0;
+            result->unk_0044 = 0;
+            func_0206359c(result->unk_0000, 0);
+        }
+        break;
+    }
+}
+
+/* Sets message arguments 8 (id) and 1 (low half of value), shows message 13
+ * when the id's entry type is 0 or 2 and 12 otherwise, and sets +0x24. */
+void func_02065aa4(s32 id, s32 value)
+{
+    Unk061798ResultB *result = func_02063a60();
+    u8 type;
+    Unk0a0ce4_Unk_0a0da4(19);
+    func_0204faf0(8, id);
+    func_0204faf0(1, (u16)value);
+    type = Unk09974c_GetEntryUnk08(id);
+    if (type == 0 || type == 2) {
+        func_0206597c(13);
+    } else {
+        func_0206597c(12);
+    }
+    result->unk_0024 = 1;
+}

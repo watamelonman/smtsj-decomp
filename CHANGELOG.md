@@ -3,6 +3,9 @@
 ## Unreleased
 - MSL: matched the cosine kernel, ldexp and decimal power-of-two routines in
   `libs/MSL/msl_02017850.c` (M2-T1102); five other functions stay delinked.
+- Matched eight more `libs/unknown/lib_02061798` functions (text setup, skip and count helpers, transition countdowns; M2-T1068).
+- M2-T1067: match eight text-library registry, update, status, fade-quad and
+  message helpers at 100% objdiff.
 - M2-T1101: match six MSL functions in `libs/MSL/msl_02017850.c` (cosine, sine, floor, log10, `__timesdec`, `__num2dec_internal`); `func_0201d8c4` (`_dsqrt`) and `_fadd` remain unmatched hand-written runtime assembly on the hard list, with typed prototypes and DEC-552 recording the compiler/config blockers.
 - M2-T1066: match seven text-library lookup, letter conversion and state helpers
   at 100% objdiff; verify the full 96-byte `func_02062208` candidate against the
