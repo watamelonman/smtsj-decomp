@@ -678,6 +678,24 @@ the original register allocation; the source still expresses the bounded scan
 and its early exit directly. The pool uses an aligned 250-word declaration
 because the original reset writes 1000 bytes with word stores.
 
+## DEC-039 — Preserve the 02090b34 scan index allocation
+
+`func_02090b34` scans 30 requested identifiers against a 28-byte-stride entry
+array and then walks a 12-entry window of the selected list. With one shared
+loop index mwccarm 2.0/sp1p5 colours the outer cursor, the inner entry index
+and the strength-reduced byte offset one way round (r3 for the entry index,
+r2 for the offset); the original uses r2 for the index and r3 for the offset.
+Giving the entry scan its own block-scoped index reproduces the original
+assignment without changing any access.
+
+The window walk needs an absolute slot index and its window-relative form.
+Keeping the relative index in its own block-scoped local, initialised before
+the absolute index in the `for` header (`i = start, k = start, j = start`)
+and reset together in the update (`j = k = ++i`), reproduces the original
+r9/sl split and the two-instruction assignment order. The body still reads the
+selection with the absolute index and indexes `slots[]` with the relative one;
+no assembly, volatile access or byte blob is involved.
+
 
 ## DEC-039 — Preserve CRI request/result temporary lifetimes
 
@@ -899,6 +917,33 @@ now documents that +0x14 is both the first caller word and the decode source;
 stride, or symbol-level evidence that +0x14 is a different object from the
 source interface.
 
+## DEC-537 — Preserve the 020572f8 signed selection, register split and table addend
+
+**Date:** 2026-10-27 · **Status:** Active
+**Context.** Three small helpers in `libs/NitroSDK/sdk_020572f8.c` depend on
+front-end choices rather than different semantics. `func_020575f0` and
+`func_02057628` compare the signed selection byte at +0x11 of 0x0215f05c with
+the record index and clear it; storing through an unsigned byte makes mwccarm
+2.0/sp1p5 emit `moveq r0, #0xff`, while the original uses
+`subeq r0, r3, #0xb9` and keeps the record pointer in `lr`. `func_0205789c`
+reads state word 0 followed by bytes +0x55 and +0x54; assigning the two bytes in
+that order gives the original r1/r2/r3 split, whereas the natural source order
+swaps r2 and r3. `func_02057e30` writes a byte table whose base is the state
+block's +0x14 address: mwcc hoists a symbolic table literal above the preceding
+`strb`, and an absolute constant keeps the original order but loses the target's
+relocation.
+**Decision.** Clear the selection through an `s8` view with -1. Scope
+`opt_propagation off` to `func_0205789c` and `func_02057e30`, assign the high
+byte before the low byte in the former, and derive the latter's table pointer
+from `data_02168b24 + 0x14` after the first store. The delinker symbolizes that
+literal addend as the configured `data_02168b38`, so the instruction order,
+relocation and linked bytes all match.
+**Cost accepted.** The two pragmas are local and restored immediately. The
++0x14 spelling records the observed overlap instead of inventing a second
+allocation; the byte table's length and meaning remain unknown.
+**What would make us revisit.** A source form that matches without the pragmas,
+or symbol-level evidence that the byte table is a distinct object rather than
+the state block's +0x14 array.
 
 ## DEC-537 — Preserve the request dispatcher's conditional-move order
 
@@ -961,3 +1006,82 @@ reproduces the original scheduling at 100%. The restart fill computes its
 byte span by subtracting integer addresses, preserving the original add/sub
 sequence that a constant-size expression folds away. These forms may be
 simplified only if the replacement still matches the original instructions.
+
+## DEC-541 — Preserve CRI nesting counter rereads
+
+The 02081f9c and 02081fc4 instructions store the changed count at 02173d84 +8,
+then load that count again before testing the boundary. The private borrowed
+view marks this word volatile so ordinary C preserves both accesses instead
+of testing the arithmetic result directly. The +4 word needs no volatile
+qualification. This view matches both routines at 100% and introduces no
+synchronization or ownership guarantee. Revisit only if an evidenced shared
+CRI declaration preserves the same instruction sequence.
+
+
+## DEC-542 — Preserve CRI callback nesting and ARM variadic layout
+
+The exit path at 02082168 rereads the count after decrementing it and rereads
+the saved tag after comparing it. Mark both fields volatile in the private
+02173fd4 view to retain these observed accesses; this adds no synchronization
+guarantee. The entry path remains instruction-identical with this view.
+The formatter at 02082220 saves the four argument registers and obtains its
+variadic list from the word-aligned address immediately after its fixed format
+argument. Express that target ABI layout in C, since this repository provides
+no stdarg header. The pointer is consumed only by the existing synchronous
+0208d6fc formatter. This is specific to the configured 32-bit ARM compiler;
+revisit if a matching target stdarg header becomes available.
+## DEC-542 — Keep the read-poller dispatch snapshot separate
+
+The read poller at 02051134 loads the shared block pointer for its state
+switch. Its deferred-copy entry at 020511cc loads the pointer again, including
+when reached from the initial state dispatch. A volatile-qualified state view
+at the switch preserves this access boundary; subsequent accesses retain the
+ordinary private view. Qualifying every block access instead adds loads absent
+from the original. This local view reproduces the original instructions and
+relocations at 100%; it does not establish an interrupt, threading or memory
+ordering contract. The switch interprets the raw state word as signed because
+its -2/-1 comparison order and the write poller's -1..2 jump table require it.
+
+## DEC-543 — CARD busy wait loop layout
+
+In func_0200f2f8 the original branches directly to the single flag test at
+0x0200f314. MWCC at the unit default duplicates the test before the first sleep.
+Select optimization level 2 locally to retain the ordinary while loop and
+restore the previous settings immediately afterwards.
+
+## DEC-544 — Reference sdk_0208e1f0's work singleton as external storage
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** `func_0208e1f0` returns `&data_02175ce8`, the BSS work area at
+0x02175ce8. The delink for `libs/NitroSDK/sdk_0208e1f0.c` owns only `.text`;
+the map attributes the 0x80-byte BSS object to `_dsd_gap@main_3.o`, and
+`config/arm9/relocs.txt` shows the accessor's load as an external `data_02175ce8`
+relocation. Defining the object in this translation unit would add storage the
+original TU does not own and could duplicate or undersize the provider's block.
+**Decision.** Keep only the `extern Sdk0208e1f0Work data_02175ce8` declaration in
+the header and reference it from the accessor. The accessor still emits the
+literal-pool `R_ARM_ABS32 data_02175ce8` relocation and matches the delink.
+**Cost accepted.** The C file cannot stand alone without the original image's
+gap-filled BSS storage; this mirrors the original unit's own dependency.
+**What would make us revisit.** Evidence that this TU owned the singleton in the
+original object, or a delink that assigns the symbol to this unit.
+
+## DEC-545 — Reuse the public NitroSDK FS layouts for 0200a5xx
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** Six helpers in `libs/NitroSDK/sdk_0200a528.c` reproduce
+`FSi_SeekDirDirect`, `FSi_ReadFileCommand`, `FSi_WriteFileCommand`,
+`FS_InitArchive`, `FS_InitFile` and `FS_CloseFile` from the public NitroSDK FS
+sources in pret/pokediamond. Their instruction selection depends on the public
+`FSFile`/`FSArchive` layouts: the command argument unions place the read/write
+destination and length at +0x30/+0x38, the archive function slots sit at
++0x48/+0x4c, and the queue heads/tails follow the documented order.
+**Decision.** Add borrowed `Unk0200a528File`/`Unk0200a528Archive` views with
+those documented fields and write the six routines in the public source form.
+Use chained assignments for the queue initializers because mwcc emits the
+original tail-before-head stores only from the right-to-left assignment form.
+**Cost accepted.** The neutral symbol names stay in `symbols.txt`; the comments
+and this entry record the public mapping rather than renaming protected symbols.
+**What would make us revisit.** A configured symbol/name table that identifies
+the FS library for this unit, allowing the public names to replace the neutral
+ones.
