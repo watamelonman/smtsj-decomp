@@ -358,18 +358,291 @@ A full match therefore depends on a maintainer editing `config/arm9/symbols.txt`
 implementation above to the TU and confirm 100% with objdiff before marking the
 target done.
 
-### func_0201332c — 2084 bytes (printf __pformatter)
+### func_0201332c — 2084 bytes (printf __pformatter): 95.11%
 
-Not attempted within this card's budget after the earlier attempt spent it on
-the scanner; no C definition is in the TU. Candidate source: MSL `printf.c`
-`__pformatter`, calling `func_02012080` (long), `func_02012bc8` (double) and the
-write callback. Open a decomp.me scratch with `tools/decompme.py`.
+Attempted from the MSL `printf.c` `__pformatter` (zeldaret/tp layout). The
+disassembly confirms the structure: `strchr`/`strlen` (`func_02015414`,
+`func_02015118`) for literal runs, `func_02011af0` (parse_format) with the
+address of the va cursor, `func_02012080`/`func_020122cc` (long/long long),
+`func_02012bc8` (double), `func_020125c8` (hex double), `func_02011928`
+(wcstombs), `func_020119d4` (memchr), a 512-byte buffer at sp+0x2c, and the
+seven `write` calls in the original order. objdiff scores the candidate below
+at 95.11% (2036 vs 2084 bytes). Using `s8` for the format cursors fixed the
+`ldrsb` loads. The remaining blocker is the `format.conversion_char` switch:
+the original emits one jump table for `'d'..'u'` with `'c'`, `'x'` and `0xFF`
+as compares. The candidate emits a table for `'d'..'o'` and compares for
+`'s'`, `'u'` and `'x'`, which shifts every later block. Removing `case 0xFF`
+drops the dead `cmp #0xff` the original keeps. Adding a `case 'p'` turns the
+table into `'d'..'x'`. Neither matches. The case set is identical to the
+original (checked against both tables), so the next step is case-order or
+`argument_options` type experiments, or a permuter run. The candidate is not
+in the TU because the match gate requires 100%.
 
-### func_02015504 — 4684 bytes (scanf __strtold)
+```c
+extern const s8 *func_02011af0(const s8 *format, MslVaList *arg, print_format *spec);
+extern s8 *func_020122cc(s64 num, s8 *buff, print_format format);
+extern s8 *func_020125c8(double num, s8 *buff, print_format format);
+extern s32 func_02011928(s8 *dest, const wchar_t *src, u32 size);
+extern void *func_020119d4(const void *source, s32 value, u32 count);
+extern const wchar_t data_0213d1f4[];
+extern const s8 data_0213d1f8[];
 
-A transcription of the MSL `__strtold` state machine (decimal and hexadecimal
-paths, `func_0201c870` for decimal conversion) reached 94.53% objdiff; the
-remaining differences are register allocation and block ordering in the
-hexadecimal mantissa/exponent packing. The definition was removed so the TU only
-contains 100% functions and the diff stays within the size limit. Next step:
-decomp-permuter on the 94.53% draft (`git show eacf820e:libs/MSL/msl_02012aa4.c`).
+/** MSL formatted-output engine (__pformatter): copies literal text through
+ * `write`, formats each conversion into a 512-byte stack buffer filled from
+ * the end, then pads to the field width. Returns the number of characters
+ * produced, or -1 when `write` fails. Caller: vsnprintf func_02013b94. */
+s32 func_0201332c(s32 (*write)(MslOutBuffer *, const void *, u32),
+                  MslOutBuffer *state, const char *format_str, MslVaList arg)
+{
+    s32 num_chars, chars_written, field_width;
+    const s8 *format_ptr;
+    const s8 *curr_format;
+    print_format format;
+    s32 long_num;
+    s64 long_long_num;
+    double long_double_num;
+    s8 buff[512];
+    s8 *buff_ptr;
+    s8 *string_end;
+    s8 fill_char = ' ';
+
+    format_ptr = (const s8 *)format_str;
+    chars_written = 0;
+
+    while (*format_ptr) {
+        if (!(curr_format = func_02015414(format_ptr, '%'))) {
+            num_chars = func_02015118((const char *)format_ptr);
+            chars_written += num_chars;
+            if (num_chars && !write(state, format_ptr, num_chars))
+                return -1;
+            break;
+        }
+
+        num_chars = curr_format - format_ptr;
+        chars_written += num_chars;
+        if (num_chars && !write(state, format_ptr, num_chars))
+            return -1;
+
+        format_ptr = curr_format;
+        format_ptr = func_02011af0(format_ptr, &arg, &format);
+
+        switch (format.conversion_char) {
+        case 'd':
+        case 'i':
+            if (format.argument_options == long_argument)
+                long_num = va_arg_int(arg);
+            else if (format.argument_options == long_long_argument)
+                long_long_num = va_arg_ll(arg);
+            else if (format.argument_options == intmax_argument)
+                long_long_num = va_arg_ll(arg);
+            else if (format.argument_options == size_argument)
+                long_num = va_arg_int(arg);
+            else if (format.argument_options == ptrdiff_argument)
+                long_num = va_arg_int(arg);
+            else
+                long_num = va_arg_int(arg);
+
+            if (format.argument_options == short_argument)
+                long_num = (short)long_num;
+            if (format.argument_options == char_argument)
+                long_num = (signed char)long_num;
+
+            if (format.argument_options == long_long_argument ||
+                format.argument_options == intmax_argument) {
+                if (!(buff_ptr = func_020122cc(long_long_num, buff + 512, format)))
+                    goto conversion_error;
+            } else {
+                if (!(buff_ptr = func_02012080(long_num, (char *)buff + 512, format)))
+                    goto conversion_error;
+            }
+            num_chars = buff + 512 - 1 - buff_ptr;
+            break;
+
+        case 'o':
+        case 'u':
+        case 'x':
+        case 'X':
+            if (format.argument_options == long_argument)
+                long_num = va_arg_uint(arg);
+            else if (format.argument_options == long_long_argument)
+                long_long_num = va_arg_ll(arg);
+            else if (format.argument_options == intmax_argument)
+                long_long_num = va_arg_ll(arg);
+            else if (format.argument_options == size_argument)
+                long_num = va_arg_uint(arg);
+            else if (format.argument_options == ptrdiff_argument)
+                long_num = va_arg_int(arg);
+            else
+                long_num = va_arg_uint(arg);
+
+            if (format.argument_options == short_argument)
+                long_num = (unsigned short)long_num;
+            if (format.argument_options == char_argument)
+                long_num = (unsigned char)long_num;
+
+            if (format.argument_options == long_long_argument ||
+                format.argument_options == intmax_argument) {
+                if (!(buff_ptr = func_020122cc(long_long_num, buff + 512, format)))
+                    goto conversion_error;
+            } else {
+                if (!(buff_ptr = func_02012080(long_num, (char *)buff + 512, format)))
+                    goto conversion_error;
+            }
+            num_chars = buff + 512 - 1 - buff_ptr;
+            break;
+
+        case 'f':
+        case 'F':
+        case 'e':
+        case 'E':
+        case 'g':
+        case 'G':
+            if (format.argument_options == long_double_argument)
+                long_double_num = va_arg_ldbl(arg);
+            else
+                long_double_num = va_arg_dbl(arg);
+            if (!(buff_ptr = func_02012bc8(long_double_num, (char *)buff + 512, format)))
+                goto conversion_error;
+            num_chars = buff + 512 - 1 - buff_ptr;
+            break;
+
+        case 'a':
+        case 'A':
+            if (format.argument_options == long_double_argument)
+                long_double_num = va_arg_ldbl(arg);
+            else
+                long_double_num = va_arg_dbl(arg);
+            if (!(buff_ptr = func_020125c8(long_double_num, buff + 512, format)))
+                goto conversion_error;
+            num_chars = buff + 512 - 1 - buff_ptr;
+            break;
+
+        case 's':
+            if (format.argument_options == wchar_argument) {
+                const wchar_t *wcs_ptr = va_arg_ptr(arg);
+                if (wcs_ptr == 0)
+                    wcs_ptr = data_0213d1f4;
+                if ((num_chars = func_02011928(buff, wcs_ptr, sizeof(buff))) < 0)
+                    goto conversion_error;
+                buff_ptr = &buff[0];
+            } else {
+                buff_ptr = va_arg_ptr(arg);
+            }
+
+            if (buff_ptr == 0)
+                buff_ptr = (s8 *)data_0213d1f8;
+
+            /* '#' marks a Pascal string: the first byte is its length. */
+            if (format.alternate_form) {
+                num_chars = (unsigned char)*buff_ptr++;
+                if (format.precision_specified && num_chars > format.precision)
+                    num_chars = format.precision;
+            } else if (format.precision_specified) {
+                num_chars = format.precision;
+                if ((string_end = func_020119d4(buff_ptr, 0, num_chars)) != 0)
+                    num_chars = string_end - buff_ptr;
+            } else {
+                num_chars = func_02015118((const char *)buff_ptr);
+            }
+            break;
+
+        case 'n':
+            buff_ptr = va_arg_ptr(arg);
+            switch (format.argument_options) {
+            case normal_argument:
+                *(int *)buff_ptr = chars_written;
+                break;
+            case short_argument:
+                *(short *)buff_ptr = chars_written;
+                break;
+            case long_argument:
+                *(long *)buff_ptr = chars_written;
+                break;
+            case intmax_argument:
+                *(intmax_t *)buff_ptr = chars_written;
+                break;
+            case size_argument:
+                *(size_t *)buff_ptr = chars_written;
+                break;
+            case ptrdiff_argument:
+                *(ptrdiff_t *)buff_ptr = chars_written;
+                break;
+            case long_long_argument:
+                *(long long *)buff_ptr = chars_written;
+                break;
+            }
+            continue;
+
+        case 'c':
+            buff_ptr = buff;
+            *buff_ptr = va_arg_int(arg);
+            num_chars = 1;
+            break;
+
+        case '%':
+            buff_ptr = buff;
+            *buff_ptr = '%';
+            num_chars = 1;
+            break;
+
+        case 0xFF:
+        default:
+        conversion_error:
+            num_chars = func_02015118((const char *)curr_format);
+            chars_written += num_chars;
+            if (num_chars && !write(state, curr_format, num_chars))
+                return -1;
+            return chars_written;
+        }
+
+        field_width = num_chars;
+
+        if (format.justification_options != left_justification) {
+            fill_char = (format.justification_options == zero_fill) ? '0' : ' ';
+            if ((*buff_ptr == '+' || *buff_ptr == '-' || *buff_ptr == ' ') && fill_char == '0') {
+                if (!write(state, buff_ptr, 1))
+                    return -1;
+                ++buff_ptr;
+                num_chars--;
+            }
+            while (field_width < format.field_width) {
+                if (!write(state, &fill_char, 1))
+                    return -1;
+                ++field_width;
+            }
+        }
+
+        if (num_chars && !write(state, buff_ptr, num_chars))
+            return -1;
+
+        if (format.justification_options == left_justification) {
+            while (field_width < format.field_width) {
+                s8 blank = ' ';
+                if (!write(state, &blank, 1))
+                    return -1;
+                ++field_width;
+            }
+        }
+
+        chars_written += field_width;
+    }
+
+    return chars_written;
+}
+```
+
+### func_02015504 — 4684 bytes (scanf __strtold): 94.53%
+
+The MSL `__strtold` transcription from attempt 1 (commit `eacf820e`) was
+recovered and compared with `tools/hand/cmp.py`. Concrete mismatch: the
+original frame is 168 bytes and saves r3 (`push {r3-r11,lr}`). The candidate's
+frame is 148 bytes and the function is 92 bytes shorter. Right after the first
+`fetch()`, the original copies the two local model strings onto the stack:
+9 bytes from 0x0212b149 ("INFINITY") to sp+0x4d and 5 bytes from 0x0212b144
+("NAN(") to sp+0x30. The candidate initialises its `model[]` arrays only inside
+the `16384`/`8192` states. Next step: declare both arrays at function scope
+with initialisers, then permute the hexadecimal packing. In this session the
+sandbox permission policy denied `decomp-permuter import` and `m2c`, so the
+permuter step could not be run. Even at 100%, adding the ~600-line body would
+push the diff past the policy gate's 1575-line limit, so it needs its own
+card.

@@ -1,10 +1,16 @@
 #include "libs/MSL/msl_02012aa4.h"
 
 typedef char* MslVaList;
+/** va_arg for the MSL argument cursor: arguments are packed with no alignment. */
+#define va_arg_int(a) (*(int *)((a) += 4, (a) - 4))
+#define va_arg_uint(a) (*(unsigned int *)((a) += 4, (a) - 4))
+#define va_arg_ptr(a) (*(void **)((a) += 4, (a) - 4))
+#define va_arg_ll(a) (*(s64 *)((a) += 8, (a) - 8))
+#define va_arg_dbl(a) (*(double *)((a) += 8, (a) - 8))
+#define va_arg_ldbl(a) (*(long double *)((a) += 8, (a) - 8))
 typedef unsigned int size_t;
 typedef unsigned short wchar_t;
 typedef long long intmax_t;
-typedef size_t rsize_t;
 typedef int ptrdiff_t;
 
 #define MslGetAChar 0
@@ -15,16 +21,15 @@ typedef int ptrdiff_t;
 
 extern const u16 data_0212b01c[];
 extern const u8 data_0212af9c[];
-extern const float data_0213cf90;
 extern const float data_0213cf94;
-extern const double data_0213cf98;
 extern const char data_0213d1c4[], data_0213d1cc[], data_0213d1d4[], data_0213d1d8[];
 extern const char data_0213d1dc[], data_0213d1e4[], data_0213d1ec[], data_0213d1f0[];
 
+/* MSL ctype map bits: 0x0001 alpha, 0x0008 digit, 0x0100 space, 0x0200 upper,
+ * 0x0400 xdigit. Only 7-bit characters are classified. */
 static inline int isspace(int c) { return (c < 0 || c >= 0x80) ? 0 : data_0212b01c[c] & 0x0100; }
 static inline int isdigit(int c) { return (c < 0 || c >= 0x80) ? 0 : data_0212b01c[c] & 0x0008; }
-static inline int isalpha(int c) { return (c < 0 || c >= 0x80) ? 0 : data_0212b01c[c] & 0x0001; }
-static inline int isxdigit(int c) { return (c < 0 || c >= 0x80) ? 0 : data_0212b01c[c] & 0x0400; }
+static inline int isupper(int c) { return (c < 0 || c >= 0x80) ? 0 : data_0212b01c[c] & 0x0200; }
 static inline int toupper(int c) { return (c < 0 || c >= 0x80) ? c : data_0212af9c[c]; }
 
 /** Shared output state for the MSL formatted-output engine.
@@ -50,7 +55,7 @@ extern void *func_020119a0(void *destination, const void *source, u32 length);
  * The callback receives this module's output state, a byte range and returns
  * nonzero on success. */
 extern s32 func_0201332c(s32 (*write)(MslOutBuffer *, const void *, u32),
-                         MslOutBuffer *state, const char *format, void *args);
+                         MslOutBuffer *state, const char *format_str, MslVaList arg);
 
 /** Character source callback shared by the formatted-input engine and the
  * integer converters. `operation` 0 reads the next byte, 1 pushes `character`
@@ -129,29 +134,6 @@ s32 func_02013c3c(char *buffer, const char *format, ...)
 }
 
 
-#define final_state(scan_state) (scan_state & (2048 | 4096))
-#define success(scan_state) (scan_state & 3628)
-#define hex_success(count, scan_state) (count-1 > 2 && scan_state & (398))
-#define fetch() (count++, (*ReadProc)(ReadProcArg, 0, MslGetAChar))
-#define unfetch(c) (*ReadProc)(ReadProcArg, c, MslUngetAChar)
-#define SHRT_MAX 0x7FFF
-#define SHRT_MIN (~SHRT_MAX)
-typedef struct MslScanDecimal {
-    char sign;
-    short exponent;
-    struct {
-        unsigned char length;
-        unsigned char text[32];
-        unsigned char unused;
-    } sig;
-} MslScanDecimal;
-extern double func_0201c870(const MslScanDecimal *d);
-extern double func_020117d8(const s8 *s);
-extern double _dadd(double left, double right);
-#define MslInfinity (data_0213cf90)
-#define HUGE_VAL (data_0213cf98)
-#define LDBL_MAX 1.7976931348623157e308
-#define LDBL_MIN 2.2250738585072014e-308
 
 /** Parses a scanf conversion into scan_format. */
 typedef unsigned char char_map[32];
@@ -179,27 +161,11 @@ enum scan_argument_options {
 #define set_char_map(map, ch) map[(unsigned char)ch >> 3] |= (1 << (ch & 7))
 #define tst_char_map(map, ch) (map[(unsigned char)ch >> 3] & (1 << (ch & 7)))
 
-#define va_arg_int(a) (*(int *)((a) += 4, (a) - 4))
-#define va_arg_uint(a) (*(unsigned int *)((a) += 4, (a) - 4))
-#define va_arg_ptr(a) (*(void **)((a) += 4, (a) - 4))
-#define va_arg_dbl(a) (*(double *)((a) += 8, (a) - 8))
-#define va_arg_ldbl(a) (*(long double *)((a) += 8, (a) - 8))
-#define __GetAChar 0
-#define __UngetAChar 1
-#define __TestForError 2
-#define EOF -1
-extern const float data_0213cf94;
 extern const scan_format data_0212b11c;
 extern long double func_02015504(int max_width, s32 (*ReadProc)(void *, s32, s32), void *ReadProcArg, s32 *chars_scanned, s32 *overflow);
 extern u32 func_02016750(s32 base, s32 limit, MslReadFn read, void *context, s32 *scanned, s32 *negative, s32 *overflow);
 extern u64 func_02016b38(s32 base, s32 limit, MslReadFn read, void *context, s32 *scanned, s32 *negative, s32 *overflow);
 extern s32 func_020118a4(wchar_t *dest, const char *src, u32 num);
-
-#define va_arg_int(a) (*(int *)((a) += 4, (a) - 4))
-#define va_arg_uint(a) (*(unsigned int *)((a) += 4, (a) - 4))
-#define va_arg_ptr(a) (*(void **)((a) += 4, (a) - 4))
-#define va_arg_dbl(a) (*(double *)((a) += 8, (a) - 8))
-#define va_arg_ldbl(a) (*(long double *)((a) += 8, (a) - 8))
 
 /** scanf conversion-spec parser (MSL parse_format): reads flags, width, size
  * modifier and conversion (including %[...] sets) after a '%' into `format`;
@@ -220,13 +186,13 @@ const s8 *func_02013dcc(const s8 *format_string, scan_format *format) {
         c = *++s;
     }
 
-    if (((c < 0 || c >= 128) ? 0 : data_0212b01c[c] & 8)) {
+    if (isdigit(c)) {
         f.field_width = 0;
 
         do {
             f.field_width = (f.field_width * 10) + (c - '0');
             c = *++s;
-        } while (((c < 0 || c >= 128) ? 0 : data_0212b01c[c] & 8));
+        } while (isdigit(c));
 
         if (f.field_width == 0) {
             f.conversion_char = 0xFF;
@@ -1232,6 +1198,13 @@ finish:
     decimal->length = index;
 }
 
+/* The formatter's conversion buffer is 512 bytes; a precision above 509
+ * leaves no room for the sign, radix point and terminator. */
+#define MSL_MAX_PRECISION 509
+/* Significant digits requested from func_0201c7c8: the capacity of
+ * MslFloatDecimal.digits. */
+#define MSL_DECIMAL_DIGITS 32
+
 /** Formats a double for %e/%f/%g conversions. */
 enum justification_options { left_justification, right_justification, zero_fill };
 enum sign_options { only_minus, sign_always, space_holder };
@@ -1289,12 +1262,12 @@ s8 *func_02012bc8(double num, char *buff, print_format format)
 
     radix_marker = '.';
 
-    if (format.precision > 509) {
+    if (format.precision > MSL_MAX_PRECISION) {
         return 0;
     }
 
     form.style = 0;
-    form.digits = 0x20;
+    form.digits = MSL_DECIMAL_DIGITS;
     func_0201c7c8(&form, num, &dec);
     p = (s8 *)dec.digits + dec.length;
 
@@ -1311,7 +1284,7 @@ s8 *func_02012bc8(double num, char *buff, print_format format)
         if (num < 0) {
             p = (s8 *)buff - 5;
             c = format.conversion_char;
-            if ((c < 0 || c >= 128 ? 0 : data_0212b01c[c] & 512)) {
+            if (isupper(c)) {
                 __memcpy(p, data_0213d1c4, 5);
             } else {
                 __memcpy(p, data_0213d1cc, 5);
@@ -1319,7 +1292,7 @@ s8 *func_02012bc8(double num, char *buff, print_format format)
         } else {
             p = (s8 *)buff - 4;
             c = format.conversion_char;
-            if ((c < 0 || c >= 128 ? 0 : data_0212b01c[c] & 512)) {
+            if (isupper(c)) {
                 __memcpy(p, data_0213d1d4, 4);
             } else {
                 __memcpy(p, data_0213d1d8, 4);
@@ -1330,7 +1303,7 @@ s8 *func_02012bc8(double num, char *buff, print_format format)
         if (dec.negative) {
             p = (s8 *)buff - 5;
             c = format.conversion_char;
-            if ((c < 0 || c >= 128 ? 0 : data_0212b01c[c] & 512)) {
+            if (isupper(c)) {
                 __memcpy(p, data_0213d1dc, 5);
             } else {
                 __memcpy(p, data_0213d1e4, 5);
@@ -1338,7 +1311,7 @@ s8 *func_02012bc8(double num, char *buff, print_format format)
         } else {
             p = (s8 *)buff - 4;
             c = format.conversion_char;
-            if ((c < 0 || c >= 128 ? 0 : data_0212b01c[c] & 512)) {
+            if (isupper(c)) {
                 __memcpy(p, data_0213d1ec, 4);
             } else {
                 __memcpy(p, data_0213d1f0, 4);
@@ -1396,7 +1369,7 @@ s8 *func_02012bc8(double num, char *buff, print_format format)
         }
         *--p = sign;
         *--p = format.conversion_char;
-        if ((s8 *)buff - p + format.precision > 509) {
+        if ((s8 *)buff - p + format.precision > MSL_MAX_PRECISION) {
             return 0;
         }
         if (dec.length < format.precision + 1) {
@@ -1433,7 +1406,7 @@ s8 *func_02012bc8(double num, char *buff, print_format format)
         if ((int_digits = dec.exponent + 1) < 0) {
             int_digits = 0;
         }
-        if (int_digits + frac_digits > 509) {
+        if (int_digits + frac_digits > MSL_MAX_PRECISION) {
             return 0;
         }
         q = (s8 *)dec.digits + dec.length;
