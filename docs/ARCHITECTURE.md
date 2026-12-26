@@ -98,6 +98,22 @@ stack-owned only while one open/read/close sequence runs.
 view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
 helpers; callers retain the lock storage and the OS boot state owns it.
 
+`include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
+module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
++0x1e, the word at +0x20 and the VRAM selector at +0x54, plus accessor and heap/teardown thunk prototypes.
+The provider owns the work storage; the helpers depend only on base types and
+existing NitroSDK/CRI providers.
+The same header exposes a separate borrowed record with two words at +0x88 and
+a signed slot index at +0x90. The provider owns the record and maintains the index.
+`include/libs/NitroSDK/sdk_02005c80.h` adds a borrowed OSThread prefix whose
+priority field is at +0x70, held-mutex queue at +0x88/+0x8c, sleep alarm at
++0xb0 and optional destructor at +0xb4; the mutex view adds its held-queue
+links at +0x10/+0x14 and the thread-state view the running thread at +0x28. The thread and lock
+storage remain owned by the OS subsystem; the view exposes only the fields the
+priority and destructor helpers read or write. It also exposes the borrowed
+arena-info block at HW_ARENA_INFO_BUF (0x027ffda0): nine low bounds followed by
+nine high bounds, read and written by the arena accessors; the OS owns it.
+
 `include/libs/unknown/lib_0204915c.h` exposes borrowed singleton resource slots
 +0x7990/+0x7994/+0x7998 and a callback input flag at +0x40. The lookup helpers
 depend only on base types and existing resource/setup providers; they neither
@@ -157,6 +173,11 @@ The helpers depend only on the existing word-fill provider, format initializer
 registry and default blend callbacks. Resource ownership stays with providers;
 list attachment borrows animation chains and performs no allocation.
 
+`include/libs/NitroSDK/sdk_0202546c.h` exposes borrowed G3D resource-file,
+dictionary, model-set, texture-pattern-animation and animation-object prefixes.
+The accessors and frame-value walker depend only on base types; the frame clamp
+forwards to the SRT track evaluator in the same unit. Resource blocks and
+animation storage remain provider- or caller-owned; no ownership is transferred.
 `include/libs/NitroSDK/sdk_020276f8.h` exposes borrowed NitroSystem texture
 SRT resource/dictionary and model prefixes plus caller-owned animation objects
 with trailing material mappings. It reuses the existing material result layout;
@@ -396,3 +417,19 @@ The sound SDK header `include/libs/NitroSDK/sdk_020090c4.h` also exposes an
 opaque SDK command pool record and the PXI receiver signature. The borrowed
 wave archive view includes its bank link head at +0x18. The SDK clears and
 flushes the links under its mutex while the bank retains their storage.
+
+`include/libs/unknown/lib_0202b124.h` exposes the sound archive's FAT with
+16-byte file entries and a caller-owned four-word fader. Cached file addresses
+are borrowed. Wave table disposal uses the existing NitroSDK counted archive
+view to disconnect bank links after clearing the cached address.
+It also exposes the archive info block with its six offset tables at
++0x08..+0x1c, a borrowed archive-stream player view with signed state bits at
++0x110, channel users at +0x120, an optional handle at +0x14c and a dispose
+callback at +0x168, plus the command-list work selector at `data_0215d0b0 + 4`
+and global command list `data_0215d740`. The smaller stream-user and flag-owner
+prefix views name only the offsets those release/reset helpers touch. The 32-byte
+sound heap block header (link, size, dispose callback, two user words), the
+stream command view (player at +0x08) and the by-value FSFileID pair are
+borrowed too; the frame heap and command pool own that storage. Owners keep
+the storage; the helpers depend only on existing NitroSDK/NitroSystem stream,
+list, interrupt and driver-command providers.

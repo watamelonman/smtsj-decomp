@@ -1,5 +1,20 @@
 #include "libs/NitroSDK/sdk_020090c4.h"
 
+/* PXI FIFO message layout from nitro/PXI_fifo_shared.h: a 5-bit tag, the
+ * error flag and 26 bits of data share one FIFO word. The ARM9 FIFO control
+ * register is at 0x04000184 and the send register at 0x04000188. */
+typedef union {
+    struct {
+        u32 tag : 5;
+        u32 err : 1;
+        u32 data : 26;
+    } e;
+    u32 raw;
+} PXIFifoMessage;
+
+#define reg_PXI_SUBP_FIFO_CNT (*(volatile u16 *)0x04000184)
+#define reg_PXI_SEND_FIFO (*(volatile u32 *)0x04000188)
+
 /* External SDK entry points retain the delink symbol names because
  * config/arm9/symbols.txt is human-owned. */
 extern void func_02006a8c(Unk020090c4_Object *object);
@@ -10,8 +25,10 @@ extern void func_0200a330(void);
 
 extern u32 func_02007a58(void);
 extern u32 func_02007a6c(u32 state);
+extern void func_02007ac8(u32 ticks);
 extern void func_02006c5c(const void *memory, u32 size);
-extern s32 func_0200a4a0(u32 tag, u32 data, u32 error);
+extern void func_02006c94(const void *memory, u32 size);
+extern s32 func_0200a4a0(s32 fifotag, u32 data, s32 err);
 
 /* SNDi_SetAlarmHandler at 02009d7c stores the callback and argument before
  * incrementing the byte at +8 in each twelve-byte record. */
@@ -36,6 +53,8 @@ struct SndCommand {
 };
 
 extern SndCommand *func_02009800(u32 flags);
+extern SndCommand *func_020096f0(u32 flags);
+extern void func_020098c0(u32 flags);
 extern s32 func_02006880(void);
 extern SdkFifoCallback data_02154188[];
 
@@ -57,16 +76,11 @@ typedef struct {
 /* Set once by func_020095bc so the sound library initialises only once. */
 extern u32 data_02152624;
 
-/* Shared sound work at data_02154180: player status at +0 and channel status
- * at +4, the two words SND_GetPlayerStatus/SND_GetChannelStatus read in the
- * public SND_work.c. The pointer itself is the exported symbol. */
-typedef struct {
-    u32 playerStatus;
-    u32 channelStatus;
-} SharedWork;
-
+/* Shared sound work at data_02154180 in the public SND_work_shared.h layout:
+ * finished tag at +0, player status at +4, channel status at +8 and capture
+ * status at +0xa. The pointer itself is the exported symbol. */
 extern CommandState data_02152640;
-extern SharedWork *data_02154180;
+extern SdkSharedWork *data_02154180;
 
 /* Writes 3 to the byte register at 0x04000247 through func_02007eb0, then
  * releases channel 0 through func_020081e0. The original calls these in this
@@ -282,20 +296,20 @@ void func_02009d5c(u32 alarm)
     entry->id++;
 }
 
-/* SND_GetChannelStatus: public SND_work.c invalidates the shared channel
- * status before reading it; this build reads the full word at +4. */
-u32 func_02009df0(void)
-{
-    func_02006c5c(&data_02154180->channelStatus, 4);
-    return data_02154180->channelStatus;
-}
-
 /* SND_GetPlayerStatus: public SND_work.c invalidates the shared player status
- * before reading it; this build reads the full word at +0. */
-u32 func_02009e1c(void)
+ * at +4 before reading it. */
+u32 func_02009df0(void)
 {
     func_02006c5c(&data_02154180->playerStatus, 4);
     return data_02154180->playerStatus;
+}
+
+/* SNDi_GetFinishedCommandTag: public SND_work.c invalidates the finished tag
+ * at +0 before reading it. */
+u32 func_02009e1c(void)
+{
+    func_02006c5c(&data_02154180->finishedCommandTag, 4);
+    return data_02154180->finishedCommandTag;
 }
 
 /* Return the initial program and index without reading the bank. */
@@ -544,4 +558,226 @@ void func_0200a430(u32 tag, SdkFifoCallback callback)
     else
         systemWork[0x388 / sizeof(u32)] &= ~(1u << tag);
     func_02007a6c(state);
+}
+
+/* SND_StopTimer: public SND_interface.c invalidates the callback id of every
+ * selected alarm in the mask, then sends command 13 with all four arguments. */
+void func_02009350(u32 chnBitMask, u32 capBitMask, u32 alarmBitMask, u32 flags)
+{
+    s32 i = 0;
+    u32 tmpMask = alarmBitMask;
+
+    while (i < 8 && tmpMask != 0) {
+        if (tmpMask & 1)
+            func_02009d5c((u32)i);
+        i++;
+        tmpMask >>= 1;
+    }
+    func_02009578(13, chnBitMask, capBitMask, alarmBitMask, flags);
+}
+
+/* SND_AllocCommand: public SND_command.c probes command support, allocates a
+ * free record, and for a blocking request waits for replies or flushes the
+ * reserve list before retrying. */
+SndCommand *func_02009800(u32 flags)
+{
+    SndCommand *command;
+
+    if (!func_02009cec())
+        return 0;
+
+    command = func_02009ca4();
+    if (command != 0)
+        return command;
+
+    if ((flags & 1) == 0)
+        return 0;
+
+    if (func_02009bdc() > 0) {
+        while (func_020096f0(0) != 0) {
+        }
+
+        command = func_02009ca4();
+        if (command != 0)
+            return command;
+    } else {
+        func_020098c0(1);
+    }
+
+    func_02009c7c();
+
+    do {
+        func_020096f0(1);
+        command = func_02009ca4();
+    } while (command == 0);
+
+    return command;
+}
+
+/* SND_WaitForCommandProc: public SND_command.c drains already-finished
+ * replies, requests a command-processor wakeup, then blocks until the tag
+ * reports completion. */
+void func_02009a7c(u32 tag)
+{
+    if (func_02009b14(tag))
+        return;
+
+    while (func_020096f0(0) != 0) {
+    }
+
+    if (func_02009b14(tag))
+        return;
+
+    func_02009c7c();
+
+    if (func_02009b14(tag))
+        return;
+
+    do {
+        func_020096f0(1);
+    } while (!func_02009b14(tag));
+}
+
+/* InitPXI: the sound command unit registers the sound FIFO receiver, checks
+ * that commands are available, and waits for the ARM7 side to become ready.
+ * PXI_FIFO_TAG_SOUND is 7 and PXI_PROC_ARM7 is 1 in PXI_fifo_shared.h. */
+void func_02009c1c(void)
+{
+    func_0200a430(7, func_02009bf8);
+
+    if (!func_02009cec())
+        return;
+
+    if (func_0200a47c(7, 1))
+        return;
+
+    do {
+        func_02007ac8(100);
+    } while (!func_0200a47c(7, 1));
+}
+
+/* SNDi_InitSharedWork: public SND_work.c zeros the completion tag, status
+ * fields and player tick counters. Local and global variables start at -1.
+ * Flush the entire 0x280-byte block for ARM7. */
+void func_02009e44(SdkSharedWork *sw)
+{
+    s32 i;
+    s32 j;
+
+    sw->playerStatus = 0;
+    sw->channelStatus = 0;
+    sw->captureStatus = 0;
+    sw->finishedCommandTag = 0;
+
+    for (i = 0; i < 16; i++) {
+        sw->players[i].tickCounter = 0;
+        for (j = 0; j < 16; j++)
+            sw->players[i].localVars[j] = -1;
+    }
+
+    for (i = 0; i < 16; i++)
+        sw->globalVars[i] = -1;
+
+    func_02006c94(sw, sizeof(*sw));
+}
+
+/* SND_CalcChannelVolume: public SND_util.c clamps the decibel value to
+ * [-723, 0], looks up the low volume byte in the ROM table at 0x0212ac10 and
+ * selects a 0..3 high byte from the four decibel ranges. The table address is
+ * a fixed ROM literal with no relocation, so propagation is disabled to keep
+ * it as a literal load. See DEC-022. */
+#pragma push
+#pragma opt_propagation off
+u16 func_02009ec0(s32 x)
+{
+    int decibels = (int)x;
+
+    if (decibels < -723)
+        decibels = -723;
+    else if (decibels > 0)
+        decibels = 0;
+
+    const u8 *table = (const u8 *)0x0212ac10;
+    u32 resultLo = table[decibels + 723];
+    u32 resultHi;
+
+    if (decibels < -240) {
+        resultHi = 3;
+    } else {
+        if (decibels < -120) {
+            resultHi = 2;
+        } else {
+            if (decibels < -60) {
+                resultHi = 1;
+            } else {
+                resultHi = 0;
+            }
+        }
+    }
+
+    return (u16)((resultHi << 8u) | resultLo);
+}
+#pragma pop
+
+/* SND_DestroyBank: public SND_bank.c detaches each of the bank's four wave
+ * archive links under the sound mutex and publishes the changed link or
+ * archive prefix to memory. */
+void func_02009ffc(void *bank)
+{
+    SdkSoundBankData *bankData = bank;
+    s32 i;
+
+    func_020095f4();
+
+    for (i = 0; i < 4; i++) {
+        SdkSoundWaveArcLink *curWaveArcLink = &bankData->waveArcLinks[i];
+        SdkSoundWaveArc *curWaveArc = bankData->waveArcLinks[i].waveArc;
+
+        if (curWaveArc == 0)
+            continue;
+
+        if (curWaveArcLink == curWaveArc->waveArcLLHead) {
+            curWaveArc->waveArcLLHead = bankData->waveArcLinks[i].waveArcLLnext;
+            func_02006c78(curWaveArc, sizeof(*curWaveArc));
+        } else {
+            SdkSoundWaveArcLink *cur;
+
+            for (cur = curWaveArc->waveArcLLHead; cur != 0; cur = cur->waveArcLLnext) {
+                if (&bankData->waveArcLinks[i] == cur->waveArcLLnext)
+                    break;
+            }
+
+            cur->waveArcLLnext = bankData->waveArcLinks[i].waveArcLLnext;
+            func_02006c78(cur, sizeof(*cur));
+        }
+    }
+
+    func_02009608();
+}
+
+/* PXI_SendWordByFifo: public PXI_fifo.c packs the 5-bit tag, 1-bit error flag
+ * and 26-bit data into the FIFO message, then sends it with the error and
+ * full checks in PXIi_SetToFifo. */
+s32 func_0200a4a0(s32 fifotag, u32 data, s32 err)
+{
+    PXIFifoMessage fifomsg;
+
+    fifomsg.e.tag = (u32)fifotag;
+    fifomsg.e.err = (u32)err;
+    fifomsg.e.data = data;
+
+    if (reg_PXI_SUBP_FIFO_CNT & 0x4000) {
+        reg_PXI_SUBP_FIFO_CNT |= 0xc000;
+        return -1;
+    }
+
+    u32 enabled = func_02007a58();
+    if (reg_PXI_SUBP_FIFO_CNT & 2) {
+        func_02007a6c(enabled);
+        return -2;
+    }
+
+    reg_PXI_SEND_FIFO = fifomsg.raw;
+    func_02007a6c(enabled);
+    return 0;
 }
