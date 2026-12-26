@@ -650,3 +650,29 @@ Attempt 3 final validation: `ninja`, anticheat, all nine unittest tests,
 match (87 retained C definitions), and checksum pass. This does not satisfy
 the eight-function acceptance criterion: the match gate excludes the omitted
 `func_020a4a70` definition. Its last tested C candidate was 99.90179%.
+
+Attempt 4 (claude) re-confirmed the candidate (single mismatch at word 107,
+`mov r0,#2` vs ROM `mov r3,r6`) and narrowed the cause. In the compiled
+output, how an argument-register copy is ordered depends on where its source
+value is defined:
+- If the value is defined earlier in the same basic block (`offset` for layer 18,
+  and `-offset` for layer 21 in every candidate), `mov r3` is emitted after the
+  constant moves into r0/r2.
+- If the value is defined in an earlier block (`offset`/`-offset` in the
+  `offset < 32` block, or `elapsed` substituted experimentally for layer 21),
+  `mov r3` comes first, as in the ROM.
+- If the call is forced into its own block (`if (elapsed)` guard, extra code),
+  the negation is evaluated before the constants.
+So the original compiler apparently saw a block boundary between the layer-18
+call and the layer-21 setup that emits no code. Forms tried that did not keep
+such a boundary or change the order: an unused label, `if (0) goto` to a label,
+`do{}while(0)`, `for(;;){...break;}`, single-iteration `for`, `switch(0)`,
+`switch(offset){default:}`, `if (offset == offset)`, `if (1)`, inline helpers
+(per call, per pair, returning offset, early-return inside the helper),
+`neg` locals before/after the layer-18 call (including reused `elapsed`/`index`),
+assignment inside arguments, `0 - offset`, `-1 * offset`, `~offset + 1`,
+`(s32)(0u - offset)`, int/float locals for priority, scale and y, and 24
+equivalent forms of the elapsed/scale/alpha/offset computations. Several of
+these change sizes or register allocation; none fix word 107. A human
+decomp.me scratch should look for a control-flow shape that leaves no code
+between the two calls.
