@@ -1,11 +1,12 @@
 # libs/NitroSDK/sdk_02058a1c
 
 Public-source lookup: searched the repository's reconstructed NitroSDK/MSL units and the
-existing prior-art notes for these global accessors and path/pool helpers. The functions are
-tiny and reference unnamed BSS globals, so no matching public implementation was identified.
-The split's NitroSDK directory alone does not prove SDK provenance. Existing `func_` symbols
-are retained because symbol configuration is human-owned; contracts below come from the
-original ARM instructions.
+existing prior-art notes for these global accessors, path/pool helpers and draw/texture
+helpers. The functions reference unnamed BSS globals and a game-owned canvas/entry layout,
+so no matching public implementation was identified; the "CreateTex %dx%d" string at
+data_02143bbc is the only naming evidence. The split's NitroSDK directory alone does not
+prove SDK provenance. Existing `func_` symbols are retained because symbol configuration is
+human-owned; contracts below come from the original ARM instructions.
 
 | Function | Evidence and contract | Result |
 | --- | --- | --- |
@@ -53,6 +54,9 @@ original ARM instructions.
 | `func_02059ff0` | Builds a descriptor from a four-word bounds block (size then bounds), with scale 2.0f when flag bit 7 is set and 1.0f otherwise, and submits it as slot 0 with no work. `state` and the third argument are not read. The original ORs `flags` into word 0 a second time, as in the C. | 100% |
 | `func_0205a21c` | Fills the whole canvas buffer with `value` replicated for its texel format (2-bit, 4-bit or byte; other formats call `func_02007e94`); the byte count comes from `func_0205aa78` on the canvas parameter block at +0x18. `value` is a `u8` (no masking in the original). | 100% |
 | `func_0205adb4` | Takes a free pool record (`func_0205aa08`), parses the data's two halfwords into +0x28/+0x2a, copies 16 bytes to +0x18, copies an optional source's +0x08/+0x0c/+0x00 to +0x0c/+0x10/+0x54, sets +0x58 and clears +0x59; null when no record is free. | 100% |
+| `func_020598ac` | Programs the geometry registers 0x040004a8/0x040004ac/0x040004a4 from the draw state's +0x18 format and +0x00/+0x04/+0x08 words plus the display state returned by `func_02057dc0`; flags bits 16/18/19/20/21/22 select the origin, the direct 0x60030000 command, the format bits and the size source. | 100% |
+| `func_020599c4` | Writes four 20-byte corners (x0,y0),(x0,y1),(x1,y1),(x1,y0) in 4096ths, each shifted by the display scroll value at data_0215f05c+0x1c modulo the rectangle width/height; flags bits 8/9 pick the positive/negative horizontal remainder and bits 10/11 the vertical one. | 100% |
+| `func_02059d5c` | Allocates a texture into the first free data_02169974 slot: stores format and size shifts at +0x18/+0x1c/+0x20, names it with `func_02013c3c` and "CreateTex %dx%d" (data_02143bbc), creates the entry, parses the +0x18 parameter block, allocates and clears the two data halves and links them at entry +0x0c/+0x10/+0x58; returns the slot or null after `func_02007e94`. | 100% |
 
 No new module boundary was added: the borrowed global, table and object views live in the source
 file, and the original linker symbols keep their relocation targets. The new functions add a
@@ -62,11 +66,18 @@ for the record binder, and extend the record view with the +0x54 word and +0x59 
 M2-T968 adds a layer-entry view (+0x14 pool record), a vertex-record view, a canvas view and a
 four-word bounds view; the descriptor's +0x0c/+0x10 words are now typed as float scales (the
 existing `func_02058b78`/`func_02058e9c` scale parameters became `float`, still byte-identical).
+M2-T969 adds a draw-state view for `func_020598ac`, a 20-byte corner view for `func_020599c4`,
+and extends the 60-byte slot view with the +0x18 parameter block, the +0x28 allocation, the
++0x2c/+0x30 byte sizes and the +0x34/+0x36 dimension halfwords for `func_02059d5c`.
 
 ## Hard list
 
-These four are left as delinked code (no C definition). Each reaches the right control flow
-and instruction mix, but register allocation or scheduling still differs:
+These nine are left as delinked code (no C definition). Each reaches the right control flow
+and instruction mix, but register allocation or scheduling still differs. For the M2-T969
+entries the pinned mwccarm 2.0/sp1p5 `-O4,p` allocator prefers `ip`/`r3` for the two-temp
+swap and the four-halfword load, while the original uses `r3`/`r2`/`r1`/`r0`; compiling the
+same source at `-O1,p` reproduces the original colouring but not the `-O4,p` schedule, so the
+remaining difference is not reachable by source order alone with the pinned toolchain.
 
 - `func_0205a0d8` (plot one texel; formats 2/3/1-4-6): every case matches except the 2-bit
   case, where the original puts the index in r2 and the shift in ip (ours swap them). Tried:
@@ -83,6 +94,28 @@ and instruction mix, but register allocation or scheduling still differs:
   register colouring (original: out r4, w r5, texel r6, i r7, j r8, src width fp, src lr) and in
   where `movgt` (colour override) is scheduled. Tried: inline 8-bit get/set helpers and several
   declaration orders.
+- `func_02059ae8` (corner flip): control flow, the -4096 offsets and the two swap blocks match
+  exactly (95.96%); only the two temporaries differ (original r3/r2, ours ip/r3). Tried: two
+  temps with every declaration order, block-scoped and initialized temps, `u32`/`s32`,
+  `register`, one reused temp, a struct temp, and sequential `return` form. The `-O1,p` compile
+  gives r3/r2 but a different schedule; `-O4,p` always gives ip/r3 for this source shape.
+- `func_02058d04` (draw-state packet submission): the descriptor build, the 0x400a8001 base
+  word, the 1.0f scale check, the mode jump table and the matrix push/pop all match (94.99%);
+  only the +0x50 table branch's four halfword loads and the +0x28/+0x2a fallback colouring
+  differ (original r3/r2/r1/r0, ours ip/r4/r3/r2). Tried: direct field reads, `u16` locals in
+  several orders, `u32` locals, and an explicit `case 0`/`default` merge.
+- `func_0205a3d8` (4-bit blit, write only zero destination texels): format check, source and
+  destination index arithmetic, nibble parity and the colour override match (62.67%). The
+  prologue (original pushes r3 and uses 8 bytes, ours 12) and the loop's register colouring
+  differ. Tried: `u16`/`u32` locals, colour inside/outside the outer loop, inline
+  `value & 0xff`, and both OR operand orders.
+- `func_0205a508` (2-bit blit, overwrite): the format check, the 2-bit shift/mask sequence and
+  the destination write match (65.84%). Original keeps x/y in r9/r8 and src data in fp; ours
+  keeps them in lr/r4 and spills src data. Tried: declaration orders for x/y/width/height/span,
+  colour in the outer loop, `value & 0xff` inline, and the `(u8)(3 << shift)` mask form.
+- `func_0205a644` (2-bit blit, write only zero destination texels): the destination-zero guard,
+  the two 2-bit readers and the masked write match (64.91%); the prologue and loop colouring
+  differ as in `func_0205a508`. Tried the same declaration/colour/mask variants.
 
 A decomp.me scratch for each (tools/decompme.py) is the suggested next step. No tests were
 added because this card uses instruction matching and the ROM checksum as its oracle.

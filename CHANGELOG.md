@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T969: match the NitroSDK 02058a1c geometry-register writer, the scroll-shifted four-corner writer and the named texture-slot allocator in `libs/NitroSDK/sdk_02058a1c.c`; the draw-state packet submit, the corner flip and the three remaining blits are on the doc's hard list.
 - M2-T968: match the NitroSDK 02058a1c layer-sized and bounds-based descriptor submits, the vertex-table reset and the canvas fill in `libs/NitroSDK/sdk_02058a1c.c`; the plot and three blit helpers are on the doc's hard list.
 - M2-T967: match the NitroSDK 02058a1c scaled-value step, the two matrix-bracketed descriptor submits, the record halfword selector, the halfword table lookup/insert, the guarded text forwarder, the packed texel reader and the pool-record binder in `libs/NitroSDK/sdk_02058a1c.c`.
 - M2-T953: match the ACSSND Pause/SetOutVol bodies, the provider owner update and per-entry update, the entry teardown, the slot re-arm, the play-slot advance and the ACSFDR record configure in `libs/CRI/cri_0208aba0.c`.

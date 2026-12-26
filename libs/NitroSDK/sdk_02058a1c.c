@@ -116,8 +116,17 @@ typedef struct Unk058a1cCopyState {
 
 /** 60-byte slot in the data_02169974 table; the +0x38 word is the busy marker. */
 typedef struct Unk058a1cSlot {
-    u8 pad_00[0x38];
-    u32 unk_38; /* +0x38 */
+    u8 pad_00[0x18];
+    u32 unk_18;       /* +0x18: texel format (parameter block parsed by func_0205aa78) */
+    u32 unk_1c;       /* +0x1c: width shift, pixels are 8 << unk_1c */
+    u32 unk_20;       /* +0x20: height shift */
+    u8 pad_24[0x04];
+    void *unk_28;     /* +0x28: allocation for the two data halves */
+    u32 unk_2c;       /* +0x2c: first half size in bytes */
+    u32 unk_30;       /* +0x30: second half size in bytes */
+    u16 unk_34;       /* +0x34: parsed width halfword */
+    u16 unk_36;       /* +0x36: parsed height halfword */
+    u32 unk_38;       /* +0x38: busy marker */
 } Unk058a1cSlot;
 
 /** Object prefix for the release helper: +0x28 allocation, +0x38 cleared with it. */
@@ -923,4 +932,153 @@ Unk058a1cAC68 *func_0205adb4(Unk058a1cBindSource *source, void *data)
     work->unk_58 = 1;
     work->unk_59 = 0;
     return work;
+}
+
+/*
+ * ---------------------------------------------------------------------------
+ * Draw-state and texture-allocation helpers.
+ *
+ * The borrowed views below follow the offsets used by the original ARM
+ * instructions; the providers keep ownership of the state, tables and
+ * textures. See docs/functions/libs-nitrosdk-sdk-02058a1c.md.
+ * ---------------------------------------------------------------------------
+ */
+
+/*
+ * Draw state read by func_020598ac. It exposes the texture format block at
+ * +0x18 and the three data words at +0x00/+0x04/+0x08; the provider owns it.
+ */
+typedef struct Unk058a1cDraw {
+    u32 unk_00; /* +0x00 */
+    u32 unk_04; /* +0x04 */
+    u32 unk_08; /* +0x08 */
+    u8 pad_0c[0x0c];
+    u32 unk_18; /* +0x18: texel format */
+    u32 unk_1c; /* +0x1c */
+    u32 unk_20; /* +0x20 */
+} Unk058a1cDraw;
+
+/** One 20-byte corner of the four-corner output written by func_020599c4. */
+typedef struct Unk058a1cCorner {
+    u8 pad_00[0x08];
+    s32 unk_08; /* +0x08: x in 4096ths */
+    s32 unk_0c; /* +0x0c: y in 4096ths */
+    u8 pad_10[0x04];
+} Unk058a1cCorner;
+
+extern u8 data_0215f05c[];
+extern char data_02143bbc[]; /* "CreateTex %dx%d" */
+extern u8 *func_02057dc0(void);
+extern s32 func_02013c3c(char *buffer, const char *format, ...);
+extern Unk058a1cAC68 *Unk05b82c_CreateNamedEntry(void *desc, void *unused, const char *name);
+
+/*
+ * Programs the two geometry registers 0x040004a8/0x040004ac and 0x040004a4 from
+ * the draw state at `target` and the per-frame display state returned by
+ * func_02057dc0. Flags select the texture format (bits 19/20/21), the origin
+ * (bit 16), a direct 0x60030000 command (bit 18) and which data halfword feeds
+ * the size register (bit 22). The final word mixes the display state's +0x00
+ * word and its +0x54/+0x55 bytes. `target` is passed as void* because
+ * func_02059f70 hands it the copy state's +0x14 buffer.
+ */
+void func_020598ac(void *target, u32 flags)
+{
+    Unk058a1cDraw *draw = target;
+    s32 c = 1;
+    s32 d = 3;
+    s32 a = 0;
+    s32 b = 0;
+    u8 *display = func_02057dc0();
+
+    if (flags & 0x80000) c = 0;
+    if (flags & 0x100000) d = 2;
+    if (flags & 0x200000) a = 1;
+    if (flags & 0x10000) b = 3;
+    if (flags & 0x40000) {
+        *(volatile u32 *)0x040004a8 = 0x60030000;
+    } else {
+        *(volatile u32 *)0x040004a8 = (draw->unk_00 >> 3) | (draw->unk_18 << 26) |
+                                      0x40000000 | (draw->unk_1c << 20) |
+                                      (draw->unk_20 << 23) | (b << 16) | (c << 29);
+        if (flags & 0x400000) {
+            *(volatile u32 *)0x040004ac = draw->unk_08 >> (4 - (draw->unk_18 == 2));
+        } else {
+            *(volatile u32 *)0x040004ac = draw->unk_04 >> (4 - (draw->unk_18 == 2));
+        }
+    }
+    *(volatile u32 *)0x040004a4 = ((d << 6) | (a << 4)) | *(u32 *)display |
+                                  ((u32)display[0x54] << 24) | ((u32)display[0x55] << 16);
+}
+
+/*
+ * Writes the four 20-byte corners of `dest` for `rect`, shifting each corner by
+ * the display scroll value at data_0215f05c+0x1c modulo the rectangle size.
+ * Flags bits 8/9 pick the positive/negative horizontal remainder, bits 10/11
+ * the vertical one; corners are (x0,y0), (x0,y1), (x1,y1), (x1,y0) and the
+ * output is in 4096ths. Evidence: the two `_s32_div_f` remainder paths.
+ */
+void func_020599c4(u32 flags, Unk058a1cCorner *dest, Unk058a1cRect *rect)
+{
+    s32 dx = 0;
+    s32 dy = 0;
+    s32 width = rect->unk_0c - rect->unk_08;
+    s32 height = rect->unk_04 - rect->unk_00;
+
+    if (flags & 0x100) dx = *(s32 *)(data_0215f05c + 0x1c) % width;
+    if (flags & 0x200) dx = -*(s32 *)(data_0215f05c + 0x1c) % width;
+    if (flags & 0x400) dy = *(s32 *)(data_0215f05c + 0x1c) % height;
+    if (flags & 0x800) dy = -*(s32 *)(data_0215f05c + 0x1c) % height;
+    dest[0].unk_08 = (rect->unk_08 + dx) << 12;
+    dest[0].unk_0c = (rect->unk_00 + dy) << 12;
+    dest[1].unk_08 = (rect->unk_08 + dx) << 12;
+    dest[1].unk_0c = (rect->unk_04 + dy) << 12;
+    dest[2].unk_08 = (rect->unk_0c + dx) << 12;
+    dest[2].unk_0c = (rect->unk_04 + dy) << 12;
+    dest[3].unk_08 = (rect->unk_0c + dx) << 12;
+    dest[3].unk_0c = (rect->unk_00 + dy) << 12;
+}
+
+/*
+ * Allocates a texture into the first free data_02169974 slot: stores the format
+ * and the two size shifts, formats the name "CreateTex %dx%d" with the pixel
+ * size 8<<shift, creates the named entry, parses the slot's +0x18 parameter
+ * block into two byte sizes and two dimension halfwords, allocates and clears
+ * the two data halves, and links them into the entry (+0x0c/+0x10/+0x58).
+ * Returns the slot, or null after func_02007e94 when no slot is free.
+ * Evidence: the "CreateTex %dx%d" string at data_02143bbc.
+ */
+Unk058a1cSlot *func_02059d5c(u32 widthShift, u32 heightShift, u32 format)
+{
+    s32 index;
+    Unk058a1cSlot *slot;
+    Unk058a1cAC68 *entry;
+    u32 first;
+    u32 second;
+    u16 third;
+    u16 fourth;
+    char name[32];
+
+    index = func_02059d2c();
+    if (index == -1) {
+        func_02007e94();
+        return 0;
+    }
+    slot = &data_02169974[index];
+    slot->unk_18 = format;
+    slot->unk_1c = widthShift;
+    slot->unk_20 = heightShift;
+    func_02013c3c(name, data_02143bbc, 1 << (widthShift + 3), 1 << (heightShift + 3));
+    entry = Unk05b82c_CreateNamedEntry(slot, &slot->unk_18, name);
+    slot->unk_38 = 1;
+    func_0205aa78(&slot->unk_18, &first, &second, &third, &fourth);
+    slot->unk_28 = func_02052fe0(first + second);
+    func_02008848(slot->unk_28, 0, first + second);
+    entry->unk_0c = (u32)slot->unk_28;
+    entry->unk_10 = (u32)slot->unk_28 + first;
+    entry->unk_58 = 1;
+    slot->unk_2c = first;
+    slot->unk_30 = second;
+    slot->unk_34 = third;
+    slot->unk_36 = fourth;
+    return slot;
 }
