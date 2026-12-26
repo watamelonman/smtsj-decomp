@@ -2,6 +2,10 @@
 
 ## Unreleased
 - M2-T1003: match the NitroSDK `sdk_0200a528.c` release-command/archive/path and ROM-archive helpers, file seek/load-archive/overlay-load helpers, packed-name/string compare and SHA-1 reset; document `func_0200c570` on the hard list for its duplicate same-symbol literal relocation.
+- M2-T1055: re-verify the qsort candidate at 97.70% (85/87), record the
+  toolchain/pragma sweep showing the 356-byte function cannot be reduced to
+  the 348-byte symbol, and keep the card incomplete pending the protected
+  symbol-boundary and table-symbol handoff.
 - M2-T1002: match the NitroSDK `sdk_0200a528.c` synchronous-command dispatcher, archive name lookup, path-to-file-id resolver, direct/fast file open, file cancel, card-read callback and overlay unload helpers.
 - Matched both screen initializers, the ID-range collector and the kind-3 message callback in `game/unit_020bd5f0` (M1-T1140). Four callbacks remain on the hard list.
 - M2-T968: match the NitroSDK 02058a1c layer-sized and bounds-based descriptor submits, the vertex-table reset and the canvas fill in `libs/NitroSDK/sdk_02058a1c.c`; the plot and three blit helpers are on the doc's hard list.
@@ -169,6 +173,8 @@
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
+- M2-T1055 review: correct DEC-541 and record the protected configuration handoff; card remains incomplete pending qsort and table-symbol validation.
+- M2-T1055: match seven of eight targeted MSL functions, including public-source strcpy and unsigned 32/64-bit scanners; document the qsort split epilogue and character-table symbol prerequisite.
 - M2-T341: match eight shared command accessors and script wrappers in `libs/unknown/lib_020b8ac8.c`.
 
 - M2-T333: match eight 56-byte record initialization, submission and provider wrappers in `libs/unknown/lib_0204f064.c`.

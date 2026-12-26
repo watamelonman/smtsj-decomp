@@ -527,6 +527,39 @@ symbol, unlike the neighboring state and callee literals. Retain a typed
 absolute data read rather than invent an unresolved external symbol. The
 address is data consumed by the wrapper, not encoded instructions.
 
+## DEC-541 — Keep MSL qsort delinked pending symbol-boundary correction
+
+Seven of the eight M2-T1055 targets have 100% matching C definitions.
+Only `func_02013c68` remains omitted: its reconstructed heapsort includes the
+frame restore at `func_02013dc4`, which the current symbol configuration splits
+into a separate eight-byte function. The reconstruction is byte-identical to
+the 348-byte qsort body and adds only that default epilogue, so objdiff scores
+85 of 87 instructions (97.70115%): objdiff subtracts insertions from the
+matched count, and only an 87-instruction function reaches 100%.
+
+The extra block cannot be removed from C with the pinned toolchain. MWCC
+2.0/sp1p5 appends a default epilogue to every framed function whose control
+flow ends in a loop, even when all returns already use conditional pops; every
+`opt_*` pragma (none yields 348 bytes), all 26 bundled mwccarm versions
+(none yields 348 bytes) and `__declspec(noreturn)` were tried. No B/BL in
+`extract/arm9/arm9.bin` targets 0x02013dc4, so the block is unreachable and
+belongs to qsort.
+
+A human must review the boundary in `config/arm9/symbols.txt`, merge the
+348-byte qsort body and its eight-byte restore into one 356-byte function if
+confirmed, regenerate the delink, and then revalidate the C reconstruction.
+The worker cannot edit this protected configuration. The reconstruction is
+not retained as a C definition; its hard-list entry records the prerequisite
+and the verified source.
+
+The implemented integer parsers also borrow classification and uppercase
+tables at 0x0212b01c and 0x0212af9c. Their external declarations reproduce the
+original literal loads, but those addresses currently lack linker symbols.
+A human must define the existing table symbols before linking this TU from C.
+The matching object alone does not prove that the TU can replace the delink.
+Keep the unit incomplete until the boundary, symbols, all eight matches and
+checksum have been validated together.
+
 ## DEC-029 — Keep the 02061798 registry loop indexed
 
 Scope `opt_strength_reduction off` and `opt_rotateloops off` to
