@@ -24,9 +24,10 @@ struct Unk0519e8Context {
  * func_020524f0 stores it with strb and func_02052500 loads it with ldrb. */
 typedef struct Unk0519e8State {
     u32 unk_00;
-    u8 pad_04[0x0c];
+    s32 unk_04;
+    u64 unk_08;
     u64 unk_10;
-    u8 pad_18[8];
+    u64 unk_18;
     u32 unk_20;
     u32 unk_24;
     u16 unk_28;
@@ -37,7 +38,7 @@ typedef struct Unk0519e8State {
     u8 unk_34;
     u8 pad_35[3];
     u32 unk_38;
-    u32 unk_3c;
+    s32 unk_3c;
     u32 unk_40;
     u8 unk_44;
     u8 pad_45[3];
@@ -596,6 +597,88 @@ extern void func_02004864(const void *source, u32 offset, u32 size);
  * and tiles it with a 4x3 grid of 64x64 bitmap OBJs covering 256x192, then
  * flushes and loads it. Evidence: DISPCNT 04001000 bits 5/6, the 0xc0000c00
  * attribute literal, and the 1024-byte func_02006c94/func_02004864 calls. */
+/* Borrowed view of the SDK block at data_0215f05c; only the +0x04 word,
+ * tested against zero by func_02052738, is established here. */
+typedef struct Unk0519e8Ticker {
+    u32 unk_00;
+    u32 unk_04;
+} Unk0519e8Ticker;
+
+extern Unk0519e8Ticker data_0215f05c;
+
+extern u32 func_020035ec(void);
+extern void func_0200331c(u32 flags);
+extern void func_020032fc(s32 lcdc);
+extern void func_020028a8(u32 engine, u32 value, u32 mode);
+extern void func_02002910(u32 value);
+extern void func_02003e58(volatile u16 *control, u32 planes, s32 brightness);
+extern int func_020528e4(u32 operation);
+extern void func_02051d4c(u32 mode);
+extern void func_02051d88(u32 engine, u32 value);
+extern void func_02003ef0(void);
+extern void func_02052510(u32 value);
+extern void func_020572c0(void);
+extern void func_02057408(void);
+extern void Unk05b540_Clear(void);
+extern void Unk05ae50_Reset(void);
+extern void func_02059804(void);
+extern void func_02057d94(void);
+extern void func_02003ffc(void);
+extern void func_02004068(void);
+extern void func_02052544(void);
+extern void func_020a4e48(s32 defer_write);
+extern void func_02059cd8(u32 first, u32 second, u32 third);
+extern void func_02059ce8(u32 value_08, u32 value_04);
+extern void func_02052b7c(u32 first, u32 second);
+extern void func_02059d04(void);
+extern void func_020580ec(int enable);
+extern u8 func_02052500(void);
+extern void func_02052494(void);
+extern void func_020524f0(u8 value);
+extern void func_02052828(void *context);
+extern void func_02052738(void);
+extern void func_020566d4(void);
+extern u64 func_02007550(void);
+
+/* Resets the display/3D state: ordered teardown, zero-mode display
+ * provider resets, clears 04000540 and the 04000580 viewport, adjusts
+ * DISP3DCNT bits 3..5, clears global +0x00/+0x04/+0x20/+0x3c and reinitialises
+ * the dependent providers. Evidence: call order and literals at 02051c2c. */
+void func_02051c2c(u32 mode)
+{
+    func_02051d4c(mode);
+    if (mode == 0) {
+        func_02051d88(0, 0);
+        func_02051d88(1, 0);
+    }
+    if (mode == 0) func_02003ef0();
+    *(volatile u32 *)0x04000540 = 0;
+    func_02052510(0);
+    *(volatile u32 *)0x04000580 = 0xbfff0000;
+    func_020572c0();
+    func_02057408();
+    *(volatile u16 *)0x04000060 = (u16)((*(volatile u16 *)0x04000060 & ~0x3000) | 8);
+    *(volatile u16 *)0x04000060 = (u16)(*(volatile u16 *)0x04000060 & (u16)~(0x3000 | 0x10));
+    *(volatile u16 *)0x04000060 = (u16)(*(volatile u16 *)0x04000060 & (u16)~(0x3000 | 0x20));
+    Unk05b540_Clear();
+    Unk05ae50_Reset();
+    func_02059804();
+    func_02057d94();
+    data_0215f03c.unk_3c = 0;
+    data_0215f03c.unk_00 = 0;
+    data_0215f03c.unk_04 = 0;
+    data_0215f03c.unk_20 = 0;
+    func_02003ffc();
+    func_02004068();
+    func_02052544();
+    func_020a4e48(mode);
+    func_02059cd8(9, 16, 14);
+    func_02059ce8(16, 16);
+    func_02052b7c(-500, 10);
+    func_02059d04();
+    func_020580ec(1);
+}
+
 void func_02051ef0(void)
 {
     s32 x;
@@ -697,6 +780,88 @@ extern void func_02056e10(void);
 /* Consume a pending display switch while GX is idle and advance the frame
  * counters. GXSTAT bit 27 and the two VCOUNT reads at 020523b8 establish
  * the busy guard and the scanline window for the optional update. */
+/* Sets POWCNT bit 15, remaps VRAM banks, optionally starts display capture
+ * (DISPCAPCNT 0x80330010) when global +0x2c is set, then configures the BG
+ * modes and the sub-engine BG2 control. Mirror of func_020520a0; evidence:
+ * register literals 04000304, 04000064, 04000000/08/0a and 04001000/0c. */
+void func_02051fb8(void)
+{
+    *(volatile u16 *)0x04000304 |= 0x8000;
+    func_020035ec();
+    func_0200331c(4);
+    func_020032fc(8);
+    if (data_0215f03c.unk_2c != 0) {
+        *(volatile u32 *)0x04000064 = 0x80330010;
+        func_020028a8(14, 0, 1);
+        *(volatile u32 *)0x04000000 = (*(volatile u32 *)0x04000000 & ~0x1f00) | 0x300;
+        *(volatile u16 *)0x04000008 = (*(volatile u16 *)0x04000008 & ~3) | 1;
+        *(volatile u16 *)0x0400000a &= ~3;
+    }
+    func_02002910(5);
+    *(volatile u32 *)0x04001000 = (*(volatile u32 *)0x04001000 & ~0x1f00) | 0x400;
+    *(volatile u16 *)0x0400100c = (*(volatile u16 *)0x0400100c & 0x43) | 0x84 | 0x4000;
+    *(volatile u16 *)0x0400100c = (*(volatile u16 *)0x0400100c & ~3) | 1;
+    *(volatile u16 *)0x0400100c &= ~0x40;
+}
+
+/* Advances the half-rate counter at global +0x3c (wrapping at 512) when
+ * the +0x04 frame count reaches two. */
+static inline void func_02052198_Step(void)
+{
+    if (data_0215f03c.unk_04 >= 2) {
+        data_0215f03c.unk_3c++;
+        data_0215f03c.unk_04 = 0;
+    }
+    if (data_0215f03c.unk_3c >= 512) data_0215f03c.unk_3c = 0;
+}
+
+/* Per-frame update: applies a pending colour conversion, steps the counter
+ * for display mode +0x24 (0..3), runs the brightness stepper, swaps the 3D
+ * buffers with IME masked, then advances the frame counters and stores the
+ * tick snapshot and the delta since +0x10. Evidence: IME 04000208,
+ * 04000540/04000060 stores and the u64 subtract at 02052198. */
+void func_02052198(void)
+{
+    u16 ime;
+
+    if (func_02052500() == 1) {
+        func_02052494();
+        func_020524f0(0);
+    }
+    if (data_0215f03c.unk_24 == 0) {
+        if (data_0215f03c.unk_2c != 0) func_02052198_Step();
+        if (data_021437dc != 0) {
+            func_02052828((void *)1);
+        } else {
+            func_02052828((void *)0);
+        }
+        func_02052738();
+    } else if (data_0215f03c.unk_24 == 1) {
+        func_02052198_Step();
+        func_02052828((void *)0);
+        func_02052738();
+    } else if (data_0215f03c.unk_24 == 2) {
+        func_02052198_Step();
+        func_02052828((void *)1);
+        func_02052738();
+    } else if (data_0215f03c.unk_24 == 3) {
+        func_02052198_Step();
+        func_02052738();
+    }
+    ime = *(volatile u16 *)0x04000208;
+    *(volatile u16 *)0x04000208 = 0;
+    *(volatile u32 *)0x04000540 = 1;
+    if (*(volatile u16 *)0x04000060 & 0x1000) *(volatile u16 *)0x04000060 |= 0x1000;
+    data_0215f03c.unk_33 = 1;
+    func_020566d4();
+    *(volatile u16 *)0x04000208;
+    *(volatile u16 *)0x04000208 = ime;
+    data_0215f03c.unk_04++;
+    data_0215f03c.unk_38++;
+    data_0215f03c.unk_08 = func_02007550();
+    data_0215f03c.unk_18 = data_0215f03c.unk_08 - data_0215f03c.unk_10;
+}
+
 void func_020523b8(void)
 {
     func_02007ac8(800);
@@ -721,5 +886,44 @@ void func_020523b8(void)
             func_0205b154();
         }
         func_02056e10();
+    }
+}
+
+/* Brightness stepper: while operation +4 is active, waits +0x0e frames,
+ * then for modes 0..2 clears main brightness when +0x0c reaches the step or
+ * 32 - step, polls func_020528e4 with the operation, and on completion
+ * either toggles the +0x11 latch or stops (stopping at once when display
+ * mode data_0215f05c+4 is set). Evidence: jump table and stores at 02052738. */
+void func_02052738(void)
+{
+    if (data_0215f48c.unk_04 != 1) return;
+    if (data_0215f48c.unk_10 >= data_0215f48c.unk_0e) {
+    switch (data_0215f48c.unk_00) {
+    case 0:
+    case 1:
+    case 2:
+        if (data_0215f48c.unk_0c == data_0215f48c.unk_0f ||
+            data_0215f48c.unk_0c == 32 - data_0215f48c.unk_0f) {
+            func_02003e58((volatile u16 *)0x04000050, 1, 0);
+        }
+    case 3:
+    case 4:
+        if (func_020528e4(data_0215f48c.unk_08) == 1) {
+            if (data_0215f05c.unk_04 == 0) {
+                if (data_0215f48c.unk_11 == 0) {
+                    data_0215f48c.unk_11 = 1;
+                } else {
+                    data_0215f48c.unk_11 = 0;
+                    data_0215f48c.unk_04 = 0;
+                }
+            } else {
+                data_0215f48c.unk_04 = 0;
+            }
+        }
+        break;
+    }
+    data_0215f48c.unk_10 = 0;
+    } else {
+        data_0215f48c.unk_10++;
     }
 }

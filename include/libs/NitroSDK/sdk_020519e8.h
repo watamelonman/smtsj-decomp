@@ -104,5 +104,13 @@ void func_0205264c(u32 operation, u32 mode, u8 value, u8 delay, u8 step);
 void func_02051dd0(u32 mode, const char *name);
 /* Consumes a pending display switch when GX is idle and advances frame state. */
 void func_020523b8(void);
+/* Resets display/3D state and reinitializes providers; zero mode also resets displays. */
+void func_02051c2c(u32 mode);
+/* Configures the alternate display setup (POWCNT bit 15, capture, sub BG2). */
+void func_02051fb8(void);
+/* Per-frame display update: counters, brightness, 3D buffer swap and tick delta. */
+void func_02052198(void);
+/* Advances the active brightness operation by one frame. */
+void func_02052738(void);
 
 #endif

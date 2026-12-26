@@ -178,3 +178,27 @@ Validation: objdiff reports all eight additions at 100% in
 ### Hard list
 
 None.
+
+## M2-T728 additions
+
+No public NitroSDK source was found for these display-frame helpers either, so
+the neutral linker names stay. Each contract below comes from the delinked
+instructions and the hardware register literals they use.
+
+| Symbol | Size | Instruction evidence and behavior | Match |
+| --- | ---: | --- | ---: |
+| `func_02051c2c` | 288 | Runs teardown 02051d4c(mode). In zero mode it resets both display providers and calls 02003ef0. It then clears 04000540, sets viewport 04000580 to 0xbfff0000, sets DISP3DCNT bit 3 and clears bits 4/5, clears global +0x00/+0x04/+0x20/+0x3c and reinitializes the dependent providers in their original order. | 100% |
+| `func_02051fb8` | 232 | The counterpart of 020520a0. It sets POWCNT bit 15. When global +0x2c is set it starts DISPCAPCNT 0x80330010, then configures the sub-engine DISPCNT mode and the BG2 control at 0400100c. | 100% |
+| `func_02052198` | 528 | Per-frame update. Applies a pending colour conversion, then, for display mode +0x24 = 0..3, steps the +0x3c counter (wrap 512) and draws/steps brightness. With IME masked it swaps the 3D buffers (04000540) and notifies 020566d4. Finally it bumps +0x04/+0x38 and stores the tick snapshot +0x08 and the delta from +0x10 at +0x18. | 100% |
+| `func_02052738` | 240 | Brightness stepper for the active operation in data_0215f48c. Waits +0x0e frames. For modes 0..2 it clears the main brightness at the step boundary, then polls 020528e4 and either toggles latch +0x11 or stops. It stops at once when data_0215f05c+4 is set. | 100% |
+
+The private state view now names +0x04 (signed frame count), +0x08 (tick snapshot) and
++0x18 (tick delta). +0x3c is signed because it is compared with `bge`/`blt`. A
+two-word borrowed view of `data_0215f05c` is added. Storage stays provider-owned.
+
+Validation: match_gate reports every C function in the file at 100%. The checksum is
+byte-identical.
+
+### Hard list
+
+None.

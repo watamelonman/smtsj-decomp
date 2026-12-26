@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T728: match the display-frame helpers `func_02051c2c`, `func_02051fb8`, `func_02052198` and `func_02052738` in `libs/NitroSDK/sdk_020519e8.c` at 100% objdiff.
 - M2-T705: match the CRI descriptor-return helper `func_02081da4` in `cri_020815b0.c` at 100% objdiff.
 - M2-T704: match all eight CRI pool, mode-buffer, registration and registration-clear helpers in `cri_020815b0.c` at 100% objdiff.
 - M2-T637: match eight camera, display-record, fog and rectangle helpers in `libs/NitroSDK/sdk_020572f8.c`.
