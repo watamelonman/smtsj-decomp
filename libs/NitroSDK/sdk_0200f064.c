@@ -72,8 +72,15 @@ typedef struct Unk0200f064RomStat {
 extern Unk0200f064State data_021543c0;
 extern Unk0200f064RomBase data_021549e0;
 extern Unk0200f064RomStat data_02154a00;
-/* Cached ROM header address used to build the ROM control value. */
-extern u32 data_0213cf8c;
+/* ROM header prefix: only the game command parameter word (+0x60), the
+ * cached ROM control value, is read by func_02010074. */
+typedef struct Unk0200f064RomHeader {
+    u8 pad_0000[0x60];
+    volatile u32 gameCmdParam;
+} Unk0200f064RomHeader;
+
+/* Pointer to the ROM header used to build the ROM control value. */
+extern Unk0200f064RomHeader *data_0213cf8c;
 
 /* Same-unit provider calls used by the wrappers below. */
 extern void func_02007e94(void);
@@ -314,7 +321,7 @@ u32 func_02010074(void)
     u32 romCtrl;
 
     func_0200fc74(0xb8000000, 0);
-    romCtrl = *(volatile u32 *)(data_0213cf8c + 0x60);
+    romCtrl = data_0213cf8c->gameCmdParam;
     *(volatile u32 *)0x040001a4 = ((romCtrl & ~0x07000000) | 0xa7000000) & ~0x00001fff;
     while (!(*(volatile u32 *)0x040001a4 & 0x00800000)) {
     }
