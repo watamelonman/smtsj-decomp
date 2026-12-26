@@ -214,3 +214,37 @@ Local verify/cmp now use `-z`. The project gates (objdump-free objdiff) were nev
 - `func_02090e60` (M1-T1008): left out; 6 KB jump-table state machine, Ghidra skeleton only,
   needs per-case disassembly for the stack payloads.
 - `func_02025ea0` (M2-T942): 99.23%, getMdlRot_ register-allocation permutation
+
+## M2-T1066 (libs/unknown/lib_02061798)
+
+- `func_02062208` (M2-T1066): left out; the verified C candidate matches the ROM
+  instructions but is 96 bytes because mwcc appends the unreachable `pop` at
+  `0x02062264`; protected `config/arm9/symbols.txt` splits that epilogue into
+  `func_02062264`. A maintainer must merge it (0x5c -> 0x60) and regenerate the delink.
+
+## M2-T1101 (libs/MSL/msl_02017850)
+
+- `func_0201d8c4` (`_dsqrt`, 412 B): left out; the body is the MSL hand-written
+  runtime assembly `RUNTIME_d_sqrt.s` with two `clz` instructions and
+  ADCS/SBCS/RRX rounding. mwccarm 2.0/sp1p5 has no C intrinsic that emits CLZ,
+  and the tested leading-zero idioms compile to shifts and branches. Closest C
+  candidates: fdlibm `e_sqrt.c` (724 B) and a u64 restoring loop (512 B).
+- `func_0201de2c` (`_fadd`, 540 B): left out; the body is the MSL runtime
+  assembly `RUNTIME_f_add.s`. It branches at `0x0201de34` (`bmi 0x0201ed68`)
+  into `_fsub + 12` in `libs/NitroSDK/sdk_0201ed5c` without a relocation, and C
+  cannot branch into another function's interior. Closest integer C rewrite was
+  400 B with different register use and rounding.
+
+## M2-T1102 (libs/MSL/msl_02017850)
+
+- `func_0201afd8` (sine kernel, 636 B): left out. The exact public fdlibm
+  `k_sin.c` source compiles to the target's 636 bytes and register allocation,
+  but its `+` calls relocate to `_dadd` instead of `func_0201cff0` and its `-`
+  calls to `_dsub` instead of `_dadd`; explicit provider calls fix the
+  relocations but shift the callee-saved registers. 1620 source shapes and a
+  10-minute local `decomp-permuter` run (base score 670, no improvement) did
+  not close the gap. Needs a human runtime-symbol/compiler decision or
+  decomp.me scratch. `func_0201c3a4` (`__minus_dec`, 676 B) is now matched 100%
+  from the exact public MSL `ansi_fp.c` body.
+- `func_0201cff0` (binary64 add, 792 B), `_dmul` (868 B), `_dadd` (948 B):
+  hand-written runtime assembly; no C attempt.

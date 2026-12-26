@@ -175,6 +175,129 @@ typedef struct {
     s32 unk_000c;
 } Unk060014Rect;
 
+/* Borrowed prefix of the text canvas object stored at +0 of a text object
+ * (the handle func_020601dc creates). func_02060600 reads the two unsigned
+ * bounds at +0x34/+0x36 before drawing each glyph, and func_02059ee8 maps a
+ * glyph code through the table reached from +0x14. The rest of the canvas is
+ * owned by the text provider. */
+typedef struct Unk060014Canvas {
+    u8 pad_0000[0x34];
+    u16 unk_0034;
+    u16 unk_0036;
+} Unk060014Canvas;
+
+/* Borrowed five-word stream cursor used by Unk0d297c_Unk_0d3250/
+ * Unk0d297c_Unk_0d32ac: +0 is the halfword stream, +4 the current index, and
+ * +0xc/+0x10 are cleared by the setup helper. */
+typedef struct Unk060014Buffer {
+    const u16 *data;
+    s32 unk_0004;
+    s32 unk_0008;
+    s32 unk_000c;
+    s32 unk_0010;
+} Unk060014Buffer;
+
+/* Eight-byte source record consumed by func_02125dcc (packed shape plus its
+ * top-left corner). Callers own the array. */
+typedef struct Unk060014Source {
+    u32 shape;
+    u16 x;
+    u16 y;
+} Unk060014Source;
+
+/* Borrowed view of the layout state embedded at +0x50 of a text object. The
+ * stream handlers address it as one block (base = object + 0x50): the two row
+ * bytes at +8/+9 index the five column arrays at +0xc (start indices), +0x20
+ * (flags) and +0x26 (widths), +0x3c is the signed line state (negative while a
+ * wrapped line is active), +0x40 is the column tick, +0x41 the saved column
+ * base, +0x42/+0x43 the ten pending characters, and +0x50 the 0x801e/0x801f
+ * operand. The text object owns this block. */
+typedef struct Unk060014Layout {
+    u32 unk_0000;
+    u32 unk_0004;
+    u8 unk_0008;
+    u8 unk_0009;
+    u8 unk_000a;
+    u8 pad_000b;
+    u32 unk_000c[5];
+    u8 unk_0020[5];
+    u8 pad_0025;
+    u16 unk_0026[5];
+    u8 unk_0030;
+    u8 pad_0031[3];
+    u32 unk_0034;
+    u32 unk_0038;
+    s32 unk_003c;
+    u8 unk_0040;
+    s8 unk_0041;
+    u8 unk_0042;
+    u8 unk_0043[10];
+    u8 pad_004d[3];
+    s32 unk_0050;
+    u32 unk_0054;
+} Unk060014Layout;
+
+/* Borrowed view of the 0xcc-byte text object that func_02060070 and
+ * func_02060a48 allocate through func_020611dc. The two creators fill the
+ * common prefix below; func_02060600 walks a halfword stream and
+ * func_02060b60 draws the current page, using +0x50 as the layout state.
+ * The trailing 0x1c bytes at +0xb0 hold the embedded Unit125d84 bitmap owner
+ * (src/game/unit_02125d84.c). The object is owned by this unit's record
+ * allocator; callers only borrow it. */
+typedef struct Unk060014TextObj {
+    Unk060014Canvas *unk_0000; /* text canvas handle */
+    u32 unk_0004;              /* flags: 0x10 second pass, 0x20 odd width */
+    u32 unk_0008;
+    u32 unk_000c;
+    u32 unk_0010;              /* func_02062a74 tests this for zero */
+    u16 *unk_0014;             /* text halfword stream */
+    u32 unk_0018;
+    u32 unk_001c;
+    u32 unk_0020;              /* first stream index of the page */
+    u32 unk_0024;              /* end stream index */
+    u32 unk_0028;              /* font id */
+    u32 unk_002c;
+    u32 unk_0030;              /* glyph index into the font table */
+    u8 unk_0034;
+    s8 unk_0035;               /* horizontal glyph spacing */
+    s8 unk_0036;               /* vertical glyph spacing */
+    s8 unk_0037;               /* (minor, major) render version pair */
+    s8 unk_0038;
+    u8 pad_0039[3];
+    u32 unk_003c;
+    u8 unk_0040;               /* set to 2 when the stream ends */
+    s8 unk_0041;               /* saved column base, -1 until started */
+    u8 pad_0042[6];
+    u32 unk_0048;
+    u16 unk_004c;
+    u16 unk_004e;
+    u32 unk_0050;              /* layout state, 0 = unused */
+    u32 unk_0054;              /* line-continues flag */
+    u8 unk_0058;               /* row base of the column arrays */
+    u8 unk_0059;               /* column index, modulo 5 */
+    u8 unk_005a;
+    u8 pad_005b;
+    u32 unk_005c[5];           /* column start stream indices */
+    u8 unk_0070[5];            /* column flags */
+    u8 pad_0075;
+    u16 unk_0076[5];           /* column pixel widths */
+    u8 unk_0080;
+    u8 pad_0081[3];
+    u32 unk_0084;
+    u32 unk_0088;
+    s32 unk_008c;              /* negative while a wrapped line is active */
+    u8 unk_0090;
+    s8 unk_0091;               /* saved stream index, -1 until started */
+    u8 unk_0092;               /* pending character count */
+    u8 unk_0093[10];           /* pending character bytes */
+    u8 pad_009d[3];
+    s32 unk_00a0;              /* -1 after reset; 0x801e/0x801f operand */
+    u32 unk_00a4;
+    u32 unk_00a8;
+    u32 unk_00ac;
+    u8 unk_00b0[0x1c];         /* embedded Unit125d84 owner */
+} Unk060014TextObj;
+
 /* Borrowed source of func_02060e40: +0 is the font handle passed to
  * func_02061960/func_02061970, the two signed bytes are added to their
  * results, and the four words scale them into an Unk060014Rect. */
