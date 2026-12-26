@@ -1111,7 +1111,7 @@ gap-filled BSS storage; this mirrors the original unit's own dependency.
 **What would make us revisit.** Evidence that this TU owned the singleton in the
 original object, or a delink that assigns the symbol to this unit.
 
-## DEC-545 — One entry word serves both the ACSVHL work pointer and the play index
+## DEC-548 — One entry word serves both the ACSVHL work pointer and the play index
 
 **Date:** 2026-12-25 · **Status:** Active
 **Context.** In `libs/CRI/cri_0208aba0.c` the word at entry +0x10 is the
@@ -1139,6 +1139,7 @@ playback paths overwrite +0x10, which is what the original instructions do.
 **What would make us revisit.** A public CRI/ADX source or a second overlay that
 shows two distinct offsets (for example +0x10 work and another word for the
 index) would replace this overlap with the real layout.
+
 ## DEC-545 — Keep the two data_0214343c literal-pool words separate
 
 **Date:** 2026-12-25 · **Status:** Active

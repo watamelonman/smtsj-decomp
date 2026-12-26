@@ -264,7 +264,7 @@ Types follow only what the instructions and the call sites prove:
   `func_0208c4c4`, `func_0208b4fc`, `func_0208b944`, `func_0208ba58` and
   `func_0208bf54`. `func_0208ae80` stores the ACSVHL work pointer in the same
   +0x10 word and `func_0208b31c` reads it back as that pointer, so the original
-  uses one word for two purposes; the overlap is recorded as DEC-545 and this
+  uses one word for two purposes; the overlap is recorded as DEC-548 and this
   unit names the field neutrally.
 
 | Function | Bytes | Instruction evidence and contract |

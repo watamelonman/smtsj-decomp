@@ -70,12 +70,11 @@ typedef struct Cri0208aba0Entry {
     void *unk_000[4]; /* +0x00 slot table: func_0208b0c4 walks it, func_0208b420 clears it */
     s32 unk_010;      /* +0x10 current play-slot index (func_0208c4c4, func_0208b944);
                        * func_0208ae80 also stores the ACSVHL work pointer here,
-                       * see DEC-545 */
+                       * see DEC-548 */
     s32 unk_014;      /* +0x14 previous play-slot index (func_0208c4c4, func_0208bf54) */
     Cri0208aba0Slot unk_018[2]; /* +0x18 two play slots, cleared by func_0208be60 */
     Cri0208aba0StartArgs unk_030; /* +0x30 start-parameter block */
     s32 unk_058;    /* state flag: 0 before setup, 1 after func_0208b4fc */
-
     u8 pad_05c[0x18];
     s32 unk_074;    /* positive count tested by func_0208b458 */
     s32 unk_078;    /* activity flag set to 1 by func_0208ae80 */
