@@ -419,7 +419,10 @@ Experiments with the project flags: fdlibm `e_sqrt.c` gave 724 bytes; a
 restoring-loop u64 rewrite gave 512 bytes (extra spills, loop normalization).
 No CLZ could be produced: ten candidate intrinsic names (extern calls and
 `__has_intrinsic`) and three C leading-zero idioms (48/84/32 bytes) all
-compiled to ordinary shifts, branches or calls.
+compiled to ordinary shifts, branches or calls. The two CLZ instructions
+are at 0x0201d9d4 and 0x0201d9ec (low and high word respectively).
+A further normalization probe counting shifts while the signed word was
+positive emitted a 36-byte loop with LSL, CMP, ADD and BGT.
 
 
 ### func_0201b40c — floor, 448 bytes
@@ -448,6 +451,10 @@ another function's interior, and the delink has no relocation for this branch
 (needs human configuration follow-up). Experiments: promoting to double and
 calling `_dadd` gave 56 bytes of helper calls; an integer-only rewrite gave
 400 bytes with different operand swapping, register use and rounding.
+An isolated sign-dispatch probe with a declared external `__fsub_start`
+and `return __fsub_start(left, -right)` emitted stack saves, TEQ/BPL,
+then BL relocations for both `_fsub` and `__fsub_start`. The target uses
+EORS, EORMI and BMI without saving registers.
 
 ### M2-T1101 hard list
 
@@ -457,5 +464,9 @@ calling `_dadd` gave 56 bytes of helper calls; an integer-only rewrite gave
 
 ### M2-T1101 validation
 
-Anticheat, unit tests, match and checksum pass; checksum reports all artifacts
-byte-identical. `tools/hand/cmp.py` confirms the six retained functions.
+Anticheat and all nine unit tests pass. The build reproduces every original
+artifact byte for byte. With the previous documentation-only commit as the
+diff, the default match gate checks nothing and exits 1. Running against
+`FORGE_BASE=00fc9ac0^` includes the earlier C changes and passes for existing
+definitions. Direct `tools/hand/cmp.py` checks confirm six exact matches and
+report sizes 0/412 for `func_0201d8c4` and 0/540 for `_fadd`.
