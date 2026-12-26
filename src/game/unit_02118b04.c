@@ -430,8 +430,10 @@ void func_02119080(void)
 }
 
 /* Evaluate whether table 0 row id is satisfied. A set flag succeeds; a
- * missing row fails. Kinds 1-3 compare a counter (work word, flag query,
- * or one of ten external counters) with +0; kind 4 dispatches on the id. */
+ * missing row fails. Kind 1 (work word) and kind 3 (one of ten external
+ * counters) succeed when the counter is >= +0; kind 2 succeeds when the
+ * external flag query Unk0e651c_Unk_0e666c(param) is nonzero; kind 4
+ * dispatches on the id. */
 int func_02119178(int id)
 {
     Unk118b04Entry *e;
@@ -580,9 +582,11 @@ int func_02119460(u32 group)
     return count;
 }
 
-/* Collect up to max ids in group (table 0 indices, then table 2 indices
- * + 128) into out, sort them with func_02119504 and leave the count to the
- * sorter. The second pass is entered even if the first filled out. */
+/* Collect ids in group (table 0 indices, then table 2 indices + 128) into
+ * out and sort them with func_02119504. Each pass checks n >= max only after
+ * a write, and the table 2 pass always starts, so a full table 0 pass is
+ * followed by one extra write at out[max]. Callers must pass max > 0 and
+ * storage for at least max + 1 ids (max <= 0 still writes up to 2 ids). */
 void func_0211955c(int *out, int max, u32 group)
 {
     int n = 0;

@@ -67,10 +67,10 @@ u16 param +6, u8 +8, u8 +9, u16 +10) and table 2 rows through `Unk118b04Entry2`
 | `func_02118bec` | 128 B | Range-check bit 0..119 like `func_02118c6c`, then set or clear it in the work bytes at +0. |
 | `func_02118fd8` | 168 B | Count table 0 rows 0..105 with +8 not 0/7 and +4 nonzero, plus table 2 ids 128..217 with +2 == 2; return `done * 100 / total` via `_u32_div_f`. |
 | `func_02119080` | 248 B | For unset rows: kind 3/param 8 sets the flag when the percentage ≥ +0; kind 6/param 5 when every kind-2 table 2 id is set; other kind 6 when `Unk118b04_Unk_118f88(param)`. |
-| `func_02119178` | 480 B | Row predicate. Flag set → 1, no row → 0. Kind 1: work word ≥ +0; kind 2: `Unk0e651c_Unk_0e666c(param)`; kind 3: one of ten counters (param 8 returns 0, unknown params use 0) ≥ +0; kind 4: ids 33..38 return `func_020988bc(n)`, id 63 uses `func_02118e8c`; kind 6 → 0. Case 9 must follow case 4 in source to match block order. |
+| `func_02119178` | 480 B | Row predicate. Flag set → 1, no row → 0. Kind 1: work word ≥ +0; kind 2: external flag query `Unk0e651c_Unk_0e666c(param)` is nonzero (no threshold); kind 3: one of ten counters (param 8 returns 0, unknown params use 0) ≥ +0; kind 4: ids 33..38 return `func_020988bc(n)`, id 63 uses `func_02118e8c`; kind 6 → 0. Case 9 must follow case 4 in source to match block order. |
 | `func_02119390` | 164 B | Set flags for rows satisfying `func_02119178` and ids passing `Unk118b04_Unk_119358`, adding entry 36 around the second pass when absent, then call `func_02119080`. |
 | `func_02119460` | 164 B | Count table 0 rows with byte +8 == group plus table 2 rows with +2 == group. |
-| `func_0211955c` | 228 B | Collect up to max group ids (table 0 index, table 2 index + 128) and sort them with `func_02013c68(out, n, 4, func_02119504)`. `out[n] = i; n++;` is needed (post-increment in the index adds a copy). |
+| `func_0211955c` | 228 B | Collect group ids (table 0 index, table 2 index + 128) and sort them with `func_02013c68(out, n, 4, func_02119504)`. Each pass tests `n >= max` only after a write and the table 2 pass always runs, so a full table 0 pass is followed by one extra write at `out[max]`; `max <= 0` still writes up to 2 ids. Callers must pass `max > 0` and storage for at least `max + 1` ids. `out[n] = i; n++;` is needed (post-increment in the index adds a copy). |
 
 ## Hard list
 
