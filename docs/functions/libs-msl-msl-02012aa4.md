@@ -236,3 +236,68 @@ match the qsort symbol while also emitting the block the original compiler place
 after it. Both blocks are left in the delinked object; revisit only if the symbol
 boundary itself is corrected.
 
+Attempt 4 re-derived the candidate from the zeldaret/tp MSL qsort. The swap
+loop needs `signed char` elements (for `ldrsb`) and `n = size` as the first
+for-initialiser (for the `mov r2, r8` ordering). With those, `tools/hand/cmp.py`
+shows all 87 instructions identical, and the C body has only one extra
+`add sp, sp, #16; pop {...}` at the end. With the real build, objdiff reports
+97.70%, and all of the difference is that trailing block. The original object
+therefore had the same dead epilogue inside qsort, so this is purely a
+symbol-boundary problem. The verified source:
+
+```c
+typedef s32 (*MslCompareFn)(const void *left, const void *right);
+
+void func_02013c68(void *base, u32 count, u32 size, MslCompareFn compare)
+{
+    u32 left, right, child;
+    s8 *leftPtr, *rightPtr, *parentPtr, *childPtr, *siblingPtr;
+    s8 *p, *q, t;
+    u32 n;
+
+    if (count < 2)
+        return;
+    right = count;
+    left = right / 2 + 1;
+    leftPtr = (s8 *)base + size * (left - 1);
+    rightPtr = (s8 *)base + size * (right - 1);
+    for (;;) {
+        if (left > 1) {
+            left--;
+            leftPtr -= size;
+        } else {
+            for (n = size, p = rightPtr, q = leftPtr, n++; --n;) {
+                t = *q; *q++ = *p; *p++ = t;
+            }
+            if (--right == 1)
+                return;
+            rightPtr -= size;
+        }
+        child = left;
+        childPtr = (s8 *)base + size * (child - 1);
+        while (child * 2 <= right) {
+            child *= 2;
+            parentPtr = childPtr;
+            childPtr = (s8 *)base + size * (child - 1);
+            if (child < right) {
+                siblingPtr = childPtr + size;
+                if (compare(childPtr, siblingPtr) < 0) {
+                    child++;
+                    childPtr = siblingPtr;
+                }
+            }
+            if (compare(parentPtr, childPtr) < 0) {
+                for (n = size, p = childPtr, q = parentPtr, n++; --n;) {
+                    t = *q; *q++ = *p; *p++ = t;
+                }
+            } else
+                break;
+        }
+    }
+}
+```
+
+Once a human merges `func_02013dc4` into a 0x164-byte `func_02013c68` in
+`config/arm9/symbols.txt`, appending this at the end of the TU should give 100%.
+No decomp.me scratch is needed, because the C already matches.
+
