@@ -47,13 +47,46 @@ typedef struct Unk02049bacWork {
     u32 unk_03c;
 } Unk02049bacWork;
 
+/** One 12-byte count record: the running count at +0, the cap read by
+ * func_02049f24 at +4 and a second word read by func_02049f6c at +8. The
+ * +0 word is the value func_02049fec accumulates; callers treat the cap as a
+ * per-index count. */
+typedef struct Unk02049f24Record {
+    s32 current;
+    s32 value;
+    s32 unk_008;
+} Unk02049f24Record;
+
+/** Borrowed 0x170-byte prefix of the entry: a leading flag word and the
+ * 27-entry record table at +0x2c; units 0204d1bc and 020ab1b8 pass indices
+ * 0..26. */
+typedef struct Unk02049f24Table {
+    u32 unk_000;
+    u8 pad_004[0x28];
+    Unk02049f24Record records[27];
+} Unk02049f24Table;
+
+/** The 12-byte state block at +0x170 copied wholesale from a caller. */
+typedef struct Unk02049bacStateBlock {
+    s32 state;
+    u8 pad_004[8];
+} Unk02049bacStateBlock;
+
+/** One 48-byte block at +0x1e8; the words at +8/+0xc are read by the entry
+ * helpers (a mode word and a record key). */
+typedef struct Unk02049bacBlock48 {
+    u8 pad_000[8];
+    s32 unk_008;
+    s32 unk_00c;
+    u8 pad_010[0x20];
+} Unk02049bacBlock48;
+
 /** Borrowed 0x2e0-byte entry (the size func_0204a884 clears) covering the
  * state word, ID list, mode limits and the embedded resource work at +0x294
  * used by units 02047788, 02044904, 020aa118 and 020b0b5c. */
 typedef struct Unk02049bacEntry {
-    u8 pad_000[0x170];
-    s32 state;
-    u8 pad_174[8];
+    Unk02049f24Table counts;
+    Unk02049bacStateBlock block;
     Unk04980cState packed;
     u8 pad_182[2];
     Unk02049bacRecord records[2];
@@ -63,16 +96,18 @@ typedef struct Unk02049bacEntry {
     u8 pad_1ba[0xa];
     u8 unk_1c4[0x14];
     u16 unk_1d8;
-    u8 pad_1da[0xe];
-    u8 block_1e8[48];
-    u8 block_218[48];
+    u8 pad_1da[6];
+    u16 unk_1e0;
+    u8 pad_1e2[6];
+    Unk02049bacBlock48 block_1e8;
+    Unk02049bacBlock48 block_218;
     u8 pad_248[0x24];
     s32 unk_26c;
     s32 unk_270;
     u8 pad_274[8];
     u32 flag_27c : 1;
     u32 rest_27c : 31;
-    u8 pad_280[2];
+    u8 unk_280[2];
     u8 flag_282 : 1;
     u8 unk_282_1 : 1;
     u8 flag_282_2 : 1;
@@ -135,21 +170,6 @@ typedef struct Unk02049bacStateSlots {
     Unk02049bacStateSlot slots[2];
 } Unk02049bacStateSlots;
 
-/** One 12-byte record of the table read by func_02049f24 (leading word) and
- * func_02049f6c (+4 word). Callers treat the value as a per-index count. */
-typedef struct Unk02049f24Record {
-    s32 value;
-    s32 unk_004;
-    u8 pad_008[4];
-} Unk02049f24Record;
-
-/** Borrowed prefix of the 27-entry table at +0x30; units 0204d1bc and
- * 020ab1b8 pass indices 0..26. */
-typedef struct Unk02049f24Table {
-    u8 pad_000[0x30];
-    Unk02049f24Record records[27];
-} Unk02049f24Table;
-
 /** Release an allocation through the SDK free routine. */
 extern void func_02053000(void *allocation);
 
@@ -175,7 +195,7 @@ u16 *func_0204a0d8(Unk02049bacEntry *entry)
 /** Read the state compared against 7 in unit_02044904, or zero for null. */
 s32 func_0204a244(const Unk02049bacEntry *entry)
 {
-    return entry == 0 ? 0 : entry->state;
+    return entry == 0 ? 0 : entry->block.state;
 }
 
 /** Forward the entry and selector and return the query result to unit_020afc28. */
@@ -366,14 +386,31 @@ int func_0204a870(const Unk02049bacEntry *entry)
     return entry->work.inner != 0;
 }
 
-/** Borrowed prefix of the 0xa24-byte context allocated by func_0204b4e0. Only
- * the words at +0/+4/+8 and the signed halfwords at +0xc/+0xe are read here. */
+/** Borrowed prefix of the 0xa24-byte context allocated by func_0204b4e0. The
+ * two 225-byte (45 columns by 5 rows of bits, guessed from the 45 stride used
+ * by func_0204b414) bitmaps at +0x6f2 and +0x7d3 are the only large members
+ * read here; the 64- and 32-byte blocks after them are reset by func_0204b518. */
 typedef struct Unk02049bacContext {
     u32 unk_000;
     u32 unk_004;
     s32 unk_008;
     s16 unk_00c;
     s16 unk_00e;
+    s16 unk_010;
+    u8 pad_012[0x6e0];
+    u8 bitmapA[225];
+    u8 bitmapB[225];
+    u8 block_8b4[64];
+    u8 block_8f4[64];
+    u8 block_934[64];
+    u8 block_974[64];
+    u8 block_9b4[32];
+    u8 block_9d4[32];
+    u8 block_9f4[32];
+    s32 unk_a14;
+    s32 unk_a18;
+    s32 unk_a1c;
+    u8 pad_a20[4];
 } Unk02049bacContext;
 
 /** The global context pointer and its adjacent flag share one BSS symbol. */
@@ -572,7 +609,7 @@ int func_0204ac4c(Unk02049bacEntry *entry)
     if (entry == 0) {
         return 0;
     }
-    func_02008904(entry->block_1e8, entry->block_218, sizeof(entry->block_218));
+    func_02008904(&entry->block_1e8, &entry->block_218, sizeof(entry->block_218));
     return 1;
 }
 
@@ -736,8 +773,8 @@ int func_0204aca4(Unk02049bacEntry *entry)
     if (entry == 0) {
         return 0;
     }
-    func_02008848(entry->block_1e8, 0, sizeof(entry->block_1e8));
-    func_02008848(entry->block_218, 0, sizeof(entry->block_218));
+    func_02008848(&entry->block_1e8, 0, sizeof(entry->block_1e8));
+    func_02008848(&entry->block_218, 0, sizeof(entry->block_218));
     return 1;
 }
 
@@ -935,7 +972,7 @@ s32 func_02049f6c(const Unk02049f24Table *table, s32 index)
     if (table == 0) {
         return 0;
     }
-    return table->records[index].unk_004;
+    return table->records[index].unk_008;
 }
 
 /** Report whether the entry's state (func_0204a244) is 1, 2, 5, 7 or 11 while
@@ -1005,7 +1042,7 @@ void func_0204a884(Unk02049bacEntry *entry)
         func_0204ae84(&entry->work);
     }
     func_02008848(entry, 0, sizeof(*entry));
-    func_020497ac((Unk049620Slot12 *)&entry->state);
+    func_020497ac((Unk049620Slot12 *)&entry->block);
     func_020497fc((Unk049620Slot6 *)&entry->packed);
 }
 
@@ -1122,11 +1159,68 @@ s32 func_02049ce8(const Unk02049bacEntry *entry, s32 index)
  * set; a mode outside the range returns zero without touching the entry.
  * Evidence: `cmp r5,#1` / `cmp r5,#11` range guard, `bl func_0204a244`,
  * `bl func_0204a254`, then `add r4,r6,#0x170` and `bl func_020497ac`. */
+extern int func_0204a2c0(Unk02049bacEntry *entry, const Unk02049bacStateBlock *src);
+/* Returns a 12-byte state block through the hidden first argument. */
+extern void Unk0afc28_Unk_0b0930(Unk02049bacStateBlock *out, s32 a, s32 b, s32 c);
+extern int func_02049998(void *packed);
+extern int func_02049a58(void *block);
+extern int func_020b0974(Unk02049bacEntry *entry);
+typedef struct Unk02049bacKindRecord {
+    u8 pad_000[0x24];
+    u32 kind : 5;
+} Unk02049bacKindRecord;
+extern Unk02049bacKindRecord *func_020cb1a0(s32 key);
+typedef struct Unk02049bacWorkArea {
+    u8 pad_000[0x35c];
+    u16 unk_35c;
+} Unk02049bacWorkArea;
+extern Unk02049bacWorkArea *Unk02e000_GetWorkArea(void);
+extern void func_020119c0(void *dst, s32 value, u32 size);
+extern void func_02008644(u32 value, void *dst, u32 size);
+extern void func_0204cbac(int id);
+
+/** Add a signed delta to the running count of record `index` (0..26), clamping
+ * to [0, cap] where the cap is func_02049f24. A null entry or bad index returns
+ * zero. When record 0 drops to zero or below, a fresh state block built by
+ * Unk0afc28_Unk_0b0930(0, 0, 1) is applied through func_0204a2c0. Evidence: the
+ * 12-byte stride from +0x2c, the clamp against func_02049f24 and the call. */
+int func_02049fec(Unk02049bacEntry *entry, s32 index, s32 delta)
+{
+    Unk02049f24Record *record;
+    s32 total;
+    u32 ok = index >= 0;
+    if (ok == 0) {
+        return 0;
+    }
+    ok = index < 27;
+    if (ok == 0) {
+        return 0;
+    }
+    if (entry == 0) {
+        return 0;
+    }
+    record = &entry->counts.records[index];
+    total = record->current + delta;
+    if (total >= func_02049f24(&entry->counts, index)) {
+        record->current = func_02049f24(&entry->counts, index);
+    } else if (total <= 0) {
+        record->current = 0;
+    } else {
+        record->current += delta;
+    }
+    if (index == 0 && record->current <= 0) {
+        Unk02049bacStateBlock block;
+        Unk0afc28_Unk_0b0930(&block, 0, 0, 1);
+        func_0204a2c0(entry, &block);
+    }
+    return 1;
+}
+
 int func_0204a3c4(Unk02049bacEntry *entry, s32 mode)
 {
     Unk049620Slot12 *slot = 0;
     if (mode >= 1 && mode <= 11) {
-        slot = (Unk049620Slot12 *)&entry->state;
+        slot = (Unk049620Slot12 *)&entry->block.state;
         if (func_0204a244(entry) == mode) {
             if (func_0204a254(entry) != 0) {
                 func_0204ac74((Unk02049bacStateSlots *)entry);
@@ -1147,6 +1241,65 @@ int func_0204a3c4(Unk02049bacEntry *entry, s32 mode)
  * selectors 15..17 store 2 in b0..b2, selectors 18 and 19 store 3 in b3/b4.
  * Other selectors are ignored. Evidence: `sub r1,r1,#15; cmp r1,#4` followed
  * by a five-entry jump table and the `bic`/`orr` halfword updates at +0x180. */
+/** Query one field of the packed block at +0x17c: selectors 12..14 return the
+ * signed axis byte, 15..21 return whether the corresponding two/three-bit field
+ * is set (selectors 18/19 count only the values 1 and 3, selector 20 only
+ * 1..3). Evidence: `sub r1,#12; cmp #9` jump table and the lsl/lsr field masks. */
+s32 func_0204a44c(const Unk02049bacEntry *entry, u32 selector)
+{
+    const Unk04980cState *packed = &entry->packed;
+    s32 result = 0;
+    switch (selector) {
+    case 12:
+    case 13:
+    case 14:
+        result = packed->axis[selector - 12];
+        break;
+    case 15:
+        if (packed->b0 != 0) {
+            result = 1;
+        }
+        break;
+    case 16:
+        if (packed->b1 != 0) {
+            result = 1;
+        }
+        break;
+    case 17:
+        if (packed->b2 != 0) {
+            result = 1;
+        }
+        break;
+    case 18:
+        switch (packed->b3) {
+        case 1:
+        case 3:
+            result = 1;
+        }
+        break;
+    case 19:
+        switch (packed->b4) {
+        case 1:
+        case 3:
+            result = 1;
+        }
+        break;
+    case 20:
+        if (packed->b5 != 0) {
+            if (packed->b5 < 4) {
+                result = 1;
+            }
+        }
+        break;
+    case 21:
+        if (packed->b6 != 0) {
+            result = 1;
+        }
+        break;
+    }
+    return result;
+}
+
 void func_0204a538(Unk02049bacEntry *entry, u32 selector)
 {
     Unk04980cState *packed = &entry->packed;
@@ -1172,6 +1325,42 @@ void func_0204a538(Unk02049bacEntry *entry, u32 selector)
 /** Clear any packed field still holding its "completed" value: b0..b2 clear
  * when they equal 2, b3/b4 when they equal 3. Evidence: five independent
  * halfword read/modify/write blocks at +0x180 comparing 2,2,2,3,3. */
+/** Clear the field selected by 12..21 in the packed block at +0x17c: the axis
+ * bytes for 12..14 and the seven bit fields at +0x180 for 15..21 (bic masks
+ * 3, 0xc, 0x30, 0xc0, 0x300, 0x1c00, 0xe000). */
+void func_0204a5c4(Unk02049bacEntry *entry, u32 selector)
+{
+    Unk04980cState *packed = &entry->packed;
+    switch (selector) {
+    case 12:
+    case 13:
+    case 14:
+        packed->axis[selector - 12] = 0;
+        break;
+    case 15:
+        packed->b0 = 0;
+        break;
+    case 16:
+        packed->b1 = 0;
+        break;
+    case 17:
+        packed->b2 = 0;
+        break;
+    case 18:
+        packed->b3 = 0;
+        break;
+    case 19:
+        packed->b4 = 0;
+        break;
+    case 20:
+        packed->b5 = 0;
+        break;
+    case 21:
+        packed->b6 = 0;
+        break;
+    }
+}
+
 void func_0204a694(Unk02049bacEntry *entry)
 {
     Unk04980cState *packed = &entry->packed;
@@ -1197,6 +1386,32 @@ void func_0204a694(Unk02049bacEntry *entry)
  * accept only a zero value, and every other state accepts when the selector-0
  * value is nonpositive. Evidence: `cmp r0,#11` with a twelve-entry jump table
  * into three exits and the trailing `bl func_02049d80` compare. */
+/** Reset an entry's transient state. When it is enabled and its leading
+ * byte-2 value is 2 the entry is cleared with func_0204a884 and zero is
+ * returned. Otherwise the two bytes at +0x280 are zeroed and, if `reset` is
+ * set, the +0x1e0 counter is bumped and the packed and state blocks are
+ * reinitialised through func_02049998/func_02049a58 (and func_020497ac when
+ * func_020b0974 reports success). Always returns one on that path. */
+int func_0204a8cc(Unk02049bacEntry *entry, int reset)
+{
+    if (func_0204a9ec(entry) != 0 && ((entry->counts.unk_000 >> 16) & 0xff) == 2) {
+        func_0204a884(entry);
+        return 0;
+    }
+    if (reset != 0) {
+        entry->unk_1e0++;
+    }
+    func_02008848(entry->unk_280, 0, 2);
+    if (reset != 0) {
+        func_02049998(&entry->packed);
+        func_02049a58(&entry->block);
+        if (func_020b0974(entry) != 0) {
+            func_020497ac((Unk049620Slot12 *)&entry->block);
+        }
+    }
+    return 1;
+}
+
 int func_0204a968(Unk02049bacEntry *entry, s32 value)
 {
     if (entry == 0) {
@@ -1309,5 +1524,111 @@ int func_0204aecc(Unk02049bacWork *work, const void *source, s32 mode)
         }
     }
     func_02052f68();
+    return 0;
+}
+
+/** Mark the cell (x, y) of a 45-column grid as seen. The cell number selects a
+ * byte and bit; the bit goes into the first bitmap when `id` equals the work
+ * area's halfword at +0x35c and into the second bitmap otherwise. Does nothing
+ * without a context. Evidence: the `x + y * 45` smlabb and the two bitmaps. */
+void func_0204b414(u32 id, s16 x, s16 y)
+{
+    u16 n;
+    u32 byte;
+    u32 bit;
+    u8 *p;
+    if (data_0215eea4.context == 0) {
+        return;
+    }
+    n = x + y * 45;
+    byte = ((u32)n << 13) >> 16;
+    bit = (u16)(n - (byte << 3));
+    if (id == Unk02e000_GetWorkArea()->unk_35c) {
+        p = &data_0215eea4.context->bitmapA[byte];
+        if (((*p >> bit) & 1) != 0) {
+            return;
+        }
+        *p += 1 << bit;
+    } else {
+        p = &data_0215eea4.context->bitmapB[byte];
+        if (((*p >> bit) & 1) == 0) {
+            *p += 1 << bit;
+        }
+    }
+}
+
+/** Reinitialise the global context for stage `id`: when the pending flag is
+ * set it is cleared and func_0204cbac runs, then the counters, the two
+ * -1-filled and two zero-filled 64-byte blocks and the three 32-byte blocks are
+ * reset and func_0204b66c is called. Finally marks +0xa14 as -1 and +0xa18 as 1
+ * and returns the context. */
+Unk02049bacContext *func_0204b518(int id)
+{
+    if (data_0215eea4.flag != 0) {
+        data_0215eea4.flag = 0;
+        func_0204cbac(id);
+        data_0215eea4.context->unk_000 = 0;
+        data_0215eea4.context->unk_004 = 0;
+        data_0215eea4.context->unk_a1c = 0;
+        data_0215eea4.context->unk_008 = 0;
+        data_0215eea4.context->unk_00c = 0;
+        data_0215eea4.context->unk_00e = 0;
+        data_0215eea4.context->unk_010 = 0;
+        func_020119c0(data_0215eea4.context->block_8b4, -1, 64);
+        func_02008644(0, data_0215eea4.context->block_8f4, 64);
+        func_02008644(0, data_0215eea4.context->block_934, 64);
+        func_020119c0(data_0215eea4.context->block_974, -1, 64);
+        func_02008848(data_0215eea4.context->block_9b4, 0, 32);
+        func_02008848(data_0215eea4.context->block_9d4, 0, 32);
+        func_02008848(data_0215eea4.context->block_9f4, 0, 32);
+        func_0204b66c(id);
+    }
+    data_0215eea4.context->unk_a14 = -1;
+    data_0215eea4.context->unk_a18 = 1;
+    return data_0215eea4.context;
+}
+
+/** Install a new state block (state 1..11) into the entry when the entry
+ * accepts it: copies the 12-byte block to +0x170, updates the flag bits and,
+ * for states 5 and 11, switches the +0x1f0 mode word to 10; state 1 also
+ * zeroes the first record count and clears the packed block. Returns one on
+ * success and zero for a null argument or an out-of-range state. */
+int func_0204a2c0(Unk02049bacEntry *entry, const Unk02049bacStateBlock *src)
+{
+    Unk02049bacStateBlock *block;
+    if (entry == 0) {
+        return 0;
+    }
+    if (src == 0) {
+        return 0;
+    }
+    if (src->state >= 1 && src->state <= 11) {
+        if (func_0204a254(entry) != 0) {
+            func_0204ac74((Unk02049bacStateSlots *)entry);
+        }
+        block = &entry->block;
+        *block = *src;
+        func_0204a780((Unk02049bacFlagSet *)entry, 1);
+        if (entry->packed.b5 != 0 && block->state != 9) {
+            func_0204a714(entry, 20);
+        }
+        if (func_0204a968(entry, 0) != 0) {
+            func_0204a7b4((Unk02049bacFlagSet *)entry, 0);
+            func_0204ac74((Unk02049bacStateSlots *)entry);
+            if (func_0204a7f4((Unk02049bacFlagSet *)entry, 5) == 0) {
+                switch (block->state) {
+                case 5:
+                case 11:
+                    entry->block_1e8.unk_008 = 10;
+                    break;
+                }
+            }
+        }
+        if (block->state == 1) {
+            entry->counts.records[0].current = 0;
+            func_020497fc((Unk049620Slot6 *)&entry->packed);
+        }
+        return 1;
+    }
     return 0;
 }

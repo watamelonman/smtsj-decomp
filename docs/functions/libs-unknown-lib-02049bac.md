@@ -94,5 +94,18 @@ The partial layout views are local and borrow caller-owned storage.
 | `func_0204abd8` | Validates the mode-zero increment: a null entry returns zero; a completed `func_0204a9ec` or mode-one `func_0204aa98` state accepts only a zero value; otherwise `func_02049d80(entry, 0)` must not exceed the +0x284 limit plus the increment. |
 | `func_0204ae08` | Scans the six ids at +0x1b8, resolves each through `func_020cb21c`, and returns the record with the highest nonzero two-bit rank at +0x26 (first wins ties); a null result means none ranked. |
 | `func_0204aecc` | For a zero mode enters the critical section, releases the work (`func_0204af80`), resolves the source (`func_02051610`) and installs the header/mode through `func_0204af3c`; a null work/source or unresolved header returns zero, and every path calls `func_02052f68`. |
+| `func_02049fec` | Adds a signed delta to the count at +0x2c + 12*index (0..26), clamped to 0 and the `func_02049f24` cap; when record 0 reaches zero a fresh state block from `Unk0afc28_Unk_0b0930(0, 0, 1)` is applied through `func_0204a2c0`. |
+| `func_0204a2c0` | Installs a state block (state 1..11) at +0x170 when `func_0204a254` and the flag helpers allow it; states 5/11 set the +0x1f0 mode word to 10 and state 1 zeroes the first record count and the packed block. Returns one on success. |
+| `func_0204a44c` | Reads the packed block at +0x17c: signed axis for selectors 12..14, field-set predicates for 15..21 (selectors 18/19 accept values 1 and 3, selector 20 accepts 1..3). |
+| `func_0204a5c4` | Clears the packed axis byte (12..14) or bit field (15..21, the `bic` masks 3, 0xc, 0x30, 0xc0, 0x300, 0x1c00, 0xe000). |
+| `func_0204a8cc` | Clears an entry whose leading byte-2 value is 2 and returns zero; otherwise zeroes the two bytes at +0x280 and, when asked, bumps the +0x1e0 counter and reinitialises the packed/state blocks via `func_02049998`/`func_02049a58`/`func_020497ac`. |
+| `func_0204b414` | Sets the bit for cell `x + y * 45` in one of the two 225-byte context bitmaps (+0x6f2 when the id equals the work-area halfword at +0x35c, +0x7d3 otherwise); the `smlabb` shows both coordinates are halfwords. |
+| `func_0204b518` | Re-arms the global context: clears the pending flag (calling `func_0204cbac`), resets the counters and 64/32-byte blocks, calls `func_0204b66c`, sets +0xa14 to -1 and +0xa18 to 1 and returns the context. |
 
-All 88 documented functions match the original instructions. Hard list: none.
+All 95 documented functions match the original instructions.
+
+Hard list: `func_0204ace4` (240 bytes). Everything matches except the early `return 18`
+after the two `func_0204a7f4` flag tests: the original emits `bne; mov r0,#18; pop`
+(not predicated) while mwcc always produces `moveq r0,#18; popeq`, 4 bytes short.
+Tried nested ifs, `||`/else, a `u32` flag local, `goto`, and reordering the switch cases
+(case order 1, 7, 2, 3, 5, 6 is correct). It is left in the delink for a decomp.me scratch.
