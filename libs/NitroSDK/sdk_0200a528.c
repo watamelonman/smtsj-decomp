@@ -138,18 +138,21 @@ struct Unk0200a528File {
 };
 
 /* Borrowed FSOverlayInfo (FS_overlay.h): the 0x20-byte header read from the
- * overlay table followed by the processor and ROM file range. Only the storage
- * is needed here; FS_LoadOverlayInfo fills it and FS_UnloadOverlayImage reads
- * the header's +0x04/+0x08/+0x0c words. */
+ * overlay table followed by the processor and ROM file range. The header's
+ * last word packs compressed:24 and flag:8, matching the `lsr #24; tst` tests
+ * in the overlay routines. Storage remains owned by the caller. */
+typedef void (*Unk0200a528OverlayInitFunc)(void);
+
 typedef struct Unk0200a528OverlayInfo {
     u32 id;
     u8 *ram_address;
     u32 ram_size;
     u32 bss_size;
-    void *sinit_init;
-    void *sinit_init_end;
+    Unk0200a528OverlayInitFunc *sinit_init;
+    Unk0200a528OverlayInitFunc *sinit_init_end;
     u32 file_id;
-    u32 flags;
+    u32 compressed : 24;
+    u32 flag : 8;
     u32 target;
     u32 file_pos_offset;
     u32 file_pos_length;
@@ -200,6 +203,16 @@ typedef struct Unk0200a528PairSource {
     u32 value_18;
 } Unk0200a528PairSource;
 
+/* SHA-1 context prefix updated by func_0200c854 and finalized by func_0200c9a8.
+ * The five state words hold the standard SHA-1 initial values after reset, the
+ * 64-bit bit count starts at +0x14 and the 64-byte block index at +0x1c. */
+typedef struct Unk0200a528Hash1 {
+    u32 state[5];
+    u32 length_low;
+    u32 length_high;
+    u32 index;
+} Unk0200a528Hash1;
+
 /* Same-unit providers still supplied by the delink. */
 extern int func_0200a69c(Unk0200a528File *file, u32 command);
 extern void func_0200a640(Unk0200a528File *file, int result);
@@ -222,6 +235,11 @@ extern void func_02007a6c(u32 state);
 extern void func_02010168(u32 dma, const void *src, void *dst, u32 len,
     void (*callback)(void *), void *arg, int is_async);
 extern int func_0200c350(Unk0200a528OverlayInfo *info, u32 target, u32 id);
+extern int func_0200c44c(Unk0200a528OverlayInfo *info);
+extern void func_0200c570(Unk0200a528OverlayInfo *info);
+extern void func_02006478(Unk0200a528Queue *queue);
+extern int func_0200f390(u32 lockId);
+extern void func_0200f3ac(u16 lockId);
 
 /* Guard word for the one-shot filesystem initializer at 0x02154218. */
 extern u32 data_02154218;
@@ -245,12 +263,84 @@ extern int func_0200bbf4(void *work, void *destination, u32 size, int flag);
  * 0x0200c664, and sdk_020519e8.c documents the same call chain. */
 extern void func_0200c664(void *block);
 
+/* FSi_ReleaseCommand: under an interrupt lock, unlink the file from the
+ * archive list, clear its BUSY/CANCEL/SYNC/ASYNC/OPERATING status bits
+ * (0x4f), store the release result in file->error and wake the file queue.
+ * Reproduces the public NitroSDK FS_command.c body. Evidence: the
+ * link.next/link.prev unlink at +0x00/+0x04, `bic r1, #0x4f` at +0x0c, result
+ * store at +0x14 and WakeupThread with the queue at +0x18 in 0x0200a640. */
+void func_0200a640(Unk0200a528File *file, int result)
+{
+    u32 state = func_02007a58();
+    Unk0200a528File *next = file->link.next;
+    Unk0200a528File *prev = file->link.prev;
+
+    if (next != 0)
+        next->link.prev = prev;
+    if (prev != 0)
+        prev->link.next = next;
+    file->link.next = 0;
+    file->link.prev = 0;
+    file->stat &= ~0x4fu;
+    file->error = result;
+    func_02006478(&file->queue);
+    func_02007a6c(state);
+}
+
+/* FSi_StrNICmp: compare up to len bytes case-insensitively. Each byte is
+ * normalized by subtracting 'A' and adding 32 when it falls in A-Z, so the
+ * first mismatch returns the normalized difference and equal prefixes return
+ * 0. Reproduces the public NitroSDK FS_command_default.c body. Evidence: the
+ * paired ldrb/sub #65/cmp #25/addls #32 sequence returning subne at
+ * 0x0200a82c. */
+s32 func_0200a82c(const char *str1, const char *str2, u32 len)
+{
+    int i;
+
+    for (i = 0; i < len; i++) {
+        u32 c = (u32)((u8)str1[i] - 'A');
+        u32 d = (u32)((u8)str2[i] - 'A');
+        if (c <= 'Z' - 'A')
+            c += 'a' - 'A';
+        if (d <= 'Z' - 'A')
+            d += 'a' - 'A';
+        if (c != d)
+            return c - d;
+    }
+    return 0;
+}
+
 /* Dispatch-table entry loaded from 0x0212af04 (relocation in
  * src/game/unit_02126178 at 0x02126178+0x4d8c); returns 0 without reading any
  * argument. Evidence: `mov r0, #0; bx lr` at 0x0200b1c4. */
 int func_0200b1c4(void)
 {
     return 0;
+}
+
+/* FSi_GetPackedName: packs up to three non-NUL bytes of name into a word,
+ * mapping A-Z to a-z while leaving other bytes unchanged, with byte i at bit
+ * 8*i. Lengths above three or an early NUL stop packing. Reproduces the public
+ * NitroSDK FS_archive.c body. Evidence: the `cmp r1, #3`, NUL break and
+ * `sub #65; addls #97; addhi #65; orr ... lsl lr` loop at 0x0200b1cc. */
+u32 func_0200b1cc(const char *name, int name_len)
+{
+    u32 ret = 0;
+    if (name_len <= 3) {
+        int i = 0;
+        for (; i < name_len; i++) {
+            u32 c = (u8)name[i];
+            if (!c)
+                break;
+            c = (u32)(c - 'A');
+            if (c <= (u32)('Z' - 'A'))
+                c = (u32)(c + 'a');
+            else
+                c = (u32)(c + 'A');
+            ret |= (u32)(c << (i * 8));
+        }
+    }
+    return ret;
 }
 
 /* Forwards the third argument as the copy source, the second as the
@@ -558,6 +648,29 @@ Unk0200a528Archive *func_0200b734(const char *name, int name_len)
     return arc;
 }
 
+/* FS_LoadArchive: install base/FAT/FNT ranges and their backups, select the
+ * memory read/write callbacks when none are supplied, mirror read_func into
+ * table_func, clear load_mem, mark the archive LOADED (bit 1) and return 1.
+ * Reproduces the public NitroSDK FS_archive.c body. Evidence: the +0x28..+0x40
+ * stores, null-default literal loads of func_0200b224/func_0200b240, +0x48
+ * copy to +0x50 and `orr #2` at 0x0200b828. */
+int func_0200b828(Unk0200a528Archive *arc, u32 base, u32 fat, u32 fat_size,
+    u32 fnt, u32 fnt_size, Unk0200a528ReadFunc read_func,
+    Unk0200a528WriteFunc write_func)
+{
+    arc->base = base;
+    arc->fat_size = fat_size;
+    arc->fat = arc->fat_bak = fat;
+    arc->fnt_size = fnt_size;
+    arc->fnt = arc->fnt_bak = fnt;
+    arc->read_func = (read_func != 0) ? read_func : (Unk0200a528ReadFunc)func_0200b224;
+    arc->write_func = (write_func != 0) ? write_func : (Unk0200a528WriteFunc)func_0200b240;
+    arc->table_func = arc->read_func;
+    arc->load_mem = 0;
+    arc->flag |= 2;
+    return 1;
+}
+
 /* FS_ConvertPathToFileID: resolve a ROM path to a file identifier. A local
  * FSFile is initialized and func_0200bab0 (FSi_FindPath) walks it; the caller
  * owns the returned identifier and the path string.
@@ -637,6 +750,74 @@ int func_0200bfa4(Unk0200a528Archive *arc, void *dst, u32 src, u32 len)
     return 6;
 }
 
+/* FS_SeekFile: translate offset by the selected origin (0 = top, 1 = current
+ * position, 2 = bottom; other values fail), clamp the signed result to the
+ * file's top/bottom image range, store it as the current position and return
+ * 1. Reproduces the public NitroSDK FS_file.c body. Evidence: the +0x24/+0x2c/
+ * +0x28 origin loads, signed movlt/movgt clamps and +0x2c store at
+ * 0x0200bf14. */
+int func_0200bf14(Unk0200a528File *file, s32 offset, u32 origin)
+{
+    switch (origin) {
+    case 0:
+        offset += (s32)file->prop.file.top;
+        break;
+    case 1:
+        offset += (s32)file->prop.file.pos;
+        break;
+    case 2:
+        offset += (s32)file->prop.file.bottom;
+        break;
+    default:
+        return 0;
+    }
+    if (offset < (s32)file->prop.file.top)
+        offset = (s32)file->prop.file.top;
+    if (offset > (s32)file->prop.file.bottom)
+        offset = (s32)file->prop.file.bottom;
+    file->prop.file.pos = (u32)offset;
+    return 1;
+}
+
+/* FSi_RomArchiveProc: handle ROM archive status commands. ACTIVATE (9) locks
+ * the card through func_0200f390 and IDLE (10) unlocks through func_0200f3ac,
+ * both passing the low 16-bit lock id at data_0215421c and returning success
+ * 0; WRITEFILE (1) returns UNSUPPORTED (4) and all other commands return
+ * PROC_UNKNOWN (8). Reproduces the public NitroSDK FS_rom.c body. Evidence:
+ * the compare chain for 1/9/10, `lsl #16; lsr #16` lock-id extraction and
+ * returns 4/0/0/8 at 0x0200bff4. */
+int func_0200bff4(Unk0200a528File *file, u32 command)
+{
+    switch (command) {
+    case 9:
+        func_0200f390((u16)data_0215421c.card_lock_id);
+        return 0;
+    case 10:
+        func_0200f3ac((u16)data_0215421c.card_lock_id);
+        return 0;
+    case 1:
+        return 4;
+    default:
+        return 8;
+    }
+}
+
+/* FS_LoadOverlay: load the 0x2c-byte overlay info for target/id through
+ * func_0200c350 (FS_LoadOverlayInfo), load its image through func_0200c44c
+ * (FS_LoadOverlayImage), start it through func_0200c570 (FS_StartOverlay) and
+ * report success; a failed info or image load returns 0. Reproduces the public
+ * NitroSDK FS_overlay.c body. Evidence: the 44-byte stack frame and the three
+ * info-pointer calls at 0x0200c764. */
+int func_0200c764(u32 target, u32 id)
+{
+    Unk0200a528OverlayInfo info;
+
+    if (!func_0200c350(&info, target, id) || !func_0200c44c(&info))
+        return 0;
+    func_0200c570(&info);
+    return 1;
+}
+
 /* FS_UnloadOverlay: load the overlay info for target/id through
  * func_0200c350 (FS_LoadOverlayInfo) and release the image through
  * func_0200c754 (FS_UnloadOverlayImage). Failure to load the info leaves the
@@ -650,4 +831,21 @@ int func_0200c7b8(u32 target, u32 id)
     if (!func_0200c350(&info, target, id) || !func_0200c754(&info))
         return 0;
     return 1;
+}
+
+/* Reset the SHA-1 context in this SDK's DGT_Hash1 layout: load the standard
+ * SHA-1 initial state words (0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476,
+ * 0xc3d2e1f0) and clear the 64-bit bit count and block index at +0x14/+0x18/
+ * +0x1c. The update/finalize pair func_0200c854/func_0200c9a8 and the HMAC
+ * table func_0200cba4 reference this reset at 0x0200c804. */
+void func_0200c804(Unk0200a528Hash1 *context)
+{
+    context->state[0] = 0x67452301;
+    context->state[1] = 0xefcdab89;
+    context->state[2] = 0x98badcfe;
+    context->state[3] = 0x10325476;
+    context->state[4] = 0xc3d2e1f0;
+    context->length_low = 0;
+    context->length_high = 0;
+    context->index = 0;
 }
