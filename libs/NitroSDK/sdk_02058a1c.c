@@ -87,8 +87,10 @@ typedef struct Unk058a1cAC68 {
     u8 unk_14[0x14];  /* +0x14 .. +0x27: receives the 16-byte copy at +0x18 */
     u16 unk_28;       /* +0x28: fourth out value */
     u16 unk_2a;       /* +0x2a: third out value */
-    u8 pad_2c[0x2c];  /* +0x2c .. +0x57 */
+    u8 pad_2c[0x28];  /* +0x2c .. +0x53 */
+    u32 unk_54;       /* +0x54: source +0x00 word */
     u8 unk_58;        /* +0x58: set to one once bound */
+    u8 unk_59;        /* +0x59: cleared on bind */
 } Unk058a1cAC68;
 
 /** Three-word state block at data_02143bb0 filled by func_02059ce8. */
@@ -377,6 +379,57 @@ void func_02058a1c(Unk058a1cEntry *entries, u32 index)
     }
 }
 
+/** Texture view read by func_0205a18c: +0x08 texel data, +0x10 parameter block. */
+typedef struct Unk058a1cTexParams {
+    u8 pad_00[0x0c];
+    u32 unk_0c; /* +0x0c: texel format (GX_TEXFMT order: 2/3/4 bits-per-texel) */
+    u32 unk_10; /* +0x10: width shift; row width is 8 << unk_10 */
+} Unk058a1cTexParams;
+
+typedef struct Unk058a1cTex {
+    u8 pad_00[0x08];
+    u8 *unk_08;                 /* +0x08 */
+    u8 pad_0c[0x04];
+    Unk058a1cTexParams *unk_10; /* +0x10 */
+} Unk058a1cTex;
+
+/** Caller descriptor read by func_0205adb4 (+0x00, +0x08, +0x0c). */
+typedef struct Unk058a1cBindSource {
+    u32 unk_00;
+    u32 unk_04;
+    u32 unk_08;
+    u32 unk_0c;
+} Unk058a1cBindSource;
+
+extern void func_020574d4(void);
+void func_02058f84(u32 index, void *packet, void *work);
+extern s32 func_0205b36c(u32 handle);
+extern void func_020598ac(void *target, u32 mode);
+extern void func_02059ff0(Unk058a1cCopyState *state, u32 flags, u32 zero, s32 x, s32 y, void *rect,
+                          s32 a, s32 b);
+
+/*
+ * Advances table entry `index`'s state value by one page (4096ths) and clamps it
+ * against the halfword bound at state->+0x08 +4, like func_02058b14: a one-shot
+ * entry (+0x14 == 1) wraps to zero, otherwise it holds one page under the bound
+ * and raises the +0x15 finished flag.
+ */
+void func_02058a90(Unk058a1cB14Entry *entries, u32 index)
+{
+    s32 limit;
+
+    if (entries[index].state == 0) return;
+    entries[index].state->unk_00 += 0x1000;
+    limit = *(u16 *)((u8 *)entries[index].state->unk_08 + 4) << 12;
+    if (entries[index].state->unk_00 < limit) return;
+    if (entries[index].unk_14 == 1) {
+        entries[index].state->unk_00 = 0;
+        return;
+    }
+    entries[index].state->unk_00 = limit - 0x1000;
+    entries[index].unk_15 = 1;
+}
+
 /*
  * Stores value*4096 in the entry's state, then enforces the state's bound. Below
  * the bound the store stands; at or above it a one-shot entry (+0x14 == 1)
@@ -442,6 +495,37 @@ void func_02058bf8(Unk058a1cB78 *object, u32 format, s32 x, s32 y, s32 w, s32 h,
 }
 
 /*
+ * Builds a func_02058b78 descriptor on the stack and submits it as `index`
+ * through func_02058f84 using the work from func_0205ad8c, bracketed by a
+ * geometry matrix push (0x04000444 = 0) and a one-level pop (0x04000448 = 1).
+ */
+void func_02058e9c(u32 mode, u32 index, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6)
+{
+    Unk058a1cB78 object;
+
+    func_02058b78(&object, mode, a2, a3, a4, a5, a6);
+    func_020574d4();
+    *(volatile u32 *)0x04000444 = 0;
+    func_02058f84(index, &object, func_0205ad8c());
+    *(volatile u32 *)0x04000448 = 1;
+}
+
+/*
+ * Same submission as func_02058e9c but with the func_02058bf8 descriptor (bit 15
+ * format, 1.0f scale words), bracketed by the matrix push/pop registers.
+ */
+void func_02058f10(u32 format, u32 index, s32 x, s32 y, s32 w, s32 h, s32 stride)
+{
+    Unk058a1cB78 object;
+
+    func_02058bf8(&object, format, x, y, w, h, stride);
+    func_020574d4();
+    *(volatile u32 *)0x04000444 = 0;
+    func_02058f84(index, &object, func_0205ad8c());
+    *(volatile u32 *)0x04000448 = 1;
+}
+
+/*
  * Submits a packet through the provider cached at work[index>>7]->+0x14. A null
  * work, or a provider that rejects the work, drops the packet; the low seven
  * bits select the slot (evidence: func_02058fd0 takes provider,index,packet in
@@ -456,6 +540,107 @@ void func_02058f84(u32 index, void *packet, void *work)
         if (Unk05ae50_Unk_05b358(provider) == 0) return;
     }
     func_02058fd0(provider, index & 0x7f, packet);
+}
+
+/*
+ * Returns halfword `field` (0..5) of the 12-byte record selected by `index`
+ * through func_02059c4c; any other field reads as zero.
+ */
+u32 func_02059c70(u32 index, u32 field)
+{
+    Unk058a1cRecord *record = func_02059c4c(index);
+
+    switch (field) {
+    case 0: return record->unk_00;
+    case 1: return record->unk_02;
+    case 2: return record->unk_04;
+    case 3: return record->unk_06;
+    case 4: return record->unk_08;
+    case 5: return record->unk_0a;
+    }
+    return 0;
+}
+
+/*
+ * Looks `value` up in the halfword table at state->+0x14->+0x10 (state->+0x30
+ * bytes, entry 0 excluded) and returns its index. When absent, the first slot
+ * equal to entry 0 (the empty marker) takes `value` and its index is returned;
+ * -1 when the table is full. The second loop has its own counter, as in the
+ * original register allocation.
+ */
+s32 func_02059ee8(Unk058a1cCopyState *state, u16 value)
+{
+    u16 *table = state->unk_14->unk_10;
+    s32 count = (s32)state->unk_30 / 2;
+    s32 found = -1;
+    s32 i;
+    s32 j;
+
+    for (i = 1; i < count; i++) {
+        if (value == table[i]) {
+            found = i;
+            break;
+        }
+    }
+    if (found >= 0) return found;
+    for (j = 1; j < count; j++) {
+        if (table[0] == table[j]) {
+            table[j] = value;
+            return j;
+        }
+    }
+    return found;
+}
+
+/*
+ * Guards on func_0205b36c accepting the state, selects mode 0 for flag bit 19
+ * (otherwise 1) on the state's +0x14 buffer through func_020598ac, and then
+ * forwards all arguments to func_02059ff0 with a zero third argument.
+ */
+void func_02059f70(Unk058a1cCopyState *state, u32 flags, s32 x, s32 y, void *rect, s32 a, s32 b)
+{
+    if (func_0205b36c((u32)state) == 0) return;
+    if (flags & 0x80000) {
+        func_020598ac(state->unk_14, 0);
+    } else {
+        func_020598ac(state->unk_14, 1);
+    }
+    func_02059ff0(state, flags, 0, x, y, rect, a, b);
+}
+
+/*
+ * Reads the texel at (x, y) from texture data whose row width is
+ * 8 << params->+0x10. Formats 2/3 are 2- and 4-bit packed (low bits first),
+ * formats 1/4/6 are one byte per texel; other formats read as zero. Evidence:
+ * the numbering matches the GX_TEXFMT order (A3I5=1, PLTT4=2, PLTT16=3,
+ * PLTT256=4, COMP4x4=5, A5I3=6).
+ */
+u32 func_0205a18c(Unk058a1cTex *tex, u32 x, u32 y)
+{
+    u32 width = 1 << (tex->unk_10->unk_10 + 3);
+    u8 *data = tex->unk_08;
+    u32 result = 0;
+    s32 texel;
+
+    switch (tex->unk_10->unk_0c) {
+    case 2:
+        result = (data[(width * y + x) >> 2] >> ((x & 3) * 2)) & 3;
+        break;
+    case 3:
+        texel = data[(width * y + x) >> 1];
+        if (x & 1) {
+            result = (texel >> 4) & 15;
+        } else {
+            result = texel & 15;
+        }
+        break;
+    case 1:
+    case 4:
+    case 6:
+        result = data[width * y + x];
+        break;
+    }
+    return result;
 }
 
 /*
@@ -513,4 +698,30 @@ void func_0205ad2c(const char *source)
     if (c != '/') {
         p[1] = '/';
     }
+}
+
+/*
+ * Takes a free pool record from func_0205aa08 (null when the pool is full),
+ * parses `data`'s two halfword results into +0x28/+0x2a, copies 16 bytes of it
+ * to +0x18, copies the optional source's +0x08/+0x0c/+0x00 words to
+ * +0x0c/+0x10/+0x54, marks the record used (+0x58) and clears +0x59.
+ */
+Unk058a1cAC68 *func_0205adb4(Unk058a1cBindSource *source, void *data)
+{
+    Unk058a1cAC68 *work = func_0205aa08();
+    u16 out[2];
+
+    if (work == 0) return 0;
+    func_0205aa78(data, 0, 0, &out[1], &out[0]);
+    func_02008904(data, (u8 *)work + 0x18, 16);
+    work->unk_28 = out[1];
+    work->unk_2a = out[0];
+    if (source != 0) {
+        work->unk_0c = source->unk_08;
+        work->unk_10 = source->unk_0c;
+        work->unk_54 = source->unk_00;
+    }
+    work->unk_58 = 1;
+    work->unk_59 = 0;
+    return work;
 }
