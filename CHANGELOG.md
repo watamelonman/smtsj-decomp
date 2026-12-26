@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T1003: match the NitroSDK `sdk_0200a528.c` release-command/archive/path and ROM-archive helpers, file seek/load-archive/overlay-load helpers, packed-name/string compare and SHA-1 reset; document `func_0200c570` on the hard list for its duplicate same-symbol literal relocation.
 - M2-T1002: match the NitroSDK `sdk_0200a528.c` synchronous-command dispatcher, archive name lookup, path-to-file-id resolver, direct/fast file open, file cancel, card-read callback and overlay unload helpers.
 - Matched both screen initializers, the ID-range collector and the kind-3 message callback in `game/unit_020bd5f0` (M1-T1140). Four callbacks remain on the hard list.
 - M2-T968: match the NitroSDK 02058a1c layer-sized and bounds-based descriptor submits, the vertex-table reset and the canvas fill in `libs/NitroSDK/sdk_02058a1c.c`; the plot and three blit helpers are on the doc's hard list.
