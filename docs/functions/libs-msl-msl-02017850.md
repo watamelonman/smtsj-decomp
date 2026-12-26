@@ -477,3 +477,72 @@ diff, the default match gate checks nothing and exits 1. Running against
 `FORGE_BASE=00fc9ac0^` includes the earlier C changes and passes for existing
 definitions. Direct `tools/hand/cmp.py` checks confirm six exact matches and
 report sizes 0/412 for `func_0201d8c4` and 0/540 for `_fadd`.
+
+## M2-T1102 results
+
+Three of the eight functions match. The other five stay in the delink.
+
+### func_0201a0fc — cosine kernel, 800 bytes
+
+`double func_0201a0fc(double x, double y)`: cosine of x + y radians for a
+reduced angle. Evidence: fdlibm `k_cos.c` coefficients, thresholds and branch
+structure. **100% objdiff.** A `hz = 0.5 * z` temporary in the small-angle
+branch reproduces the evaluation order.
+
+### func_0201b688 — ldexp/scalbn, 588 bytes
+
+`double func_0201b688(double x, int n)`: x times 2^n with saturation.
+Evidence: fdlibm `s_scalbn.c`; `func_0201cfac` calls it with a split exponent.
+**100% objdiff.**
+
+### func_0201be60 — __two_exp, 900 bytes
+
+`void func_0201be60(MslDecimal *value, int exponent)`: decimal form of
+2^exponent, from a string table or by recursive squaring. Evidence: the
+converter `func_0201c648` and the structure of public MSL `ansi_fp.c`.
+**100% objdiff.** The halving is written as the explicit sign-bit addition and
+shift, because `exponent / 2` emits one instruction less than the original.
+
+### func_0201afd8 — sine kernel, 636 bytes; hard (near match)
+
+`double func_0201afd8(double x, double y, int iy)`: fdlibm `k_sin.c`. **Not
+matched.** A direct transcription (`z = x * x; v = z * x; r = S2 + z * (...);`
+then `x + v * (S1 + z * r)` when `iy == 0`, else
+`x - ((z * (0.5 * y - v * r) - y) - v * S1)`, with `func_0201cff0` for addition
+and `_dadd` for subtraction) has the right 636-byte size but different
+registers from word 27: the ROM keeps the high word of z in r6, ours in r7.
+Declaration orders, a block-local r, an inlined ix, and split or temporary
+expressions did not change it.
+
+### func_0201c3a4 — decimal subtraction (__minus_dec), 676 bytes; hard
+
+`void func_0201c3a4(MslDecimal *result, const MslDecimal *left,
+const MslDecimal *right)`: subtract magnitudes (left >= right), round half to
+even on digits of right that fall beyond the result, and trim zeros. Evidence:
+digit borrow loops, and public MSL `ansi_fp.c`. **Not matched.** The closest C
+differs in register allocation: the ROM holds `result->digits` in r3,
+`right->digits` in r1 and the right-hand cursor in lr. Declaration-order
+searches, with and without named digit pointers, did not converge.
+
+### func_0201cff0 — binary64 addition, 792 bytes; hard
+
+`double func_0201cff0(double left, double right)`: hand-written runtime
+assembly (`sbcs`/`adcs` chains and `rrx`). No C attempt was made.
+
+### func_0201d560 (_dmul) — binary64 multiplication, 868 bytes; hard
+
+`double _dmul(double left, double right)`: hand-written runtime assembly
+(`umull`, `adcs` carry chain, `clz`). No C attempt was made.
+
+### func_0201da78 (_dadd) — binary64 subtraction, 948 bytes; hard
+
+`double _dadd(double left, double right)`: despite the ROM symbol, this
+subtracts (DEC-541). Hand-written runtime assembly (`sbcs` chains, `clz`). No C
+attempt was made.
+
+### M2-T1102 hard list
+
+`func_0201afd8` and `func_0201c3a4` are good decomp.me or permuter candidates
+(the permuter could not be run with this worker's permissions).
+`func_0201cff0`, `_dmul` and `_dadd` would need a per-function assembly
+exception.

@@ -234,3 +234,12 @@ Local verify/cmp now use `-z`. The project gates (objdump-free objdiff) were nev
   into `_fsub + 12` in `libs/NitroSDK/sdk_0201ed5c` without a relocation, and C
   cannot branch into another function's interior. Closest integer C rewrite was
   400 B with different register use and rounding.
+
+## M2-T1102 (libs/MSL/msl_02017850)
+
+- `func_0201afd8` (sine kernel, 636 B): right size and structure, registers differ
+  from word 27. Permuter or decomp.me candidate.
+- `func_0201c3a4` (`__minus_dec`, 676 B): register allocation differs. Permuter or
+  decomp.me candidate.
+- `func_0201cff0` (binary64 add, 792 B), `_dmul` (868 B), `_dadd` (948 B):
+  hand-written runtime assembly; no C attempt.

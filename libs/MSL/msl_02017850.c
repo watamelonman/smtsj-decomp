@@ -32,6 +32,15 @@ extern void func_0201be60(MslDecimal *value, int exponent);
 extern void func_0201bc40(MslDecimal *out, const MslDecimal *left,
                           const MslDecimal *right);
 
+/** Binary64 equality, the compiler runtime comparison. */
+extern int _deq(double left, double right);
+/** Decimal digit strings for the tabulated powers of two, held in rodata. */
+extern const char data_0213d23c[], data_0213d26c[], data_0213d294[], data_0213d2ac[],
+    data_0213d2bc[], data_0213d2c4[], data_0213d2cc[], data_0213d2d4[], data_0213d2dc[],
+    data_0213d2e0[], data_0213d2e4[], data_0213d2e8[], data_0213d2ec[], data_0213d2f0[],
+    data_0213d2f4[], data_0213d2f8[], data_0213d2fc[], data_0213d300[], data_0213d304[],
+    data_0213d308[], data_0213d30c[];
+
 /** MSL double-precision routine; the thunks only forward to it. */
 extern double func_02017058(double value);
 /** MSL double-precision routine; the thunks only forward to it. */
@@ -656,4 +665,126 @@ double func_020186d4(double x)
     ((int *)&x)[1] = hx;
     z = func_0201cff0(y * log10_2lo, ivln10 * func_02017f9c(x));
     return func_0201cff0(z, y * log10_2hi);
+}
+
+/** Words of a binary64 lvalue: the low word comes first on this little-endian ABI. */
+#define HI(x) (*(1 + (int *)&(x)))
+#define LO(x) (*(int *)&(x))
+
+/** Cosine of the reduced angle x + y in radians, |x| <= pi/4; y is the tail of x.
+ * Evidence: the coefficients, thresholds and branches are those of fdlibm
+ * k_cos.c (__kernel_cos). Additions and subtractions call the runtime symbols
+ * explicitly (see DEC-541); the hz temporary preserves evaluation order. */
+double func_0201a0fc(double x, double y)
+{
+    double a, hz, z, r, qx;
+    int ix;
+    ix = HI(x) & 0x7fffffff;
+    if (ix < 0x3e400000) {
+        if ((int)x == 0)
+            return 1.0;
+    }
+    z = x * x;
+    r = z * func_0201cff0(4.16666666666666019037e-02, z * func_0201cff0(-1.38888888888741095749e-03, z * func_0201cff0(2.48015872894767294178e-05, z * func_0201cff0(-2.75573143513906633035e-07, z * func_0201cff0(2.08757232129817482790e-09, z * -1.13596475577881948265e-11)))));
+    if (ix < 0x3FD33333)
+    {
+        hz = 0.5 * z;
+        return _dadd(1.0, _dadd(hz, _dadd(z * r, x * y)));
+    }
+    if (ix > 0x3fe90000) {
+        qx = 0.28125;
+    } else {
+        HI(qx) = ix - 0x00200000;
+        LO(qx) = 0;
+    }
+    hz = _dadd(0.5 * z, qx);
+    a = _dadd(1.0, qx);
+    return _dadd(a, _dadd(hz, _dadd(z * r, x * y)));
+}
+
+/** Return x * 2^n, saturating to signed huge values on overflow and to signed
+ * tiny values on underflow; zero, infinity and NaN pass through.
+ * Evidence: fdlibm s_scalbn.c constants and branches, and func_0201cfac
+ * rebuilds a double with it after splitting the exponent. */
+double func_0201b688(double x, int n)
+{
+    int k, hx, lx;
+    if (func_0201cf3c(x) <= 2 || x == 0.0)
+        return x;
+    hx = HI(x);
+    lx = LO(x);
+    k = (hx & 0x7ff00000) >> 20;
+    if (k == 0) {
+        if ((lx | (hx & 0x7fffffff)) == 0)
+            return x;
+        x *= 1.80143985094819840000e+16;
+        hx = HI(x);
+        k = ((hx & 0x7ff00000) >> 20) - 54;
+        if (n < -50000)
+            return 1.0e-300 * x;
+    }
+    if (k == 0x7ff)
+        return func_0201cff0(x, x);
+    k = k + n;
+    if (k > 0x7fe)
+        return 1.0e300 * func_0201b254(1.0e300, x);
+    if (k > 0) {
+        HI(x) = (hx & 0x800fffff) | (k << 20);
+        return x;
+    }
+    if (k <= -54) {
+        if (n > 50000)
+            return 1.0e300 * func_0201b254(1.0e300, x);
+        else
+            return 1.0e-300 * func_0201b254(1.0e-300, x);
+    }
+    k += 54;
+    HI(x) = (hx & 0x800fffff) | (k << 20);
+    return x * 5.55111512312578270212e-17;
+}
+
+/** Write the numeric decimal representation of 2^exponent into value: small
+ * and common exponents come from strings, others are built by squaring the
+ * half power. Evidence: func_0201c648 scales its integral mantissa by this
+ * result, and the recursion matches public MSL ansi_fp.c __two_exp. The
+ * explicit sign-bit addition reproduces the original signed halving. */
+void func_0201be60(MslDecimal *result, int exponent)
+{
+    switch (exponent) {
+    case -64: func_0201bdc4(result, (const s8 *)data_0213d23c, -20); break;
+    case -53: func_0201bdc4(result, (const s8 *)data_0213d26c, -16); break;
+    case -32: func_0201bdc4(result, (const s8 *)data_0213d294, -10); break;
+    case -16: func_0201bdc4(result, (const s8 *)data_0213d2ac, -5); break;
+    case -8: func_0201bdc4(result, (const s8 *)data_0213d2bc, -3); break;
+    case -7: func_0201bdc4(result, (const s8 *)data_0213d2c4, -3); break;
+    case -6: func_0201bdc4(result, (const s8 *)data_0213d2cc, -2); break;
+    case -5: func_0201bdc4(result, (const s8 *)data_0213d2d4, -2); break;
+    case -4: func_0201bdc4(result, (const s8 *)data_0213d2dc, -2); break;
+    case -3: func_0201bdc4(result, (const s8 *)data_0213d2e0, -1); break;
+    case -2: func_0201bdc4(result, (const s8 *)data_0213d2e4, -1); break;
+    case -1: func_0201bdc4(result, (const s8 *)data_0213d2e8, -1); break;
+    case 0: func_0201bdc4(result, (const s8 *)data_0213d2ec, 0); break;
+    case 1: func_0201bdc4(result, (const s8 *)data_0213d2f0, 0); break;
+    case 2: func_0201bdc4(result, (const s8 *)data_0213d2f4, 0); break;
+    case 3: func_0201bdc4(result, (const s8 *)data_0213d2f8, 0); break;
+    case 4: func_0201bdc4(result, (const s8 *)data_0213d2fc, 1); break;
+    case 5: func_0201bdc4(result, (const s8 *)data_0213d300, 1); break;
+    case 6: func_0201bdc4(result, (const s8 *)data_0213d304, 1); break;
+    case 7: func_0201bdc4(result, (const s8 *)data_0213d308, 2); break;
+    case 8: func_0201bdc4(result, (const s8 *)data_0213d30c, 2); break;
+    default: {
+        MslDecimal temp;
+        func_0201be60(&temp, (s32)(exponent + ((u32)(exponent & 0x80000000) >> 31)) >> 1);
+        func_0201bc40(result, &temp, &temp);
+        if (exponent & 1) {
+            MslDecimal copy = *result;
+            if (exponent > 0)
+                func_0201bdc4(&temp, (const s8 *)data_0213d2f0, 0);
+            else
+                func_0201bdc4(&temp, (const s8 *)data_0213d2e8, -1);
+            func_0201bc40(result, &copy, &temp);
+        }
+        break;
+    }
+    }
 }

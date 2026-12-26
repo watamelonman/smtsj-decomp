@@ -140,4 +140,13 @@ double func_0201d8c4(double value);
  * resolution. See DEC-552 and `docs/functions/libs-msl-msl-02017850.md`. */
 float _fadd(float left, float right);
 
+/** Subtract the decimal magnitude right from left (left must not be smaller)
+ * into caller-owned result, rounding half to even and trimming zeros. Still
+ * delinked; see the function document. */
+void func_0201c3a4(MslDecimal *result, const MslDecimal *left,
+                   const MslDecimal *right);
+
+/** Multiply two binary64 values. Runtime assembly, still delinked. */
+double _dmul(double left, double right);
+
 #endif
