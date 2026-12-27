@@ -22,22 +22,20 @@ typedef struct Sdk0208e1f0Work {
     u8 unk_32;
     u8 unk_33;
     u32 unk_34;
-    u32 startTick;
-    u32 pad_3c;
+    u64 startTick;
     s16 *samples[2];
     u32 offset;
     u32 blocks;
-    u32 pad_50;
+    u32 muted;
     u32 unk_54;
-    u32 unk_58;
-    u32 unk_5c;
-    s32 unk_60;
+    volatile u32 unk_58;
+    volatile u32 unk_5c;
+    volatile s32 unk_60; /* re-read by the alarm handler before each increment */
     u32 unk_64;
     u32 unk_68;
     u32 unk_6c;
     u32 unk_70;
-    u32 unk_74;
-    u32 unk_78;
+    u64 baseTick;
     float volume;
 } Sdk0208e1f0Work;
 
@@ -69,7 +67,7 @@ typedef struct Sdk0208e1f0Slots {
 } Sdk0208e1f0Slots;
 
 /** Forward the three words supplied at 0211151c..02111528 to func_0208e9cc. */
-void func_0208f044(u32 arg0, u32 arg1, u32 arg2);
+void func_0208f044(const char *path, u32 keyMask, u32 flags);
 /** Release through func_02090024 and return the saved address in r4, no longer valid for access. */
 void *func_0208f154(void *block);
 /** Release through func_0201fb2c and return the saved address in r4, no longer valid for access. */

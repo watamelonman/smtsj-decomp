@@ -1528,3 +1528,16 @@ Each glyph advance is also held in a short local and added as
 `add r0,r8,r0; add r8,r0,r4` operand order), with `u16` high/low temporaries
 that preserve the `asr`/`and` sequence. The scope is restored immediately
 after the function with `#pragma pop`, and no behavior changes.
+
+## DEC-560 — Compile the movie open routine as C++ inside sdk_0208e1f0
+
+`func_0208f328` calls the stream through slots +8 and +0xc with a vtable layout
+(two destructor slots first). C function-pointer calls, in several shapes, left
+register allocation different; a C++ class with virtual `seek`/`load` and an
+inline `tell()` matches. The function sits between `#pragma cplusplus on` and
+`reset` (the documented language switch, not an optimizer pragma); its earlier C
+declaration keeps the unmangled symbol. Other routines keep the C method table.
+
+Also required for matching: `unk_58`, `unk_5c` and `unk_60` in the work area are
+volatile (spin waits and re-reads), `func_0208e9cc` sets +0x31 with a `switch`,
+and `func_0208e1fc` holds 127.0f in a local so it is loaded before the call.

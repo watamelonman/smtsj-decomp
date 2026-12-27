@@ -9,7 +9,7 @@
 extern void *func_02052fe0(u32 size);
 extern void func_02053000(void *allocation);
 extern void func_0208dcb0(void);
-extern void func_0208e9cc(u32 arg0, u32 arg1, u32 arg2);
+extern void func_0208e9cc(const char *path, u32 keyMask, u32 flags);
 extern void func_02051d4c(u32 mode);
 extern void func_0208ef28(void);
 extern u32 func_0208fa54(Sdk0208e1f0Work *work);
@@ -65,10 +65,14 @@ struct MovieStream {
 /** The decoder advances through a packet using six pairs of reference planes. */
 typedef struct MovieDecoder {
     u8 *cursor;
-    u32 pad_04[2];
+    u32 width;
+    u32 height;
     void *first[6];
     void *second[6];
-    u8 pad_3c[0x3b4 - 0x3c];
+    u32 unk_3c;
+    u32 unk_40;
+    u32 unk_44;
+    u8 pad_48[0x3b4 - 0x48];
     u32 metadata;
 } MovieDecoder;
 
@@ -83,18 +87,26 @@ typedef struct MovieOutput {
 /** Player allocation owned by the caller of func_0208f080. */
 typedef struct Sdk0208e1f0Player {
     MovieStream *stream;
-    u32 pad_04;
-    s8 tag[4];
+    s8 magic[4];
+    s8 tag[2];
+    u16 headerSize;
     u32 frames;
     u32 width;
     u32 height;
-    u8 pad_18[6];
+    u8 pad_18[4];
+    u16 codec;
     u16 channels;
-    u8 pad_20[0x14];
+    u32 audioRate;
+    u32 maxPacket;
+    u32 codebookOffset;
+    u32 indexOffset;
+    u32 indexCount;
     MovieDecoder *decoder;
     u32 (*decode)(MovieDecoder *);
     MovieOutput output;
-    u8 pad_4c[12];
+    u32 displayWidth;
+    u32 displayHeight;
+    u32 unk_54;
     void *unk_58;
     void **first;
     void **second;
@@ -117,7 +129,7 @@ typedef struct Sdk0208e1f0Player {
     u32 samples;
     u32 unk_cc;
     u32 unk_d0;
-    u32 pad_d4;
+    u32 base;
 } Sdk0208e1f0Player;
 
 
@@ -222,9 +234,9 @@ u32 func_0208fa4c(Sdk0208e1f0Work *work)
 }
 
 /** Forward the three words supplied at 0211151c..02111528 to func_0208e9cc. */
-void func_0208f044(u32 arg0, u32 arg1, u32 arg2)
+void func_0208f044(const char *path, u32 keyMask, u32 flags)
 {
-    func_0208e9cc(arg0, arg1, arg2);
+    func_0208e9cc(path, keyMask, flags);
 }
 
 /** Release through func_02090024 and return the saved address in r4, no longer valid for access. */
@@ -318,7 +330,7 @@ void *func_0208e554(void)
  *  0208e8f0 returns zero while work->unk_34 is one or work->unk_33 is set, and
  *  when func_02053800(0, mask) finds no newly pressed input bits on device 0.
  *  It then takes the low 32 bits of
- *  the tick delta from work->unk_74, scales it by 64 and divides by 33514
+ *  the tick delta from work->baseTick, scales it by 64 and divides by 33514
  *  (literal-pool magic 0x7d269b01, shift 14). The final `lsrs`/`movpl`/`movmi`
  *  tests the sign of value >> 4. A logical shift right by four always clears
  *  the sign bit, so this path always returns one. The source form
@@ -338,7 +350,7 @@ u32 func_0208e8f0(u32 mask)
     if (work->unk_33 != 0) {
         return 0;
     }
-    elapsed = (u32)(func_02007550() - work->unk_74);
+    elapsed = (u32)(func_02007550() - work->baseTick);
     value = (elapsed << 6) / 33514;
     return (s32)(value >> 4) >= 0;
 }
@@ -775,3 +787,505 @@ u32 func_0208fc94(Sdk0208e1f0Work *work, void *dst, u32 pitch, u32 mode)
     }
     return 1;
 }
+
+extern float func_0205e5dc(void);
+
+/** Flush the PCM ring buffers and start one looping PCM16 channel per audio
+ *  track (two, panned hard left and right, when work +0x32 is set). The
+ *  argument order matches SND_SetupChannelPcm; rate is in hertz and samples is
+ *  the sample count of one block. */
+void func_0208e1fc(u32 rate, u32 samples)
+{
+    Sdk0208e1f0Work *work = func_0208e1f0();
+    u32 timer = 0xffb0ff / rate;
+
+    func_02006c78(work->samples[0], work->blocks * samples * 2);
+    if (work->unk_32) {
+        func_02006c78(work->samples[1], work->blocks * samples * 2);
+    }
+    {
+        float scale = 127.0f;
+        work->volume = scale * func_0205e5dc();
+    }
+    if (work->unk_32) {
+        func_020093f4(3, 0);
+        func_0200947c(0, 1, work->samples[0], 1, 0, work->blocks * samples >> 1, (int)work->volume, 0,
+                      timer, 0);
+        func_0200947c(1, 1, work->samples[1], 1, 0, work->blocks * samples >> 1, (int)work->volume, 0,
+                      timer, 127);
+        func_02009328(3, 0, 1, 0);
+    } else {
+        func_020093f4(1, 0);
+        func_0200947c(0, 1, work->samples[0], 1, 0, work->blocks * samples >> 1, (int)work->volume, 0,
+                      timer, 64);
+        func_02009328(1, 0, 0, 0);
+    }
+    func_020098c0(1);
+}
+
+/** Borrowed view of the playback fields of the work area: the OSAlarm at +0x04
+ *  and the two flag bytes that follow it. */
+typedef struct Sdk0208e1f0Playback {
+    u32 flags;
+    u8 alarm[0x2c];
+    u8 unk_30;
+    u8 unk_31;
+} Sdk0208e1f0Playback;
+
+extern s64 func_0208e574(Sdk0208e1f0Work *player);
+extern void *func_0208e554(void);
+
+/** Alarm handler that advances video playback: present the next frame, or
+ *  skip its conversion when three or fewer frames are queued, then re-arm the
+ *  alarm with the same player as its argument. */
+void func_0208e644(void *argument)
+{
+    Sdk0208e1f0Work *player = argument;
+    Sdk0208e1f0Work *work = func_0208e1f0();
+    Sdk0208e1f0Playback *playback = (Sdk0208e1f0Playback *)work;
+    s32 queued = work->unk_5c - work->unk_60;
+    u32 mode;
+
+    if (queued <= 0) {
+        work->unk_60++;
+        func_02007808((AlarmPrefix *)playback->alarm, func_0208e574(player), func_0208e644, player);
+        return;
+    }
+    if (work->unk_33 || (queued <= 3 && !playback->unk_30)) {
+        func_0208f254(player);
+        work->unk_64++;
+        work->unk_60++;
+        func_02007808((AlarmPrefix *)playback->alarm, func_0208e574(player), func_0208e644, player);
+        return;
+    }
+    if (work->unk_58 == 1) {
+        func_02007808((AlarmPrefix *)playback->alarm, 1, func_0208e644, player);
+        return;
+    }
+    if (playback->unk_31) {
+        if (queued >= 10) {
+            mode = 2;
+            work->unk_70++;
+        } else if (queued >= 7) {
+            mode = 1;
+            work->unk_6c++;
+        } else {
+            mode = 0;
+            work->unk_68++;
+        }
+    } else {
+        mode = 0;
+        work->unk_68++;
+    }
+    func_0208f230(player, func_0208e554(), 0x100, mode);
+    work->unk_58 = 1;
+    work->unk_60++;
+    func_02007808((AlarmPrefix *)playback->alarm, func_0208e574(player), func_0208e644, player);
+}
+
+/** Per-channel audio decoder record. Each codec keeps its own state here; only
+ *  the two leading pointers are written by this unit, so the rest is opaque. */
+typedef struct MovieAudioState {
+    u8 *source;
+    s16 *destination;
+    u8 pad_08[0x1cc - 8];
+    u32 mode2;
+    u8 pad_1d0[0x8c0 - 0x1d0];
+    u8 codebook[0xc34];
+    u32 mode1;
+} MovieAudioState;
+
+extern u32 func_0212ee24(MovieAudioState *state);
+extern void func_0212f7e4(MovieAudioState *state);
+extern void func_020909c8(MovieAudioState *state, const u8 *header);
+extern void func_020909dc(MovieAudioState *state, const u8 *input, s32 count, s16 *output);
+
+/** Decode the next audio block of the current channel into dst with the
+ *  stream's codec (1 and 2 have their own decoders, 3 is ADPCM, anything else
+ *  copies 0x200 raw bytes), then step the
+ *  channel index. Returns 0 when nothing is pending or there is no audio. */
+u32 func_0208fe68(Sdk0208e1f0Work *work, s16 *dst)
+{
+    Sdk0208e1f0Player *p = (Sdk0208e1f0Player *)work;
+
+    if (p->unk_cc == p->samples) {
+        return 0;
+    }
+    if (p->codec == 0) {
+        return 0;
+    }
+    if (p->codec == 1) {
+        ((MovieAudioState *)p->unk_58)[p->unk_d0].source = p->decoder->cursor;
+        ((MovieAudioState *)p->unk_58)[p->unk_d0].destination = dst;
+        p->decoder->cursor += func_0212ee24(&((MovieAudioState *)p->unk_58)[p->unk_d0]);
+    } else if (p->codec == 2) {
+        ((MovieAudioState *)p->unk_58)[p->unk_d0].source = p->decoder->cursor;
+        ((MovieAudioState *)p->unk_58)[p->unk_d0].destination = dst;
+        func_0212f7e4(&((MovieAudioState *)p->unk_58)[p->unk_d0]);
+        p->decoder->cursor += 0x28;
+    } else if (p->codec == 3) {
+        if (p->packetFlag == 1) {
+            func_020909c8(&((MovieAudioState *)p->unk_58)[p->unk_d0], p->decoder->cursor);
+            p->decoder->cursor += 4;
+        }
+        func_020909dc(&((MovieAudioState *)p->unk_58)[p->unk_d0], p->decoder->cursor, 0x80, dst);
+        p->decoder->cursor += 0x80;
+    } else {
+        func_0200866c(p->decoder->cursor, dst, 0x200);
+        p->decoder->cursor += 0x200;
+    }
+    if (++p->unk_d0 == p->channels) {
+        p->unk_d0 = 0;
+        p->packetFlag = 0;
+    }
+    p->unk_cc++;
+    return 1;
+}
+
+extern u32 func_02006ed8(u32 arena);
+extern u32 func_02006ec4(u32 arena);
+extern u32 func_020907a0(void);
+extern u32 func_020907ac(void);
+extern void func_020907b4(u32 start, u32 size);
+extern void func_020907d4(u32 start, u32 size);
+/** FSFile storage; only its size matters to this unit. */
+typedef struct MovieFile {
+    u8 opaque[0x48];
+} MovieFile;
+extern void func_0200ba88(MovieFile *file);
+extern u32 func_0200bd68(MovieFile *file, const char *path);
+extern void func_0200bdb0(MovieFile *file);
+extern Sdk0208e1f0Work *func_0208f080(MovieFile *file, u32 frames);
+extern u64 func_0201f194(u64 numerator, u64 denominator);
+extern void func_020119c0(void *dst, u32 value, u32 size);
+extern void func_02006bfc(void);
+extern u32 func_0200e678(void);
+extern u32 func_0200e658(u32 state);
+extern void func_02007ba4(u32 value);
+extern void func_020583ac(void);
+
+/** Play a movie file to completion: carve the decoder arenas, open the player,
+ *  prefill twelve blocks, then feed audio until the stream ends, a key in
+ *  keyMask fades it out or the reset chord is held. Closing the lid mutes it.
+ *  Flags of zero set work +0x31, which lets the alarm handler pick a
+ *  frame filter mode from the queue depth. */
+void func_0208e9cc(const char *path, u32 keyMask, u32 flags)
+{
+    MovieFile file;
+    Sdk0208e1f0Work *work = func_0208e1f0();
+    Sdk0208e1f0Playback *playback = (Sdk0208e1f0Playback *)work;
+    Sdk0208e1f0Work *player;
+    u32 low;
+    u32 mainSize;
+    u32 subSize;
+    u32 size;
+    u32 rate;
+    u64 period;
+    u32 i;
+
+    playback->flags = flags;
+    work->unk_32 = 0;
+    switch (flags) {
+    case 0:
+        playback->unk_31 = 1;
+        break;
+    default:
+        playback->unk_31 = 0;
+        break;
+    }
+    work->unk_33 = 0;
+    work->unk_34 = 0;
+    work->startTick = 0;
+
+    low = func_02006ed8(3);
+    mainSize = func_02006ec4(3) - low;
+    if (mainSize >= func_020907a0()) {
+        mainSize = func_020907a0();
+    }
+    low = func_02006ed8(4);
+    subSize = func_02006ec4(4) - low;
+    if (subSize >= func_020907ac()) {
+        subSize = func_020907ac();
+    }
+    func_020907b4(func_02006ed8(3), mainSize);
+    func_020907d4(func_02006ed8(4), subSize);
+
+    func_0200ba88(&file);
+    if (!func_0200bd68(&file, path)) {
+        return;
+    }
+    player = func_0208f080(&file, 12);
+    if (!player) {
+        return;
+    }
+    if (func_0208f1a0(player) == 2) {
+        work->unk_32 = 1;
+    }
+    work->samples[0] = 0;
+    work->samples[1] = 0;
+    size = func_0208f1d0(player);
+    rate = func_0208f188(player);
+    period = func_0201f194(0xffb0ff, func_0201f194(0xffb0ff, rate));
+    work->blocks = ((u32)func_0201f194(period << 24, (u64)size * func_0208f1b8(player)) + 1) * 12;
+    work->samples[0] = func_0208f008(work->blocks * size * 2);
+    if (work->unk_32) {
+        work->samples[1] = func_0208f008(work->blocks * size * 2);
+    }
+    func_020119c0(work->samples[0], 0, work->blocks * size * 2);
+    if (work->unk_32) {
+        func_020119c0(work->samples[1], 0, work->blocks * size * 2);
+    }
+    func_02006bfc();
+    work->offset = 0;
+    work->muted = 0;
+    work->unk_54 = 0;
+    work->unk_58 = 0;
+    func_020076cc((AlarmPrefix *)playback->alarm);
+    work->unk_60 = 0;
+    work->unk_5c = 0;
+    for (i = 0; i < 12; i++) {
+        func_0208f1e8(player);
+        func_0208e7f8(player);
+        work->unk_5c++;
+    }
+    playback->unk_30 = 0;
+    work->unk_64 = 0;
+    work->unk_68 = 0;
+    work->unk_6c = 0;
+    work->unk_70 = 0;
+    rate = func_0208f188(player);
+    func_0208e1fc(rate, func_0208f1d0(player));
+    work->baseTick = func_02007550();
+    func_02007808((AlarmPrefix *)playback->alarm, func_0208e574(player), func_0208e644, player);
+
+    while (func_0208f1e8(player)) {
+        if (work->unk_34) {
+            u32 elapsed = ((u32)(func_02007550() - work->startTick) << 6) / 33514U;
+            if (elapsed >= 160) {
+                func_02009434(3, 0, 0);
+                func_020098c0(0);
+                break;
+            }
+        }
+        if ((*(volatile u16 *)0x027fffa8 & 0x8000) >> 15 == 1) {
+            if (!work->unk_33 && func_0200e678() == 1) {
+                func_0200e658(0);
+                work->unk_33 = 1;
+            }
+            if (!work->muted) {
+                func_02009434(3, 0, 0);
+                func_020098c0(1);
+                work->muted = 1;
+            }
+        } else {
+            if (work->unk_33 && !func_0200e678()) {
+                if (func_0200e658(1)) {
+                    work->unk_33 = 0;
+                }
+            }
+            if (!work->unk_34 && work->muted) {
+                func_02009434(3, (int)work->volume, 0);
+                func_020098c0(1);
+                work->muted = 0;
+            }
+        }
+        while ((u32)(work->unk_5c - work->unk_60) >= 12) {
+        }
+        func_0208e7f8(player);
+        work->unk_5c++;
+        func_02053640();
+        if (func_0208e8f0(keyMask) == 1) {
+            work->unk_34 = 1;
+            work->startTick = func_02007550();
+        }
+        if (func_0208e964(work)) {
+            func_02007ba4(0);
+            break;
+        }
+    }
+
+    playback->unk_30 = 1;
+    while ((s32)work->unk_5c > work->unk_60) {
+    }
+    while (work->unk_58 == 1) {
+    }
+    if (func_0208f188(player)) {
+        func_0208e3a8();
+    }
+    func_02007874((AlarmPrefix *)playback->alarm);
+    if (work->samples[0]) {
+        func_0208f014(work->samples[0]);
+        work->samples[0] = 0;
+    }
+    if (work->samples[1]) {
+        func_0208f014(work->samples[1]);
+        work->samples[1] = 0;
+    }
+    func_0208f168(player);
+    func_0200bdb0(&file);
+    if (work->unk_33 && !func_0200e678()) {
+        if (func_0200e658(1)) {
+            work->unk_33 = 0;
+        }
+    }
+    if (work->unk_34) {
+        func_020583ac();
+        func_0200292c((volatile u16 *)0x0400006c, 0);
+    }
+    func_02002860();
+    *(volatile u32 *)0x04001000 |= 0x10000;
+}
+
+extern u32 func_020907fc(void);
+extern u32 func_02090878(void);
+extern u32 func_020908e8(void);
+extern void func_02008848(void *dst, u32 value, u32 size);
+
+#pragma cplusplus on
+/* C++ view of MovieStream (methods = vtable, unk_08 = position). The open
+ * routine only matches as virtual calls, so it is compiled as C++; its C
+ * linkage comes from the earlier declaration. See DEC-560. */
+class MovieReader {
+public:
+    virtual ~MovieReader();
+    virtual u32 seek(u32 position);
+    virtual u32 load(void *dst, u32 size);
+    u32 unk_04;
+    u32 position;
+    u32 tell() const { return position; }
+};
+
+/** Open a "MODS" movie on a stream: validate the header, skip the N3 chunk
+ *  list, build the decoder and reference planes, load the key-frame index and
+ *  audio codebooks, then preload the first packet. frames is the number of
+ *  reference planes (at least 6). Returns 0 on any read or allocation failure,
+ *  leaving partial allocations for the caller's teardown. */
+u32 func_0208f328(void *object, void *source, u32 frames)
+{
+    Sdk0208e1f0Player *p = (Sdk0208e1f0Player *)object;
+    u32 resume;
+    u32 packet;
+    s32 i;
+    u32 n;
+
+    p->stream = (MovieStream *)source;
+    p->base = p->stream->unk_08;
+    if (!((MovieReader *)p->stream)->load(p->magic, 0x30)) {
+        return 0;
+    }
+    if (p->magic[0] != 'M' || p->magic[1] != 'O' || p->magic[2] != 'D' || p->magic[3] != 'S' ||
+        p->tag[0] != 'N' || (p->tag[1] != '2' && p->tag[1] != '3') || p->headerSize != 10) {
+        return 0;
+    }
+    if (p->tag[0] == 'N' && p->tag[1] == '3') {
+        s8 id[2];
+        u16 length;
+        do {
+            if (!((MovieReader *)p->stream)->load(id, 2)) {
+                return 0;
+            }
+            if (!((MovieReader *)p->stream)->load(&length, 2)) {
+                return 0;
+            }
+            if (!((MovieReader *)p->stream)->seek(((MovieReader *)p->stream)->tell() + length * 4)) {
+                return 0;
+            }
+        } while (!(id[0] == 'H' && id[1] == 'E'));
+    }
+    if (p->codec != 0 && p->codec != 1 && p->codec != 2 && p->codec != 3 && p->codec != 4) {
+        return 0;
+    }
+    p->decoder = (MovieDecoder *)func_0208f008(0x454);
+    func_0200870c(0, p->decoder, 0x454);
+    p->decode = (u32 (*)(MovieDecoder *))func_020907fc();
+    p->decoder->unk_3c = func_02090878();
+    p->decoder->unk_40 = 0x02130b90;
+    p->decoder->unk_44 = func_02090958() + 0x40;
+    p->displayWidth = p->width;
+    p->displayHeight = p->height;
+    p->unk_54 = func_020908e8();
+    p->decoder->width = p->width;
+    p->decoder->height = p->height;
+    if (p->width > 0x100) {
+        return 0;
+    }
+    if (frames < 6) {
+        return 0;
+    }
+    p->unk_a8 = frames;
+    p->first = (void **)func_0208f008(frames * 4);
+    if (!p->first) {
+        return 0;
+    }
+    p->second = (void **)func_0208f008(p->unk_a8 * 4);
+    if (!p->second) {
+        return 0;
+    }
+    for (n = 0; n < p->unk_a8; n++) {
+        p->first[n] = func_0208f008(p->height << 8);
+        if (!p->first[n]) {
+            return 0;
+        }
+        p->second[n] = func_0208f008((p->height >> 1) << 8);
+        if (!p->second[n]) {
+            return 0;
+        }
+        func_0200870c(0, p->first[n], p->height << 8);
+        func_02008848(p->second[n], 0x80, (p->height >> 1) << 8);
+    }
+    p->metadata = (u32 *)func_0208f008(p->unk_a8 * 4);
+    if (!p->metadata) {
+        return 0;
+    }
+    p->loaded = 0;
+    p->refs[0] = 0;
+    for (i = 1; i < 6; i++) {
+        p->refs[i] = p->unk_a8 - i;
+    }
+    p->unk_9c = p->unk_a0 = p->unk_c4 = 0;
+    for (i = 0; i < 2; i++) {
+        p->buffers[i] = (u8 *)func_0208f008(p->maxPacket + 0x400);
+        if (!p->buffers[i]) {
+            return 0;
+        }
+    }
+    if (p->codec) {
+        p->unk_58 = func_0208f008(p->channels * sizeof(MovieAudioState));
+        if (!p->unk_58) {
+            return 0;
+        }
+        func_0200870c(0, p->unk_58, p->channels * sizeof(MovieAudioState));
+    }
+    resume = p->stream->unk_08;
+    ((MovieReader *)p->stream)->seek(p->indexOffset + p->base);
+    p->unk_94 = func_0208f008(p->indexCount << 3);
+    if (!((MovieReader *)p->stream)->load(p->unk_94, p->indexCount << 3)) {
+        return 0;
+    }
+    ((MovieReader *)p->stream)->seek(resume);
+    if (p->codec == 1) {
+        int ch;
+        u32 codebookReturn = p->stream->unk_08;
+        ((MovieReader *)p->stream)->seek(p->codebookOffset + p->base);
+        for (ch = 0; ch < p->channels; ch++) {
+            if (!((MovieReader *)p->stream)->load(((MovieAudioState *)p->unk_58)[ch].codebook,
+                                          0xc34)) {
+                return 0;
+            }
+            ((MovieAudioState *)p->unk_58)[ch].mode1 = 2;
+        }
+        ((MovieReader *)p->stream)->seek(codebookReturn);
+    } else if (p->codec == 2) {
+        for (s32 channel = 0; channel < p->channels; channel++) {
+            ((MovieAudioState *)p->unk_58)[channel].mode2 = 2;
+        }
+    }
+    ((MovieReader *)p->stream)->load(&packet, 4);
+    p->sizes[0] = packet >> 14;
+    p->slots[0] = packet & 0x3fff;
+    p->offsets[0] = 0;
+    ((MovieReader *)p->stream)->load(p->buffers[0], p->sizes[0] + 4);
+    p->index = 1;
+    return 1;
+}
+#pragma cplusplus reset

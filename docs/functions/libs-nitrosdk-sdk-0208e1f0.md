@@ -70,6 +70,18 @@ allocation and its source record; they are not part of the public header.
 The ROM build identifier names Actimagine Mobiclip SDK V1.1.0. No matching
 implementation was found in the local SDK, pret or zeldaret references.
 
+## M2-T893 functions
+
+Names stay neutral. All five match in objdiff.
+
+| Function | Behaviour and evidence |
+| --- | --- |
+| `func_0208e1fc` | Flush the PCM ring buffers and start one looping PCM16 channel per audio track. Evidence: the ten-argument call to `func_0200947c` follows SND_SetupChannelPcm, with timer `0xffb0ff / rate` and pans 0/127 (stereo) or 64 (mono). |
+| `func_0208e644` | Alarm handler: present the next frame, skip conversion when few frames are queued, and re-arm itself. Evidence: it passes its own address to `func_02007808`; `+0x64..+0x70` count skipped and per-mode frames. |
+| `func_0208e9cc` | Play a movie file: reserve arenas, open the player, prefill twelve blocks, then loop until end of stream, key skip or reset chord, handling the lid bit at `0x027fffa8`. Reached through `func_0208f044`. |
+| `func_0208f328` | Open a `MODS` stream (the header bytes are compared with `MODS`, `N2`/`N3`, size 10), skip the N3 chunk list to `HE`, allocate decoder, planes, packets and audio state, and preload the first packet. |
+| `func_0208fe68` | Decode the next audio block for one channel by codec, then advance the channel index and block counter. Evidence: the `+0x1c` codec dispatch and `+0x1e` channel wrap. |
+
 ## M2-T892 hard list
 
 - `func_0208f080` (96.23%) allocates a 20-byte stream and a 216-byte player.
@@ -87,7 +99,7 @@ inspect the original call sequences.
 
 ## Validation
 
-All forty-five functions report 100% in objdiff against
+All fifty functions report 100% in objdiff against
 `build/delinks/libs/NitroSDK/sdk_0208e1f0.o`. The full checksum gate still
 reports every artifact byte-identical to the original, all repository unit
 tests pass, and no assembly, `INCLUDE_ASM`, pragma instruction selection or
@@ -131,7 +143,7 @@ s64 func_0208e574(Sdk0208e1f0Work *arg)
     } else {
         total = func_0208f1b8(arg);
     }
-    elapsed = func_02007550() - (((u64)work->unk_78 << 32) | work->unk_74);
+    elapsed = func_02007550() - work->baseTick;
     return func_0201f194((s64)(work->unk_60 + 1) * 0x7fd88400000LL, total) - elapsed;
 }
 ```
