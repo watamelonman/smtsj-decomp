@@ -1499,6 +1499,22 @@ argument is a 20-byte `{r4, lr}` save. `OS_EnableInterrupts` is `mrs`/`bic`/`msr
 of CPSR bit 7; mwccarm 2.0/sp1p5 has no CPSR intrinsic (the `__get_CPSR`/`__mrs`
 probes in DEC-556 emit external calls). Inline assembly is forbidden, so both
 stay linked from the delink. See `docs/functions/libs-nitrosdk-sdk-02007444.md`.
+
+## DEC-559 — Leave the four OS_system.c interrupt-mask helpers on the hard list
+
+`func_02007a58` (`OS_DisableInterrupts`), `func_02007a6c` (`OS_RestoreInterrupts`),
+`func_02007a84` (`OS_DisableInterrupts_IrqAndFiq`) and `func_02007a98`
+(`OS_RestoreInterrupts_IrqAndFiq`) are `asm OSIntrMode` bodies in the pinned
+NitroSDK `os_system.c`, the same file as `OS_EnableInterrupts` (`func_02007a44`,
+DEC-558). The delinked originals are the SDK instruction sequences: disable
+pairs `mrs`/`orr`/`msr`/`and`/`bx lr` (I bit 0x80 or I+F bits 0xc0, 20 bytes);
+restore pairs `mrs`/`bic`/`orr`/`msr`/`and`/`bx lr` (24 bytes). mwccarm
+2.0/sp1p5 has no CPSR intrinsic (the `__get_CPSR`/`__mrs` probes in DEC-556
+emit external calls). Inline assembly is forbidden, so all four stay linked
+from the delink with typed prototypes in
+`include/libs/NitroSDK/sdk_02007444.h`. See
+`docs/functions/libs-nitrosdk-sdk-02007444.md`.
+
 ## DEC-556 — Keep 02061a04's accumulator in one live range
 
 `func_02061a04` accumulates one running total in `r8` while keeping `mode`,

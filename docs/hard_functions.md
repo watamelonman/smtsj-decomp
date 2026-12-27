@@ -259,3 +259,14 @@ Local verify/cmp now use `-z`. The project gates (objdump-free objdiff) were nev
   71%).
 - `func_020073c8` (`OSi_DisplayExContext` final-ROM, 124 B): left out; inline
   `mrs`/`msr` CPSR switch and `bx` into the user handler. No CPSR intrinsic.
+
+## M2-T1105 (libs/NitroSDK/sdk_02007444)
+
+- `func_02007a58` (`OS_DisableInterrupts`, 20 B): left out; public `asm OSIntrMode`
+  `mrs`/`orr #0x80`/`msr`/`and`/`bx lr`. No CPSR intrinsic (See DEC-559).
+- `func_02007a6c` (`OS_RestoreInterrupts`, 24 B): left out; public `asm OSIntrMode`
+  `mrs`/`bic`/`orr`/`msr`/`and`/`bx lr`. Same CPSR gap.
+- `func_02007a84` (`OS_DisableInterrupts_IrqAndFiq`, 20 B): left out; same disable
+  sequence with mask `0xc0`.
+- `func_02007a98` (`OS_RestoreInterrupts_IrqAndFiq`, 24 B): left out; same restore
+  sequence with mask `0xc0`.
