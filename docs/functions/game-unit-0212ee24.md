@@ -2,9 +2,14 @@
 
 ## func_0212ee24 (0x0212ee24, size 0x4)
 
-A single tail branch to 0x0212f634: registers pass through and the target
-returns directly to the caller. The purpose is unknown, so the name is neutral.
-The recorded caller is the call at 0x0208fed8 (`config/arm9/relocs.txt`).
+`u32 func_0212ee24(MovieAudioState *state)`: the audio block decoder entry for
+codec == 1. It takes the channel's `MovieAudioState` and returns how far to
+advance the input cursor. Its only recorded caller, `func_0208fe68`
+(`libs/NitroSDK/sdk_0208e1f0.c`), sets `source` and `destination` in the state,
+then adds the result to `decoder->cursor`. The name stays neutral.
+
+The body is a single tail branch to 0x0212f634, so that routine receives
+`state` and its return value goes directly to the caller.
 
 `#pragma interworking off` is needed. With interworking on, the call compiles to
 a 12-byte `ldr ip` / `bx ip` veneer; an empty function compiles to `bx lr`.
