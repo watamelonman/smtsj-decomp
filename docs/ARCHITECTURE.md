@@ -22,6 +22,11 @@ ownership; the views expose only offsets observed in the original instructions.
 
 ## Glossary
 
+`include/libs/NitroSDK/sdk_02008dd4.h` defines caller-owned RL, LZ and Huffman
+streaming contexts and the MI compression header. The initializers borrow
+the destination buffer and retain its pointer in the context; Huffman tree
+storage belongs to the context. This unit depends only on base types.
+
 `include/game/unit_020a163c.h` holds private layout views and provider declarations
 for the resource/list TU. The views expose only instruction-established fields;
 resource providers retain their existing ownership and lifetime contracts.

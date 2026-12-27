@@ -52,6 +52,10 @@
 
 - M2-T323: match the 0205f70c creation thunk, pixel copier, full 792-byte text renderer and polling callback in `libs/unknown/lib_0205f70c.c`, with the borrowed renderer state view in `include/libs/unknown/lib_0205f70c.h`.
 - M2-T1070: match eight more `libs/unknown/lib_02061798` text-library helpers (vector append, buffer append, state switch, text measurement, glyph metrics, object cleanup, formatted glyph conversion and message state) at 100% objdiff.
+- M2-T245: record explicit RL/LZ scratch objdiff percentages and selective-store
+  compiler probes; the two reader matches remain unresolved.
+- M2-T245: document mwccarm's byte-store replacement option and fresh RL/LZ
+  reader probes; both readers remain unmatched and delinked.
 - Matched eight more `libs/unknown/lib_02061798` functions (text setup, skip and count helpers, transition countdowns; M2-T1068).
 - M2-T1069: match the text-library record registration, setup dispatch, packed text counter, render-state reset, strip draw, state update and flag-application helpers at 100% objdiff.
 - M2-T1067: match eight text-library registry, update, status, fade-quad and
@@ -480,6 +484,11 @@
 - M2-T270: match and document eight more CRI no-op entry points at 0208d654–0208d670.
 - M2-T259: match the bounded halfword copier and token-to-slot resolver in `sdk_0204f9d8`.
 
+- M2-T245: cite the pinned public SDK source in the three matched initializers and reverify the remaining two-reader limitation.
+
+- M2-T245 attempt 2: identify the public SDK assembly readers and document failed C swap-intrinsic probes; both readers remain unresolved.
+
+- M2-T245: match the RL, LZ and Huffman streaming-context initializers in `sdk_02008dd4`; document the two delinked readers on the hard list, including compiler intrinsic availability probes.
 - M2-T269: match and document eight CRI no-op entry points in `cri_0208d5ac.c`.
 - M2-T258: match eight token, area-selector, slot and halfword-buffer helpers in `sdk_0204f9d8`.
 
