@@ -1,7 +1,9 @@
-# CRI unit 020881d0 — M2-T816, M2-T817
+# CRI unit 020881d0 — M2-T816, M2-T817, M2-T818
 
-All functions on both cards match the delinked ARM originals at 100% (objdiff
-report) with the configured mwccarm 2.0/sp1p5 compiler. The unit is the
+Every function written in C here matches the delinked ARM originals at 100%
+(objdiff report) with the configured mwccarm 2.0/sp1p5 compiler. The exception
+is `func_020881d0`, the assembly-style 32x64 matrixing kernel, which is still
+linked from the delink (see the hard list). The unit is the
 polyphase synthesis-window stage of a subband audio decoder: a 1024-sample ring
 per channel, 16 rotated window functions selected through `data_021488ec`, and
 Q11 output clamped to s16. That is the MPEG audio synthesis-window shape and
@@ -18,6 +20,7 @@ Two positions sit before +0x0c, so the history array has two channels.
 
 | Function | Contract and instruction evidence |
 | --- | --- |
+| `func_020881d0` | 32x64 matrixing kernel (not matched; still delinked). Computes one 64-sample V vector from 32 subband samples and the 64x32 cosine table at work. First loop: rows 0..15 (`coef += 32` per row, 32 products per row) produce `dst[i] = sum >> 12` and `dst[32-i] = -(sum >> 12)`. Then `dst[16] = 0`. Second loop: rows 33..47 (`coef + 0x840` then `+= 32`) produce `dst[33+j] = dst[63-j] = sum >> 12` (sign-extended by `lsl #4; asr #16`). Finally `dst[48] = -sum(src[0..31])`. The mirror relations follow the cosine symmetries C[32-i] = -C[i], C[63-j] = C[33+j], C[16] = 0, C[48] = -1. |
 | `func_02088554` | Window phase 0 (ring position 0). For 32 outputs: 16 `smlabb` products of coefficients (read in order, `add r1,r1,#32` per output) with history samples at +128k and +128k+96 (k = 0..7, `ldrsh` at 0x100-byte steps and `#192`). Saturation: `cmp` with 0x03fff800 stores 0x7fff, below -0x4000000 stores -0x8000, else `asr #11`. |
 | `func_0208868c` | Phase 1 (position 64): as phase 0, but the last tap reads at -32 instead of +992, because position + tap would reach past the 1024-sample ring. |
 | `func_020887c4` | Phase 2 (position 128): the last 2 taps wrap back by 1024 (-128, -32). |
@@ -33,6 +36,7 @@ Two positions sit before +0x0c, so the history array has two channels.
 | `func_020893f4` | Phase 12 (position 768): the last 12 taps wrap back by 1024 (-768 onward); body as phase 0 (M2-T817). |
 | `func_0208952c` | Phase 13 (position 832): the last 13 taps wrap back by 1024 (-800 onward); body as phase 0 (M2-T817). |
 | `func_02089664` | Phase 14 (position 896): the last 14 taps wrap back by 1024 (-896 onward); body as phase 0 (M2-T817). |
+| `func_0208979c` | Phase 15 (position 960): the last 15 taps wrap back by 1024 (-928 onward), i.e. taps 0, -928, -896, -800, ... -32; body as phase 0 (M2-T818). |
 | `func_020898d4` | One synthesis step for channel `ch`: `pos = (pos - 64) & 0x3ff` (literal 0x3ff), calls `func_020881d0(source, synth->unk_0c, history + pos)`, then calls `data_021488ec[pos >> 6](history + pos, synth->window, dest)` (`asr r2,r6,#6; ldr r3,[r0,r2,lsl #2]; blx r3`). If `source` or `unk_0c` is not 32-byte aligned it spins forever (`b .` at 0208991c). Caller `func_02087350` passes channel 0 (see DEC-043). |
 
 ## Matching notes
@@ -46,12 +50,45 @@ Two positions sit before +0x0c, so the history array has two channels.
   variable the compiler either reloads it after the check or re-extracts 10 bits
   (`lsl #22; lsr #21`).
 
-## Not on this card
+## Not matched on this card
 
-`func_020881d0` (0x384 bytes, the 64-sample producer) and the phase 15
-window function (`func_0208979c`) are left as delinked code. Phase 15 follows
-the same pattern as above.
+`func_020881d0` (0x384 bytes, the 64-sample producer) is still linked from the
+delinked original. Phase 15 (`func_0208979c`) is implemented above and matches.
 
 ## Hard list
 
-None.
+### `func_020881d0`
+
+The kernel is byte-identical only as the original code. The ROM's matrixing
+uses packed halfword DSP multiplies: 16 `smulbb`/`smlatt` word-pair products per
+row, `ldr` word loads, and an unusual split 17+15 unrolled final sum. The
+configured mwccarm 2.0/sp1p5 C frontend does not select `smlatt` for any C
+expression: its `s16` multiply pattern always lowers to `smulbb`/`smlabb` on the
+low halves, and high-half extraction is materialised first with `asr #16` or
+`lsr #16` (or `ldrsh`/`ldrh` for array fields). This was verified systematically
+with the project's exact flags (`-O4,p -proc arm946e ...`) over explicit 32-term
+s16 sums, `s32` word views with masked/casted halves, arithmetic/logical shifts
+of signed and unsigned words, unions/structs/bit-field pairs of two `s16`,
+struct-by-value copies, pointer-to-array types, inline helpers/macros, 64-bit
+accumulators, and full two-loop kernel translations; none emitted a single
+`smlatt` (the full translation emitted 34 `smlabb` and no `smlatt`). mwccarm
+exposes no ARM DSP intrinsic (no `__builtin_*` entry is recognised by
+`__has_intrinsic`, and there is no `__smlatt`-style name in the compiler), and
+the GCC vector-size attribute is accepted but ignored. mwccarm 1.2,
+2.0/base..sp2p4 and dsi 1.1..1.6sp2 behave the same. The kernel's instruction
+mix and deliberate 17+15 split therefore come from hand-written assembly (or
+inline asm macros), which is not expressible as plain C under the no-inline-asm
+rule and cannot be matched with `mwccarm` C code. A human must either add an
+assembly source for this one function (outside this card's C/header scope) or
+grant a match exception; a decomp.me C scratch will hit the same compiler
+limitation. `func_0208979c` is a plain window phase and does match.
+
+Re-check after the M2-T818 review (the reviewer asked for a C kernel): small
+probes of the `(x >> 16) * (y >> 16) + acc` forms (plain, `(s16)`-cast,
+unsigned, `long`, union/struct halves, pointer loads, inline helper) on mwccarm
+2.0/sp1p5, 2.0/sp2p4 and dsi/1.6sp2 again produced only `smlabb`, `smulbb`,
+`mla` or `mul` after a shift or `ldrsh`, never `smlatt`. So no C body is added:
+it could not reach 100%, and a partial one would only fail the `match` gate.
+"Hand-written or inline assembly" above is an inference from this, not proven.
+The acceptance criterion for `func_020881d0` is therefore **unmet** and needs a
+human decision.

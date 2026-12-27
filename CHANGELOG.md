@@ -12,6 +12,7 @@
 - M2-T892: Match six Mobiclip playback routines covering display reset, fade and buffer switching, PCM refill, frame decode, output and cleanup.
 - M2-T891: Match playback timer shutdown, the VCOUNT hand-off, newly pressed input and held L+R+SELECT+START checks, player initialization, slot advance and source binding in `sdk_0208e1f0.c`. `func_0208e574` remains delinked.
 - M2-T829: Match NitroSDK thread reschedule, init and create, the arena initialization helpers and the heap `DLInsert` (seven functions) in `libs/NitroSDK/sdk_02005c80.c`.
+- M2-T818: match synthesis-window phase 15 `func_0208979c` in `libs/CRI/cri_020881d0.c`; the 32x64 matrixing kernel `func_020881d0` remains delinked on the hard list because mwccarm's C frontend cannot emit its `smlatt` DSP instructions and the no-inline-asm rule excludes the original assembly form.
 - M2-T742: match NitroSDK alarm insertion and dispatch, low-entropy sampling, asynchronous DMA fill and chunked GX submission. OS_ResetSystem remains delinked for its stack switch.
 - M2-T741: match NitroSDK `OS_GetTick`, `OSi_SetTimer`, `OS_CancelAlarm`, `OSi_UnlockVram`, `MI_DmaCopy32Async`, `MIi_CheckAnotherAutoDMA`, `MIi_FIFOCallback` and `MI_SendGXCommandAsyncFast` in `sdk_02007444.c`.
 - M2-T740: match NitroSDK `OS_InitTick`, `OS_SetAlarm`, `OS_GetOwnerInfo`, `MI_DmaFill32`, `MI_DmaCopy32`, `MI_DmaCopy16`, `MI_WaitDma` and `MI_StopDma` in `sdk_02007444.c`.
