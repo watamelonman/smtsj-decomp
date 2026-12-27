@@ -2,6 +2,9 @@
 
 ## Unreleased
 - M1-T1144: document the kind-3 select input callback `func_020c25d0` on the hard list in `game/unit_020bd5f0` (best compiled draft 11228/10948 bytes, frame 0x270 vs 0x278); it stays linked from the delink.
+
+- M1-T993: match all eight ScanVisor drawing, refresh and interaction functions in `src/ScanVisor.c`, including `func_020a4a70` at 100% via typed integer-to-float conversion helpers.
+- M2-T1104: match NitroSDK `OS_Terminate` and `MI_SetWramBank` in `sdk_02007444.c`; `OSi_AlarmHandler` and `OS_EnableInterrupts` stay on the hard list as assembly-only bodies (See DEC-558).
 - M1-T1143: document the kind-0 list input callback `func_020bda18` on the hard list in `game/unit_020bd5f0` (best objdiff 98.87% at 6180/6184 bytes); it stays linked from the delink.
 - M2-T856: Match `NNS_SndArcSetup` (`func_0202b1a4`) in `libs/unknown/lib_0202b124.c`, which reads the archive header and loads the info, FAT and optional symbol blocks.
 - M1-T1142: document the kind-0 list draw callback `func_020bfddc` on the hard list in `game/unit_020bd5f0` (best objdiff 96.14% at 3704/3712 bytes); it stays linked from the delink.
