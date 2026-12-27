@@ -1,30 +1,30 @@
 {
- "date": "2026-12-26",
- "matched_code": 833552,
- "total_code": 1223334,
- "matched_code_percent": 68.14,
- "matched_functions": 6844,
- "total_functions": 7600,
- "matched_functions_percent": 90.05,
+ "date": "2026-12-27",
+ "matched_code": 926032,
+ "total_code": 1223322,
+ "matched_code_percent": 75.7,
+ "matched_functions": 7127,
+ "total_functions": 7601,
+ "matched_functions_percent": 93.76,
  "categories": [
   {
    "name": "Game code (src/)",
-   "matched_code": 586884,
-   "total_code": 804452
+   "matched_code": 602820,
+   "total_code": 804440
   },
   {
    "name": "NitroSDK",
-   "matched_code": 121320,
+   "matched_code": 152188,
    "total_code": 177362
   },
   {
    "name": "CRI middleware",
-   "matched_code": 60384,
+   "matched_code": 73652,
    "total_code": 84544
   },
   {
    "name": "MSL C runtime",
-   "matched_code": 5756,
+   "matched_code": 17728,
    "total_code": 47480
   },
   {
@@ -34,7 +34,7 @@
   },
   {
    "name": "Other libraries",
-   "matched_code": 57404,
+   "matched_code": 77840,
    "total_code": 90224
   },
   {
@@ -1073,36 +1073,44 @@
    "c_functions": 5588
   },
   {
-   "date": "2026-12-25 02:07",
+   "date": "2026-12-25 02:09",
    "c_functions": 5631
   },
   {
-   "date": "2026-12-25 02:12",
+   "date": "2026-12-25 02:09",
    "c_functions": 6398
   },
   {
-   "date": "2026-12-25 02:26",
-   "c_functions": 6452
-  },
-  {
-   "date": "2026-12-25 22:24",
-   "c_functions": 6650
-  },
-  {
-   "date": "2026-12-25 22:56",
-   "c_functions": 6672
-  },
-  {
-   "date": "2026-12-26 15:20",
-   "c_functions": 6680
-  },
-  {
-   "date": "2026-12-26 15:30",
-   "c_functions": 6747
+   "date": "2026-12-25 22:34",
+   "c_functions": 6443
   },
   {
    "date": "2026-12-26 15:32",
-   "c_functions": 6751
+   "c_functions": 6675
+  },
+  {
+   "date": "2026-12-26 22:44",
+   "c_functions": 6977
+  },
+  {
+   "date": "2026-12-26 22:59",
+   "c_functions": 6985
+  },
+  {
+   "date": "2026-12-26 22:59",
+   "c_functions": 6996
+  },
+  {
+   "date": "2026-12-26 23:03",
+   "c_functions": 7003
+  },
+  {
+   "date": "2026-12-27 01:06",
+   "c_functions": 7006
+  },
+  {
+   "date": "2026-12-27 01:12",
+   "c_functions": 7010
   }
  ]
 }
