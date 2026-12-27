@@ -43,12 +43,13 @@ typedef struct Unk0bd5f0WorkArea {
    distance between the copies at +0x20/+0x3c (kind 0) and +0x44/+0x60 (kind 3);
    +8 is the first collected mapping index and +0x10 the selected index. */
 typedef struct Unk0bd5f0SubObj {
-    u8 pad_0000[0x4];
+    s32 unk_0000; /* Visible row count written by Unk0bcef4_Unk_0bcef4. */
     s32 unk_0004; /* Row count used to bound the selection search. */
     u32 unk_0008;
-    u8 pad_000c[0x4];
+    s32 unk_000c; /* previous start, matching SelectionState */
     s32 unk_0010;
-    u8 pad_0014[0x8];
+    s32 unk_0014; /* previous selected */
+    s32 unk_0018; /* wrap */
 } Unk0bd5f0SubObj;
 
 /* Text object made by func_020629ac; +0 is the handle passed to func_02059ee8. */
@@ -69,6 +70,13 @@ typedef struct Unk0bd5f0Anim {
     u32 unk_0030;
 } Unk0bd5f0Anim;
 
+/* Descriptor passed synchronously to func_020bcbc4 / func_020bcacc / func_020bc9f4;
+   two flag bytes precede sixteen word slots, as established by the initialization loops. */
+typedef struct Unk0bd5f0InputDescriptor {
+    u8 flags[2];
+    u32 slots[16];
+} Unk0bd5f0InputDescriptor;
+
 /* 352-byte screen object of the kind-0 descriptor (func_020bd9c4); its release
    callback is func_020c0c5c. Kept separate from Unk0bd5f0SelectObj because the
    kind-3 object is 448 bytes and puts different data at the same offsets
@@ -88,7 +96,10 @@ typedef struct Unk0bd5f0List {
     s32 unk_0060; /* count of valid mappings */
     u32 unk_0064;
     u32 unk_0068;
-    u8 unk_006c[0x30]; /* filled with 150 at init */
+    s32 unk_006c; /* first of 12 words filled with 150 at init */
+    s32 unk_0070[4];
+    s32 unk_0080;
+    s32 unk_0084[6];
     u32 unk_009c;
     u32 unk_00a0;
     u32 unk_00a4;
@@ -100,13 +111,20 @@ typedef struct Unk0bd5f0List {
     u32 unk_00bc;
     u32 unk_00c0;
     u32 unk_00c4;
-    u8 pad_00c8[0x1c];
+    s32 unk_00c8;
+    u8 unk_00cc; /* fade byte used by the kind-0 draw callback */
+    u8 pad_00cd[3];
+    s32 unk_00d0;
+    s32 unk_00d4;
+    s32 unk_00d8;
+    s32 unk_00dc;
+    s32 unk_00e0;
     u32 unk_00e4;
-    u16 unk_00e8;
-    u16 unk_00ea;
+    s16 unk_00e8;
+    s16 unk_00ea;
     u16 unk_00ec;
-    u16 unk_00ee[12];
-    u16 unk_0106[12];
+    s16 unk_00ee[12];
+    s16 unk_0106[12];
     u16 unk_011e[12];
     u8 pad_0136[0x2];
     Unk0bd5f0Text *unk_0138; /* output; byte +0x40 is set to 2 */
@@ -277,7 +295,7 @@ void func_020bd630(Unk0bd5f0List *p)
     func_02008644(0, p->unk_00ee, 24);
     func_02008644(0, p->unk_0106, 24);
     func_02008644(0, p->unk_011e, 24);
-    func_020086a0(150, p->unk_006c, 48);
+    func_020086a0(150, &p->unk_006c, 48);
     p->unk_0064 = 0;
     p->unk_0068 = 0;
     p->unk_009c = 0;
@@ -883,12 +901,6 @@ void func_020c83a0(void)
     Unk0ddeb0_Unk_0ddeb0(data_02176bb4->unk_0108, 1, 164, 1, 25, 10);
 }
 
-/* Descriptor passed synchronously to func_020bcbc4; two flag bytes precede
-   sixteen word slots, as established by the initialization loops. */
-typedef struct Unk0bd5f0InputDescriptor {
-    u8 flags[2];
-    u32 slots[16];
-} Unk0bd5f0InputDescriptor;
 extern void func_020bcbc4(u32 kind, Unk0bd5f0InputDescriptor *descriptor);
 
 /* Installs kind 3 with flag bit 1 and slot 1 set to 24, then latches input

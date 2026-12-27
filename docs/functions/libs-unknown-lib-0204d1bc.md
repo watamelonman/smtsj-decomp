@@ -219,6 +219,13 @@ nonzero a true predicate continues the scan and a false one returns 0, otherwise
 a true one returns 1; with no match the helper returns whether that argument was
 nonzero (`cmp r7,#0; movne/moveq`).
 
+## func_0204d7d8 — 220 bytes — 100%
+
+The `func_0204d708` slot scan with a two-argument predicate: the same group,
+`func_0204a9ec` and `data_02143470`/+0x1d8 filters, then `predicate(entry,
+first, second)` (`mov r2,r8; blx r7`). The fifth argument arrives on the stack
+(`ldr r6,[sp,#40]`) and selects the inverted arm exactly as in 0204d708.
+
 ## func_0204d8b4 — 132 bytes — 100%
 
 Scans the ten slots for a matching accepted entry whose full id word differs
@@ -226,6 +233,45 @@ from the supplied id, whose bits 16..23 equal the group, and whose +0x1d8
 halfword equals the value (`ldr r0,[r6]` compared before the group shift, then
 the predicated `ldrh [r0,#216]` compare).
 
+## func_0204d938 — 4256 bytes — not matched (left to the delink)
+
+Condition evaluator: given a 16-byte record `{kind, a, b, c}` and an id, it
+resolves the object with `func_02044ec4(id)`, resets `data_02143470` to -1 and
+dispatches `kind` (0..124, jump table) to direct object queries or group-1/2
+scans through `func_0204d708`/`func_0204d7d8`; kinds 52..87 and
+109/110/113/114/118/119/123/124 first store `a` into `data_02143470`, and
+percent arguments are scaled with `x * 1024 / 100`.
+
+What was tried: a generated switch with handlers in ROM address order (case
+order 0..16, 88, 17..25, 115..122, 26..51, 106, 52..69, 109, 113, 118, 123,
+70..87, 110, 114, 119, 124, 89..105, 107, 108, 111, 112) compiles to the same
+instructions, size and pool contents, but mwcc emits the mid-function literal
+pool one case block later (inside case 111 instead of case 108, so every
+pool-relative `ldr` offset is 28 bytes larger). Variants that did not move it:
+a result variable with `break`s, `(a << 10) / 100`, reading the record fields
+inside each case, `default: return 0`, `case 0: break`, and `?:`/`if` forms
+for the comparison cases.
+
+Second attempt (about 40 more variants, generator kept outside the repo) narrowed the
+cause down:
+- The split point does not depend on the pool's size or on how many literal references
+  there are. Adding or removing entries and references before the split does not move it.
+  It does not depend on where the code starts in the function either.
+- It depends only on where the first `ldr ip, =data_02143470` sits. With that load at
+  +0x38 or earlier (for example `a = arg_a; data_02143470 = -1; b = ...; c = ...;`), mwcc
+  dumps the pool inside case 108 at +0xfec, as the ROM does. With it at +0x3c or +0x40 the
+  pool moves to case 111. The ROM nevertheless has the load at +0x40, after all three field
+  loads.
+- So the original source must make the compiler count that address load two or more slots
+  earlier than it ends up after scheduling, while still storing after the field loads.
+  None of these did that: a pointer local to the global (before `a`, `b` or `c`), comma
+  expressions in the store, `restrict` on the record, another declared type for the
+  global, a local definition of the global, inline set/scale helpers, a separate `kind`
+  local, reordered field reads, `goto`/nested early exits, a separate default block.
+
 ## Hard list
 
-None from this card.
+- `func_0204d938`: only the literal-pool placement differs (see above). Every
+  instruction matches when the `data_02143470` address load sits at +0x38, so a
+  decomp.me scratch or permuter should look for a source shape that puts that load
+  before the `arg_b`/`arg_c` reads before scheduling.

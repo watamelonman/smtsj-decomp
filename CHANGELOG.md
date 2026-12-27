@@ -3,6 +3,39 @@
 ## Unreleased
 
 - M1-T993: match all eight ScanVisor drawing, refresh and interaction functions in `src/ScanVisor.c`, including `func_020a4a70` at 100% via typed integer-to-float conversion helpers.
+- M1-T1143: document the kind-0 list input callback `func_020bda18` on the hard list in `game/unit_020bd5f0` (best objdiff 98.87% at 6180/6184 bytes); it stays linked from the delink.
+- M2-T856: Match `NNS_SndArcSetup` (`func_0202b1a4`) in `libs/unknown/lib_0202b124.c`, which reads the archive header and loads the info, FAT and optional symbol blocks.
+- M1-T1142: document the kind-0 list draw callback `func_020bfddc` on the hard list in `game/unit_020bd5f0` (best objdiff 96.14% at 3704/3712 bytes); it stays linked from the delink.
+- M2-T855: Match eight NitroSystem sound helpers in `libs/unknown/lib_0202b124.c` (archive file read, heap load-state, group and bank loaders, StartSeqArc, LoadSingleWave, stream main and LoadWaveArcTable).
+- M2-T828 matches `OS_SetThreadPriority`, `OS_Sleep`, `OS_SendMessage`, `OS_ReceiveMessage`, `OS_JamMessage` and `OS_LockMutex` in NitroSDK `sdk_02005c80.c`; `OSi_ExceptionHandler` and `OSi_SetExContext` join the hard list (See DEC-557).
+- M2-T827 matches `OS_WakeupThread`, `OS_FreeToHeap`, `OS_InitArenaEx`, `OS_InitException` and `OSi_InsertLinkToQueue` in NitroSDK `sdk_02005c80.c`; `OS_GetLockID`, `OS_InitContext` and the `OSi_DisplayExContext` final-ROM inline-asm body join the hard list.
+- M2-T847: Match five CRI work-record and slot routines (record creation/teardown, slot update/opening and channel value setter) in `cri_0207dc1c.c`.
+- M2-T834: match `func_0204d7d8` in `libs/unknown/lib_0204d1bc.c` (the two-argument-predicate slot scan); the 4256-byte condition evaluator `func_0204d938` is documented on the hard list (literal-pool placement differs).
+- Document the ARM9 context-save relocation and clarify that unlocking a mutex wakes waiters without assigning a new owner.
+- Correct the return type of the delinked NitroSDK `OS_SaveContext` and document its direct and resumed return values.
+- M2-T826 matches `OS_Init`, `OS_SleepThread`, `OSi_RemoveSpecifiedLinkFromQueue`, `OSi_InsertThreadToList`, `OSi_ExitThread_ArgSpecified`, `OSi_ExitThread_Destroy` and `OS_UnlockMutex` in NitroSDK `sdk_02005c80.c`; `OS_SaveContext` joins the hard list as an assembly-only register-frame save.
+- M2-T815: Match six text-object helpers in `libs/unknown/lib_02060014.c`, including the page command handler. The page scanner remains on the hard list.
+- M2-T760: Match NitroSDK command flushing, wave archive assignment, instrument iteration and PXI FIFO initialization. Keep the typed iterator declaration local for compatibility with the sound bank loader.
+- M2-T783: Match five NitroSDK CARD backup identification, stream request, DMA eligibility and request helpers in `libs/NitroSDK/sdk_0200f064.c`.
+- MSL: matched the cosine kernel, ldexp, decimal power-of-two and decimal
+  subtraction (`__minus_dec`) routines in `libs/MSL/msl_02017850.c` (M2-T1102);
+  the sine kernel and three hand-written runtime routines stay delinked.
+- M2-T626: match the CRI stream/header, frame, channel-drain and work-area routines `func_0207ca2c`, `func_0207ccb0`, `func_0207cd80`, `func_0207d190`, `func_0207d40c`, `func_0207d478`, `func_0207d5a8` and `func_0207d6c4` in `libs/CRI/cri_0207ca2c.c`.
+- M2-T712: match the CRI 02085b80 provider completion callback, sample-rate/format mapper and buffer-space accounting helper; document the deferred 1668-byte decoder.
+- M2-T344: match five registration, request and packed-record expansion helpers
+  in `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
+
+- M2-T323: match the 0205f70c creation thunk, pixel copier, full 792-byte text renderer and polling callback in `libs/unknown/lib_0205f70c.c`, with the borrowed renderer state view in `include/libs/unknown/lib_0205f70c.h`.
+- Matched eight more `libs/unknown/lib_02061798` functions (text setup, skip and count helpers, transition countdowns; M2-T1068).
+- M2-T1069: match the text-library record registration, setup dispatch, packed text counter, render-state reset, strip draw, state update and flag-application helpers at 100% objdiff.
+- M2-T1067: match eight text-library registry, update, status, fade-quad and
+  message helpers at 100% objdiff.
+- M2-T1101: match six MSL functions in `libs/MSL/msl_02017850.c` (cosine, sine, floor, log10, `__timesdec`, `__num2dec_internal`); `func_0201d8c4` (`_dsqrt`) and `_fadd` remain unmatched hand-written runtime assembly on the hard list, with typed prototypes and DEC-552 recording the compiler/config blockers.
+- M2-T1066: match seven text-library lookup, letter conversion and state helpers
+  at 100% objdiff; verify the full 96-byte `func_02062208` candidate against the
+  ROM, and keep the eight-function goal blocked on the documented human-owned
+  symbol split that stores its unreachable epilogue as `func_02062264`.
+- M2-T1003: match the NitroSDK `sdk_0200a528.c` release-command/archive/path and ROM-archive helpers, file seek/load-archive/overlay-load helpers, packed-name/string compare and SHA-1 reset; document `func_0200c570` on the hard list for its duplicate same-symbol literal relocation.
 - M1-T1085: matched 2 of 4 functions in `game/unit_020aa118` (`func_020ae550`
   and `func_020aadcc` at 100% objdiff); `func_020adb30` and `func_020ab97c`
   remain on the hard list pending a compiler service-pack decision (their
@@ -192,6 +225,9 @@
 - Documented the M1-T552 attempt 3 search reconstruction and remaining register-allocation blocker; the three-function card remains incomplete.
 - Matched M1-T552 owner initialization and entry positioning (`func_020a587c`, `func_020a5e8c`) in `game/unit_020a5680`; the entry search remains on the documented hard list.
 
+- M2-T224 follow-up: remove the inherited nonmatching chunk-helper candidate and record the unresolved sixth-function investigation.
+
+- M2-T224: match all six stack and scanline-budgeted transfer-ring helpers in `sdk_0205bf18`.
 - M2-T1055 review: correct DEC-541 and record the protected configuration handoff; card remains incomplete pending qsort and table-symbol validation.
 - M2-T1055: match seven of eight targeted MSL functions, including public-source strcpy and unsigned 32/64-bit scanners; document the qsort split epilogue and character-table symbol prerequisite.
 - M2-T341: match eight shared command accessors and script wrappers in `libs/unknown/lib_020b8ac8.c`.

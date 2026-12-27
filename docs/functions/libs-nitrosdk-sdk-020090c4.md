@@ -1,4 +1,4 @@
-# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755, M2-T756, M2-T757, M2-T758, M2-T759
+# libs/NitroSDK/sdk_020090c4 — M2-T753, M2-T754, M2-T755, M2-T756, M2-T757, M2-T758, M2-T759, M2-T760
 
 Public-source lookup: the sound-command helpers in this range line up with the NitroSDK
 `SND_` driver interface already reconstructed in `libs/unknown/lib_02029de4.c` (the
@@ -95,7 +95,20 @@ provide the acceptance oracle.
 
 ## Hard list
 
-None. All functions from all cards are implemented and match.
+- `func_020090c4` — incremental Huffman decompressor for resource format 0x20 (called from
+  `func_020515ac`). NitroSDK 4.2 implements `MI_ReadUncompHuffman` in assembly in
+  `mi_uncomp_stream.c`. A C version using local copies of the context, a tree-copy loop
+  and a shared writeback path scored 37.89%. MWCC spills the tree count and reorders
+  the loads that the original keeps in r3–r11.
+- `func_0200961c` — `SND_CommandInit` in `snd_command.c`. The SDK indexed loop and
+  separate delink aliases for the final record scored 83.64%. MWCC rotates the loop
+  and uses a post-indexed store instead of the original multiply and indexed store.
+- `func_020096f0` — `SND_RecvCommandReply` in `snd_command.c` scored 96.84%.
+  MWCC loads the queue slot before incrementing the index. Splitting the next index
+  into a local, using post-increment and varying volatile accesses did not reproduce
+  the original add, load, store order and register allocation.
+
+All other functions in this unit remain at 100%.
 
 ## M2-T758
 
@@ -136,3 +149,18 @@ capture status +0xa, players at +0x20 and globals at +0x260) is now the shared-w
 message union and the two hardware registers stay private to the C file.
 
 Hard list: none for this card. All eight functions match and no scratch upload is needed.
+
+## M2-T760
+
+The same [pret/pokediamond NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
+identify the remaining bank and PXI entry points. Four of the seven functions in this card match
+byte-for-byte and stay in C.
+
+| Symbol | Source and evidence | Match |
+| --- | --- | --- |
+| `func_02009f30` | SND_bank.c `SND_AssignWaveArc`: under the sound mutex, unlink the previous archive at the bank index, push the bank link onto the new archive's chain, then publish the bank and archive with `DC_StoreRange`. | 100% |
+| `func_0200a0fc` | SND_bank.c `SND_GetNextInstData`: walks `instOffsets[program]`, expands PCM/PSG/noise/direct/dummy entries, drum tables (`maxKey - minKey + 1` entries) and key splits (eight keyed entries) from the caller-owned cursor. | 100% |
+| `func_0200a330` | PXI_fifo.c `PXI_InitFifo`: guarded by `data_02154184`, clears the ARM9 PXI handle bits and callback table, writes 0xc408 to `0x04000184`, installs `func_0200a528` for the receive IRQ and drains `0x04000180` with the 1000-iteration timeout loop. | 100% |
+| `func_020098c0` | NitroSDK 4.2 `snd_command.c` defines `SND_FlushCommand`. It flushes the 256-command pool, retries sound FIFO tag 7 when blocking, queues the sent list and optionally requests immediate processing. | 100% |
+
+The three hard-list functions remain in the delinked object.

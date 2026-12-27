@@ -590,6 +590,24 @@ DEC-029, scope strength reduction and loop rotation off to retain the indexed
 `mla` loop and forward condition branch; restore options afterward. The stride
 uses `sizeof(Unk061798Font)` so it follows the documented 56-byte layout.
 
+## DEC-541 — Preserve the MSL subtraction relocation name
+
+The current symbol map calls the ARM binary64 subtraction entry `_dadd` at
+0x0201da78. Archived HeartGold MSL names the identical entry `_dsub`; the
+cosine/sine quadrant negations and log10 domain path also establish subtraction.
+Use typed explicit calls to the existing symbol rather than C subtraction,
+which emits a relocation to `_dsub` and fails objdiff. Binary64 addition uses
+`func_0201cff0`. No aliases or changes to protected symbol configuration are needed.
+## DEC-541 — Preserve indexed font search and text advance loop shapes
+
+`func_02061bd4` uses byte-stride indexing in its sentinel test and array
+indexing in its comparison, with loop strength reduction and rotation
+locally disabled. This retains both observed halfword loads and the original
+register assignment; a shared array expression merges the two loads.
+`func_02063308` locally disables loop rotation and explicitly tests its
+signed threshold before each iteration. This retains the original forward
+exit and backward branch without folding the first threshold test into the
+preceding setup-result test. Both scopes restore compiler options afterward.
 ## DEC-032 — Preserve graphics wrapper address and temporary allocation
 
 Scope `opt_propagation off` separately to `func_02058420` and `func_020584d4`,
@@ -1105,6 +1123,19 @@ In func_0200f2f8 the original branches directly to the single flag test at
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
 
+## DEC-544 — Text-object key allocator folding and page-loop shape
+
+The key allocator `func_020614d4` in `libs/unknown/lib_02060014.c` hands out the
+slot's stored counter and then recomputes `counter = key + 1` from the key
+register. At the unit default optimization level MWCC folds the constant and
+stores an immediate, so the counter store keeps the original key register by
+disabling constant propagation locally (`#pragma opt_propagation off` around
+that function only). The page scanner `func_02060b60` re-tests its range at the
+top of each page and draws from a label reached both by that test and by the
+line loop; the source spells those two edges as explicit labels (`page:` /
+`draw:`) so MWCC keeps the original compare and branch layout. Neither change
+alters behaviour or the linked image; both are required for instruction-level
+identity.
 ## DEC-549 — 0205c3fc track helpers depend on MWCC register and switch lowering
 
 `func_0205cbc0` must address the work tracks through `work->ch[]` directly.
@@ -1268,6 +1299,59 @@ helpers preserve the unsigned pending flag in the interrupt handler and the
 direct branch on remaining length in the polling loop. With a single signed
 helper MWCC folds the interrupt handler's flag into the branch.
 
+## DEC-547 — Preserve CARD backup, request and DMA code-generation layout
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** The five CARD routines added to `libs/NitroSDK/sdk_0200f064.c`
+follow the public NitroSDK CARD sources, but their bodies depend on several
+observable compiler layout constraints. In `func_0200f784` the backup-cache
+page address is held in a `u32` local declared between `size` and `reqType`;
+a pointer local is rematerialized last and exchanges the original `r6`/`r7`
+assignment, while the `goto next_chunk` form keeps the original verification
+branch polarity. In `func_0200f400` each capability update is written as an
+individual OR statement so MWCC picks the original immediate split and
+scheduling (for example `0x40` then `0x4300`). In `func_0200fdf8` the ITCM
+base keeps the `func_01ff8000` symbol relocation and the comparison operands
+are written in the order that keeps the original branch and conditional-move
+sequence. In `func_02010360`, `cardSendPxi` is the public `CARDi_SendPxi`
+inline helper and the request loop uses the public `switch` shape; this makes
+MWCC spill `retryCount` and keep the interrupt state in `r8`, matching the
+target.
+**Decision.** Keep these source forms. They preserve the same C behaviour and
+produce 100% objdiff for all five routines without assembly or raw byte data.
+**Cost accepted.** The locals and comparison order are not the shortest way to
+spell the same expressions; they are code-generation constraints.
+**What would make us revisit.** A simpler C form that still reproduces every
+instruction and register allocation under mwccarm 2.0/sp1p5.
+## DEC-552 — Leave the two MSL runtime assembly bodies on the delink hard list
+
+**Date:** 2026-12-26 · **Status:** Active
+**Context.** `func_0201d8c4` (`_dsqrt`, 412 bytes) and `_fadd`
+(`func_0201de2c`, 540 bytes) in `libs/MSL/msl_02017850.c` are the MSL
+precompiled runtime assembly routines reconstructed in pret/pokediamond's
+`RUNTIME_d_sqrt.s` and `RUNTIME_f_add.s`. `_dsqrt` contains two CLZ
+instructions plus ADCS/SBCS/RRX rounding chains. mwccarm 2.0/sp1p5 exposes no
+C intrinsic that emits CLZ: `__has_intrinsic`, `__clz`, `__builtin_clz`,
+`__cntlzw`, `_clz` and the other probed spellings all compile to external
+calls, and the leading-zero loop idioms compile to shifts and branches.
+`_fadd` branches at `0x0201de34` into `_fsub + 12` at `0x0201ed68` in
+`libs/NitroSDK/sdk_0201ed5c` (the original `__fsub_start` label), and the
+delinked object has no relocation for that cross-unit interior branch. A C
+definition cannot emit a branch into another function's interior, and the
+protected relocation/symbol configuration has no entry for it.
+**Decision.** Both functions remain linked from the delinked object with typed
+prototypes and comments in `include/libs/MSL/msl_02017850.h`. The six remaining
+card functions match at 100% in objdiff. Following the card's hard-list
+fallback rule, both bodies are documented in
+`docs/functions/libs-msl-msl-02017850.md` and on the shared hard list in
+`docs/hard_functions.md` for a human decomp.me scratch or an acceptance-scope
+revision.
+**Cost accepted.** The card stays incomplete until the owner either revises the
+scope, allows a per-function assembly exception, or adds the missing
+`__fsub_start` relocation and a CLZ-capable intrinsic/compiler path.
+**What would make us revisit.** A public C source that mwccarm can reproduce,
+a compiler intrinsic for CLZ, or a human change to the protected symbol and
+relocation configuration.
 ## DEC-549 — The +0x74/+0x78 word pair serves both the ACSSVR counters and AHX buffer bases
 
 **Date:** 2026-12-25 · **Status:** Active
@@ -1347,3 +1431,60 @@ counting requests and again after exhausting the 64 flags. MWCC reuses
 the first load when both expressions name the same struct member. Reading
 the initial index through the byte offset preserves the second load and
 matches the original without making all state accesses volatile.
+
+## DEC-553 — Spell 020617c8's record address three ways
+
+The original computes the matched record's address with one `mla` before the
+`func_02008848` call and another after it. With a single spelling, mwcc
+2.0/sp1p5 saves the offset across the call. Comparing through a byte-stride
+pointer, filling through the array index and storing through integer address
+arithmetic reproduces the target under the DEC-029 pragmas; no other pragma is
+needed.
+
+
+## DEC-554 — Keep 02061828's registry base in lr
+
+`func_02061828` walks the four-entry font registry with `mla` and keeps the
+base pointer in `lr` while the computed record address lives in `ip`. Naming
+the base through a local `Unk061798Font *base = data_0216b4c0` before indexing
+`base[i]` under the DEC-029 scoped loop options reproduces that assignment.
+Indexing the global directly swaps `lr`/`ip` even though the loop shape is the
+same.
+
+## DEC-555 — Preserve 02062268's packed-text register assignment
+
+The packed 0xffff branch in `func_02062268` reads the final halfword through
+`((const u16 *)((const u8 *)text + index * 2))[-1]`. This is the same address
+as `text[index - 1]`, but the explicit byte-base expression matches the
+original `ldrh [text + index*2 - 2]` address and keeps `index` in `r4`; the
+plain subscript form makes mwcc swap the register assignment of `index`,
+`count` and `remaining`. The remaining initial state is assigned after the
+initial zero-code guard to match the target's delayed `r6` clear.
+
+## DEC-556 — Leave the three sdk_02005c80 asm-only M2-T827 bodies on the hard list
+
+`func_02005d6c` (`OS_GetLockID`), `func_0200676c` (`OS_InitContext`) and
+`func_020073c8` (`OSi_DisplayExContext` final-ROM) are `asm` bodies in the
+pinned NitroSDK sources. The delinked originals contain CLZ, SP1P3 `bne/b`
+workaround pairs, and CPSR `mrs`/`msr` plus a `bx` into the user handler.
+mwccarm 2.0/sp1p5 has no CLZ or CPSR intrinsic (`__has_intrinsic` is false
+for the probed CLZ spellings; `__clz`/`__builtin_clz`/`__mrs` compile to
+external calls) and C for OS_InitContext emits predicated `subne`/`movne`/
+`moveq` (108–112 bytes) instead of the 132-byte branch-pair target. Inline
+assembly is forbidden, so all three stay linked from the delinked object
+with typed prototypes in `include/libs/NitroSDK/sdk_02005c80.h`. See
+`docs/functions/libs-nitrosdk-sdk-02005c80.md`.
+
+## DEC-557 — Leave the two sdk_02005c80 exception asm bodies on the hard list
+
+`func_020072a0` (`OSi_ExceptionHandler`) and `func_02007338` (`OSi_SetExContext`)
+are `asm` bodies in the pinned NitroSDK `os_exception.c`. The delinked
+originals contain SP1P3 `bne/b` pairs, `mrs`/`msr` of CPSR and SPSR, `stmdb ip!`
+of the live exception frame, and a `bx ip` into an optional debugger hook.
+`OSi_SetExContext` also reads that frame through incoming `ip`, which is not a
+C argument. mwccarm 2.0/sp1p5 has no CPSR intrinsic (the same `__mrs`/`__get_CPSR`
+probes recorded in DEC-556 lower to external calls) and never emits the
+workaround branch pairs. Inline assembly is forbidden, so both stay linked from
+the delinked object with typed prototypes in
+`include/libs/NitroSDK/sdk_02005c80.h`. See
+`docs/functions/libs-nitrosdk-sdk-02005c80.md`.
