@@ -57,10 +57,23 @@ record +0x30; the render object's first pointer references a child whose
 +0x84 flag is updated by device polling. These views add no ownership or
 lifetime guarantees and depend only on base types and existing providers.
 
+The MSL decimal value in `include/libs/MSL/msl_02017850.h` now has the observed
+32-digit buffer (38-byte object), used by local decimal multiplication and
+binary64 conversion. Inputs and output remain caller-owned. The same header
+exposes the matched sine, cosine, floor and log10 routines; all depend only on
+existing MSL providers and base types.
 The text-library borrowed views also expose singleton mode bytes +0x54/+0x55,
 its enable word +0x70 and reset byte +0x74, and a four-word metric buffer
 whose +8 origin is caller supplied. Provider ownership remains unchanged.
 
+The same text-library views expose the singleton's signed halfword pair at
++0x10/+0x12 and mode/activity words at +0x14/+0x18, plus render-object
+activity words +0x18/+0x1c and mode +0x50. The slot reader returns the code
+consumed by the classifier, and setup forwards the chosen provider's result.
+These are borrowed views and existing provider contracts, without new ownership.
+The text-library views also name the render object's +0xb0 signed state word,
+child fields +0x59 and +0x8c, and the shared singleton's +0x2c/+0x30/+0x68/
++0x6c fields; all remain borrowed and provider/caller owned.
 `include/libs/NitroSDK/sdk_02058370.h` exposes a borrowed graphics-resource work
 view: the handle is at +0x2058 and associated state blocks begin at +0x205c and
 +0x2084. The wrapper depends only on SDK bank, geometry and resource providers;
@@ -110,15 +123,18 @@ existing NitroSDK/CRI providers.
 The same header exposes a separate borrowed record with two words at +0x88 and
 a signed slot index at +0x90. The provider owns the record and maintains the index.
 `include/libs/NitroSDK/sdk_02005c80.h` adds a borrowed OSThread prefix whose
-state/next/id fields are at +0x64/+0x68/+0x6c, priority at +0x70, queue at
-+0x78, thread links at +0x7c/+0x80, embedded held-mutex queue at +0x88/+0x8c, sleep
+register context occupies +0x00..+0x47, state/next/id fields are at
++0x64/+0x68/+0x6c, priority at +0x70, queue at +0x78, thread links at
++0x7c/+0x80, embedded held-mutex queue at +0x88/+0x8c, join queue at +0x9c, sleep
 alarm at +0xb0 and optional destructor at +0xb4. Separate thread-queue and
 mutex-queue views expose their head/tail links; the mutex view embeds a wait queue at +0 and adds its
 held-queue links at +0x10/+0x14, the heap-cell view exposes the doubly linked
 prev/next at +0/+4, and the thread-state view carries the scheduler disable depth at +4, a pointer to the
-current thread slot at +8, the next id at +0x20, the
+current thread slot at +8, the destructor stack at +0x1c, the next id at +0x20, the
 running thread at +0x28, the priority-ordered thread list at +0x2c and the
-switch callback at +0x30. The thread, mutex, queue, heap-cell and lock storage
+switch callback at +0x30. A second thread-info view at data_02152284 exposes the
+scheduler flag at +0, interrupt depth at +2 and running thread at +4, the base
+the original mutex helpers address. The thread, mutex, queue, heap-cell and lock storage
 remain owned by the OS subsystem; the views expose only the fields the queue,
 priority, reschedule, callback and heap helpers read or write. The header also
 exposes the borrowed arena-info block at HW_ARENA_INFO_BUF (0x027ffda0): nine
@@ -162,6 +178,10 @@ views of the neighbouring cgtool units. The texture-matrix constructor table at
 providers; the packet matrix, the joint result and the material result are all
 caller- or provider-owned, and this unit allocates and retains nothing.
 
+`include/libs/NitroSDK/sdk_0205bf18.h` exposes the caller-owned record stack,
+28-byte transfer requests and 128-slot ring. Buffers, status words and callback
+contexts remain borrowed through completion. The unit depends only on existing
+lock, interrupt, cache, copy and termination providers plus VCOUNT hardware.
 `include/libs/NitroSDK/sdk_02052b58.h` exposes the borrowed 16-byte state
 prefix used by the SDK helpers: index/count/flag words and a pointer to
 caller-owned two-byte records. The provider owns the state and callers retain
@@ -201,6 +221,13 @@ The sample shift, three touch-state queries, the rectangle hit test and the
 integer-distance check depend only on base types and the existing touch-panel,
 integer-distance and GX providers. The table and calibration storage remain
 provider-owned; this unit allocates and releases nothing.
+
+`include/libs/unknown/lib_0205f70c.h` exposes the borrowed renderer and
+callback-state words from +0x04 through +0xa8 (flags, mode, text slot, font,
+color, signed limits, dirty word, redraw flag and destination). The creation
+thunk, pixel copier, text renderer and polling callback depend only on existing
+library providers and base types; the provider retains ownership of state,
+font, text and destination storage.
 
 `include/libs/unknown/lib_020b8ac8.h` exposes borrowed provider and command
 prefixes for the script wrappers. Only the provider word and command fields
@@ -251,13 +278,23 @@ The CRI setup/result paths additionally expose signed row boundaries +0x40/+0x44
 and divisors/scales +0x50/+0x54/+0x58. They bound requests using the existing
 child submission providers and shift caller-owned rows through the existing
 halfword helpers; no new module dependency or ownership transfer is introduced.
-`libs/CRI/cri_0207ca2c.c` keeps a private borrowed work-area prefix for the
-words at +0x2c..+0x44 and the callback/context pair at +0x48/+0x4c, plus a
-two-word player-handle view whose +4 slot points at that work area. Its seven
-accessors take the work area directly; the tail-call wrapper forwards the
-handle's work pointer to the existing signed-halfword reader in
-`cri_02079ea0.c`. All storage stays with the caller, and the unit introduces no
-new dependency.
+`libs/CRI/cri_0207ca2c.c` keeps private borrowed views of the CRI work area
+and the 0xb4-byte player record at `data_02172dac`. The work view exposes the
+words at +0x2c..+0x44, the callback/context pair at +0x48/+0x4c, and the
+state halfword at +0x98 plus the flag halfword at +0x9a read by
+`func_0207ca2c`. The player view exposes the borrowed work pointer at +4, the
+stream at +8, the two channel pointers at +0x0c/+0x10, the input block at
++0x14, the per-channel blocks at +0x1c/+0x24, the position words at
++0x2c..+0x44, the callback/context pairs at +0x48/+0x4c, +0x50/+0x54 and
++0x58/+0x5c, the 64-byte header buffer at +0x60, and the counters at
++0xa0..+0xb0. The unit now calls neighbouring CRI and buffer helpers
+(`func_020820d8`, `func_020119a0`/`func_020119c0`, `func_0207ae14`/
+`func_0207ae20`, `func_0207b70c`, `func_020815b0`, `func_0207c23c` and the
+existing `cri_02079ea0.c` work-area queries); it gains those call dependencies
+but all storage remains with the caller and ownership does not transfer.
+Its seven accessors take the work area directly; the tail-call wrappers and
+`func_0207d748` take the player handle and forward the borrowed work pointer
+at +4 to the existing `cri_02079ea0.c` readers.
 
 `libs/NitroSDK/sdk_020054d0.c` also keeps private borrowed GX texture-load and
 12-byte IRQ callback record views. The shared GX state at `data_021521dc`
