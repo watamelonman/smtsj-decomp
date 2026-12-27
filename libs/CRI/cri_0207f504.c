@@ -47,7 +47,7 @@ typedef struct Unk0207f504 {
     u8 unk_00;
     s8 unk_01;       /* +0x01: dispatch state, rewritten by 020805a0/020805d8 */
     s8 unk_02;       /* +0x02: stage byte tested by 02080634 */
-    s8 unk_03;
+    s8 unk_03;       /* +0x03: max channel count checked by 0207ffb4 */
     void *provider;  /* +0x04: provider forwarded by 0207f60c when non-null */
     void *unk_08;    /* +0x08: object polled by 020805d8/02080634 */
     void *player;    /* +0x0c: player object forwarded by 0207f528 */
@@ -357,13 +357,14 @@ extern void func_0207f9e8(Unk0207f504 *self);
 extern void func_0207fbd0(Unk0207f504 *self);
 extern void (*data_021734e0)(Unk0207f504 *self, s32 sfreq, s32 num_chan, s32 num_smpl);
 
-/** ADXT trap entry for the stream at +0x14: read up to two stream chunks,
- * locate the RIFF/0x8000 header (format 0 reads a leading 0x8001 length),
- * split the selected chunk at the located offset, then restart the provider
- * range and advance the accumulated position at +0xa4. The trap failure
- * reports data_021462e0 ("E8101201 adxt_trap_entry: not enough data").
- * The declaration order and pointer-typed zero offset for chunk 2 keep the
- * original callee-saved register allocation. */
+/** Non-loop trap callback (`adxt_nlp_trap_entry`). func_0207ffb4 registers
+ * this through 0207d75c on the num_loop <= 0 path; the 3s-decomp ADX source
+ * (`src/anniversary/cri/libadxe/adx_tsvr.c`) does the same with
+ * ADXSJD_EntryTrapFunc(..., adxt_nlp_trap_entry). The loop path registers
+ * 0207f9e8/0207fa6c instead; that sibling reports data_021462e0
+ * ("E8101201 adxt_trap_entry: not enough data"). Reads two chunks from the
+ * +0x14 stream, locates the header, splits, then restarts the provider.
+ * The pointer-typed zero second-chunk offset keeps the original `mov fp,#0`. */
 void func_0207fca0(Unk0207f504 *self)
 {
     void *provider = self->provider;
@@ -447,12 +448,13 @@ void func_0207fca0(Unk0207f504 *self)
     func_0207d778(provider, 0);
     func_0207d770(provider, 0);
 }
-/** ADXT decode-info / prepare transition: optionally start the stream, verify
- * the provider has two channels and enough configured channels (reporting
- * data_0214630c, "E9081001 adxt_stat_decinfo: can't play this number of
- * channels"), size the decode block, program the loop/trap range, publish the
- * sample parameters to the RNA object and enter dispatch state 2 (or state 6
- * for the error state). */
+
+/** Decode-info / prepare transition (`adxt_stat_decinfo`). Evidence: reports
+ * data_0214630c ("E9081001 adxt_stat_decinfo: can't play this number of
+ * channels") and follows the 3s-decomp body in `adx_tsvr.c`, adapted for this
+ * DS record (format-10 block size, provider state 4 -> dispatch 6, optional
+ * data_021734e0 notify). The local `lesct` is stored at +0x8c and passed to
+ * 0207dfdc so both uses share one register. */
 void func_0207ffb4(Unk0207f504 *self)
 {
     void *provider = self->provider;

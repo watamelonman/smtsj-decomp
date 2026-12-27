@@ -93,29 +93,31 @@ string or caller establishes an API name.
 ## M2-T735
 
 Both remaining trap/dec-info routines now match at 100% objdiff and the unit
-still links 100% across all functions. The strings used by this unit identify
-them: `func_0207fca0` reports
-`E8101201 adxt_trap_entry: not enough data` (data_021462e0) and
-`func_0207ffb4` reports
+still links 100% across all functions. `func_0207ffb4` reports
 `E9081001 adxt_stat_decinfo: can't play this number of channels`
-(data_0214630c). The matching ADX source names are therefore `adxt_trap_entry`
-and `adxt_stat_decinfo`; the retained neutral symbols stay in the delink until
-a human marks the TU complete.
+(data_0214630c). `func_0207fca0` is the callback that path registers through
+0207d75c when the provider loop count is not positive; the matching
+[3s-decomp](https://github.com/crowded-street/3s-decomp) ADX source
+(`src/anniversary/cri/libadxe/adx_tsvr.c`) names that slot
+`adxt_nlp_trap_entry`. The loop path registers 0207f9e8/0207fa6c instead;
+0207fa6c is the function that reports data_021462e0
+(`E8101201 adxt_trap_entry: not enough data`). Neutral `func_` symbols stay
+in the delink until a human marks the TU complete.
 
-The [3s-decomp CRI reconstruction](https://github.com/crowded-street/3s-decomp)
-provides a working `adxt_stat_decinfo` in
-`src/anniversary/cri/libadxe/adx_tsvr.c` (the PS2 ADX variant). Adapting it to
-the DS record layout and keeping the intermediate `lesct` in a local variable
-(used both for the +0x8c store and the 0207dfdc EOS setup) reproduces all 964
-bytes exactly. For `adxt_trap_entry`, the public PS2 source still leaves it as
-`INCLUDE_ASM`; the body was reconstructed from the delinked instructions with a
-pointer-typed zero second-chunk offset kept live for the 020820d8 split bound.
-That spelling and declaration order preserve the original `mov fp,#0` and all
-register assignments, so `func_0207fca0` matches all 788 bytes exactly.
+The 3s-decomp `adxt_stat_decinfo` is the PS2 ADX variant. Adapting it to the
+DS record layout (format-10 block size, provider state 4 -> dispatch 6,
+optional data_021734e0 notify) and keeping the intermediate `lesct` in a
+local (used both for the +0x8c store and the 0207dfdc EOS setup) reproduces
+all 964 bytes exactly. Public PS2 source still leaves `adxt_nlp_trap_entry`
+as `INCLUDE_ASM`; the DS body was reconstructed from the delinked
+instructions with a pointer-typed zero second-chunk offset kept live for the
+020820d8 split bound. That spelling and declaration order preserve the
+original `mov fp,#0` and all register assignments, so `func_0207fca0`
+matches all 788 bytes exactly.
 
 | Function | Bytes | Instruction evidence and contract |
 | --- | ---: | --- |
-| `func_0207fca0` | 788 | Trap callback registered by the decode-info path through 0207d75c. Reads two chunks from the +0x14 stream through its +0x18 method, optionally parses a format-0 leading length with 0207b70c, scans for the header marker with 0208d5ac (format 1) or 0207af80, trims/splits the selected chunk through 020820d8 and releases/requeues through the stream +0x1c/+0x20 methods. Then unlocks, adds 0207d738 to +0xa4, resets/restarts the provider and reloads the current block count at +0x48. A missing-data path reports data_021462e0. |
+| `func_0207fca0` | 788 | Non-loop trap callback (`adxt_nlp_trap_entry`), registered by 0207ffb4 through 0207d75c when 0207d7e0 is not positive. Reads two chunks from the +0x14 stream through its +0x18 method, optionally parses a format-0 leading length with 0207b70c, scans for the header marker with 0208d5ac (format 1) or 0207af80, trims/splits the selected chunk through 020820d8 and releases/requeues through the stream +0x1c/+0x20 methods. Then unlocks, adds 0207d738 to +0xa4, resets/restarts the provider and reloads the current block count at +0x48. |
 | `func_0207ffb4` | 964 | Decode-info / prepare path (`adxt_stat_decinfo`). When +0x02 is 0/1 and +0xa8 is 1 it checks the +0x08 stream state, resets the optional +0x10 object, calls 0207ee64 with the +0xb0..+0xbc range and clears +0xa8. Requires provider state 2 (otherwise state 4 moves +0x01 to 6), validates channel count against +0x03 (reporting data_0214630c and stopping through 0207efa0), computes the +0x48 decode block size, sets the loop/trap range and callback, publishes RNA parameters through 02083a14/020839f0/020839e4/02083a44, applies transpose/out-pan/amp setup, notifies the optional callback and sets dispatch state 2. |
 
 No hard-list entries remain for this card. No tests are added: the card
