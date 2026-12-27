@@ -8,7 +8,41 @@ typedef struct {
     void (*handler)(void *);
     void *argument;
     u32 tag;
+    u64 fire;
+    void *prev;
+    void *next;
+    u64 period;
 } AlarmPrefix;
+
+/** Borrowed prefix of the firmware user settings at 0x027FFC80. */
+typedef struct {
+    u8 pad_00[2];
+    u8 favoriteColor : 4;
+    u8 pad_02 : 4;
+    u8 birthMonth;
+    u8 birthDay;
+    u8 pad_05;
+    u16 nickName[10];
+    u8 nickNameLength;
+    u8 pad_1b;
+    u16 comment[26];
+    u8 commentLength;
+    u8 pad_51[0x13];
+    u16 language : 3;
+    u16 pad_64 : 13;
+} NvramOwnerPrefix;
+
+/** Caller-owned OSOwnerInfo. String lengths are in UTF-16 code units. */
+typedef struct {
+    u8 language;
+    u8 favoriteColor;
+    u8 birthMonth;
+    u8 birthDay;
+    u16 nickName[11];
+    u16 nickNameLength;
+    u16 comment[27];
+    u16 commentLength;
+} OwnerInfo;
 
 /** Borrowed OS tick statics at data_021525b8. useTick is the halfword OS_IsTickAvailable
  *  returns; needResetTimer is at +4 and the 64-bit overflow count at +8. */
@@ -145,5 +179,29 @@ void func_02008500(void *unused);
 /** MIi_DMAFastCallback in mi_dma_gxcommand.c. Clears isBusy and runs the
  *  stored GX DMA callback with its argument. */
 void func_02008618(void *unused);
+
+/** OS_InitTick: claims timer 0 once and starts the 64-bit tick counter. */
+void func_02007460(void);
+
+/** OS_SetAlarm: arms a one-shot alarm tick ticks from now; alarm must be idle. */
+void func_02007808(AlarmPrefix *alarm, u64 tick, void (*handler)(void *), void *argument);
+
+/** OS_GetOwnerInfo: copies the firmware user settings into info. */
+void func_02007c7c(OwnerInfo *info);
+
+/** MI_DmaFill32: synchronous fill of size bytes (multiple of 4). */
+void func_02007ec0(u32 dmaNo, void *dst, u32 data, u32 size);
+
+/** MI_DmaCopy32: synchronous copy of size bytes (multiple of 4). */
+void func_02007f40(u32 dmaNo, const void *src, void *dst, u32 size);
+
+/** MI_DmaCopy16: synchronous copy of size bytes (multiple of 2). */
+void func_02007fb0(u32 dmaNo, const void *src, void *dst, u32 size);
+
+/** MI_WaitDma: waits until DMA channel dmaNo (0-3) is idle. */
+void func_02008178(u32 dmaNo);
+
+/** MI_StopDma: aborts DMA channel dmaNo (0-3). */
+void func_020081e0(u32 dmaNo);
 
 #endif

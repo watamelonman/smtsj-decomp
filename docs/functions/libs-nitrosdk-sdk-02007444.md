@@ -27,6 +27,15 @@ The C definitions retain the original delink symbols.
 - `void func_02008500(void *unused)` — MIi_DMACallback in mi_dma_gxcommand.c. Disables `OS_IE_GXFIFO` (bit 21), restores GXSTAT FI from `fifoCond` +0x18, reinstalls `fifoFunc` +0x1c, clears `isBusy`, then `MIi_CallCallback`. Defined first in the TU so mwccarm colours the GXSTAT pointer into r2.
 - `void func_02008618(void *unused)` — MIi_DMAFastCallback in mi_dma_gxcommand.c. Clears `MIi_GXDmaParams.isBusy` at `data_02152604` and invokes callback +0x10 with arg +0x14. The DMA IRQ argument is unused.
 
+- `void func_02007460(void)` — OS_InitTick in OS_tick.c. Claims timer 0, clears the 64-bit count, starts TM0 with control `0xc1`, installs `func_020074e8` on `OS_IE_TIMER0` and clears needResetTimer. Evidence: writes the statics at `data_021525b8` that `func_020074e8` and `func_020074d8` use.
+- `void func_02007808(AlarmPrefix *alarm, u64 tick, void (*handler)(void *), void *argument)` — OS_SetAlarm in OS_alarm.c. Terminates on a null or armed alarm; clears the period, stores handler and argument, then inserts at `OS_GetTick() + tick` (`func_02007550`, `func_020076dc`) with IRQs off.
+- `void func_02007c7c(OwnerInfo *info)` — OS_GetOwnerInfo in OS_ownerInfo.c. Unpacks the firmware user settings at `0x027FFC80`; copies the 10-unit nickname and 26-unit comment with `MI_CpuCopy16` (`func_0200866c`) and terminates both.
+- `void func_02007ec0(u32 dmaNo, void *dst, u32 data, u32 size)` — MI_DmaFill32 in mi_dma.c. Writes `data` to the DMA fill register (`0x040000e0`) and starts control `0x85000000 | size/4`.
+- `void func_02007f40(u32 dmaNo, const void *src, void *dst, u32 size)` — MI_DmaCopy32 in mi_dma.c. DMA0 source check, then control `0x84000000 | size/4`, waiting before and after.
+- `void func_02007fb0(u32 dmaNo, const void *src, void *dst, u32 size)` — MI_DmaCopy16 in mi_dma.c. Control `0x80000000 | size/2`; the zero-size test precedes the DMA0 source check.
+- `void func_02008178(u32 dmaNo)` — MI_WaitDma in mi_dma.c. Polls the enable bit; on DMA0 writes the dummy transfer `0x81400001`.
+- `void func_020081e0(u32 dmaNo)` — MI_StopDma in mi_dma.c. Clears bits `0x3a00` then `0x8000` of the high control halfword, reads it twice, and applies the DMA0 dummy transfer. Evidence: called four times by `func_0200825c`.
+
 ## Hard list for decomp.me
 
 These remain in the delink. Probes used mwccarm 2.0/sp1p5 targeting ARM946E.

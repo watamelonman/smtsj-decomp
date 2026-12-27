@@ -19,7 +19,28 @@ extern s32 func_0200a47c(u32 tag, u32 processor);
 extern void func_0200a430(u32 tag, void (*callback)(u32, u32, s32));
 extern s32 func_0200a4a0(u32 tag, u32 data, s32 error);
 extern void func_02008904(const void *src, void *dst, u32 size);
-extern void func_020081e0(u32 dmaNo);
+extern void func_020059a8(u32 mask);
+extern u64 func_02007550(void);
+extern void func_020076dc(AlarmPrefix *alarm, u64 fire);
+extern void func_01ff84c0(u32 dmaNo, const void *src, void *dst, u32 control);
+extern void func_01ff8554(u32 dmaNo, const void *src, void *dst, u32 control);
+extern void func_0200866c(const void *src, void *dst, u32 size);
+
+/* DMA register block at 0x040000b0: source, destination, control per channel. */
+static inline void WaitDma(volatile u32 *control)
+{
+    while (*control & 0x80000000) {
+    }
+}
+
+static inline void SetDmaRegisters(u32 dmaNo, u32 src, u32 dst, u32 control)
+{
+    volatile u32 *regs = (volatile u32 *)(dmaNo * 12 + 0x040000b0);
+
+    *regs = src;
+    *(regs + 1) = dst;
+    *(regs + 2) = control;
+}
 
 /* OS_DisableInterrupts, OS_RestoreInterrupts and the IRQ+FIQ pair
  * (func_02007a58 / func_02007a6c / func_02007a84 / func_02007a98) stay linked
@@ -280,4 +301,141 @@ void func_02008618(void *unused)
     if (callback) {
         callback(arg);
     }
+}
+
+/** OS_InitTick in OS_tick.c. First call claims timer 0, zeroes the overflow
+ *  count, starts TM0 with control 0xc1 and installs func_020074e8 on
+ *  OS_IE_TIMER0 (bit 3). */
+void func_02007460(void)
+{
+    if (data_021525b8.useTick) {
+        return;
+    }
+    data_021525b8.useTick = 1;
+    func_02007444(0);
+    data_021525b8.tickCounter = 0;
+    *(volatile u16 *)0x04000102 = 0;
+    *(volatile u16 *)0x04000100 = 0;
+    *(volatile u16 *)0x04000102 = 0xc1;
+    func_020057d8(8, func_020074e8);
+    func_020059a8(8);
+    data_021525b8.needResetTimer = 0;
+}
+
+/** OS_SetAlarm in OS_alarm.c. Terminates on a null or already armed alarm, then
+ *  queues a one-shot alarm (period 0) firing tick ticks from now. */
+void func_02007808(AlarmPrefix *alarm, u64 tick, void (*handler)(void *), void *argument)
+{
+    u32 enabled;
+
+    if (!alarm || alarm->handler) {
+        func_02007e94();
+    }
+    enabled = func_02007a58();
+    alarm->period = 0;
+    alarm->handler = handler;
+    alarm->argument = argument;
+    func_020076dc(alarm, func_02007550() + tick);
+    (void)func_02007a6c(enabled);
+}
+
+/** OS_GetOwnerInfo in OS_ownerInfo.c. Unpacks the firmware user settings at
+ *  0x027FFC80 into info and terminates both UTF-16 strings. */
+void func_02007c7c(OwnerInfo *info)
+{
+    const NvramOwnerPrefix *nvram = (const NvramOwnerPrefix *)0x027FFC80;
+
+    info->language = nvram->language;
+    info->favoriteColor = nvram->favoriteColor;
+    info->birthMonth = nvram->birthMonth;
+    info->birthDay = nvram->birthDay;
+    info->nickNameLength = nvram->nickNameLength;
+    info->commentLength = nvram->commentLength;
+    func_0200866c(nvram->nickName, info->nickName, 20);
+    func_0200866c(nvram->comment, info->comment, 52);
+    info->nickName[10] = 0;
+    info->comment[26] = 0;
+}
+
+/** MI_DmaFill32 in mi_dma.c. Writes data to the channel's fill register
+ *  (0x040000e0) with interrupts off, starts the fill and waits for it. */
+void func_02007ec0(u32 dmaNo, void *dst, u32 data, u32 size)
+{
+    volatile u32 *control;
+    volatile u32 *fill;
+    u32 enabled;
+
+    if (size == 0) {
+        return;
+    }
+    control = &((volatile u32 *)0x040000b0)[dmaNo * 3 + 2];
+    WaitDma(control);
+    enabled = func_02007a58();
+    fill = &((volatile u32 *)0x040000e0)[dmaNo];
+    *fill = data;
+    func_01ff8554(dmaNo, (const void *)fill, dst, 0x85000000 | (size / 4));
+    (void)func_02007a6c(enabled);
+    WaitDma(control);
+}
+
+/** MI_DmaCopy32 in mi_dma.c. Synchronous 32-bit DMA copy of size bytes. */
+void func_02007f40(u32 dmaNo, const void *src, void *dst, u32 size)
+{
+    volatile u32 *control;
+
+    func_02008308(dmaNo, (u32)src, size, 0);
+    if (size == 0) {
+        return;
+    }
+    control = &((volatile u32 *)0x040000b0)[dmaNo * 3 + 2];
+    WaitDma(control);
+    func_01ff84c0(dmaNo, src, dst, 0x84000000 | (size / 4));
+    WaitDma(control);
+}
+
+/** MI_DmaCopy16 in mi_dma.c. Synchronous 16-bit DMA copy of size bytes. */
+void func_02007fb0(u32 dmaNo, const void *src, void *dst, u32 size)
+{
+    volatile u32 *control;
+
+    if (size == 0) {
+        return;
+    }
+    func_02008308(dmaNo, (u32)src, size, 0);
+    control = &((volatile u32 *)0x040000b0)[dmaNo * 3 + 2];
+    WaitDma(control);
+    func_01ff84c0(dmaNo, src, dst, 0x80000000 | (size / 2));
+    WaitDma(control);
+}
+
+/** MI_WaitDma in mi_dma.c. Waits for the channel to go idle; DMA0 is then
+ *  re-pointed at a harmless dummy transfer. */
+void func_02008178(u32 dmaNo)
+{
+    u32 enabled = func_02007a58();
+
+    volatile u32 *control = &((volatile u32 *)0x040000b0)[dmaNo * 3 + 2];
+
+    WaitDma(control);
+    if (dmaNo == 0) {
+        SetDmaRegisters(dmaNo, 0, 0, 0x81400001);
+    }
+    (void)func_02007a6c(enabled);
+}
+
+/** MI_StopDma in mi_dma.c. Clears the timing/repeat bits and then the enable
+ *  bit of the channel's high control halfword. */
+void func_020081e0(u32 dmaNo)
+{
+    u32 enabled = func_02007a58();
+    volatile u16 *control = &((volatile u16 *)0x040000b0)[dmaNo * 6 + 5];
+
+    *control &= ~0x3a00;
+    *control &= ~0x8000;
+    (void)*control;
+    (void)*control;
+    if (dmaNo == 0) {
+        SetDmaRegisters(dmaNo, 0, 0, 0x81400001);
+    }
+    (void)func_02007a6c(enabled);
 }
