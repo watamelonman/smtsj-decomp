@@ -79,18 +79,25 @@ typedef struct Unk058a1cB14Entry {
     u8 pad_16[2];             /* +0x16 .. +0x17 */
 } Unk058a1cB14Entry;
 
-/** Work prefix bound by func_0205ac68: two words, 16-byte copy and two halfwords. */
+/** Borrowed eight-byte table entry in texels, read by func_02058d04. */
+typedef struct Unk058a1cRegion {
+    u16 x, y, w, h;
+} Unk058a1cRegion;
+
+/** Pool record with optional region count and table at +0x4c and +0x50. */
 typedef struct Unk058a1cAC68 {
     u8 pad_00[0x0c];
-    u32 unk_0c;       /* +0x0c */
-    u32 unk_10;       /* +0x10 */
-    u8 unk_14[0x14];  /* +0x14 .. +0x27: receives the 16-byte copy at +0x18 */
-    u16 unk_28;       /* +0x28: fourth out value */
-    u16 unk_2a;       /* +0x2a: third out value */
-    u8 pad_2c[0x28];  /* +0x2c .. +0x53 */
-    u32 unk_54;       /* +0x54: source +0x00 word */
-    u8 unk_58;        /* +0x58: set to one once bound */
-    u8 unk_59;        /* +0x59: cleared on bind */
+    u32 unk_0c;      /* +0x0c */
+    u32 unk_10;      /* +0x10 */
+    u8 unk_14[0x14]; /* +0x14 .. +0x27: receives the 16-byte copy at +0x18 */
+    u16 unk_28;      /* +0x28: fourth out value */
+    u16 unk_2a;      /* +0x2a: third out value */
+    u8 pad_2c[0x20];
+    u32 regionCount;
+    Unk058a1cRegion *regions;
+    u32 unk_54; /* +0x54: source +0x00 word */
+    u8 unk_58;  /* +0x58: set to one once bound */
+    u8 unk_59;  /* +0x59: cleared on bind */
 } Unk058a1cAC68;
 
 /** Three-word state block at data_02143bb0 filled by func_02059ce8. */
@@ -1081,4 +1088,95 @@ Unk058a1cSlot *func_02059d5c(u32 widthShift, u32 heightShift, u32 format)
     slot->unk_34 = third;
     slot->unk_36 = fourth;
     return slot;
+}
+
+/* Packet bounds are stored in row then column order, with exclusive ends. */
+static inline void setBounds(Unk058a1cB78 *p, u32 bottom, u32 y, u32 right, u32 x)
+{
+    p->unk_24 = y;
+    p->unk_28 = bottom;
+    p->unk_2c = x;
+    p->unk_30 = right;
+}
+
+/** Submit the indexed region or the whole texture when the table is absent.
+ * The caller owns the record and must supply an in-range index for a populated
+ * table. */
+void func_02058d04(Unk058a1cAC68 *record, u32 index, s32 x, s32 y, float scale, s32 a, s32 b,
+                   u8 mode)
+{
+    Unk058a1cB78 object;
+    object.unk_00 = 0x400a8001;
+    object.unk_04 = x;
+    object.unk_08 = y;
+    object.unk_0c = scale;
+    object.unk_10 = scale;
+    object.unk_14 = a;
+    object.unk_18 = b;
+    object.unk_34 = 1;
+    object.unk_36 = 1;
+    if (1.0f != scale)
+        object.unk_00 |= 0x80;
+    if (a)
+        object.unk_00 |= 0x10;
+    if (record->regions) {
+        Unk058a1cRegion *r;
+        if (index >= record->regionCount)
+            func_02007e94();
+        r = &record->regions[index];
+        setBounds(&object, r->y + r->h, r->y, r->x + r->w, r->x);
+        object.unk_1c = r->w;
+        object.unk_20 = r->h;
+    } else {
+        setBounds(&object, record->unk_2a, 0, record->unk_28, 0);
+        object.unk_1c = record->unk_28;
+        object.unk_20 = record->unk_2a;
+    }
+    switch (mode) {
+    case 1:
+        func_020598ac(record, 0x80000);
+        break;
+    case 2:
+        func_020598ac(record, 0x400000);
+        break;
+    case 3:
+        func_020598ac(record, 0x480000);
+        break;
+    case 0:
+    default:
+        func_020598ac(record, 0);
+        break;
+    }
+    func_020574d4();
+    *(volatile u32 *)0x04000444 = 0;
+    func_02058fd0(record, 0, &object);
+    *(volatile u32 *)0x04000448 = 1;
+}
+
+static inline void swapCorners(Unk058a1cCorner *a, Unk058a1cCorner *b, s32 dx, s32 dy)
+{
+    s32 x = a->unk_08 - dx;
+    s32 y = a->unk_0c - dy;
+    a->unk_08 = b->unk_08 - dx;
+    a->unk_0c = b->unk_0c - dy;
+    b->unk_08 = x;
+    b->unk_0c = y;
+}
+
+/** Flip four borrowed Q12 corners, correcting the inclusive edge by one texel.
+ */
+void func_02059ae8(u32 flags, Unk058a1cCorner *c)
+{
+    if (flags & 0x1000) {
+        swapCorners(c, c + 3, 4096, 0);
+        swapCorners(c + 1, c + 2, 4096, 0);
+    } else if (flags & 0x2000) {
+        swapCorners(c, c + 1, 0, 4096);
+        swapCorners(c + 3, c + 2, 0, 4096);
+    } else if (flags & 0x4000) {
+        swapCorners(c, c + 3, 4096, 0);
+        swapCorners(c + 1, c + 2, 4096, 0);
+        swapCorners(c, c + 1, 0, 4096);
+        swapCorners(c + 3, c + 2, 0, 4096);
+    }
 }
