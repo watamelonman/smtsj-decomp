@@ -440,3 +440,92 @@ objdiff checks the complete compiled instruction behavior. The TU continues to
 link from the delink pending the human-owned completion flag.
 
 No hard functions for M1-T992.
+
+## M1-T993: drawing, refresh and interaction functions
+
+Names retain the configured symbols. Evidence is the delinked ARM instructions
+at each function's address; field meanings beyond the observed stores and
+loads are not inferred. New shared layouts: `ScanVisorSlot` now exposes the
++0x08/+0x0c/+0x10/+0x14/+0x18/+0x2c/+0x30 words used by the draw code, and
+`ScanVisorList` describes the list at `ScanVisor+0x24c` (52-byte slot records
+at +0x20, per-record flags at +0x19c, countdowns at +0x194/+0x1b8, state at
++0x198 and handles at +0x1c0).
+
+- `func_020a43f4` (0x020a43f4, 336 bytes): draw one scan slot's two columns.
+  The +0x1c range indexes the eleven-entry `data_0214ce20` scale table through
+  `(range * 10) / 80`; +0x10 modulo four selects one of two colours; the
+  second column is drawn only while +0x14 is nonzero. The 0x3f800000 and
+  0x3f4ccccd stack words are the float bit patterns 1.0 and 0.8. `arg1` is the
+  caller's draw handle and `slot` is borrowed.
+- `func_020a46d0` (0x020a46d0, 404 bytes): refresh the scan list. A nonzero
+  +0x1b8 countdown only decrements; otherwise the six-entry
+  `data_0214ce2c` table is scanned for an inactive record that has a nonzero
+  `ScanVisor_GetSlot` value, which is activated through
+  `ScanVisor_Unk_0a42f0` and counted in byte +0x1c. The +0x1bc refresh pass
+  stops the first occupied slot whose +0x1c range is positive and whose +0x24
+  step is nonnegative, clearing +0x24 to -8. The +0x198 state machine then
+  counts down +0x194 through states 1 -> 2 -> 3 -> 0 (300, `GetConst6()`, 0).
+- `func_020a32cc` (0x020a32cc, 472 bytes): draw the percentage gauge. The
+  `ScanVisor_Unk_0a3274` percentage picks one of four colours at thresholds
+  25/50/75; modes 1/3 stop after the second layer, other modes draw the bar
+  layers and an animated marker derived from +0x0c modulo 160. The marker
+  offset is `(abs(80 - v % 160) * 42) / 80 - 21` and its alpha is
+  `((abs(40 - ((v % 160) + 40) % 80) * 80) / 40 + 20) / 100.0f`; the
+  +0x10/+0x14 words are the two coordinates.
+- `func_020a34ac` (0x020a34ac, 372 bytes): draw the slot list background.
+  +0x04 is converted to an angle with `(value * 360) / 100 % 360`; four layers
+  are submitted through `func_0205de40`, the third index being 2 for modes 1/3
+  and 1 for 0/2. The final layer rotates by the angle. The
+  `0x21a5ffff`/`0xffce39ff` colour pair comes from the any-slot +0x14 query.
+  +0x2c/+0x30 are the opaque coordinates and +0x24 the image handle.
+
+- `func_020a3b04` (0x020a3b04, 1260 bytes): advance the selected record's
+  interaction state. Signed bytes +0x7482/+0x7483 select the provider record;
+  +0x7481 selects states 0..6/100, and +0x7484 tracks its animation frame.
+  The early states wait for provider completion; states 3/4 select messages
+  and update the record's ID/value; state 6 publishes a nonempty 32-byte
+  message at +0x7498 and returns 1. State 100 clears the root state and
+  returns to state 2. Other states return 1. All work/provider storage is
+  borrowed. The internal `ScanVisorWork`/`ScanVisorText` views describe the
+  instruction-established offsets, animation stride 24 and text stride 84.
+  This attempt implements the entire state machine and matches at 100%.
+
+The duplicate drawing-provider declarations were removed. The refresh function
+now uses an if/else countdown branch and correctly typed list-handle and
+slot-step helpers, without casting either object to `ScanVisor`.
+
+- `func_020a37d0` (0x020a37d0, 752 bytes): save and clear sixteen
+  visibility flags, then scan a Manhattan-radius-three neighborhood bounded
+  by 45 columns and 40 rows. Eligible records become visible; newly visible
+  records enter state 2 and trigger context-dependent updates and their first
+  nonempty 32-byte text field. Returns whether any eligible record was found.
+  The work object and all provider records are borrowed.
+- `func_020a3ff0` (0x020a3ff0, 660 bytes): draw the selected interaction
+  descriptor while the interaction state is nonzero. Camera distance and the
+  interleaved SDK sine/cosine table determine its position using rounded
+  signed 20.12 multiplication. The direction word selects a one-unit map
+  translation; geometry state is configured, the 92-byte descriptor is
+  submitted, and drawing state is restored. Camera and provider storage are
+  borrowed. Explicit intermediate coordinates preserve the original operand
+  evaluation order; the draw-state word at +0xfc has bits 0xa4 cleared.
+- `func_020a4a70` (0x020a4a70, 896 bytes): draw the list transition and
+  state-2 pulse. Mode +0x190 selects colors and layers 15/16/17. Countdown
+  +0x194 controls interpolation, symmetric moving layers, and a sine pulse
+  with opacity `(sine * 60 / 4096 + 40) / 100.0f`. The list retains ownership
+  of its image handle. The phase uses the original rounded fixed-point
+  conversion to the SDK's unsigned full-turn range. The signed and unsigned
+  integer-to-float conversions use the typed inline helpers
+  `ScanVisor_ToFloatS32`/`ScanVisor_ToFloatU32` to preserve the original
+  `_fflt`/`_ffltu` calls and instruction ordering.
+
+### Resolution for M1-T993
+
+`func_020a4a70` is defined in `src/ScanVisor.c` and matches the delinked
+original at 100%. The earlier 99.90179% mismatch was solely the ordering of the
+layer-21 argument moves. Expressing the signed interpolation-to-float and
+unsigned scale-to-float conversions through the typed inline helpers
+`ScanVisor_ToFloatS32` and `ScanVisor_ToFloatU32` (with the alpha conversion
+held in a temporary) preserves both the original `_fflt`/`_ffltu` calls and the
+original instruction schedule. All eight M1-T993 functions now report 100% in
+`build/report.json`; the match, anticheat, unittest and original-image checksum
+gates pass locally. There are no hard functions or omissions for M1-T993.

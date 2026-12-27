@@ -1,7 +1,7 @@
 # CRI unit 0207dc1c
 
 The local public-source check found no matching unit. The delinked ARM
-instructions and relocations establish the following contracts. All sixty-four
+instructions and relocations establish the following contracts. All sixty-nine
 entries match at 100% in objdiff. The partial unit remains linked from the delink.
 
 | Entry | Evidence and behavior |
@@ -70,3 +70,8 @@ entries match at 100% in objdiff. The partial unit remains linked from the delin
 | `func_0207efbc` | A null handle is reported via `data_02145ff0`. Otherwise it calls `func_0207dd20` on a nonzero +8. In state 4 it passes +0x94 to `func_0208d66c` and calls stream vtable slot +0x14. It finishes with `func_0207ef20`. |
 | `func_0207f31c` | Re-entry guard on the phase word `data_0217347c` +0x24, set under `func_0207ae14`/`func_0207ae20`. Calls the optional hooks +0x18(+0x14), `func_0207d6c4`, the four-record `func_020806a0` scan of `data_02172a78` (phase 2), hook +0x08(+0x04) (phase 3), `func_020839d8`, hook +0x00(+0x1c), then sets phase 0 and calls hook +0x10(+0x0c). |
 | `func_0207f428` | A null handle is reported via `data_02146150`. Reads the position from stream vtable slot +0x24 (0 without a stream). Outside state 4, when +0x6c was 1 and the value is 0, it computes the window from `func_0207d800`/`func_0207d82c` rounded to 2048 bytes. It stores at +0xc0 the window start plus a whole multiple of the span (0 for an empty span), then stores the value at +0x6c. |
+| `func_0207e028` | Advances a 100-byte slot: stage 1 flushes the pending chunk through provider vtable slots +0x20/+0x1c, adds the block count to +0x5c/+0x38, calls the optional +0x3c callback when +0x5c reaches +0x34, and switches to state 3 at the block limit or +0x60 threshold; stage 3 releases the chunk and applies the 0208316c / signed `data_0217307c`+0x10 retry check; stage 0 requests one chunk via 02082eb0 within the +0x18/+0x30/+0x34/+0x60 limits and reports +0x24/+0x28/+0x2c. |
+| `func_0207e420` | Clears completed +0x4c/+0x4a flags, opens the configured source with 02082b08 (logging `data_02145ee4` on failure), sizes the block range from 02083054/02082f98 or 02082e00*2048, clamps the +0x10 byte count and +0x0c/+0x18 block range, resets progress with 0207de08, logs `data_02145f10` and sets state 4 when the handle reports status 3, clears +0x4b, and dispatches state-2 slots to func_0207e028. |
+| `func_0207e820` | Allocates the first free 196-byte work record at `data_02172a78`, aligns the caller buffer to 64 bytes, partitions the count-dependent buffer and stream blocks, allocates the chunk/object/player/stream handles through 02080bd0/0207dbc0/0207c868/02083978, initialises the range and 0.85-scaled halfwords, clears the per-channel -128 sentinels and state fields, and marks the record active. |
+| `func_0207ebcc` | Tears down a 196-byte work record: reports `data_02145fc8` for null, calls the +0x30 callback, stops the active player, releases the +0xc player, +0x4 provider, +0x8 slot, +0x94 handle, +0x10 object and per-channel streams at +0x18/+0x78/+0x80, releases +0x74, zeroes all 196 bytes and clears the active byte. |
+| `func_0207f0f4` | Validates a 196-byte work record and channel index 0/1, clamps the value to [-15, 15] while preserving -128, obtains the provider adjustment through 0207d884 when +0xa9 is 1, computes the forwarded value from the `data_02172a60` flag or the 0207d7a0 format-2 fallback, stores the halfword at +0x42/+0x44 and forwards it to 02083a08 when the index is below the +0x03 channel count (otherwise logs `data_021460cc`). |

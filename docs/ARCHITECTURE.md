@@ -115,6 +115,11 @@ stack-owned only while one open/read/close sequence runs.
 view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
 helpers; callers retain the lock storage and the OS boot state owns it.
 
+`include/libs/NitroSDK/sdk_02007444.h` exposes the caller-owned OSAlarm prefix
+(`handler`, `argument`, `tag`) and typed OSIntrMode interrupt helpers. Callers
+retain saved CPSR I/F bits; the four `mrs`/`msr` bodies stay linked from the
+delink (See DEC-559). The helpers depend only on base types.
+
 `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
 module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
 +0x1e, the words at +0x20 and +0x28 and the VRAM selector at +0x54, plus accessor and heap/teardown thunk prototypes.
@@ -123,20 +128,33 @@ existing NitroSDK/CRI providers.
 The same header exposes a separate borrowed record with two words at +0x88 and
 a signed slot index at +0x90. The provider owns the record and maintains the index.
 `include/libs/NitroSDK/sdk_02005c80.h` adds a borrowed OSThread prefix whose
-state/next/id fields are at +0x64/+0x68/+0x6c, priority at +0x70, queue at
-+0x78, thread links at +0x7c/+0x80, embedded held-mutex queue at +0x88/+0x8c, sleep
-alarm at +0xb0 and optional destructor at +0xb4. Separate thread-queue and
+register context occupies +0x00..+0x47, state/next/id fields are at
++0x64/+0x68/+0x6c, priority at +0x70, queue at +0x78, thread links at
++0x7c/+0x80, the mutex the thread is waiting on at +0x84, embedded held-mutex
+queue at +0x88/+0x8c, join queue at +0x9c, sleep alarm at +0xb0 and optional
+destructor at +0xb4. Separate thread-queue and
 mutex-queue views expose their head/tail links; the mutex view embeds a wait queue at +0 and adds its
-held-queue links at +0x10/+0x14, the heap-cell view exposes the doubly linked
+held-queue links at +0x10/+0x14, the message-queue view exposes send/receive wait
+queues at +0/+8 plus the caller-owned array, count, first index and used count
+at +0x10/+0x14/+0x18/+0x1c, the 44-byte alarm view covers handler/arg/tag and
+the fire/period/start word pairs used as OS_Sleep's stack slot, the heap-cell
+view exposes the doubly linked
 prev/next at +0/+4, and the thread-state view carries the scheduler disable depth at +4, a pointer to the
-current thread slot at +8, the next id at +0x20, the
+current thread slot at +8, the destructor stack at +0x1c, the next id at +0x20, the
 running thread at +0x28, the priority-ordered thread list at +0x2c and the
-switch callback at +0x30. The thread, mutex, queue, heap-cell and lock storage
+switch callback at +0x30. A second thread-info view at data_02152284 exposes the
+scheduler flag at +0, interrupt depth at +2 and running thread at +4, the base
+the original mutex helpers address. The idle thread at data_02152294 is the
+member OS_SetThreadPriority refuses to retarget. The thread, mutex, queue, heap-cell and lock storage
 remain owned by the OS subsystem; the views expose only the fields the queue,
 priority, reschedule, callback and heap helpers read or write. The header also
 exposes the borrowed arena-info block at HW_ARENA_INFO_BUF (0x027ffda0): nine
 low bounds followed by nine high bounds, read and written by the arena
-accessors; the OS owns it.
+accessors; the OS owns it. It also adds borrowed views for the arena
+initialization flags at data_021524dc, the heap-info/HeapDesc table at
+data_021524e4, and the exception-subsystem handler slots at data_02152508;
+OS_FreeToHeap, OS_InitArenaEx and OS_InitException only borrow these storage
+areas and depend on base types plus existing OS helpers.
 
 `include/libs/unknown/lib_0204915c.h` exposes borrowed singleton resource slots
 +0x7990/+0x7994/+0x7998 and a callback input flag at +0x40. The lookup helpers
@@ -465,8 +483,11 @@ flushes the links under its mutex while the bank retains their storage.
 
 `include/libs/unknown/lib_0202b124.h` exposes the sound archive's FAT with
 16-byte file entries and a caller-owned four-word fader. Cached file addresses
-are borrowed. Wave table disposal uses the existing NitroSDK counted archive
-view to disconnect bank links after clearing the cached address.
+are borrowed. The archive record starts with the 0x30-byte NNSSndArcHeader
+(symbol/info/FAT/file-image offset and size pairs at +0x10..+0x2c) that
+NNS_SndArcSetup reads from the open file. Wave table disposal uses the existing
+NitroSDK counted archive view to disconnect bank links after clearing the
+cached address.
 It also exposes the archive info block with its six offset tables at
 +0x08..+0x1c, a borrowed archive-stream player view with signed state bits at
 +0x110, channel users at +0x120, an optional handle at +0x14c and a dispose

@@ -1123,6 +1123,19 @@ In func_0200f2f8 the original branches directly to the single flag test at
 Select optimization level 2 locally to retain the ordinary while loop and
 restore the previous settings immediately afterwards.
 
+## DEC-544 — Text-object key allocator folding and page-loop shape
+
+The key allocator `func_020614d4` in `libs/unknown/lib_02060014.c` hands out the
+slot's stored counter and then recomputes `counter = key + 1` from the key
+register. At the unit default optimization level MWCC folds the constant and
+stores an immediate, so the counter store keeps the original key register by
+disabling constant propagation locally (`#pragma opt_propagation off` around
+that function only). The page scanner `func_02060b60` re-tests its range at the
+top of each page and draws from a label reached both by that test and by the
+line loop; the source spells those two edges as explicit labels (`page:` /
+`draw:`) so MWCC keeps the original compare and branch layout. Neither change
+alters behaviour or the linked image; both are required for instruction-level
+identity.
 ## DEC-549 — 0205c3fc track helpers depend on MWCC register and switch lowering
 
 `func_0205cbc0` must address the work tracks through `work->ch[]` directly.
@@ -1286,6 +1299,30 @@ helpers preserve the unsigned pending flag in the interrupt handler and the
 direct branch on remaining length in the polling loop. With a single signed
 helper MWCC folds the interrupt handler's flag into the branch.
 
+## DEC-547 — Preserve CARD backup, request and DMA code-generation layout
+
+**Date:** 2026-12-25 · **Status:** Active
+**Context.** The five CARD routines added to `libs/NitroSDK/sdk_0200f064.c`
+follow the public NitroSDK CARD sources, but their bodies depend on several
+observable compiler layout constraints. In `func_0200f784` the backup-cache
+page address is held in a `u32` local declared between `size` and `reqType`;
+a pointer local is rematerialized last and exchanges the original `r6`/`r7`
+assignment, while the `goto next_chunk` form keeps the original verification
+branch polarity. In `func_0200f400` each capability update is written as an
+individual OR statement so MWCC picks the original immediate split and
+scheduling (for example `0x40` then `0x4300`). In `func_0200fdf8` the ITCM
+base keeps the `func_01ff8000` symbol relocation and the comparison operands
+are written in the order that keeps the original branch and conditional-move
+sequence. In `func_02010360`, `cardSendPxi` is the public `CARDi_SendPxi`
+inline helper and the request loop uses the public `switch` shape; this makes
+MWCC spill `retryCount` and keep the interrupt state in `r8`, matching the
+target.
+**Decision.** Keep these source forms. They preserve the same C behaviour and
+produce 100% objdiff for all five routines without assembly or raw byte data.
+**Cost accepted.** The locals and comparison order are not the shortest way to
+spell the same expressions; they are code-generation constraints.
+**What would make us revisit.** A simpler C form that still reproduces every
+instruction and register allocation under mwccarm 2.0/sp1p5.
 ## DEC-552 — Leave the two MSL runtime assembly bodies on the delink hard list
 
 **Date:** 2026-12-26 · **Status:** Active
@@ -1423,3 +1460,71 @@ original `ldrh [text + index*2 - 2]` address and keeps `index` in `r4`; the
 plain subscript form makes mwcc swap the register assignment of `index`,
 `count` and `remaining`. The remaining initial state is assigned after the
 initial zero-code guard to match the target's delayed `r6` clear.
+
+## DEC-556 — Leave the three sdk_02005c80 asm-only M2-T827 bodies on the hard list
+
+`func_02005d6c` (`OS_GetLockID`), `func_0200676c` (`OS_InitContext`) and
+`func_020073c8` (`OSi_DisplayExContext` final-ROM) are `asm` bodies in the
+pinned NitroSDK sources. The delinked originals contain CLZ, SP1P3 `bne/b`
+workaround pairs, and CPSR `mrs`/`msr` plus a `bx` into the user handler.
+mwccarm 2.0/sp1p5 has no CLZ or CPSR intrinsic (`__has_intrinsic` is false
+for the probed CLZ spellings; `__clz`/`__builtin_clz`/`__mrs` compile to
+external calls) and C for OS_InitContext emits predicated `subne`/`movne`/
+`moveq` (108–112 bytes) instead of the 132-byte branch-pair target. Inline
+assembly is forbidden, so all three stay linked from the delinked object
+with typed prototypes in `include/libs/NitroSDK/sdk_02005c80.h`. See
+`docs/functions/libs-nitrosdk-sdk-02005c80.md`.
+
+## DEC-557 — Leave the two sdk_02005c80 exception asm bodies on the hard list
+
+`func_020072a0` (`OSi_ExceptionHandler`) and `func_02007338` (`OSi_SetExContext`)
+are `asm` bodies in the pinned NitroSDK `os_exception.c`. The delinked
+originals contain SP1P3 `bne/b` pairs, `mrs`/`msr` of CPSR and SPSR, `stmdb ip!`
+of the live exception frame, and a `bx ip` into an optional debugger hook.
+`OSi_SetExContext` also reads that frame through incoming `ip`, which is not a
+C argument. mwccarm 2.0/sp1p5 has no CPSR intrinsic (the same `__mrs`/`__get_CPSR`
+probes recorded in DEC-556 lower to external calls) and never emits the
+workaround branch pairs. Inline assembly is forbidden, so both stay linked from
+the delinked object with typed prototypes in
+`include/libs/NitroSDK/sdk_02005c80.h`. See
+`docs/functions/libs-nitrosdk-sdk-02005c80.md`.
+
+## DEC-558 — Leave OSi_AlarmHandler and OS_EnableInterrupts on the hard list
+
+`func_020078fc` (`OSi_AlarmHandler`) and `func_02007a44` (`OS_EnableInterrupts`)
+are `asm` bodies in the pinned NitroSDK `os_alarm.c` and `os_system.c`. The
+alarm wrapper is `stmfd {r0, lr} / bl OSi_ArrangeTimer / ldmfd {r0, lr} / bx lr`;
+a C void call becomes a 12-byte `ldr ip / bx ip` tail, and returning the unused
+argument is a 20-byte `{r4, lr}` save. `OS_EnableInterrupts` is `mrs`/`bic`/`msr`
+of CPSR bit 7; mwccarm 2.0/sp1p5 has no CPSR intrinsic (the `__get_CPSR`/`__mrs`
+probes in DEC-556 emit external calls). Inline assembly is forbidden, so both
+stay linked from the delink. See `docs/functions/libs-nitrosdk-sdk-02007444.md`.
+
+## DEC-559 — Leave the four OS_system.c interrupt-mask helpers on the hard list
+
+`func_02007a58` (`OS_DisableInterrupts`), `func_02007a6c` (`OS_RestoreInterrupts`),
+`func_02007a84` (`OS_DisableInterrupts_IrqAndFiq`) and `func_02007a98`
+(`OS_RestoreInterrupts_IrqAndFiq`) are `asm OSIntrMode` bodies in the pinned
+NitroSDK `os_system.c`, the same file as `OS_EnableInterrupts` (`func_02007a44`,
+DEC-558). The delinked originals are the SDK instruction sequences: disable
+pairs `mrs`/`orr`/`msr`/`and`/`bx lr` (I bit 0x80 or I+F bits 0xc0, 20 bytes);
+restore pairs `mrs`/`bic`/`orr`/`msr`/`and`/`bx lr` (24 bytes). mwccarm
+2.0/sp1p5 has no CPSR intrinsic (the `__get_CPSR`/`__mrs` probes in DEC-556
+emit external calls). Inline assembly is forbidden, so all four stay linked
+from the delink with typed prototypes in
+`include/libs/NitroSDK/sdk_02007444.h`. See
+`docs/functions/libs-nitrosdk-sdk-02007444.md`.
+
+## DEC-556 — Keep 02061a04's accumulator in one live range
+
+`func_02061a04` accumulates one running total in `r8` while keeping `mode`,
+`text` and `font` in `r4`/`r5`/`r6`, the `0xffff` constant in `r7` and the
+packed high byte in `r9`. Under default lifetime splitting mwcc 2.0/sp1p5
+splits the accumulator's live range and moves it to `r4`, shifting every
+parameter and the constant register; scoping `opt_lifetimes off` to this
+function keeps the single live range and reproduces the original allocation.
+Each glyph advance is also held in a short local and added as
+`total = total + advance; total = total + mode;` (selecting the target's
+`add r0,r8,r0; add r8,r0,r4` operand order), with `u16` high/low temporaries
+that preserve the `asr`/`and` sequence. The scope is restored immediately
+after the function with `#pragma pop`, and no behavior changes.
