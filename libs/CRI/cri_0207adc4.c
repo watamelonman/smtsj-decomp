@@ -400,6 +400,83 @@ s32 func_0207b70c(const u8 *data, s32 size, s16 *length)
     return 0;
 }
 
+/* 32-bit counterpart of swapHeaderWord for the big-endian loop fields. */
+static inline s32 swapHeaderLong(s32 word)
+{
+    return ((word >> 24) & 0xff) | ((word >> 8) & 0xff00) | ((word << 8) & 0xff0000) | (word << 24);
+}
+
+/** Read the single loop record of an ADX header (parallels ADX_DecodeInfoExLoop).
+ * The record follows the 20-byte base header, or 32 bytes for version 4.
+ * Errors from 0207b160 are returned unchanged; short data or a short header
+ * length returns -1, a wrong marker or a loop count other than 1 returns -2.
+ * field_02 is cleared first so it reads 0 on every early failure. */
+s32 func_0207b318(const u8 *data, s32 size, s32 *field_00, s16 *field_02,
+                  s16 *field_06, s32 *field_08, s32 *field_0c,
+                  s32 *field_10, s32 *field_14)
+{
+    u8 version;
+    u8 flags;
+    s32 result;
+    s32 need;
+    s32 offset;
+    const u8 *loop;
+
+    *field_02 = 0;
+    result = func_0207b160(data, size, &version, &flags);
+    if (result != 0)
+        return result;
+    /* need = 24-byte base (the 20-byte header plus the 4-byte record prefix)
+     * + 24 (one loop record),
+     * plus 12 for the version-4 extension. The ROM adds the record size to the
+     * base at run time, so the two adds are kept instead of a folded 48. */
+    need = 24;
+    need += 24;
+    if (version == 4)
+        need += 12;
+    if (size < need)
+        return -1;
+    if ((u16)swapHeaderWord(*(const u16 *)data) != 0x8000)
+        return -2;
+    if (swapHeaderWord(*(const s16 *)(data + 2)) < need - 4)
+        return -1;
+    offset = 20;
+    if (version == 4)
+        offset += 12;
+    loop = data + offset;
+    *field_00 = swapHeaderWord(*(const s16 *)loop);
+    *field_02 = swapHeaderWord(*(const s16 *)(loop + 2));
+    if (*field_02 != 1)
+        return -2;
+    *field_06 = swapHeaderWord(*(const s16 *)(loop + 6));
+    *field_08 = swapHeaderLong(*(const s32 *)(loop + 8));
+    *field_0c = swapHeaderLong(*(const s32 *)(loop + 12));
+    *field_10 = swapHeaderLong(*(const s32 *)(loop + 16));
+    *field_14 = swapHeaderLong(*(const s32 *)(loop + 20));
+    return 0;
+}
+
+/* Called with 2.0 and with a non-negative product below, so 0201d8c4 behaves
+ * as sqrt; 0201b27c receives 2*pi*cutoff/rate, i.e. cos. Names stay neutral. */
+extern double func_0201d8c4(double x);
+extern double func_0201b27c(double x);
+
+/** Compute the two 4.12 fixed-point ADX prediction coefficients for a
+ * high-pass cutoff (parallels ADX_GetCoefficient). 6.2831855f is 2*pi and
+ * 4096.0f the 4.12 scale (both literal-pool words). */
+void func_0207ae34(s32 cutoff, s32 sample_rate, s16 *coef1, s16 *coef2)
+{
+    float a;
+    float b;
+    float c;
+
+    a = (float)func_0201d8c4(2.0) - (float)func_0201b27c(cutoff * 6.2831855f / sample_rate);
+    b = (float)func_0201d8c4(2.0) - 1.0f;
+    c = (a - (float)func_0201d8c4((a + b) * (a - b))) / b;
+    *coef1 = (s16)(c * 2.0f * 4096.0f);
+    *coef2 = (s16)(-c * c * 4096.0f);
+}
+
 extern const char data_02145d78[], data_02145d80[], data_02145d88[];
 extern void func_02082220(const char *format, ...);
 extern char *func_0208d69c(char *destination, u32 size, const char *source, u32 count);

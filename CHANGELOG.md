@@ -34,6 +34,7 @@
 - M2-T855: Match eight NitroSystem sound helpers in `libs/unknown/lib_0202b124.c` (archive file read, heap load-state, group and bank loaders, StartSeqArc, LoadSingleWave, stream main and LoadWaveArcTable).
 - M2-T828 matches `OS_SetThreadPriority`, `OS_Sleep`, `OS_SendMessage`, `OS_ReceiveMessage`, `OS_JamMessage` and `OS_LockMutex` in NitroSDK `sdk_02005c80.c`; `OSi_ExceptionHandler` and `OSi_SetExContext` join the hard list (See DEC-557).
 - M2-T827 matches `OS_WakeupThread`, `OS_FreeToHeap`, `OS_InitArenaEx`, `OS_InitException` and `OSi_InsertLinkToQueue` in NitroSDK `sdk_02005c80.c`; `OS_GetLockID`, `OS_InitContext` and the `OSi_DisplayExContext` final-ROM inline-asm body join the hard list.
+- M2-T865: Match the CRI ADX coefficient calculator and loop-record header reader in `libs/CRI/cri_0207adc4.c`; four decoder-side functions are on the doc's hard list.
 - M2-T847: Match five CRI work-record and slot routines (record creation/teardown, slot update/opening and channel value setter) in `cri_0207dc1c.c`.
 - M2-T834: match `func_0204d7d8` in `libs/unknown/lib_0204d1bc.c` (the two-argument-predicate slot scan); the 4256-byte condition evaluator `func_0204d938` is documented on the hard list (literal-pool placement differs).
 - Document the ARM9 context-save relocation and clarify that unlocking a mutex wakes waiters without assigning a new owner.

@@ -5,8 +5,8 @@ The [3s-decomp ADX error routines](https://github.com/crowded-street/3s-decomp/b
 and [ADXT init](https://github.com/crowded-street/3s-decomp/blob/be9b9bc69dc19822a8eca9ce3e72ba560d5a3835/src/anniversary/cri/libadxe/adx_inis.c)
 provide a parallel for the header readers, the decimal formatter and the
 library init/finish pair. The DS reporters also check for null inputs and pass
-explicit buffer capacities. Linker names are retained. All 32 functions match
-at 100% in objdiff. The unit still links from the delink.
+explicit buffer capacities. Linker names are retained. 34 functions match
+at 100% in objdiff; four decoder-side functions are on the hard list below. The unit still links from the delink.
 
 | Function | Evidence and contract |
 | --- | --- |
@@ -32,6 +32,8 @@ at 100% in objdiff. The unit still links from the delink.
 | `func_0207b160` | Requires 20 bytes, big-endian marker 0x8000 and signed length at least 16. Copies bytes 18 and 19 for the caller in cri_02079ea0. |
 | `func_0207b1e4` | Parallels `ADX_DecodeInfoExIdly`. Takes version/flags from 0207b160; version 4 needs 32 bytes and stores the four byte-swapped halfwords at 24, 26, 28 and 30, older versions clear all four outputs. |
 | `func_0207b70c` | Requires 16 bytes and big-endian marker 0x8001. Stores the swapped signed length and adds four for the prefix. Both readers return -2 for a wrong marker and -1 for short input. |
+| `func_0207b318` | Parallels `ADX_DecodeInfoExLoop`. Clears the +0x02 output, forwards a nonzero 0207b160 result, then needs 48 bytes (60 for version 4), the 0x8000 marker and a header length of at least `need - 4`. Reads the record at byte 20 (32 for version 4): swapped halfwords at +0x00/+0x02/+0x06 and swapped words at +0x08..+0x14. A +0x02 value other than 1 returns -2. Outputs are named by record offset. |
+| `func_0207ae34` | Parallels `ADX_GetCoefficient`. Literal-pool words 0x40c90fdb (2*pi) and 0x45800000 (4096.0). 0201d8c4 behaves as sqrt and 0201b27c as cos. With `a = sqrt(2) - cos(2*pi*cutoff/rate)` and `b = sqrt(2) - 1`, it computes `c = (a - sqrt((a+b)*(a-b))) / b`, which is the third 0201d8c4 call. Stores `c*2*4096` and `-c*c*4096` as 4.12 coefficients. |
 | `func_0207c0dc` | Decoder dispatcher for the caller at 02080a7c. Chooses 0207bd48 or 0207b934 by the word at data_02175c38, forwards the first four register arguments unchanged, and passes the seven stack arguments with the four halfword ones sign-extended. Returns the decoder result. |
 | `func_0207c1e0` | Copies up to 255 bytes into data_02172948, calls the optional callback with its context, then reports the copy. Null goes straight to the reporter with data_02145d78. |
 | `func_0207c23c` | Appends a second part before dispatching the shared message. Either null argument reports data_02145d80 directly. |
@@ -50,4 +52,35 @@ layouts in the C file cover only the offsets these instructions touch.
 
 ## Hard list
 
-None.
+- `func_0207b510` (AINF reader; parallels `ADX_DecodeInfoAinf`): requires 60 bytes (72 for version 4), skips the
+  loop record when its count is nonzero, checks the `AINF` tag (0x41494e46), then copies the 16-byte id and
+  reads the swapped halfwords at +24/+28/+30. Everything through the 16-byte copy matches with
+  `ainf = data + offset` and a 16-byte struct copy from `data + (offset + 8)`. The ROM then recomputes
+  `data + offset` for the tail, but mwcc reuses the earlier pointer (504 vs 508 bytes). Tried indexing,
+  `&data[...]`, a fresh pointer variable, inline readers, and (in attempt 2) five explicit copy-loop forms
+  instead of the struct copy. The loops are not unrolled the way the ROM's copy is (492 bytes).
+- `func_0207b784` (4-bit ADX decoder, 32 samples per 18-byte block, with a key-scrambled scale like
+  `ADX_DecodeMono4`): the logic and instruction sequence match once the nibble temp is `s8` and the
+  outputs are written straight into the two history variables. What remains is a register permutation
+  (ROM history in ip/r5, ours in r9/r8). Tried declaration order, s16 vs s32 locals, the operand order of the
+  predictor, a reused scale variable and a hoisted minimum. In attempt 2, 150 sampled declaration orders and
+  operand-order variants got it down to three scheduling differences: the k0/k1 stack loads, where `i = 0` goes,
+  and the order of the final two history stores.
+- `func_0207bd48` (916 bytes, stereo 4-bit decoder; 0207c0dc's default when data_02175c38 is 0): takes the
+  same 11 arguments as 0207c0dc, here `(src, size, dst_l, delay_l, dst_r, delay_r, k0, k1, key_state,
+  key_mul, key_add)`. Decodes `size / 2` block pairs. The right block follows the left one 18 bytes later and each
+  has its own key-scrambled scale. A header with bit 15 set returns `2 * block`. Each sample is
+  `nibble * scale + ((k0*d1 + k1*d2) >> 12) + data_0217291c`, clamped to s16. The high nibble is an
+  arithmetic shift and the low nibble is looked up in the s32 table at 0x0212ebd0, which has no symbol (it sits
+  in another TU's .text range). Both channels' first samples are computed before either is stored, and the
+  second ones after. Attempted in C: the instruction sequence matches apart from
+  allocation and spill slots (ours 908-912 bytes against 916, frame 60 against 68). Tried pre-loading the
+  low-nibble table values, all 24 history declaration orders, s16/s32 scale/key types, a separate right
+  header variable and local copies of k0/k1.
+- `func_0207b934` (1044 bytes, stereo-to-mono decoder; selected when data_02175c38 is nonzero): has the same
+  arguments and block loop as 0207bd48, but without the global offset on the per-channel samples. Each
+  sample pair is mixed as `(l + r) * 7 / 10` (smull by 0x66666667) and clamped. Only the second mix of
+  each byte adds data_0217291c. The mix is stored to `dst_r[k]` and then copied to `dst_l[k]` by reading
+  it back from `dst_r[k]`. Attempted in C with that shape: ours is 1036-1052 bytes against 1044, and the
+  remaining differences are the scheduling of the table loads around the `dst_l[0] = dst_r[0]` copy and
+  spill slots.
