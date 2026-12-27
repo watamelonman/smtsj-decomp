@@ -2726,3 +2726,209 @@ s32 func_02063678(Unk061798Object *o, s32 reset, s32 force)
     o->unk_0010 = 1;
     return 1;
 }
+
+extern u32 func_0204f8d8(u32 code);
+extern u32 func_0204fa0c(u32 selector);
+extern s32 func_0204fb14(u32 index);
+extern void *func_0204fce8(u32 id);
+extern const u16 *Unk095560_Unk_0957c0(u32 value);
+extern const u16 *Unk09974c_Unk_099bac(u32 value);
+extern const u16 *Unk095560_Call_0a1814(s32 id);
+extern const u16 *Unk095560_Call_0a1834(s32 id);
+extern const u16 *Unk095560_Thunk_020cb044(u32 index);
+extern s32 Unk044394_HasEntry(s32 id);
+extern s32 func_0209993c(u32 value);
+extern u32 Unk10a034_Get_data_02176e3c(void);
+extern const u16 *Unk0d297c_Unk_0d2f18(u32 value);
+extern const u16 *Unk0d297c_Unk_0d2f3c(u32 value);
+extern const u16 *func_020d2f60(u32 index);
+extern const u16 *Unk0d297c_Unk_0d3034(u32 first, u32 second);
+extern Unk061798IdEntry *Unk10a034_GetEntry8(s32 index);
+extern Unk061798IdEntry *Unk10a034_Unk_10afc0(void);
+extern void Unk10a034_Unk_10af40(s32 value);
+extern s32 Unk0cb0d0_IsAbove15e(s32 id);
+extern void func_020cb21c(s32 id);
+extern Unk061798NameRecord *func_020cb1a0(s32 id);
+extern const u16 *func_020cb0d0(s32 id);
+extern const u16 *func_020cb12c(s32 id);
+extern s32 Unk02f2a8_Unk_03550c(u16 *out, u32 capacity, s32 value);
+extern const char data_02143c28[];
+extern const char data_02143c2c[];
+extern const char data_02143c30[];
+extern const char data_02143c34[];
+extern const u16 data_02143c38[];
+extern const char data_02143c3c[];
+extern const char data_02143c40[];
+
+/* Expands the text command codes 0x8065..0x8098: appends the substituted text
+ * for code to vec, taking the command's operand from the halfword after the
+ * cursor when the code has one. Returns func_0204f8d8(code), which the caller
+ * func_02063100 passes to func_02063364 as the skip count; codes outside the
+ * command range return 0 and append nothing. */
+s32 func_02062a88(s32 code, void *vec, Unk061798Stream *cursor)
+{
+    u32 operand;
+    s32 skip;
+    s32 operands;
+
+    if ((u32)code <= 0x8064 || (u32)code >= 0x83e8) {
+        return 0;
+    }
+    operands = func_0204f8c0(code);
+    skip = func_0204f8d8(code);
+    operand = 0;
+    if (operands) {
+        operand = (cursor->data + cursor->unk_0004)[1];
+    }
+    u16 text[32] = {0};
+
+    switch (code) {
+    case 0x8065:
+        func_020634a0(vec, (const u16 *)func_0204fa0c(operand & 0xff), skip);
+        break;
+    case 0x8066:
+        func_020634a0(vec, Unk095560_Unk_0957c0(operand), skip);
+        break;
+    case 0x8067:
+        func_020634a0(vec, Unk09974c_Unk_099bac(func_0204fb38(code, operand)), skip);
+        break;
+    case 0x8068:
+        func_020634a0(vec, Unk095560_Call_0a1814(func_0204fb38(code, operand)), skip);
+        break;
+    case 0x8069:
+        func_020634a0(vec, Unk095560_Call_0a1834(func_0204fb38(code, operand)), skip);
+        break;
+    case 0x806a:
+        if (Unk044394_HasEntry(0xa)) {
+            func_020634a0(vec, Unk095560_Thunk_020cb044(func_0204fb38(code, operand)), skip);
+        }
+        break;
+    case 0x806b:
+        func_02061d44(1, text, data_02143c28,
+                      (u16)func_0209993c(func_0204fb38(code, operand)));
+        func_020634a0(vec, text, skip);
+        break;
+    case 0x806c:
+        func_02061d44(1, text, data_02143c2c, func_0204fb38(code, operand));
+        func_020634a0(vec, text, skip);
+        break;
+    case 0x806d:
+        func_020634a0(vec, func_0204fce8(operand), skip);
+        break;
+    case 0x806e: {
+        u16 glyph[2] = {0};
+
+        glyph[0] = operand + 0x9f5;
+        func_020634a0(vec, glyph, skip);
+        break;
+    }
+    case 0x806f:
+        func_020634a0(vec, Unk0d297c_Unk_0d2f18(Unk10a034_Get_data_02176e3c()), skip);
+        break;
+    case 0x8070:
+        func_020634a0(vec, func_020d2f60(Unk10a034_Get_data_02176e3c()), skip);
+        break;
+    case 0x8071: {
+        Unk061798IdEntry *entry =
+            Unk10a034_GetEntry8((u16)func_0204fb38(code, operand) - 1);
+
+        func_020634a0(vec, Unk0d297c_Unk_0d3034(entry->unk_0000, entry->unk_0002), skip);
+        break;
+    }
+    case 0x8072:
+        func_02061d44(1, text, data_02143c30,
+                      (u16)Unk10a034_GetEntry8(
+                          (u16)func_0204fb38(code, operand) - 1)->unk_0004);
+        func_020634a0(vec, text, skip);
+        break;
+    case 0x8073: {
+        Unk061798IdEntry *entry = Unk10a034_Unk_10afc0();
+
+        func_020634a0(vec, Unk0d297c_Unk_0d3034(entry->unk_0000, entry->unk_0002), skip);
+        break;
+    }
+    case 0x8074:
+        func_02061d44(1, text, data_02143c34, (u16)Unk10a034_Unk_10afc0()->unk_0004);
+        func_020634a0(vec, text, skip);
+        break;
+    case 0x8075:
+        func_020634a0(vec, data_02143c38, skip);
+        break;
+    case 0x8076:
+        func_020634a0(vec, Unk0d297c_Unk_0d2f3c(Unk10a034_Get_data_02176e3c()), skip);
+        break;
+    case 0x8077:
+        Unk10a034_Unk_10af40(operand);
+        break;
+    case 0x807d:
+        func_020634a0(vec, Unk095560_Thunk_020cb044(func_0204fb14(0xa)), skip);
+        break;
+    case 0x807e: {
+        s32 id = func_0204fb14(0xa);
+
+        if (id == 0) {
+            id = 1;
+        }
+        if (Unk0cb0d0_IsAbove15e(id)) {
+            func_020cb21c(id);
+            func_02061d44(1, text, data_02143c3c, 0);
+        } else {
+            func_02061d44(1, text, data_02143c40, func_020cb1a0(id)->unk_0022);
+        }
+        func_020634a0(vec, text, skip);
+        break;
+    }
+    case 0x807f: {
+        s32 id = func_0204fb14(0xa);
+
+        if (id == 0) {
+            id = 1;
+        }
+        func_020634a0(vec, func_020cb0d0(id), skip);
+        break;
+    }
+    case 0x8080: {
+        s32 id = func_0204fb14(0xa);
+
+        if (id == 0) {
+            id = 1;
+        }
+        func_020634a0(vec, func_020cb12c(id), skip);
+        break;
+    }
+    case 0x808c:
+        if (Unk02f2a8_Unk_03550c(text, 6, func_0204fb38(0x808c, operand))) {
+            func_020634a0(vec, text, skip);
+        }
+        break;
+    case 0x8096:
+        func_02061e44(1, text, func_0204fb38(0x808c, operand));
+        func_020634a0(vec, text, skip);
+        break;
+    case 0x8097: {
+        u32 value = func_0204fb38(0x806c, operand);
+        char format[4] = {0};
+        s32 width;
+
+        format[0] = '%';
+        width = func_0204fb14(5);
+        if (width < 1) {
+            width = 1;
+        }
+        if (width > 8) {
+            width = 8;
+        }
+        format[1] = width + '0';
+        format[2] = 'd';
+        func_02061d44(1, text, format, value);
+        func_020634a0(vec, text, skip);
+        break;
+    }
+    case 0x8098:
+        text[0] = 0x1f;
+        text[1] = 0;
+        func_020634a0(vec, text, skip);
+        break;
+    }
+    return skip;
+}
