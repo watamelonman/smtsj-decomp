@@ -26,12 +26,19 @@ wrapper from the NitroSDK DGT Hash2 module, delegating the HMAC rounds to
 
 The translation unit is still linked from the delink (`complete: false`), so the
 functions not defined in `libs/NitroSDK/sdk_0200a528.c` continue to be supplied
-by the original object. The remaining callees (for example `func_0200b898`,
-`func_0200c070`, `func_0200c570`, `func_0200cc38` and `func_02008904`) keep
-their existing prototypes.
+by the original object. The remaining callees (for example `func_0200c570`,
+`func_0200cc38` and `func_02008904`) keep their existing prototypes.
 
 | Function | Contract and instruction evidence |
 | --- | --- |
+| `func_0200a528` | `PXIi_HandlerRecvFifoNotEmpty`: drains the PXI receive FIFO, dispatches each tagged word through `data_02154188`, and bounces unhandled non-error messages back with the error bit set. Inlines `PXIi_GetFromFifo` / `PXIi_SetToFifo` from `PXI_fifo.c`. This ROM was built without `SDK_CW_WA_OPT_BLX`, so the handler stays at the TU default `-O4,p`. Evidence: the 0x04000184 / 0x04100000 register pair, the tag/err/data bit split and the callback-table load at 0x0200a528. |
+| `func_0200a69c` | `FSi_TranslateCommand`: marks the archive sync or async, runs the archive proc when its `proc_flag` bit is set, falls back to the default-command table at `0x0212aee4`, then waits for a sync-mode `PROC_ASYNC` or releases an async command. Evidence: the proc_flag bit test, the 0..8 result jump table, the `0x0212aee4` table walk and the IS_SYNC sleep on +0x0c at 0x0200a69c, matching `FS_command.c`. |
+| `func_0200aa60` | `FSi_ReadDirCommand`: reads one FNT entry at the directory cursor, fills the caller-owned `FSDirEntry` (name length, directory bit, name or skip, and file/dir id) and advances the cursor. Evidence: the 1-byte length read, `asr #7` directory bit, optional name copy and 12-bit dir id at 0x0200aa60, matching `FS_command_default.c`. |
+| `func_0200b564` | `FSi_SendCommand`: queues `command` on the file, appends it to the archive list and either starts it immediately, returns for a later async run, or sleeps until OPERATING and runs it synchronously. `FSi_AppendToList` uses the TU FileLink (next at +0, prev at +4) with `nx` declared first so mwccarm colours `pr`/`nx` into r1/r2. Evidence: the UNLOADING cancel, SYNC-command bit 0x1fc, dummy-head append at archive+0x20 and the ACTIVATE (command 9) call at 0x0200b564, matching `FS_archive.c`. |
+| `func_0200b898` | `FS_LoadArchiveTables`: if the caller buffer can hold the 32-byte-aligned FAT+FNT image, copies both tables into it, points fat/fnt at the cache, switches `table_func` to `FSi_ReadMemoryCore` and sets TABLE_LOAD. Always returns the required size. Evidence: the `(fat+fnt+63) & ~31` total, OpenFileDirect/ReadFile pairs and `func_0200b260` table_func store at 0x0200b898, matching `FS_archive.c`. |
+| `func_0200bab0` | `FSi_FindPath`: resolves a path relative to the current directory or an archive-qualified name (`arc:/...`), fills the findpath argument and sends command 4 (FINDPATH). Evidence: the `/` `\\` root test, the colon archive walk through `func_0200b734` and the command 4 send at 0x0200bab0, matching `FS_file.c`. |
+| `func_0200c070` | `FSi_InitRom`: stores the default DMA channel and card lock id, initialises CARD, registers the `"rom"` archive, then either attaches dummy callbacks for a multiboot child or loads FAT/FNT from the ROM header. Evidence: the 0x027ffc40 child test, the `data_0213ce60` `"rom"` name, `func_0200bff4` proc flags 0x602 and the 0x027ffe40 FNT/FAT loads at 0x0200c070, matching `FS_rom.c`. |
+| `func_0200c854` | `DGT_Hash2SetSource`: adds `len` bytes to the SHA-1 context, updating the 64-bit bit count and running complete 64-byte blocks through the processor at `data_0213ce70`. Unaligned bulk input is copied into the context block first. Evidence: the Nl/Nh shift, the 64-byte remainder fill, the `tst #3` aligned path and the `data_0213ce70` calls at 0x0200c854, matching the NitroSDK DGT Hash2 (non-SAFE) update. |
 | `func_0200b19c` | Resets four cursor words: +0x24 and +0x2c receive +0x30, +0x28 receives +0x34 and +0x20 receives +0x38, then returns 0. Evidence: the four load/store pairs in the delinked body at 0x0200b19c. |
 | `func_0200b1c4` | Returns 0 without reading any argument (`mov r0, #0; bx lr`). Loaded as a dispatch-table entry from `0x0212af04` (relocation in `src/game/unit_02126178`), so the neutral no-argument form is kept. |
 | `func_0200b224` | Copies `size` bytes from the pointer at work+0x28 plus `offset` to `destination` and returns 0. Evidence: `ldr r0,[r0,#0x28]; add r0,r0,r2; mov r2,r3; bl func_02008904` at 0x0200b224; `func_02008904` is the source/destination/size copy helper declared in `include/game/unit_020a163c.h`. |
@@ -119,7 +126,7 @@ destination/requested/clamped sizes at `+48/+52/+56`.
   function remains supplied by the delinked object rather than freezing a
   fake match.
 
-The 55 reconstructed functions defined in `libs/NitroSDK/sdk_0200a528.c` compare
+The reconstructed functions defined in `libs/NitroSDK/sdk_0200a528.c` compare
 instruction-for-instruction and by relocation against the delinked original and
 report 100% in objdiff. `func_0200c570` is intentionally omitted and remains on
 the hard list above.

@@ -1042,3 +1042,85 @@ and 1 = low half of `value` through `func_0204faf0`, then shows message 13,
 `func_0206597c`, and sets the singleton's `+0x24` word. Writing the switch
 with case 7 before case 0 reproduces the original compare/body layout.
 Objdiff: 100%.
+
+## M2-T1071 source search
+
+Rechecked the public NitroSystem G2D font/text-canvas sources, pret/pokeplatinum
+and zeldaret/ph references for the eight helpers below. No matching public
+implementation of this device-poll menu update, singleton advance, three-strip
+frame, sprite interpolation or message-setup routine was identified. Bodies
+follow the ARM instructions and keep the neutral linker symbols.
+
+## func_02063fb8 — 264 bytes
+
+Polls device 0 for masks 0x20, 0x40, 0x10 and 0x80 and dispatches to the
+menu-move providers (`func_020ba9a4` / `func_020ba9e8` / `func_020baa6c` /
+`func_020baab4`). Mask 1 returns without further work. Mask 2 with singleton
+`+0x64` equal to 1, or 2 when `func_020bac60` is true, stores 1 at `+0x24` and
+calls `func_020bab64`; otherwise a nonzero `+0x60` calls `func_020bab40`.
+Objdiff: 100%.
+
+## func_020640c0 — 260 bytes
+
+Returns unless singleton `+8` is 1, `+0x1c` is active and `func_02060f40` on
+the `+0` render object succeeds. A positive signed `+0x30` countdown is
+decremented and sets `+0x18` when it reaches zero. Mode 1 at `+0x50` polls
+device mask 1 then `func_02063f84`. Mode 2 runs `func_020642bc`: status 1
+polls mask 1; status 3 runs `func_02063fb8` then mask 1; other statuses clear
+`+0x24`, call `func_02065dd8` and clear `+0x18`. Objdiff: 100%.
+
+## func_020644c0 — 300 bytes
+
+Draws a three-strip frame at `(x, y)`. Alpha is
+`abs(45 - angle%90) * 12 / 45 + 19` unless `force_alpha` forces 1. The middle
+width is `(arg3 - 7) * 11` clamped to `[0, 130]`. Submits textures 0x5F00
+(left, width 8), 0x5F01 (right, width 24 at `x+width`) and 0x5F02 (middle,
+width `width+58`), height 12, stride 19, then restores alpha 31.
+`func_02011804` is the existing signed-magnitude helper. Objdiff: 100%.
+
+## func_02064714 — 284 bytes
+
+When `d` is 0, draws five idle sprites from `data_02143e60 + index*5` and ten
+from `data_021443dc + index*10` by interpolating each record with itself at
+`t=0`. When `d` is nonzero, `flag = (f > e)` is forwarded to `func_02064978`
+and `func_02064830`; `e==3` replaces `d` with `5-d`, and `f==3` replaces
+`index` with `(e-3)` as a byte. Objdiff: 100%.
+
+## Hard list (M2-T1071)
+
+- `func_02061c28` (284 bytes): typed candidate compiles to 280 bytes. Control
+  flow (prefix decode via `func_0204f914`, 0xFFFF table walk on the font
+  `+0x2c` records, three-byte fallback store, terminator) matches the ROM.
+  Remaining diffs are callee-saved assignment (`n`/`pos`/`i` in r6/r7/r5 vs
+  r7/r5/r6) and a CSE of the post-loop `i*4` halfword reload (`lsl` + `ldrh`
+  vs reusing the test's shifted index). Tried goto-shaped loops, DEC-541
+  dual spellings of the table load, DEC-029 loop pragmas, `opt_lifetimes
+  off`, a 3+4 stack struct for the unused fallback bytes, and `s8 *` text
+  for the original `ldrsb`. Permuter import scored 625; its multiprocessing
+  queue cannot run in this sandbox. Leave linked from the delink.
+
+- `func_020645ec` (296 bytes): typed candidate compiles to 280 bytes. Signed
+  `/5` interpolation of `x0`/`y0` and unsigned `/5` of extents, extra-color
+  `func_02057dcc(0, 0x20ACFB00, ...)` and `func_02058f10` of `format|1` all
+  match in kind. The original keeps `a` in r8, spills format and a dead
+  `smull` low (lr) for a 24-byte frame, and delays `beq` on flags from an
+  early `cmp` of `+0x20`. Best draft uses a 16-byte frame and compares
+  extra-color late. Leave linked from the delink.
+
+- `func_02064830` (328 bytes): typed candidate compiles to 332 bytes. Flag
+  logic (`cmp`/`cmpne` for c in {1,2}), `ldrb` of the stack scale/group, the
+  five-sprite loop over `data_02143e60`/`data_02143c44` and the 10/8 second
+  table select all match in isolation when the last two parameters are `u8`.
+  That prototype makes `func_02064714` truncate before `stm`, so the
+  parameters stay `s32` (matching 64714 at 100%). The extra four bytes are
+  a predicated second-loop setup (`movgt`/`cmpgt`) vs the original's
+  `i=0; mla; cmp; pople`. Leave linked from the delink.
+
+- `func_020656ac` (440 bytes): typed candidate is the same size and matches
+  every instruction except one: `ldrsb r6, [r0, r2]` (table in r0, index in
+  r2) vs `ldrsb r6, [r2, r0]`. mwcc 2.0/sp1p5 commutes a pool-constant base
+  `0x0212e3bc` so the index becomes Rn; `s8 *volatile` produces the original
+  encoding but adds a stack round-trip. The address has no reloc in
+  `relocs.txt`. The rest of the setup (message-1 concat when mode is 1,
+  `+0x8c` fade, `func_0204fb38` 0x801F/0x8066, `func_02065cfc`) matches.
+  Leave linked from the delink.
