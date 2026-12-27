@@ -330,3 +330,54 @@ These callbacks remain in the delink for follow-up in a decomp.me scratch.
   98.30605% at 3,328 bytes with a 724-byte local frame. The ROM keeps eleven
   four-byte setter temporaries that the candidate eliminates, shifting the frame
   and descriptor/buffer offsets. Typed pointer setters did not restore them.
+
+## M1-T1142
+
+This card covers only `func_020bfddc`. No C body is retained: the match gate
+requires 100% for every defined function, and the best draft did not reach it.
+
+`func_020bfddc` is the kind-0 draw callback installed by `func_020bd9c4` at
+descriptor +0x18. It borrows the live 352-byte `Unk0bd5f0List` and the shared
+work area. The reconstructed behaviour:
+
+- Sets 2D layers 5 (20 sprites from 20) and 6 (18 sprites from 22), then draws
+  the kind-0 frame through `CampStatus_Unk_0ddd2c`.
+- Four party rows: empty/highlight sprites 0x13/0x18, overlay 0x14, name via
+  `Unk0ddeb0_Unk_0ddeb0`, HP/MP bars via `func_020c14c0`, clipped text, and an
+  optional status icon. Slot 0 is the player (`CampStatus_Unk_0dd910`); slots
+  1..3 use `unk_0354[i-1]` as a signed record index.
+- Mode 25/26 and kind 29/36 cursor overlays, including the blinking bar from
+  `func_020ddf38(data_0215f05c.unk_0018)` (ids 0x1d0b / 0x1d1f).
+- Six mapped-record rows from `unk_0348[first + i]`, a 0x1d12 scrollbar, party
+  membership by comparing record ids at work+index*0x3c+0xaa with the three
+  `unk_0354` ids, then either the demon path (`CampStatus_Unk_0dd9d8`,
+  `func_020c1618`) or the party-member path (`CampStatus_Unk_0ddb04`).
+- State-22 and state-15 fade quads through `func_02057d54`.
+
+The CampStatus unit view used by `CampStatus_Unk_0dd9d8` / `CampStatus_Unk_0ddb04`
+starts 4 bytes before each 60-byte `Unk0bd5f0Record` (work-area +0x74 + index*0x3c).
+
+### Hard list for M1-T1142
+
+- `func_020bfddc` (3,712 bytes): kind-0 draw callback. A complete typed C draft
+  from m2c plus control-flow cleanup reached **96.14%** at 3,704 bytes (8 bytes
+  short of the ROM, same 0x40 local frame and `{r3-r11,lr}` prologue). Remaining
+  differences:
+  - Second four-row loop: ROM holds the row index in r9 and y in r8; MWCC swaps
+    them.
+  - Third loop does not spill `work+0x74` to `sp+0x2c` or `i+10` to `sp+0x28`;
+    MWCC uses immediates and CSE of the mapping byte, omitting the two extra
+    `ldrsb` reloads of `unk_0354[i-1]`.
+  - Six-row skip uses predicated `ldrge`/`cmpge` on `&unk_0348[first]` rather
+    than the ROM's `blt` plus `(work+first)[0x348]`. Mapping is reloaded from a
+    stack first rather than `p->unk_003c.unk_0008 + (work+i) + 0x348`.
+  - Six-row loop: ROM holds the row index in r8 and y in r5; MWCC uses r7/r8.
+
+  Trials: combined vs nested conditions (duplicating the sprite-0x13 else grew
+  the body to 3,892 bytes and dropped the match to 89%); `y += 13, i++` vs
+  `i++, y += 13`; `w->unk_0354[i-1]` vs `(s8 *)((u32)w + i + 0x300)[0x53]`;
+  hoisted `units = work+0x74` / `clip_r = i+10`; inverted `&&` skip vs `||`;
+  walking pointer as `&unk_0348[first]` vs `work+first`; mapping reloads;
+  duplicated cursor y expressions. Adding the draft also dropped
+  `func_020c1c4c` to 99.85% and `func_020c6888` to 99.97%, so it is not kept.
+  A human can open a scratch with `python3 tools/decompme.py scratch func_020bfddc`.

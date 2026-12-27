@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M2-T856: Match `NNS_SndArcSetup` (`func_0202b1a4`) in `libs/unknown/lib_0202b124.c`, which reads the archive header and loads the info, FAT and optional symbol blocks.
+- M1-T1142: document the kind-0 list draw callback `func_020bfddc` on the hard list in `game/unit_020bd5f0` (best objdiff 96.14% at 3704/3712 bytes); it stays linked from the delink.
 - M2-T855: Match eight NitroSystem sound helpers in `libs/unknown/lib_0202b124.c` (archive file read, heap load-state, group and bank loaders, StartSeqArc, LoadSingleWave, stream main and LoadWaveArcTable).
 - M2-T828 matches `OS_SetThreadPriority`, `OS_Sleep`, `OS_SendMessage`, `OS_ReceiveMessage`, `OS_JamMessage` and `OS_LockMutex` in NitroSDK `sdk_02005c80.c`; `OSi_ExceptionHandler` and `OSi_SetExContext` join the hard list (See DEC-557).
 - M2-T827 matches `OS_WakeupThread`, `OS_FreeToHeap`, `OS_InitArenaEx`, `OS_InitException` and `OSi_InsertLinkToQueue` in NitroSDK `sdk_02005c80.c`; `OS_GetLockID`, `OS_InitContext` and the `OSi_DisplayExContext` final-ROM inline-asm body join the hard list.
