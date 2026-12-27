@@ -115,6 +115,18 @@ stack-owned only while one open/read/close sequence runs.
 view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
 helpers; callers retain the lock storage and the OS boot state owns it.
 
+`include/libs/NitroSDK/sdk_02007444.h` exposes the caller-owned OSAlarm prefix
+(`handler`, `argument`, `tag`), borrowed OS tick/alarm/VAlarm/reset static
+prefixes at `data_021525b8`/`data_021525c8`/`data_021525d4`/`data_021525e8`, a
+borrowed GX DMA params prefix (`isBusy` at +0, callback at +0x10, arg at +0x14,
+fifoCond at +0x18, fifoFunc at +0x1c on `data_02152604`) and typed OSIntrMode
+interrupt helpers. Callers retain saved CPSR I/F bits and the GX DMA work
+storage; the OS owns the tick/alarm/reset statics; the four `mrs`/`msr` bodies
+stay linked from the delink (See DEC-559). The helpers depend only on base types.
+The same header extends the alarm view with fire/prev/next/period/start (the caller-owned periodic origin in ticks), exposes a
+borrowed firmware user-settings prefix (0x027FFC80) and the caller-owned
+OwnerInfo copy; the DMA and alarm wrappers call existing SDK providers only.
+
 `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
 module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
 +0x1e, the words at +0x20 and +0x28 and the VRAM selector at +0x54, plus accessor and heap/teardown thunk prototypes.

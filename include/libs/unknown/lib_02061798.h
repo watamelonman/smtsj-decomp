@@ -29,7 +29,7 @@ typedef struct Unk061798ResultB {
     u32 unk_0024;
     u32 unk_0028;
     u32 unk_002c;
-    u8 unk_0030;
+    s8 unk_0030;
     u8 pad_0031;
     s16 unk_0032;
     s16 unk_0034;
@@ -57,9 +57,20 @@ typedef struct Unk061798ResultB {
     u8 unk_0074;
 } Unk061798ResultB;
 
-/* Opaque record behind the pointer at +0x28 of a font record; callers read
- * fields +0x10 and +0x0c through it (call site 0x020601f4). */
-typedef struct Unk061798FontData Unk061798FontData;
+/* Borrowed info block behind the +0x10 pointer of a font data record; the
+ * +0xc word is compared with 1 and 6 by func_02062044. */
+typedef struct Unk061798FontInfo {
+    u8 pad_0000[0xc];
+    u32 unk_000c;
+} Unk061798FontInfo;
+
+/* Borrowed font data behind the pointer at +0x28 of a font record; callers
+ * read fields +0x0c and +0x10->+0x0c through it (call site 0x020601f4). */
+typedef struct Unk061798FontData {
+    u8 pad_0000[0xc];
+    u32 unk_000c;
+    Unk061798FontInfo *unk_0010;
+} Unk061798FontData;
 
 /* Partial view of the 56-byte record selected by func_020618cc: sixteen u16
  * entries at +0 used as a glyph table, an id at +0x20, two header bytes and a
@@ -80,8 +91,16 @@ typedef struct Unk061798Font {
  * matching the +0 pointer and the 1024-byte extent cleared by func_02063920. */
 typedef struct Unk061798Buffer {
     u8 *unk_0000;
-    u32 unk_0004;
+    s32 unk_0004;
 } Unk061798Buffer;
+
+/* Borrowed halfword vector (buffer, signed count, signed capacity) walked by
+ * func_020634a0 and its push provider Unk0d297c_PushU16 at 0x020d3264. */
+typedef struct Unk061798U16Vec {
+    u16 *unk_0000;
+    s32 unk_0004;
+    s32 unk_0008;
+} Unk061798U16Vec;
 
 /* The four-entry font registry walked by func_02061798 and func_020618cc. */
 extern Unk061798Font data_0216b4c0[4];
@@ -118,7 +137,8 @@ struct Unk061798Object {
     s16 unk_004c;
     u16 unk_004e;
     u32 unk_0050;
-    u8 pad_0054[5];
+    u32 unk_0054;
+    u8 pad_0058;
     u8 unk_0059;
     u8 pad_005a[2];
     u32 unk_005c;
@@ -133,7 +153,12 @@ struct Unk061798Object {
     u32 unk_0088;
     s32 unk_008c;
     u8 unk_0090;
-    u8 pad_0091[0x1f];
+    s8 unk_0091;
+    u8 pad_0092[0xe];
+    s32 unk_00a0;
+    u32 unk_00a4;
+    s32 unk_00a8;
+    u32 unk_00ac;
     s32 unk_00b0;
 };
 
@@ -155,8 +180,9 @@ Unk061798Font *func_0206191c(u32 id);
  * index is at or above the signed +0x34 count. */
 u32 *func_02061928(u32 id, s32 index);
 /* Tail wrapper: returns the second header byte of the font record for id,
- * which callers pass in r0. */
-u8 func_020619f8(u32 id);
+ * which callers pass in r0; the unused second argument follows the original
+ * call setup (r1). */
+u8 func_020619f8(u32 id, s32 index);
 /* Releases the object's +0x14 slot when its state word is 1 or 3. */
 void func_02062a00(Unk061798Object *object);
 /* Returns the +0x28 font pointer selected by the object's font id. */
@@ -379,6 +405,28 @@ typedef struct Unk061798Canvas {
     u8 unk_0018[1]; /* size not established */
 } Unk061798Canvas;
 
+/* Borrowed 36-byte sprite record interpolated and drawn by func_020645ec.
+ * x0/y0 are signed origins, x1/y1 unsigned extents, +0x10 the texture index,
+ * +0x14 format bits, +0x1c the draw-enable word and +0x20 the extra-color
+ * flag. The four tables at data_02143c44 / data_02143e60 / data_0214407c /
+ * data_021443dc are arrays of these records. */
+typedef struct Unk061798Sprite {
+    s32 unk_0000;
+    s32 unk_0004;
+    u32 unk_0008;
+    u32 unk_000c;
+    u32 unk_0010;
+    u32 unk_0014;
+    u32 unk_0018;
+    u32 unk_001c;
+    u32 unk_0020;
+} Unk061798Sprite;
+
+extern Unk061798Sprite data_02143c44[];
+extern Unk061798Sprite data_02143e60[];
+extern Unk061798Sprite data_0214407c[];
+extern Unk061798Sprite data_021443dc[];
+
 /* Caller-owned 36-byte record queued through func_0205b234; this unit writes
  * only the first six words. */
 typedef struct Unk061798Transfer {
@@ -437,5 +485,43 @@ void func_02065374(Unk061798ResultB *result);
 /* Applies mode/value through func_020658b4, then applies flag bits to the
  * shared result singleton and its providers. */
 void func_020658dc(void *object, s32 mode, u32 value, u32 flags);
+
+/* Appends text to the vector: a plain string via func_0201703c/copy or a
+ * packed 0xffff..0xfffe stream via Unk0d297c_PushU16, bounded by limit. */
+u32 func_020634a0(Unk061798U16Vec *vec, const u16 *text, u32 limit);
+/* Appends text plus code to the global text buffer at data_0216b5a8. */
+Unk061798ResultA *func_02063954(const void *text, u32 code);
+/* Switches the singleton's +0x32/+0x34 state and applies its value text. */
+void func_02065cfc(s32 mode, s16 value);
+/* Measures a text run in font id: plain codes, packed 0xffff.. pairs and
+ * early termination at codes >= 0x8000; mode is added per glyph. */
+s32 func_02061a04(u32 font, const u16 *text, s32 mode);
+/* Writes the four glyph metrics for id/index; optional bearings adjust the
+ * values and the return is the final advance query. */
+s32 func_02061ae4(Unk061798Metrics *out, u32 id, s32 index, s32 flag);
+/* Clears the object's child/slot state and resizes or paints its text. */
+s32 func_02062044(Unk061798Object *object);
+/* Formats a number through func_02013c3c, maps digits to halfword text and
+ * decodes the resulting byte string into out for font id. */
+s32 func_02061d44(u32 id, u16 *out, const char *format, u32 value);
+/* Applies the entry's sound/message state and registers message arguments. */
+void func_020659a4(s32 id, s32 value);
+/* Decodes a terminated byte string into caller-owned font indices using the
+ * font's +0x2c table and command prefixes from func_0204f914. */
+s32 func_02061c28(u32 id, u16 *out, const s8 *text);
+/* Polls device 0 for several input masks and updates menu/shared state. */
+void func_02063fb8(Unk061798ResultB *result);
+/* Advances the singleton while +8 is 1 and +0x1c is active. */
+void func_020640c0(Unk061798ResultB *result);
+/* Draws a three-strip frame at (x, y) whose middle width follows arg3. */
+void func_020644c0(s32 x, s32 y, s32 angle, s32 arg3, s32 force_alpha);
+/* Interpolates two 36-byte sprite records by t/5 and submits one quad. */
+void func_020645ec(Unk061798Sprite *a, Unk061798Sprite *b, s32 t, s32 extra);
+/* Draws a group's idle sprites, or the active pair when d is nonzero. */
+void func_02064714(s32 index, s32 b, s32 c, s32 d, u8 e, u8 f, s32 g, s32 h);
+/* Draws enabled sprites of group f, choosing the flag-selected tables. */
+void func_02064830(s32 flag, s32 b, s32 c, s32 d, s32 e, s32 f);
+/* Prepares the shared singleton for text `object` under `mode`. */
+s32 func_020656ac(void *object, s32 mode);
 
 #endif

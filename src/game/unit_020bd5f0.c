@@ -46,9 +46,10 @@ typedef struct Unk0bd5f0SubObj {
     s32 unk_0000; /* Visible row count written by Unk0bcef4_Unk_0bcef4. */
     s32 unk_0004; /* Row count used to bound the selection search. */
     u32 unk_0008;
-    u8 pad_000c[0x4];
+    s32 unk_000c; /* previous start, matching SelectionState */
     s32 unk_0010;
-    u8 pad_0014[0x8];
+    s32 unk_0014; /* previous selected */
+    s32 unk_0018; /* wrap */
 } Unk0bd5f0SubObj;
 
 /* Text object made by func_020629ac; +0 is the handle passed to func_02059ee8. */
@@ -68,6 +69,13 @@ typedef struct Unk0bd5f0Anim {
     u8 pad_0028[0x8];
     u32 unk_0030;
 } Unk0bd5f0Anim;
+
+/* Descriptor passed synchronously to func_020bcbc4 / func_020bcacc / func_020bc9f4;
+   two flag bytes precede sixteen word slots, as established by the initialization loops. */
+typedef struct Unk0bd5f0InputDescriptor {
+    u8 flags[2];
+    u32 slots[16];
+} Unk0bd5f0InputDescriptor;
 
 /* 352-byte screen object of the kind-0 descriptor (func_020bd9c4); its release
    callback is func_020c0c5c. Kept separate from Unk0bd5f0SelectObj because the
@@ -103,11 +111,13 @@ typedef struct Unk0bd5f0List {
     u32 unk_00bc;
     u32 unk_00c0;
     u32 unk_00c4;
-    u8 pad_00c8[0x4];
+    s32 unk_00c8;
     u8 unk_00cc; /* fade byte used by the kind-0 draw callback */
-    u8 pad_00cd[0xb];
+    u8 pad_00cd[3];
+    s32 unk_00d0;
+    s32 unk_00d4;
     s32 unk_00d8;
-    u8 pad_00dc[0x4];
+    s32 unk_00dc;
     s32 unk_00e0;
     u32 unk_00e4;
     s16 unk_00e8;
@@ -198,6 +208,9 @@ extern void func_020bfddc(void *);
 extern void func_020c0c5c(void *);
 extern void func_020c0d48(void *);
 extern void func_020c5094(void *);
+/* Kind-3 select-screen input callback installed at descriptor +0x10 by
+   func_020c2578. Signature stays void * to match the stored callback slot.
+   See docs/functions/game-unit-020bd5f0.md (M1-T1144 hard list). */
 extern void func_020c25d0(void *);
 extern void func_020c5dc0(void *);
 extern void func_020c67a0(void *);
@@ -891,12 +904,6 @@ void func_020c83a0(void)
     Unk0ddeb0_Unk_0ddeb0(data_02176bb4->unk_0108, 1, 164, 1, 25, 10);
 }
 
-/* Descriptor passed synchronously to func_020bcbc4; two flag bytes precede
-   sixteen word slots, as established by the initialization loops. */
-typedef struct Unk0bd5f0InputDescriptor {
-    u8 flags[2];
-    u32 slots[16];
-} Unk0bd5f0InputDescriptor;
 extern void func_020bcbc4(u32 kind, Unk0bd5f0InputDescriptor *descriptor);
 
 /* Installs kind 3 with flag bit 1 and slot 1 set to 24, then latches input
