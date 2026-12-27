@@ -521,3 +521,8 @@ stream command view (player at +0x08) and the by-value FSFileID pair are
 borrowed too; the frame heap and command pool own that storage. Owners keep
 the storage; the helpers depend only on existing NitroSDK/NitroSystem stream,
 list, interrupt and driver-command providers.
+
+The text library in `include/libs/unknown/lib_02061798.h` borrows a halfword
+stream and views the render object's +0x50 region as a five-slot line ring
+during paging. The caller owns the stream and saved offsets. The command
+reader receives the skip count as a word and narrows it after decrement.

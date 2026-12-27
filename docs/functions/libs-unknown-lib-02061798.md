@@ -1124,3 +1124,37 @@ and `func_02064830`; `e==3` replaces `d` with `5-d`, and `f==3` replaces
   `relocs.txt`. The rest of the setup (message-1 concat when mode is 1,
   `+0x8c` fade, `func_0204fb38` 0x801F/0x8066, `func_02065cfc`) matches.
   Leave linked from the delink.
+
+## M2-T1072 — text commands, paging and dialog drawing
+
+The local NitroSDK and PH library sources yielded no matching command
+dispatcher or sprite tables. The names retain the original linker symbols.
+
+- `func_02062434` (1300 bytes) dispatches the 0x8001–0x801f control codes.
+  It advances the slot index, clamps at +0x24 and returns the stop flag.
+  The 0x8001 lookahead reads +0x24 separately from the marker increment.
+- `func_02063100` (448 bytes) copies halfwords to the +0x14 slot, expands
+  packed 0xffff runs and skips classified command payloads. The skip count
+  reaches `func_02063364` as a word and wraps to a byte after decrement.
+- `func_02063678` (680 bytes) advances the text endpoint or drains pending
+  offsets from the five-slot ring. At 0x0206383c and 0x02063860 the byte
+  assignments narrow the sums before the remainder by five.
+- `func_02063b80` (700 bytes) updates the dialog state. State 1 consumes
+  saved lines or calls `func_02063678`, while states 2–5 tick the timer.
+- `func_02064978` (608 bytes) selects the sprite strips by transition and
+  applies the five-frame fade to records with the +0x18 flag.
+- `func_02064bd8` (572 bytes) draws the idle strips at frame zero and
+  otherwise uses +0x1c and the direction to select passes and alpha.
+- `func_02064e14` (612 bytes) uses the state timer for alpha and selects
+  portrait, text and sprite passes from the dialog mode.
+
+## Hard list (M2-T1072)
+
+- `func_02065078` (764 bytes) draws a caption in mode 1 and a cursor
+  and choice rows in mode 2. The candidate reached 99.82% in objdiff.
+  Starting at 0x020652ec, MWCC put the signed x coordinate from +0x10
+  in r10 and the row counter in r5. The original uses r5 and r10
+  respectively. Changing declaration scopes, extracting an inline row
+  helper, varying the loop and cursor branches, and a bounded permuter
+  run left the swap unresolved. Keep the delinked implementation.
+  Open a scratch with `python3 tools/decompme.py scratch func_02065078 --write /tmp/sj_02065078`.

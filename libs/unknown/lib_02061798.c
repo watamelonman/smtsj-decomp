@@ -12,24 +12,26 @@ extern s32 func_020bab80(void);
 extern void func_0205a21c(Unk061798Object *object, u32 value);
 extern void func_02059ec8(Unk061798Object *object, u32 value);
 extern void func_02007e94(void);
-extern u32 Unk0d297c_Unk_0d32ac(void **slot);
+extern u32 Unk0d297c_Unk_0d32ac(void *slot);
 extern s32 func_0204f9d8(u32 code);
 extern u8 func_0204f8c0(u32 code);
-extern s32 func_02062434(Unk061798Object *object);
 
 /* Providers used by the text setup, reset, strip and flag helpers below. */
 extern void func_02008904(const void *source, void *destination, u32 size);
 extern void func_02125f60(void *state, u32 pattern);
 extern s32 func_0205fd10(Unk061798Object *object, const u16 *text);
 extern s32 func_02062044(Unk061798Object *object);
-extern void func_02063100(Unk061798Object *object, const u16 *text);
+extern void Unk0d297c_Unk_0d3250(Unk061798Stream *cursor, const u16 *text, s32 index);
+extern void Unk0d297c_Unk_0d3290(void *slot, u32 value);
+extern void Unk0d297c_PushU16(void *vec, u32 value);
+extern s32 func_02062a88(s32 code, void *vec, Unk061798Stream *cursor);
 extern void Unk0d297c_Unk_0d3200(void *buffer, u32 capacity);
 extern s32 func_02060600(Unk061798Object *object, const u16 *text);
 extern void func_02057e18(u32 alpha);
+extern void func_02057df8(void);
 extern void func_02057ddc(s32 value);
 extern void func_02057524(s32 value);
 extern void func_020572d8(void);
-extern void func_02064e14(Unk061798ResultB *result);
 extern void func_02065078(void);
 extern void func_02058f10(u32 format, u32 index, s32 x, s32 y,
                           s32 w, s32 h, s32 stride);
@@ -899,6 +901,70 @@ void func_02065864(void *object, s32 mode)
     func_020babec(result->unk_0000->unk_0090);
 }
 
+/* Copies the source text into the object's +0x14 slot. Commands classified by
+ * func_0204f9d8 are expanded or skipped through func_02062a88; a 0xffff run
+ * is unpacked as byte pairs until 0xfffe. Evidence: the 0xffff literal at
+ * 0x020632bc and the PushU16 calls at 0x0206323c. */
+void func_02063100(Unk061798Object *object, const u16 *text)
+{
+    Unk061798Stream cursor;
+    s32 code;
+    s32 skip;
+    s32 i;
+    s32 n;
+
+    Unk0d297c_Unk_0d3250(&cursor, text, 0);
+    object->unk_0018 = 0;
+    if (func_0204f9fc(Unk0d297c_Unk_0d32ac(&cursor)) == 0) {
+        do {
+            code = Unk0d297c_Unk_0d32ac(&cursor);
+            if (func_0204f9d8(code) == 1) {
+                skip = func_02062a88(code, &object->unk_0014, &cursor);
+                if (skip != 0) {
+                    object->unk_0018 = object->unk_0018 - 1;
+                    func_02063364((Unk061798Cursor *)&cursor, skip);
+                } else {
+                    Unk0d297c_Unk_0d3290(&object->unk_0014, code);
+                    n = func_0204f8c0(code);
+                    i = 0;
+                    if (n > 0) {
+                        do {
+                            object->unk_0018 = object->unk_0018 + 1;
+                            cursor.unk_0004 = cursor.unk_0004 + 1;
+                            Unk0d297c_Unk_0d3290(&object->unk_0014, Unk0d297c_Unk_0d32ac(&cursor));
+                            i = i + 1;
+                        } while (i < n);
+                    }
+                }
+                object->unk_0018 = object->unk_0018 + 1;
+                cursor.unk_0004 = cursor.unk_0004 + 1;
+            } else if (code == 0xffff) {
+                u16 high;
+                u16 low;
+                cursor.unk_0004 = cursor.unk_0004 + 1;
+                for (;;) {
+                    code = Unk0d297c_Unk_0d32ac(&cursor);
+                    if (code == 0xfffe || code == 0) {
+                        break;
+                    }
+                    high = (code >> 8) & 0xff;
+                    low = code & 0xff;
+                    Unk0d297c_PushU16(&object->unk_0014, low);
+                    if (high != 0) {
+                        Unk0d297c_PushU16(&object->unk_0014, high);
+                    }
+                    cursor.unk_0004 = cursor.unk_0004 + 1;
+                }
+                cursor.unk_0004 = cursor.unk_0004 + 1;
+            } else {
+                Unk0d297c_PushU16(&object->unk_0014, code);
+                cursor.unk_0004 = cursor.unk_0004 + 1;
+            }
+        } while (func_0204f9fc(Unk0d297c_Unk_0d32ac(&cursor)) == 0);
+    }
+    Unk0d297c_Unk_0d3290(&object->unk_0014, Unk0d297c_Unk_0d32ac(&cursor));
+}
+
 /* The slot reader supplies the code classified by the provider; a terminal
  * code selects state 2/3 according to object flag 1 (0x020632cc..0x020632f8). */
 s32 func_020632c0(Unk061798Object *object)
@@ -1235,9 +1301,9 @@ s32 func_020623b8(Unk061798Object *object)
 
 /* Skips count - 1 halfwords; a 0xffff entry moves the index to the following
  * 0xfffe and ends the skip. */
-void func_02063364(Unk061798Cursor *cursor, u8 count)
+void func_02063364(Unk061798Cursor *cursor, s32 count)
 {
-    for (count--; count != 0; count--) {
+    for (count = (u8)(count - 1); count != 0; count = (u8)(count - 1)) {
         if (cursor->unk_0000[cursor->unk_0004] == 0xffff) {
             while (cursor->unk_0000[cursor->unk_0004] != 0xfffe) {
                 cursor->unk_0004++;
@@ -1525,7 +1591,6 @@ void func_02064410(s32 index)
 }
 
 extern s32 func_02011804(s32 value);
-extern void func_02064978(s32 flag, s32 g, s32 h, s32 d);
 
 /* Draws a three-strip frame at (x, y). The middle width is (arg3-7)*11
  * clamped to [0, 130]; alpha follows abs(45 - angle%90)*12/45 + 19 unless
@@ -1653,7 +1718,6 @@ void func_020658dc(void *object, s32 mode, u32 value, u32 flags)
 
 /* Providers used by the text-buffer, metric, cleanup and message helpers. */
 extern u32 func_0201703c(const u16 *text);
-extern void Unk0d297c_PushU16(Unk061798U16Vec *vec, u32 value);
 extern void func_02059ea8(Unk061798Object *object, const void *source);
 extern void func_02055cb0(u32 index);
 extern void func_02055b40(u32 index, u32 value);
@@ -1996,4 +2060,669 @@ void func_020659a4(s32 id, s32 value)
         func_0206597c(90);
     }
     result->unk_0024 = 1;
+}
+
+/* Picks which sprite-strip pass func_02064978 runs (0..2). Kept as a helper
+ * with separate returns to preserve the original branch layout; both `from`
+ * == 2 arms return 1 although `to` is still tested (0x02064994..0x020649a4). */
+static inline s32 Unk061798_GetStripMode(s32 flag, s32 from, s32 to)
+{
+    if (flag != 0) {
+        switch (from) {
+        case 2:
+            switch (to) {
+            case 1:
+            case 2:
+                return 1;
+            default:
+                return 1;
+            }
+        default:
+            return 0;
+        }
+    }
+    switch (to) {
+    case 1:
+    case 2:
+        return 2;
+    default:
+        return 0;
+    }
+}
+
+/* Sets the draw alpha, raising a computed 0 to the minimum of 1. */
+static inline void Unk061798_SetStripAlpha(u8 alpha)
+{
+    if (alpha == 0) {
+        alpha = 1;
+    }
+    func_02057e18(alpha);
+}
+
+/* Draws the sprite strips selected by the transition kind: with `flag` set, a
+ * `from` of 2 picks data_02143e60/data_021443dc without fading (otherwise the
+ * data_02143c44/data_0214407c pair); with `flag` clear, a `to` of 1 or 2 fades
+ * the former pair by 29 * (5 - frame) / 5 (never 0) on records whose +0x18 is
+ * set, restoring alpha 31 after each draw. Evidence: the pool words and
+ * func_020645ec calls at 0x02064978..0x02064bd4. */
+void func_02064978(s32 flag, s32 from, s32 to, s32 frame)
+{
+    s32 mode;
+
+    mode = Unk061798_GetStripMode(flag, from, to);
+    switch (mode) {
+    case 1: {
+        s32 i;
+        Unk061798Sprite *p;
+        s32 t;
+        for (i = 0, p = data_02143e60, t = i; i < 5; i++, p++) {
+            func_020645ec(p, p, t, t);
+        }
+        {
+            s32 i2;
+            Unk061798Sprite *p2;
+            s32 t2;
+            for (i2 = 0, p2 = data_021443dc, t2 = i2; i2 < 10; i2++, p2++) {
+                if (p2->unk_001c != 0) {
+                    func_020645ec(p2, p2, t2, t2);
+                }
+            }
+        }
+        break;
+    }
+    case 2: {
+        s32 i;
+        Unk061798Sprite *p;
+        s32 t;
+        for (i = 0, p = data_02143e60, t = i; i < 5; i++, p++) {
+            if (p->unk_0018 != 0 && frame < 5) {
+                Unk061798_SetStripAlpha(29 * (5 - frame) / 5);
+            }
+            func_020645ec(p, p, t, t);
+            func_02057e18(31);
+        }
+        {
+            s32 i2;
+            Unk061798Sprite *p2;
+            s32 t2;
+            for (i2 = 0, p2 = data_021443dc, t2 = i2; i2 < 10; i2++, p2++) {
+                if (p2->unk_001c != 0) {
+                    if (p2->unk_0018 != 0 && frame < 5) {
+                        Unk061798_SetStripAlpha(29 * (5 - frame) / 5);
+                    }
+                    func_020645ec(p2, p2, t2, t2);
+                    func_02057e18(31);
+                }
+            }
+        }
+        break;
+    }
+    case 0: {
+        s32 i;
+        Unk061798Sprite *p;
+        s32 t;
+        for (i = 0, p = data_02143c44, t = i; i < 5; i++, p++) {
+            func_020645ec(p, p, t, t);
+        }
+        {
+            s32 i2;
+            Unk061798Sprite *p2;
+            s32 t2;
+            for (i2 = 0, p2 = data_0214407c, t2 = i2; i2 < 8; i2++, p2++) {
+                if (p2->unk_001c != 0) {
+                    func_020645ec(p2, p2, t2, t2);
+                }
+            }
+        }
+        break;
+    }
+    }
+    func_02057fd8();
+}
+
+/* Animates the sprite strips of slot `index`. When `frame` is zero all five
+ * records of data_02143c44 and eight of data_0214407c are passed to
+ * func_020645ec (0x02064c00..0x02064c78). Otherwise records whose +0x1c is not
+ * 1 are redrawn, the alpha ramps as scale * frame / 5 (never 0) while
+ * frame < 5, and records with a nonzero +0x1c are drawn with extra flag 1.
+ * A `dir` of 3 reverses the ramp; a `group` of 3 selects table group
+ * `dir - 3`. */
+void func_02064bd8(s32 index, s32 scale, s32 frame, s32 dir, u8 group)
+{
+    s32 i;
+    Unk061798Sprite *p;
+    Unk061798Sprite *q;
+    s32 t;
+
+    if (frame == 0) {
+        p = &data_02143c44[index * 5];
+        i = 0;
+        q = p;
+        t = i;
+        for (; i < 5; i++) {
+            func_020645ec(q, p, t, t);
+            p++;
+            q++;
+        }
+        {
+            s32 i2;
+            Unk061798Sprite *p2;
+            Unk061798Sprite *q2;
+            s32 t2;
+            p2 = &data_0214407c[index * 8];
+            i2 = 0;
+            q2 = p2;
+            t2 = i2;
+            for (; i2 < 8; i2++) {
+                func_020645ec(q2, p2, t2, t2);
+                p2++;
+                q2++;
+            }
+        }
+        return;
+    }
+    {
+        s32 i3;
+        Unk061798Sprite *p3;
+        Unk061798Sprite *q3;
+        s32 t3;
+        p3 = &data_02143c44[index * 5];
+        i3 = 0;
+        q3 = p3;
+        t3 = i3;
+        for (; i3 < 5; i3++) {
+            if (p3->unk_001c != 1) {
+                func_020645ec(p3, q3, t3, t3);
+            }
+            p3++;
+            q3++;
+        }
+    }
+    {
+        s32 i4;
+        Unk061798Sprite *p4;
+        Unk061798Sprite *q4;
+        s32 t4;
+        p4 = &data_0214407c[index * 8];
+        i4 = 0;
+        q4 = p4;
+        t4 = i4;
+        for (; i4 < 8; i4++) {
+            if (p4->unk_001c != 1) {
+                func_020645ec(p4, q4, t4, t4);
+            }
+            p4++;
+            q4++;
+        }
+    }
+    if (dir == 3) frame = 5 - frame;
+    if (group == 3) index = (u8)(dir - 3);
+    if (frame < 5) {
+        u8 alpha;
+        func_02057fd8();
+        alpha = scale * frame / 5;
+        if (alpha == 0) alpha = 1;
+        func_02057e18(alpha);
+    }
+    {
+        s32 i5;
+        Unk061798Sprite *p5;
+        Unk061798Sprite *q5;
+        s32 t5;
+        p5 = &data_02143c44[index * 5];
+        i5 = 0;
+        q5 = p5;
+        t5 = i5;
+        for (; i5 < 5; i5++) {
+            if (p5->unk_001c != 0) {
+                func_020645ec(p5, q5, t5, 1);
+            }
+            p5++;
+            q5++;
+        }
+    }
+    {
+        s32 i6;
+        Unk061798Sprite *p6;
+        Unk061798Sprite *q6;
+        s32 t6;
+        p6 = &data_0214407c[index * 8];
+        i6 = 0;
+        q6 = p6;
+        t6 = i6;
+        for (; i6 < 8; i6++) {
+            if (p6->unk_001c != 0) {
+                func_020645ec(p6, q6, t6, 1);
+            }
+            p6++;
+            q6++;
+        }
+    }
+}
+
+extern void func_02060b60(u32 mode, void *text, s32 x, s32 y, u32 zero,
+                          u32 value);
+
+/* Current portrait slot of the render object: +0x59 when +0x8c is -1, else
+ * +0x91 plus +0x90, the latter halved (rounding up) when +0x8c is 2. */
+static inline u8 Unk061798_GetSlot(const Unk061798Object *object)
+{
+    if (object->unk_008c == -1) {
+        return object->unk_0059;
+    }
+    if (object->unk_008c == 2) {
+        u32 half = (u32)object->unk_0090 >> 1;
+        if (object->unk_0090 & 1) {
+            half = (u8)(half + 1);
+        }
+        return object->unk_0091 + half;
+    }
+    return object->unk_0091 + object->unk_0090;
+}
+
+/* Forwards the dialog's portrait state to func_02064714 at step `frame`. The
+ * mode is read through an s32 view so it is reloaded for the call, as the
+ * original does (0x02064f50), not reused from the caller's compare. */
+static inline void Unk061798_DrawPortraits(Unk061798ResultB *result, s32 group,
+                                           s32 alpha, s32 frame)
+{
+    func_02064714(group, alpha, frame, result->unk_0048, result->unk_0054,
+                  result->unk_0055, result->unk_003c, *(const s32 *)&result->unk_0038);
+}
+
+/* Draws the sprite strips and cursor of the dialog held by `result`. Alpha
+ * ramps with the +0xc counter in states 2 (out) and 3/4 (in), else is 29.
+ * Modes 1/3 animate through func_02064714; otherwise a positive +0x32 draws
+ * the full strips plus two text passes (0x02064fbc..0x0206503c), and the rest
+ * fall back to func_02064bd8. */
+void func_02064e14(Unk061798ResultB *result)
+{
+    u8 alpha = 29;
+    u8 slot;
+    u8 group;
+
+    switch (result->unk_0008) {
+    case 2:
+        alpha = (5 - (s32)result->unk_000c) * 29 / 5;
+        break;
+    case 3:
+    case 4:
+        alpha = (s32)result->unk_000c * 29 / 5;
+        break;
+    }
+    func_02057fd8();
+    func_02057e18(alpha);
+    if (alpha == 0) return;
+    slot = Unk061798_GetSlot(result->unk_0000);
+    if (slot < 3 || slot > 5) {
+        group = 0;
+    } else {
+        group = slot - 3;
+    }
+    if (result->unk_0038 == 1 || result->unk_0038 == 3) {
+        s32 frame = result->unk_0040;
+        if (result->unk_0038 == 1) frame = 5 - frame;
+        Unk061798_DrawPortraits(result, group, alpha, frame);
+    } else if (result->unk_0032 > 0) {
+        s32 y;
+        Unk061798_DrawPortraits(result, group, alpha, 5);
+        func_02057e18(31);
+        switch (result->unk_0008) {
+        case 2:
+        case 3:
+        case 4:
+            return;
+        }
+        y = group * -13 + 134;
+        func_02057df8();
+        func_02060b60(1, result->unk_0004, result->unk_0010 + 12,
+                      result->unk_0012 + y, 0, 21);
+        func_02057ddc(0x4a8400);
+        func_02060b60(1, result->unk_0004, result->unk_0010 + 12,
+                      result->unk_0012 + y + 1, 0, 20);
+        func_02057df8();
+    } else {
+        func_02064bd8(group, 29, result->unk_0048, result->unk_0054,
+                      result->unk_0055);
+        func_02057e18(31);
+    }
+}
+
+/* True while the ring is enabled and has pages pending. */
+static inline s32 Unk061798_RingPending(const Unk061798Layout *ring)
+{
+    if (ring->unk_0000 == 0) {
+        return 0;
+    }
+    return ring->unk_0030 != 0;
+}
+
+/* True while both of the ring's first two words are set. */
+static inline s32 Unk061798_RingPaged(const Unk061798Layout *ring)
+{
+    if (ring->unk_0000 == 0) {
+        return 0;
+    }
+    if (ring->unk_0004 == 0) {
+        return 0;
+    }
+    return 1;
+}
+
+/* Per-frame update of the dialog `result`: ticks its input, fade level and
+ * helpers, then runs the +0x8 state: 1 pages the text (consuming a pending
+ * ring page or calling func_02063678 once +0x24 is set), 2..5 count down +0xc
+ * and move to the next state. */
+void func_02063b80(Unk061798ResultB *result)
+{
+    Unk061798Object *text;
+
+    func_020641c4();
+    func_020641f0((Unk061798Object *)result);
+    text = result->unk_0000;
+    if (result->unk_0070 != 0) {
+        if (result->unk_0074 < 16) {
+            result->unk_0074++;
+        }
+    }
+    func_02063e3c(result);
+    func_02063ecc(result);
+    switch (result->unk_0008) {
+    case 0:
+        break;
+    case 1:
+        if ((s32)result->unk_000c > 0) {
+            result->unk_000c--;
+            return;
+        }
+        if (result->unk_0050 == 0) return;
+        if (func_02062a74(result->unk_0000) != 0) return;
+        if (Unk061798_RingPending((Unk061798Layout *)&text->unk_0050)
+            && func_02062a3c(result->unk_0000) != 0) {
+            if (Unk061798_RingPaged((Unk061798Layout *)&text->unk_0050)) {
+                result->unk_0024 = 1;
+            } else {
+                /* Direct casts avoid allocating a separate ring register (required to match MWCC). */
+                text->unk_0020 = ((Unk061798Layout *)&text->unk_0050)->unk_000c[(((Unk061798Layout *)&text->unk_0050)->unk_0008 + 1) % 5];
+                ((Unk061798Setup *)text)->unk_0038--;
+                ((Unk061798Layout *)&text->unk_0050)->unk_0008 = (((Unk061798Layout *)&text->unk_0050)->unk_0008 + 1) % 5;
+                ((Unk061798Layout *)&text->unk_0050)->unk_0030--;
+                text->unk_0010 = 1;
+                text->unk_0018--;
+            }
+        }
+        if (result->unk_0024 == 0) return;
+        if (func_02062a3c(result->unk_0000) != 0) {
+            if (!Unk061798_RingPending((Unk061798Layout *)&text->unk_0050)) {
+                Unk0a0ce4_Unk_0a0da4(7);
+            }
+            if (func_02063678(result->unk_0000, 0, result->unk_002c) != 0) {
+                result->unk_002c = 0;
+            }
+            func_02064370(result);
+        } else {
+            func_02063610(result->unk_0000);
+            result->unk_002c = 0;
+        }
+        result->unk_0024 = 0;
+        break;
+    case 2:
+        result->unk_000c--;
+        if ((s32)result->unk_000c < 1) {
+            result->unk_0008 = 1;
+        }
+        break;
+    case 3:
+        result->unk_000c--;
+        if ((s32)result->unk_000c < 1) {
+            result->unk_0008 = 0;
+            result->unk_004c = 0;
+        }
+        break;
+    case 4:
+        result->unk_000c--;
+        if ((s32)result->unk_000c < 1) {
+            func_02065ca8();
+        }
+        break;
+    case 5:
+        result->unk_000c--;
+        if ((s32)result->unk_000c < 1) {
+            func_0205a21c(result->unk_0000->unk_0000, 0);
+            func_02059ec8(result->unk_0000->unk_0000, 0);
+            func_02062140(result->unk_0000);
+            result->unk_0008 = 1;
+            result->unk_005c = 1;
+        }
+        break;
+    }
+}
+
+extern s32 func_0204f8f0(u32 code, u32 active);
+extern s32 func_0204fb38(u32 code, u32 value);
+extern void func_0205e6a8(u32 value);
+extern void func_0205e484(u32 value, s32 mode);
+extern void func_0205e590(u32 value);
+extern void ImageObj_Unk_07782c(u32 value, s32 slot);
+extern void ImageObj_Unk_07784c(s32 slot);
+extern void ImageObj_Unk_077860(u32 value, s32 slot);
+extern void ImageObj_Unk_077880(s32 slot);
+extern void ImageObj_Unk_077894(u32 value, s32 slot);
+extern void ImageObj_Unk_0778d4(s32 slot);
+
+/* Process consecutive control codes in the text slot. The 0x8001 line
+ * marker can end a page, while 0x8004 starts a timed wait immediately.
+ * Return the stop flag to the caller that advances visible text. */
+s32 func_02062434(Unk061798Object *o)
+{
+    Unk061798Setup *view = (Unk061798Setup *)o;
+    s32 stop = 0;
+    u32 code = Unk0d297c_Unk_0d32ac(&o->unk_0014);
+    while (func_0204f9d8(code) == 1) {
+        u32 active = o->unk_0084;
+        s32 blocked;
+        switch (code) {
+        case 0x8001:
+            view->unk_0038++;
+            if ((o->unk_0050 != 0) && view->unk_0038 >= 3) {
+                view->unk_0038--;
+                o->unk_0010 = 2;
+                /* The lookahead at 02062514 reads +0x24 independently
+                 * of the increment after the marker check. */
+                if (((const u16 *)o->unk_0014)[((volatile Unk061798Object *)o)->unk_0024] == 0x8002) {
+                    o->unk_0024++;
+                    func_0206358c(o);
+                }
+                if (!Unk061798_RingPending((Unk061798Layout *)&o->unk_0050)) {
+                    func_0206358c(o);
+                }
+                stop = 1;
+            } else {
+                o->unk_0037 = 0;
+            }
+            break;
+        case 0x8002:
+        case 0x8005:
+            if (func_02061eb4(o, 2) != 0) {
+                o->unk_0010 = 3;
+            } else {
+                o->unk_0010 = 2;
+            }
+            o->unk_0084 = 0;
+            stop = 1;
+            break;
+        case 0x8003:
+            o->unk_0018++;
+            break;
+        case 0x8006:
+            o->unk_0018++;
+            if (func_0204f8f0(code, active) != 0) {
+                switch (Unk0d297c_Unk_0d32ac(&o->unk_0014)) {
+                default:
+                    break;
+                case 0:
+                    func_0206358c(o);
+                    break;
+                case 1:
+                    func_02063584(o, -1);
+                    break;
+                case 2:
+                    func_02063584(o, 0);
+                    break;
+                case 3:
+                    func_02063584(o, 2);
+                    break;
+                case 4:
+                    func_02063584(o, 4);
+                    break;
+                }
+            }
+            o->unk_0018++;
+            break;
+        case 0x8007:
+            o->unk_0018++;
+            if (Unk0d297c_Unk_0d32ac(&o->unk_0014) == 0) {
+                blocked = 1;
+            } else {
+                blocked = 0;
+            }
+            o->unk_0088 = blocked;
+            if (blocked != 0) {
+                o->unk_0084 = 0;
+            }
+            break;
+        case 0x8004:
+            o->unk_0018++;
+            o->unk_004e = (s16) Unk0d297c_Unk_0d32ac(&o->unk_0014);
+            o->unk_004c = 0;
+            o->unk_0018++;
+            return 1;
+        case 0x800a:
+            o->unk_0018++;
+            if (func_0204f8f0(code, active) != 0) {
+                func_0205e6a8(Unk0d297c_Unk_0d32ac(&o->unk_0014));
+            }
+            o->unk_0018++;
+            return 0;
+        case 0x800b:
+            o->unk_0018++;
+            func_0205e484(Unk0d297c_Unk_0d32ac(&o->unk_0014), 0);
+            o->unk_0018++;
+            return 0;
+        case 0x800c:
+            o->unk_0018++;
+            func_0205e590(Unk0d297c_Unk_0d32ac(&o->unk_0014));
+            o->unk_0018++;
+            return 0;
+        case 0x8014:
+            o->unk_0018++;
+            ImageObj_Unk_07782c(Unk0d297c_Unk_0d32ac(&o->unk_0014), 2);
+            o->unk_0018++;
+            return 0;
+        case 0x8015:
+            o->unk_0018++;
+            Unk0d297c_Unk_0d32ac(&o->unk_0014);
+            ImageObj_Unk_07784c(2);
+            o->unk_0018++;
+            return 0;
+        case 0x8016:
+            o->unk_0018++;
+            ImageObj_Unk_077860(Unk0d297c_Unk_0d32ac(&o->unk_0014), 1);
+            o->unk_0018++;
+            return 0;
+        case 0x8017:
+            o->unk_0018++;
+            Unk0d297c_Unk_0d32ac(&o->unk_0014);
+            ImageObj_Unk_077880(1);
+            o->unk_0018++;
+            return 0;
+        case 0x8018:
+            o->unk_0018++;
+            ImageObj_Unk_077894(Unk0d297c_Unk_0d32ac(&o->unk_0014), 0);
+            return 0;
+        case 0x8019:
+            o->unk_0018++;
+            Unk0d297c_Unk_0d32ac(&o->unk_0014);
+            ImageObj_Unk_0778d4(0);
+            return 0;
+        case 0x801e:
+            o->unk_0018++;
+            func_02065cfc(0, func_0204fb38(code, Unk0d297c_Unk_0d32ac(&o->unk_0014)));
+            o->unk_0018++;
+            return 0;
+        case 0x801f:
+            o->unk_0018++;
+            func_02065cfc(1, func_0204fb38(code, Unk0d297c_Unk_0d32ac(&o->unk_0014)));
+            o->unk_0018++;
+            return 0;
+        }
+        o->unk_0018++;
+        if (o->unk_0018 >= (s32)o->unk_0024) {
+            o->unk_0018 = o->unk_0024;
+            break;
+        }
+        code = Unk0d297c_Unk_0d32ac(&o->unk_0014);
+    }
+    return stop;
+}
+
+extern u16 Unk0d297c_Unk_0d32e8(const void *slot, s32 index);
+
+/* Consume a line from the slot or drain the saved offsets at end of text. */
+s32 func_02063678(Unk061798Object *o, s32 reset, s32 force)
+{
+    Unk061798Layout *layout = (Unk061798Layout *)&o->unk_0050;
+    Unk061798Setup *view = (Unk061798Setup *)o;
+    s32 count;
+    if (!Unk061798_RingPending(layout)) {
+        func_0206358c(o);
+        o->unk_0084 = 0;
+        o->unk_0088 = 0;
+    }
+    if (force && !o->unk_0088) {
+        func_02063584(o, -1);
+        o->unk_0084 = 1;
+    }
+    o->unk_0010 = 0;
+    if (!Unk0d297c_Unk_0d32e8(&o->unk_0014, o->unk_0024)) {
+        if (Unk061798_RingPending(layout)) {
+            /* Flat Unk061798Setup offsets alias layout->unk_000c/0008/0030; kept flat for MWCC register match. */
+            view->unk_0020 = view->unk_005c[(view->unk_0058 + 1) % 5];
+            view->unk_0038--;
+            view->unk_0058 = (view->unk_0058 + 1) % 5;
+            view->unk_0080--;
+            o->unk_0010 = 1;
+            return 1;
+        }
+        o->unk_003c = 1;
+        return 0;
+    }
+    o->unk_0020 = o->unk_0024;
+    if ((o->unk_003c && reset) || !o->unk_003c) {
+        func_02062044(o);
+    }
+    if (o->unk_0050) {
+        if (Unk061798_RingPaged(layout)) {
+            layout->unk_0030 = layout->unk_0030 == 0 ? 2 : layout->unk_0030 - 1;
+            layout->unk_000a = layout->unk_0008 + layout->unk_0009;
+            layout->unk_000a %= 5;
+            layout->unk_0008 = layout->unk_0008 + 1;
+            layout->unk_0008 %= 5;
+            layout->unk_0009--;
+        } else {
+            o->unk_0059 = 0;
+        }
+        layout->unk_0026[(layout->unk_0008 + layout->unk_0009) % 5] = 0;
+    }
+    if (o->unk_0000) {
+        count = func_02060600(o, Unk0d297c_Unk_0d32f8(&o->unk_0014));
+    } else {
+        count = func_020635a4(o);
+    }
+    o->unk_0024 += count;
+    if (!o->unk_0050) {
+        o->unk_0018 = o->unk_0020;
+    }
+    o->unk_0010 = 1;
+    return 1;
 }

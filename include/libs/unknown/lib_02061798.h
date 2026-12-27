@@ -102,6 +102,16 @@ typedef struct Unk061798U16Vec {
     s32 unk_0008;
 } Unk061798U16Vec;
 
+/* Five-word stream cursor used by Unk0d297c_Unk_0d3250: +0 is the halfword
+ * source, +4 the index, and +0xc/+0x10 are cleared by the setup helper. */
+typedef struct Unk061798Stream {
+    const u16 *data;
+    s32 unk_0004;
+    s32 unk_0008;
+    s32 unk_000c;
+    s32 unk_0010;
+} Unk061798Stream;
+
 /* The four-entry font registry walked by func_02061798 and func_020618cc. */
 extern Unk061798Font data_0216b4c0[4];
 /* Text buffer descriptor initialised by func_02063920. */
@@ -120,7 +130,7 @@ struct Unk061798Object {
     void *unk_0014;
     s32 unk_0018;
     u32 unk_001c;
-    u8 pad_0020[4];
+    u32 unk_0020;
     u32 unk_0024;
     u32 unk_0028;
     u32 unk_002c;
@@ -358,11 +368,41 @@ s32 func_020654cc(void);
 void func_02065b10(s32 kind, s32 id);
 /* Zeroes the first registry record with this id and sets its id to -1. */
 void func_020617c8(u32 id);
-/* Borrowed view of the fields reset by func_02061fac. It is kept apart from
- * Unk061798Object because the two disagree on the widths at +0x58..+0x80.
- * The array lengths are the loop bounds of the original. */
+/* Five-slot layout at +0x50. The page step wraps the byte indices before
+ * clearing the next halfword in the caller-owned ring. */
+typedef struct Unk061798Layout {
+    u32 unk_0000;
+    u32 unk_0004;
+    u8 unk_0008;
+    u8 unk_0009;
+    u8 unk_000a;
+    u8 pad_000b;
+    u32 unk_000c[5];
+    u8 unk_0020[5];
+    u8 pad_0025;
+    u16 unk_0026[5];
+    u8 unk_0030;
+} Unk061798Layout;
+
+/* The setup and line handlers access the signed byte at +0x38 and the
+ * five saved offsets at +0x5c within the caller's render object. */
 typedef struct Unk061798Setup {
-    u8 pad_0000[0x50];
+    Unk061798Object *unk_0000;
+    u8 pad_0004[0xc];
+    u32 unk_0010;
+    void *unk_0014;
+    s32 unk_0018;
+    u8 pad_001c[4];
+    u32 unk_0020;
+    u32 unk_0024;
+    u8 pad_0028[0xf];
+    s8 unk_0037;
+    s8 unk_0038;
+    u8 pad_0039[3];
+    u32 unk_003c;
+    u8 pad_0040[0xc];
+    s16 unk_004c;
+    u16 unk_004e;
     u32 unk_0050;
     u32 unk_0054;
     u8 unk_0058;
@@ -448,7 +488,7 @@ void func_02062140(Unk061798Object *object);
 /* Consumes the next text code and returns one when func_020632c0 stops. */
 s32 func_020623b8(Unk061798Object *object);
 /* Skips count - 1 text entries; on reaching 0xffff, stops at the next 0xfffe. */
-void func_02063364(Unk061798Cursor *cursor, u8 count);
+void func_02063364(Unk061798Cursor *cursor, s32 count);
 /* Counts slot codes up to the first one that stops the run. */
 s32 func_020635a4(Unk061798Object *object);
 /* Advances the +0x38 transition countdown and finishes it when it expires. */
@@ -466,6 +506,21 @@ s32 func_02061828(u32 id, Unk061798FontData *data, u8 header0, u8 header1,
  * or falls back to func_020633e0; returns the selected provider result. */
 s32 func_02061f10(Unk061798Object *object, s8 value, u32 a, u32 b,
                   const u16 *text);
+/* Copies classified text into the object's +0x14 slot, expanding 0xffff
+ * packed runs and skipping command payloads. */
+void func_02063100(Unk061798Object *object, const u16 *text);
+/* Steps the object's text stream; returns 1 when a command stops the run. */
+s32 func_02062434(Unk061798Object *object);
+/* Advances a page of layout-managed text; returns 1 when a line was consumed. */
+s32 func_02063678(Unk061798Object *object, s32 reset, s32 force);
+/* Per-frame update of the shared result singleton and its render object. */
+void func_02063b80(Unk061798ResultB *result);
+/* Draws the active sprite pair for a group's interpolation. */
+void func_02064978(s32 flag, s32 from, s32 to, s32 frame);
+/* Draws a group's idle or interpolating sprites. */
+void func_02064bd8(s32 index, s32 scale, s32 frame, s32 dir, u8 group);
+/* Draws the shared singleton's frame, sprites and text for the current state. */
+void func_02064e14(Unk061798ResultB *result);
 /* Counts the text halfwords through zero, command payloads and packed
  * 0xffff..0xfffe byte runs; returns the character count. */
 u32 func_02062268(const u16 *text);
