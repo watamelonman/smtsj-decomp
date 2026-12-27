@@ -36,7 +36,7 @@ void Unk0c855c_Unk_0ca58c(u32 *arg0)
   arg0[7] = 0;
 }
 
-int func_020c98ec(int record, u32 value, u32 mode);
+int func_020c98ec(int record, u32 value, int mode);
 /* Forward value with mode zero for the selected 0x60-byte record. */
 int Unk0c855c_Unk_0c9b90(int arg0,int arg1,u32 arg2)
 {
@@ -320,7 +320,7 @@ void func_020c9cbc(int base, int first, int second, int third)
 /* Borrowed 0x60-byte record view; providers own the referenced handles. */
 typedef struct Unk0c855cRecord {
     s32 unk_0000, state, mode, unk_000c;
-    u8 pad_0010[8];
+    s32 unk_0010, unk_0014;
     s32 unk_0018, unk_001c, position, velocity, tick, duration, done;
     s16 unk_0034, unk_0036, unk_0038;
     u16 unk_003a;
@@ -729,4 +729,118 @@ void func_020ca2e4(u8 *arg)
         Unk0bc1a8_Unk_0bc9b4(Unk0bc1a8_GetHeaderWord(arg), 0);
         return;
     }
+}
+
+/* Entity keys combine the low half of the slot word with the battle tag. */
+static inline u32 battleKey(u16 slot)
+{
+    return (slot & 0xffff) | 0x10000;
+}
+
+u32 *func_02044ec4(u32 id);
+int func_0205c390(u32 handle, int index);
+void func_0205c41c(u32 handle, int index);
+void func_0205c6e0(u32 handle);
+
+/* Start a transition on one borrowed record and return the extra wait for command 2. */
+int func_020c98ec(int record, u32 command, int delayed)
+{
+    Unk0c855cRecord *r = (Unk0c855cRecord *)record;
+    int delta; int wait, i, current;
+    wait = 0;
+    r->tick = 0;
+    r->duration = 0;
+    r->done = 0;
+    r->unk_001c = 1;
+    r->velocity = 0;
+    switch (command) {
+    default:
+        break;
+    case 8:
+        r->duration = func_0205c390(data_02176bbc->unk_018c, 0);
+        r->unk_0018 = 1;
+        r->mode = 5;
+        r->state = 3;
+        i = 0;
+        do {
+            func_0205c41c(r->effects[i], 0);
+            func_0205c6e0(r->effects[i]);
+            i += 1;
+        } while (i < 2);
+        break;
+    case 1:
+        r->velocity = (-0x5000 - r->position) / 4;
+        r->duration = 4;
+        r->state = 2;
+        r->mode = 1;
+        if (delayed != 0) {
+            r->unk_001c = 0;
+            r->duration += 10;
+        }
+        break;
+    case 0:
+        r->unk_000c = 1;
+        delta = (0x38000 - r->position); r->velocity = (int)delta / 50;
+        r->duration = 0x4B;
+        r->mode = 3;
+        break;
+    case 2:
+        switch (r->state) {
+        case 3:
+            r->state = 0;
+            r->done = 1;
+            break;
+        case 1:
+            r->unk_000c = 1;
+            r->velocity = (0x38000 - r->position) / 25;
+            r->duration = 0x4B;
+            r->mode = 4;
+            break;
+        case 2:
+            r->state = 0;
+            r->velocity = (0 - r->position) / 4;
+            r->duration = 4;
+            r->mode = 2;
+            if (BattleTask_Unk_0481d4() != 0) {
+                current = func_0204ace4(func_02044ec4(battleKey(r->unk_0000)));
+                if ((r->unk_0034 != current) && (current != 0x12)) {
+                    r->unk_001c = 0;
+                    wait = 0xA;
+                    r->duration += 10;
+                }
+            }
+            break;
+        }
+        break;
+    case 3:
+        r->state = 3;
+        r->unk_0010 = 0;
+        r->done = 1;
+        break;
+    case 4:
+        r->unk_0010 = 1;
+        r->done = 1;
+        break;
+    case 5:
+        r->unk_0010 = 0;
+        r->done = 1;
+        break;
+    case 6:
+        r->unk_0014 = 1;
+        r->unk_0010 = 0;
+        r->done = 1;
+        break;
+    case 7:
+        r->unk_0014 = 0;
+        r->unk_0010 = 0;
+        r->done = 1;
+        break;
+    case 9:
+        r->unk_000c = 1;
+        delta = (0x38000 - r->position); r->velocity = (int)delta / 50;
+        r->duration = 0x4B;
+        r->mode = 6;
+        break;
+    }
+    return wait;
 }
