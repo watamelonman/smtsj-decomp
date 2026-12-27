@@ -139,7 +139,11 @@ remain owned by the OS subsystem; the views expose only the fields the queue,
 priority, reschedule, callback and heap helpers read or write. The header also
 exposes the borrowed arena-info block at HW_ARENA_INFO_BUF (0x027ffda0): nine
 low bounds followed by nine high bounds, read and written by the arena
-accessors; the OS owns it.
+accessors; the OS owns it. It also adds borrowed views for the arena
+initialization flags at data_021524dc, the heap-info/HeapDesc table at
+data_021524e4, and the exception-subsystem handler slots at data_02152508;
+OS_FreeToHeap, OS_InitArenaEx and OS_InitException only borrow these storage
+areas and depend on base types plus existing OS helpers.
 
 `include/libs/unknown/lib_0204915c.h` exposes borrowed singleton resource slots
 +0x7990/+0x7994/+0x7998 and a callback input flag at +0x40. The lookup helpers
