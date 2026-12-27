@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T739: match NitroSDK `OSi_CountUpTick`, `OS_InitAlarm`, `OS_InitVAlarm`, `OS_InitReset`, `OSi_InitVramExclusive`, `MIi_CheckDma0SourceAddress` and `MIi_DMACallback` in `sdk_02007444.c`; `MIi_CpuCopy16` stays on the hard list as handwritten SP1P3 conditional-asm.
 - M2-T738: match NitroSDK `OSi_SetTimerReserved`, `OS_WaitVBlankIntr`, `OSi_CommonCallback`, `OSi_SendToPxi`, `OS_GetMacAddress`, the four-channel `MI_StopDma` sequence and `MIi_DMAFastCallback` in `sdk_02007444.c`; `MIi_CpuClear16` stays on the hard list as handwritten SP1P3 conditional-asm.
 - M2-T735: match the CRI ADXT trap-entry and decode-info routines (`func_0207fca0`, `func_0207ffb4`) in `libs/CRI/cri_0207f504.c`.
 - M2-T717: leave CRI `func_02084a10` on the delink (r4/r6 length vs call-result colouring); keep the player voice/stage views used by the matched slot helpers.

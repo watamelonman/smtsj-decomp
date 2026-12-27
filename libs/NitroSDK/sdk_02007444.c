@@ -1,12 +1,22 @@
 #include "libs/NitroSDK/sdk_02007444.h"
 
 extern u16 data_021525b4;
-extern u16 data_021525b8;
-extern u16 data_021525e8;
+extern TickPrefix data_021525b8;
+extern AlarmSystemPrefix data_021525c8;
+extern VAlarmSystemPrefix data_021525d4;
+extern ResetPrefix data_021525e8;
+extern u32 data_021525ec;
+extern u16 data_021525f0[9];
 extern GxDmaParamsPrefix data_02152604;
 
 extern void WaitByLoop(u32 count);
 extern void func_02005640(s32 clear, u32 irqFlags);
+extern unsigned int func_020059d8(unsigned int mask);
+extern void func_020057d8(unsigned int mask, void (*function)(void));
+extern void func_02005934(unsigned int timer, void (*callback)(void *), void *argument);
+extern void func_0200a324(void);
+extern s32 func_0200a47c(u32 tag, u32 processor);
+extern void func_0200a430(u32 tag, void (*callback)(u32, u32, s32));
 extern s32 func_0200a4a0(u32 tag, u32 data, s32 error);
 extern void func_02008904(const void *src, void *dst, u32 size);
 extern void func_020081e0(u32 dmaNo);
@@ -14,8 +24,32 @@ extern void func_020081e0(u32 dmaNo);
 /* OS_DisableInterrupts, OS_RestoreInterrupts and the IRQ+FIQ pair
  * (func_02007a58 / func_02007a6c / func_02007a84 / func_02007a98) stay linked
  * from the delink: they are handwritten mrs/msr bodies. See DEC-559.
- * MIi_CpuClear16 (func_02008644) stays on the delink: it is handwritten
- * SP1P3_BUG_FOR_CONDITIONAL_ASM_INSTRUCTIONS asm. */
+ * MIi_CpuClear16 (func_02008644) and MIi_CpuCopy16 (func_0200866c) stay on
+ * the delink: they are handwritten SP1P3_BUG_FOR_CONDITIONAL_ASM_INSTRUCTIONS
+ * asm. */
+
+/** MIi_DMACallback in pokediamond mi_dma_gxcommand.c. Disables OS_IE_GXFIFO
+ *  (bit 21), restores GXSTAT FI from fifoCond +0x18 (G3X_SetFifoIntrCond),
+ *  reinstalls fifoFunc +0x1c, clears isBusy, then MIi_CallCallback. unused is
+ *  the DMA IRQ argument. Defined first so mwccarm colours GXSTAT into r2 as in
+ *  the original (later functions in this TU swap r2/r3). */
+void func_02008500(void *unused)
+{
+    void (*callback)(void *);
+    void *arg;
+
+    (void)unused;
+    (void)func_020059d8(0x200000);
+    *(volatile u32 *)0x04000600 =
+        (data_02152604.fifoCond << 30) | (*(volatile u32 *)0x04000600 & ~0xc0000000);
+    func_020057d8(0x200000, data_02152604.fifoFunc);
+    data_02152604.isBusy = 0;
+    callback = data_02152604.callback;
+    arg = data_02152604.arg;
+    if (callback) {
+        callback(arg);
+    }
+}
 
 /** OSi_SetTimerReserved in pokediamond OS_timer.c. Records that timerNum is
  *  claimed by ORing (1 << timerNum) into the reserved-timer halfword. */
@@ -27,7 +61,22 @@ void func_02007444(int timerNum)
 /** OS_IsTickAvailable returns the flag set by the timer-zero setup at 02007460. */
 s32 func_020074d8(void)
 {
-    return data_021525b8;
+    return data_021525b8.useTick;
+}
+
+/** OSi_CountUpTick in pokediamond OS_tick.c. Increments OSi_TickCounter, and if
+ *  OSi_NeedResetTimer is set restarts TM0 with control 0xc1 (E|I|prescaler 64)
+ *  then re-enters timer 0 via OSi_EnterTimerCallback (func_02005934). */
+void func_020074e8(void)
+{
+    data_021525b8.tickCounter++;
+    if (data_021525b8.needResetTimer) {
+        *(volatile u16 *)0x04000102 = 0;
+        *(volatile u16 *)0x04000100 = 0;
+        *(volatile u16 *)0x04000102 = 0xc1;
+        data_021525b8.needResetTimer = 0;
+    }
+    func_02005934(0, (void (*)(void *))func_020074e8, 0);
 }
 
 /** OS_GetTickLo samples the live timer-zero counter at TM0CNT_L. */
@@ -36,11 +85,42 @@ u16 func_020075f0(void)
     return *(volatile u16 *)0x04000100;
 }
 
+/** OS_InitAlarm in pokediamond OS_alarm.c. First call claims timer 1
+ *  (OSi_SetTimerReserved), clears the alarm queue at data_021525c8+4/+8, and
+ *  masks OS_IE_TIMER1 (bit 4). FINALROM drops the tick-available asserts. */
+void func_0200768c(void)
+{
+    if (data_021525c8.useAlarm) {
+        return;
+    }
+    data_021525c8.useAlarm = 1;
+    func_02007444(1);
+    data_021525c8.head = 0;
+    data_021525c8.tail = 0;
+    (void)func_020059d8(16);
+}
+
 /** OS_CreateAlarm clears the handler and tag as in pokediamond OS_alarm.c. */
 void func_020076cc(AlarmPrefix *alarm)
 {
     alarm->handler = 0;
     alarm->tag = 0;
+}
+
+/** OS_InitVAlarm in pokediamond OS_valarm.c. First call enables the system,
+ *  clears the VAlarm queue at +12/+16, masks OS_IE_V_COUNT (bit 2), then zeros
+ *  OSi_VFrameCount (+8) and OSi_PreviousVCount (+4). */
+void func_020079fc(void)
+{
+    if (data_021525d4.useVAlarm) {
+        return;
+    }
+    data_021525d4.useVAlarm = 1;
+    data_021525d4.head = 0;
+    data_021525d4.tail = 0;
+    (void)func_020059d8(4);
+    data_021525d4.vFrameCount = 0;
+    data_021525d4.previousVCount = 0;
 }
 
 /** OS_WaitVBlankIntr in pokediamond OS_system.c. Yields one SVC wait loop,
@@ -54,6 +134,26 @@ void func_02007ad4(void)
     func_02005640((s32)vblank, vblank);
 }
 
+/** OS_InitReset in pokediamond OS_reset.c. First call sets OSi_IsInitReset,
+ *  runs PXI_Init (func_0200a324), waits until PXI_IsCallbackReady(PXI_FIFO_TAG_OS=12,
+ *  PXI_PROC_ARM7=1), then PXI_SetFifoRecvCallback(12, OSi_CommonCallback). */
+void func_02007af0(void)
+{
+    u32 tag;
+    u32 proc;
+
+    if (data_021525e8.isInitReset) {
+        return;
+    }
+    data_021525e8.isInitReset = 1;
+    func_0200a324();
+    tag = 12;
+    proc = 1;
+    while (func_0200a47c(tag, proc) == 0) {
+    }
+    func_0200a430(12, func_02007b44);
+}
+
 /** OSi_CommonCallback in pokediamond OS_reset.c. The PXI OS-tag handler
  *  extracts bits 8-14 of data (OS_PXI_COMMAND_MASK / SHIFT). Command 0x10
  *  (OS_PXI_COMMAND_RESET) sets the reset-occurred halfword; FINALROM OS_Panic
@@ -65,7 +165,7 @@ void func_02007b44(u32 tag, u32 data, s32 err)
     (void)tag;
     (void)err;
     if (command == 0x10) {
-        data_021525e8 = 1;
+        data_021525e8.isResetOccurred = 1;
     } else {
         func_02007e94();
     }
@@ -88,6 +188,19 @@ void func_02007b78(u32 data)
 void func_02007c60(u8 *macAddress)
 {
     func_02008904((const void *)0x027FFCF4, macAddress, 6);
+}
+
+/** OSi_InitVramExclusive in pokediamond OS_vramExclusive.c. Clears the exclusive
+ *  bitmap at data_021525ec and the OS_VRAM_BANK_KINDS=9 lock-id halfwords at
+ *  data_021525f0. */
+void func_02007d08(void)
+{
+    s32 i;
+
+    data_021525ec = 0;
+    for (i = 0; i < 9; i++) {
+        data_021525f0[i] = 0;
+    }
 }
 
 /** OS_Terminate in pokediamond os_terminate_proc.c: disable IRQ then halt,
@@ -117,6 +230,39 @@ void func_0200825c(void)
     func_020081e0(1);
     func_020081e0(2);
     func_020081e0(3);
+}
+
+/** MIi_CheckDma0SourceAddress in pokediamond mi_dma.c. DMA0 only: computes the
+ *  start/end region from dir (0=INC, 0x800000=DEC, else FIX) and FINALROM
+ *  OS_Panic is OS_Terminate when either end is IO (0x04000000) or cartridge
+ *  (>= 0x08000000). */
+void func_02008308(u32 dmaNo, u32 src, u32 size, u32 dir)
+{
+    u32 addStart;
+    u32 addEnd;
+
+    if (dmaNo != 0) {
+        return;
+    }
+
+    addStart = src & 0xff000000;
+    switch (dir) {
+    case 0:
+        addEnd = src + size;
+        break;
+    case 0x800000:
+        addEnd = src - size;
+        break;
+    default:
+        addEnd = src;
+        break;
+    }
+    addEnd &= 0xff000000;
+
+    if (addStart == 0x04000000 || addStart >= 0x08000000 ||
+        addEnd == 0x04000000 || addEnd >= 0x08000000) {
+        func_02007e94();
+    }
 }
 
 /** MIi_DMAFastCallback in pokediamond mi_dma_gxcommand.c. Clears the GX DMA

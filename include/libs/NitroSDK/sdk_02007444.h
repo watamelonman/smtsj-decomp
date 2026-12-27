@@ -10,8 +10,45 @@ typedef struct {
     u32 tag;
 } AlarmPrefix;
 
+/** Borrowed OS tick statics at data_021525b8. useTick is the halfword OS_IsTickAvailable
+ *  returns; needResetTimer is at +4 and the 64-bit overflow count at +8. */
+typedef struct {
+    u16 useTick;
+    u16 pad_02;
+    s32 needResetTimer;
+    u64 tickCounter;
+} TickPrefix;
+
+/** Borrowed OS alarm-system statics at data_021525c8. useAlarm is the enable
+ *  halfword; the queue head/tail follow at +4 and +8. */
+typedef struct {
+    u16 useAlarm;
+    u16 pad_02;
+    void *head;
+    void *tail;
+} AlarmSystemPrefix;
+
+/** Borrowed OS VAlarm statics at data_021525d4. useVAlarm is at +0,
+ *  previousVCount at +4, vFrameCount at +8, queue head at +12 and tail at +16. */
+typedef struct {
+    u16 useVAlarm;
+    u16 pad_02;
+    s32 previousVCount;
+    s32 vFrameCount;
+    void *head;
+    void *tail;
+} VAlarmSystemPrefix;
+
+/** Borrowed OS reset flags at data_021525e8. isResetOccurred is the halfword
+ *  OSi_CommonCallback writes; isInitReset is the adjacent enable at +2. */
+typedef struct {
+    u16 isResetOccurred;
+    u16 isInitReset;
+} ResetPrefix;
+
 /** Borrowed prefix of MIi_GXDmaParams at data_02152604. isBusy is at +0,
- *  callback at +0x10 and arg at +0x14. The GX DMA sender owns the rest. */
+ *  callback at +0x10, arg at +0x14, fifoCond at +0x18 and fifoFunc at +0x1c.
+ *  The GX DMA sender owns the rest. */
 typedef struct {
     s32 isBusy;
     u32 dmaNo;
@@ -19,6 +56,8 @@ typedef struct {
     u32 length;
     void (*callback)(void *);
     void *arg;
+    u32 fifoCond;
+    void (*fifoFunc)(void);
 } GxDmaParamsPrefix;
 
 /** OSi_SetTimerReserved in OS_timer.c. ORs (1 << timerNum) into the reserved
@@ -28,11 +67,21 @@ void func_02007444(int timerNum);
 /** OS_IsTickAvailable returns the flag set by the timer-zero setup at 02007460. */
 s32 func_020074d8(void);
 
+/** OSi_CountUpTick in OS_tick.c. Increments the 64-bit overflow count, optionally
+ *  restarts timer 0, then re-enters the timer-0 callback. */
+void func_020074e8(void);
+
 /** OS_GetTickLo samples the live timer-zero counter at TM0CNT_L. */
 u16 func_020075f0(void);
 
+/** OS_InitAlarm in OS_alarm.c. Claims timer 1 once and clears the alarm queue. */
+void func_0200768c(void);
+
 /** OS_CreateAlarm clears the handler and tag as in pokediamond OS_alarm.c. */
 void func_020076cc(AlarmPrefix *alarm);
+
+/** OS_InitVAlarm in OS_valarm.c. Enables the VAlarm system once and clears its queue. */
+void func_020079fc(void);
 
 /** OS_DisableInterrupts in OS_system.c. Sets CPSR I (bit 7) and returns the
  *  previous I bit. Hand-written mrs/orr/msr; stays on the delink (See DEC-559). */
@@ -53,6 +102,10 @@ u32 func_02007a98(u32 state);
 /** OS_WaitVBlankIntr in OS_system.c. Yields one loop, then waits for VBlank. */
 void func_02007ad4(void);
 
+/** OS_InitReset in OS_reset.c. Waits for the ARM7 OS PXI tag, then installs
+ *  OSi_CommonCallback. */
+void func_02007af0(void);
+
 /** OSi_CommonCallback in OS_reset.c. PXI OS-tag handler: command 0x10 sets the
  *  reset-occurred halfword; any other command terminates. */
 void func_02007b44(u32 tag, u32 data, s32 err);
@@ -65,6 +118,10 @@ void func_02007b78(u32 data);
  *  at 0x027FFCF4 into caller storage. */
 void func_02007c60(u8 *macAddress);
 
+/** OSi_InitVramExclusive in OS_vramExclusive.c. Clears the exclusive bitmap and
+ *  the nine bank lock-id halfwords. */
+void func_02007d08(void);
+
 /** OS_Terminate disables IRQ then halt, forever. */
 void func_02007e94(void);
 
@@ -76,6 +133,14 @@ void func_02007eb0(u32 cnt);
 
 /** Four-channel MI_StopDma(0..3) sequence used by PM power-off. */
 void func_0200825c(void);
+
+/** MIi_CheckDma0SourceAddress in mi_dma.c. FINALROM: DMA0 sources that start
+ *  or end in IO or cartridge space terminate. */
+void func_02008308(u32 dmaNo, u32 src, u32 size, u32 dir);
+
+/** MIi_DMACallback in mi_dma_gxcommand.c. Restores the saved GX FIFO interrupt
+ *  condition and handler, then runs the stored callback. */
+void func_02008500(void *unused);
 
 /** MIi_DMAFastCallback in mi_dma_gxcommand.c. Clears isBusy and runs the
  *  stored GX DMA callback with its argument. */
