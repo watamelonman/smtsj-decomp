@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T1006: match the NitroSDK `sdk_0200a528.c` PXI receive-FIFO handler, command translator, read-dir/find-path/send-command helpers, archive-table loader, ROM initializer and SHA-1 source update (`func_0200a528`, `func_0200a69c`, `func_0200aa60`, `func_0200b564`, `func_0200b898`, `func_0200bab0`, `func_0200c070`, `func_0200c854`).
 - M2-T735: match the CRI ADXT trap-entry and decode-info routines (`func_0207fca0`, `func_0207ffb4`) in `libs/CRI/cri_0207f504.c`.
 - M2-T717: leave CRI `func_02084a10` on the delink (r4/r6 length vs call-result colouring); keep the player voice/stage views used by the matched slot helpers.
 - M2-T1005: match the NitroSDK `sdk_0200a528.c` table-read, seek-dir, archive-register, wait-async, overlay-info and overlay-end helpers; `func_0200c570` (`FS_StartOverlay`) stays on the hard list for its duplicate same-symbol digest literal.

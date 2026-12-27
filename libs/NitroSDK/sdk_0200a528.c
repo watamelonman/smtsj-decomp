@@ -18,6 +18,29 @@ extern void func_02008904(const void *source, void *destination, u32 size);
 #define REG_PXI_FIFO_CNT (*(volatile u16 *)REG_PXI_FIFO_BASE)
 #define REG_PXI_SEND_FIFO (*(volatile u32 *)(REG_PXI_FIFO_BASE + 4))
 #define REG_PXI_RECV_FIFO (*(volatile u32 *)0x04100000)
+#define REG_PXI_FIFO_CNT_ERR_MASK 0x4000
+#define REG_PXI_FIFO_CNT_E_MASK 0x8000
+#define REG_PXI_FIFO_CNT_RECV_EMP_MASK 0x100
+#define REG_PXI_FIFO_CNT_SEND_FULL_MASK 2
+
+typedef enum {
+    PXI_FIFO_SUCCESS = 0,
+    PXI_FIFO_FAIL_SEND_ERR = -1,
+    PXI_FIFO_FAIL_SEND_FULL = -2,
+    PXI_FIFO_FAIL_RECV_ERR = -3,
+    PXI_FIFO_FAIL_RECV_EMPTY = -4,
+    PXI_FIFO_NO_CALLBACK_ENTRY = -5
+} PXIFifoStatus;
+
+typedef enum {
+    PXI_FIFO_TAG_EX = 0,
+    PXI_MAX_FIFO_TAG = 32
+} PXIFifoTag;
+
+#ifndef TRUE
+#define TRUE 1
+#define FALSE 0
+#endif
 
 typedef union {
     struct {
@@ -397,7 +420,7 @@ extern char data_0213ce60[];
 /* SHA-1 block processor installed for DGT_Hash2SetSource. */
 extern void (*data_0213ce70)(Unk0200a528Hash2Context *context, const void *data, u32 len);
 /* PXI receive-callback table filled by PXI_SetFifoRecvCallback. */
-typedef void (*Unk0200a528FifoCallback)(u32 tag, u32 data, s32 error);
+typedef void (*Unk0200a528FifoCallback)(PXIFifoTag tag, u32 data, int err);
 extern Unk0200a528FifoCallback data_02154188[];
 extern s32 func_02005d6c(void);
 extern void func_02010260(void);
@@ -439,74 +462,88 @@ extern void func_0200cc38(void *digest, void *bin_ptr, s32 bin_len, void *key_pt
 
 void func_0200c664(Unk0200a528OverlayInfo *info);
 
+/* PXIi_SetToFifo / PXIi_GetFromFifo: inlined FIFO accessors from PXI_fifo.c.
+ * SEND is FIFO_CNT+4 so mwccarm emits [cnt, #4] rather than a second 0x04000188
+ * literal. Evidence: the 0x4000/0xc000 error clear, 0x100 empty and bit-1 full
+ * tests in func_0200a528. */
+static inline PXIFifoStatus PXIi_SetToFifo(u32 data)
+{
+    u32 enabled;
+
+    if (REG_PXI_FIFO_CNT & REG_PXI_FIFO_CNT_ERR_MASK) {
+        REG_PXI_FIFO_CNT |= (REG_PXI_FIFO_CNT_E_MASK | REG_PXI_FIFO_CNT_ERR_MASK);
+        return PXI_FIFO_FAIL_SEND_ERR;
+    }
+
+    enabled = func_02007a58();
+    if (REG_PXI_FIFO_CNT & REG_PXI_FIFO_CNT_SEND_FULL_MASK) {
+        (void)func_02007a6c(enabled);
+        return PXI_FIFO_FAIL_SEND_FULL;
+    }
+
+    REG_PXI_SEND_FIFO = data;
+    (void)func_02007a6c(enabled);
+    return PXI_FIFO_SUCCESS;
+}
+
+static inline PXIFifoStatus PXIi_GetFromFifo(u32 *data_buf)
+{
+    u32 enabled;
+
+    if (REG_PXI_FIFO_CNT & REG_PXI_FIFO_CNT_ERR_MASK) {
+        REG_PXI_FIFO_CNT |= (REG_PXI_FIFO_CNT_E_MASK | REG_PXI_FIFO_CNT_ERR_MASK);
+        return PXI_FIFO_FAIL_RECV_ERR;
+    }
+
+    enabled = func_02007a58();
+    if (REG_PXI_FIFO_CNT & REG_PXI_FIFO_CNT_RECV_EMP_MASK) {
+        (void)func_02007a6c(enabled);
+        return PXI_FIFO_FAIL_RECV_EMPTY;
+    }
+
+    *data_buf = REG_PXI_RECV_FIFO;
+    (void)func_02007a6c(enabled);
+    return PXI_FIFO_SUCCESS;
+}
+
 /* PXIi_HandlerRecvFifoNotEmpty: drain the PXI receive FIFO, dispatch each
  * tagged word through data_02154188, and bounce unhandled non-error messages
  * back with the error bit set. Reproduces the public NitroSDK PXI_fifo.c
  * body; installed as the receive IRQ by func_0200a330. Evidence: the
  * 0x04000184/0x04100000 register pair, the tag/err/data bit split and the
- * callback-table load from data_02154188 at 0x0200a528. The SDK wraps this
- * handler in optimization_level 1 (SDK_CW_WA_OPT_BLX). */
-#pragma optimization_level 1
+ * callback-table load from data_02154188 at 0x0200a528. This ROM was built
+ * without SDK_CW_WA_OPT_BLX, so the handler stays at the TU's default -O4,p. */
 void func_0200a528(void)
 {
     Unk0200a528FifoMessage fifomsg;
-    int ret_code;
-    u32 tag;
-    volatile u16 *fifo_cnt = (volatile u16 *)0x04000184;
-    int empty = -4;
-    int recv_err = empty + 1;
-    int success = 0;
+    PXIFifoStatus ret_code;
+    PXIFifoTag tag;
 
-    for (;;) {
-        u32 state;
+    while (1) {
+        ret_code = PXIi_GetFromFifo(&fifomsg.raw);
 
-        if (*fifo_cnt & 0x4000) {
-            *fifo_cnt |= 0xc000;
-            ret_code = recv_err;
-        } else {
-            state = func_02007a58();
-            if (*fifo_cnt & 0x100) {
-                func_02007a6c(state);
-                ret_code = empty;
-            } else {
-                fifomsg.raw = *(volatile u32 *)0x04100000;
-                func_02007a6c(state);
-                ret_code = success;
-            }
-        }
-
-        if (ret_code == empty)
+        if (ret_code == PXI_FIFO_FAIL_RECV_EMPTY)
             break;
 
-        if (ret_code == recv_err)
+        if (ret_code == PXI_FIFO_FAIL_RECV_ERR)
             continue;
 
-        tag = (u32)fifomsg.e.tag;
+        tag = (PXIFifoTag)fifomsg.e.tag;
+
         if (tag) {
             if (data_02154188[tag]) {
-                (data_02154188[tag])(tag, fifomsg.e.data, (s32)fifomsg.e.err);
+                (data_02154188[tag])(tag, fifomsg.e.data, (int)fifomsg.e.err);
             } else {
                 if (fifomsg.e.err) {
                 } else {
-                    fifomsg.e.err = 1;
-                    if (*fifo_cnt & 0x4000) {
-                        *fifo_cnt |= 0xc000;
-                    } else {
-                        state = func_02007a58();
-                        if (*fifo_cnt & 2) {
-                            func_02007a6c(state);
-                        } else {
-                            *(volatile u32 *)&fifo_cnt[2] = fifomsg.raw;
-                            func_02007a6c(state);
-                        }
-                    }
+                    fifomsg.e.err = TRUE;
+                    (void)PXIi_SetToFifo(fifomsg.raw);
                 }
             }
         } else {
         }
     }
 }
-#pragma optimization_level 4
 
 /* FSi_ReleaseCommand: under an interrupt lock, unlink the file from the
  * archive list, clear its BUSY/CANCEL/SYNC/ASYNC/OPERATING status bits
@@ -1326,6 +1363,49 @@ int func_0200b520(Unk0200a528File *file)
     return file->error == 0;
 }
 
+/* FSi_CutFromListCore / FSi_AppendToList: unlink a file then append it as the
+ * archive list tail. FileLink stores next at +0 and prev at +4 (the swapped
+ * public names); nx is declared first so mwccarm colours pr into r1 and nx
+ * into r2. Evidence: the +0/+4 cut and dummy-head walk at archive+0x20 in
+ * 0x0200b564. */
+static inline void Unk0200a528_CutFromListCore(Unk0200a528FileLink *trg)
+{
+    Unk0200a528File *const nx = trg->prev;
+    Unk0200a528File *const pr = trg->next;
+    if (pr)
+        pr->link.prev = nx;
+    if (nx)
+        nx->link.next = pr;
+}
+
+static inline void Unk0200a528_AppendToList(Unk0200a528File *elem, Unk0200a528File *list)
+{
+    Unk0200a528FileLink *const trg = &elem->link;
+    Unk0200a528_CutFromListCore(trg);
+    {
+        while (list->link.prev)
+            list = list->link.prev;
+        list->link.prev = elem;
+        trg->next = list;
+        trg->prev = 0;
+    }
+}
+
+static inline int Unk0200a528_IsFileSyncMode(const volatile Unk0200a528File *p)
+{
+    return (p->stat & 4) ? TRUE : FALSE;
+}
+
+static inline int Unk0200a528_IsArchiveSuspended(volatile const Unk0200a528Archive *p_arc)
+{
+    return (p_arc->flag & 8) ? TRUE : FALSE;
+}
+
+static inline int Unk0200a528_IsArchiveRunning(const volatile Unk0200a528Archive *p_arc)
+{
+    return ((p_arc->flag & 0x10) != 0);
+}
+
 /* FSi_SendCommand: queue command on the file, append it to the archive list
  * and either start it immediately, return for a later async run, or sleep
  * until OPERATING and run it synchronously. Reproduces the public NitroSDK
@@ -1335,67 +1415,52 @@ int func_0200b520(Unk0200a528File *file)
 int func_0200b564(Unk0200a528File *file, u32 command)
 {
     Unk0200a528Archive *const arc = file->arc;
-    const int bit = (int)(1u << command);
-    Unk0200a528File *next;
-    Unk0200a528File *prev;
-    Unk0200a528File *list;
-    const volatile Unk0200a528File *volatile_file = file;
-    const volatile Unk0200a528Archive *volatile_arc = arc;
-    u32 state;
+    const int bit = (1 << command);
 
     file->command = command;
     file->error = 2;
     file->stat |= 1;
 
-    state = func_02007a58();
+    {
+        u32 state = func_02007a58();
 
-    if (arc->flag & 0x80) {
-        func_0200a640(file, 3);
-        func_02007a6c(state);
-        return 0;
-    }
-
-    if ((bit & 0x1fc) != 0)
-        file->stat |= 4;
-
-    next = file->link.next;
-    list = (Unk0200a528File *)&arc->list;
-    prev = file->link.prev;
-    if (next != 0)
-        next->link.prev = prev;
-    if (prev != 0)
-        prev->link.next = next;
-    while (list->link.prev)
-        list = list->link.prev;
-    list->link.prev = file;
-    file->link.next = list;
-    file->link.prev = 0;
-
-    if (!((volatile_arc->flag & 8) ? 1 : 0) && !((volatile_arc->flag & 0x10) ? 1 : 0)) {
-        arc->flag |= 0x10;
-        func_02007a6c(state);
-
-        if ((arc->proc_flag & 0x200) != 0)
-            (void)(*arc->proc)(file, 9);
-
-        state = func_02007a58();
-        file->stat |= 0x40;
-
-        if (!((volatile_file->stat & 4) ? 1 : 0)) {
-            func_02007a6c(state);
-            func_0200b48c(file);
-            return 1;
+        if (arc->flag & 0x80) {
+            func_0200a640(file, 3);
+            (void)func_02007a6c(state);
+            return 0;
         }
 
-        func_02007a6c(state);
-    } else if (!((volatile_file->stat & 4) ? 1 : 0)) {
-        func_02007a6c(state);
-        return 1;
-    } else {
-        do {
-            func_02006428(&file->queue);
-        } while (!(file->stat & 0x40));
-        func_02007a6c(state);
+        if ((bit & 0x1fc) != 0)
+            file->stat |= 4;
+
+        Unk0200a528_AppendToList(file, (Unk0200a528File *)&arc->list);
+
+        if (!Unk0200a528_IsArchiveSuspended(arc) && !Unk0200a528_IsArchiveRunning(arc)) {
+            arc->flag |= 0x10;
+            (void)func_02007a6c(state);
+
+            if ((arc->proc_flag & 0x200) != 0)
+                (void)(*arc->proc)(file, 9);
+
+            state = func_02007a58();
+            file->stat |= 0x40;
+
+            if (!Unk0200a528_IsFileSyncMode(file)) {
+                (void)func_02007a6c(state);
+                func_0200b48c(file);
+                return 1;
+            }
+
+            (void)func_02007a6c(state);
+        } else if (!Unk0200a528_IsFileSyncMode(file)) {
+            (void)func_02007a6c(state);
+            return 1;
+        } else {
+            do {
+                func_02006428(&file->queue);
+            } while (!(file->stat & 0x40));
+            (void)func_02007a6c(state);
+        }
     }
 
     return func_0200b520(file);
