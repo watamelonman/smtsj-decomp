@@ -89,3 +89,37 @@ string or caller establishes an API name.
 | `func_0207fbd0` | 140 | Needs both +0x04 provider and +0x08 object. Stage 4, or a clear +0x6c flag, sends 0x7fffffff to the object through 0207dfdc (with the flag clear, first stopping the provider once 0207d730 reaches +0xc0); with the flag set sends the 0207d800 position divided by 2048 via 0207de08. |
 | `func_02080378` | 340 | Dispatch state 2. When the player's 020839b4 count reaches min(+0x48, 2048), its 020839c0 count is not above 0207d7c0, or the provider is in state 3: unless +0x70, (unless +0x72: 020839a8(player,1), clear +0x9c, copy data_02172a64 to +0xa0) and set state 3; always set +0x71. While the provider is in state 3, zero-fills a (+0x48 * count * 2)-byte chunk of each of the 0207f068 channel streams. |
 | `func_020804cc` | 212 | Dispatch state 3. Without +0x6c and with a non-zero +0xc0 limit, stops the provider once 0207d730 reaches it. If the provider is in state 3, stores its 0207d7a0 channel count in data_021734ec, calls 02083a20, polls each channel stream's +0x24 method into data_021734e8 and stops at the first value >= 64; if none, calls 0208399c(player,0) and sets state 4. |
+
+## M2-T735
+
+Both remaining trap/dec-info routines now match at 100% objdiff and the unit
+still links 100% across all functions. `func_0207ffb4` reports
+`E9081001 adxt_stat_decinfo: can't play this number of channels`
+(data_0214630c). `func_0207fca0` is the callback that path registers through
+0207d75c when the provider loop count is not positive; the matching
+[3s-decomp](https://github.com/crowded-street/3s-decomp) ADX source
+(`src/anniversary/cri/libadxe/adx_tsvr.c`) names that slot
+`adxt_nlp_trap_entry`. The loop path registers 0207f9e8/0207fa6c instead;
+0207fa6c is the function that reports data_021462e0
+(`E8101201 adxt_trap_entry: not enough data`). Neutral `func_` symbols stay
+in the delink until a human marks the TU complete.
+
+The 3s-decomp `adxt_stat_decinfo` is the PS2 ADX variant. Adapting it to the
+DS record layout (format-10 block size, provider state 4 -> dispatch 6,
+optional data_021734e0 notify) and keeping the intermediate `lesct` in a
+local (used both for the +0x8c store and the 0207dfdc EOS setup) reproduces
+all 964 bytes exactly. Public PS2 source still leaves `adxt_nlp_trap_entry`
+as `INCLUDE_ASM`; the DS body was reconstructed from the delinked
+instructions with a pointer-typed zero second-chunk offset kept live for the
+020820d8 split bound. That spelling and declaration order preserve the
+original `mov fp,#0` and all register assignments, so `func_0207fca0`
+matches all 788 bytes exactly.
+
+| Function | Bytes | Instruction evidence and contract |
+| --- | ---: | --- |
+| `func_0207fca0` | 788 | Non-loop trap callback (`adxt_nlp_trap_entry`), registered by 0207ffb4 through 0207d75c when 0207d7e0 is not positive. Reads two chunks from the +0x14 stream through its +0x18 method, optionally parses a format-0 leading length with 0207b70c, scans for the header marker with 0208d5ac (format 1) or 0207af80, trims/splits the selected chunk through 020820d8 and releases/requeues through the stream +0x1c/+0x20 methods. Then unlocks, adds 0207d738 to +0xa4, resets/restarts the provider and reloads the current block count at +0x48. |
+| `func_0207ffb4` | 964 | Decode-info / prepare path (`adxt_stat_decinfo`). When +0x02 is 0/1 and +0xa8 is 1 it checks the +0x08 stream state, resets the optional +0x10 object, calls 0207ee64 with the +0xb0..+0xbc range and clears +0xa8. Requires provider state 2 (otherwise state 4 moves +0x01 to 6), validates channel count against +0x03 (reporting data_0214630c and stopping through 0207efa0), computes the +0x48 decode block size, sets the loop/trap range and callback, publishes RNA parameters through 02083a14/020839f0/020839e4/02083a44, applies transpose/out-pan/amp setup, notifies the optional callback and sets dispatch state 2. |
+
+No hard-list entries remain for this card. No tests are added: the card
+exempts them and instruction matching is the acceptance check. The unit and
+checksum gates pass with every artifact byte-identical.

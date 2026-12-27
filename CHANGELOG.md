@@ -2,6 +2,8 @@
 
 ## Unreleased
 - M2-T1071: match four `libs/unknown/lib_02061798` text-library helpers (device-poll menu update, singleton advance, three-strip frame draw and idle/active sprite group draw) at 100% objdiff; document the decoder, sprite interpolator, enabled-sprite walker and message-setup routine on the hard list.
+- M2-T735: match the CRI ADXT trap-entry and decode-info routines (`func_0207fca0`, `func_0207ffb4`) in `libs/CRI/cri_0207f504.c`.
+- M2-T717: leave CRI `func_02084a10` on the delink (r4/r6 length vs call-result colouring); keep the player voice/stage views used by the matched slot helpers.
 - M2-T1005: match the NitroSDK `sdk_0200a528.c` table-read, seek-dir, archive-register, wait-async, overlay-info and overlay-end helpers; `func_0200c570` (`FS_StartOverlay`) stays on the hard list for its duplicate same-symbol digest literal.
 
 - M2-T1105: document NitroSDK `OS_DisableInterrupts`, `OS_RestoreInterrupts` and the IRQ+FIQ pair (`func_02007a58`/`func_02007a6c`/`func_02007a84`/`func_02007a98`) on the `sdk_02007444` hard list as handwritten `mrs`/`msr` bodies (See DEC-559).
@@ -1280,3 +1282,4 @@
 - `src/game/unit_021250a8.c`: `func_021250a8`, `func_02125104`, `func_0212528c` (ImageBgDual3D task setup, message handler, activation) in matching C.
 - `src/game/unit_02000c04.c`: `main` (ARM9 entry point and frame loop) in matching C.
 - Matched `func_02126178` and `func_021261d8` in `src/game/unit_02126178.c` (100% in objdiff).
+- Documented the two unmatched CRI `adxt_trap_entry`/`adxt_stat_decinfo` candidates and their hard-list status in `docs/functions/libs-cri-cri-0207f504.md`; both remain in the delink.

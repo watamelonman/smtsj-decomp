@@ -1,4 +1,4 @@
-# CRI unit 02084384 — M2-T713 / M2-T714 / M2-T715
+# CRI unit 02084384 — M2-T713 / M2-T714 / M2-T715 / M2-T717
 
 A public-source search for CRI/ADX Nintendo DS runtime source found no matching
 implementation. The CRI public repository listing
@@ -100,3 +100,48 @@ All eight match at 100% in objdiff. The unit remains linked from the delink.
 ### M2-T716 hard list
 
 None.
+
+## M2-T717
+
+A public-source search for CRI/ADX source again found no matching DS runtime
+implementation (the CRI C# ADX LE and 3s-decomp pages do not contain this
+decoder). The reconstruction follows the delinked ARM instructions. The
+definition is not in C: the TU keeps linking `func_02084a10` from the delink
+so the match gate still sees all other C definitions at 100% and the checksum
+gate keeps the original image.
+
+| Function | Evidence and contract |
+| --- | --- |
+| `func_02084a10` | 1344-byte player decode step. Players with one entry (+0x3 == 1) either drain the source at +0x10 through its vtable +0x24/+0x18 entries, or forward from the +0x28 staging buffer once fewer than six halfwords remain; players with two entries drive both sources in parallel. Selected buffers are resampled through `0208d710` into +0x28 using the +0x30/+0x2c counters, then submitted to the +0x10/+0x14 voices through vtable +0x1c/+0x20; the +0x20/+0x24 children supply the per-voice buffer sizes through `02086184`/`0208636c`, and `020820d8` splits a partly consumed buffer. All objects and buffers are borrowed. |
+
+### M2-T717 hard list
+
+`func_02084a10` (1344 bytes) stays on the delink. A C reconstruction of the
+same size (340 instructions) reaches 96.80% in objdiff. mwccarm 2.0/sp1p5
+colours the first call result (`unk_024` / later `02086184`) in `r4` and the
+decode length in `r6`/`r5`; the original keeps length in `r4` and that call
+result in `r6`. The same swap shows up at every use, and it also shifts the
+scratch register for `unk_032` (`r1` vs `r7`) and the store/load interleave
+after resample.
+
+Tried without reaching 100%:
+
+- Declaration order of `length` / `source` / `used` / `consumed` / `half`
+  only rotates `r5`/`r6`; the first `blx` return stays in `r4`.
+- Reusing `length`/`source` for the two-voice `unk_024` results (so those
+  paths share the original `r4`/`r5` homes) and a nested `other` for the
+  stereo `02086184` compare.
+- `u16` length/consumed/half (352 instructions, extra narrowing).
+- Splitting `avail` from `used`; `register` locals; dummy early stores.
+- Writing the two-voice arm first (`unk_003 != 1`) does give `length` in
+  `r4` there, but flips `bne`/`beq` and still colours the one-entry `unk_024`
+  result in `r4`.
+- Scoped `opt_propagation off`, `opt_common_subs off`, `opt_lifetimes off`,
+  `opt_strength_reduction off` and `opt_rotateloops off` as already used
+  elsewhere in this repo. `opt_propagation off` is the best at 96.80%.
+- m2c of the delinked body; its `u16 var_r4` length guess does not match the
+  original `ldr r4, [sp, #0x24]` 32-bit chunk-size load.
+
+A human can use `tools/decompme.py` (platform `nds_arm9`) to open a scratch.
+No assembly replacement or byte blob was added. The unmatched definition was
+removed so the gate and image remain correct.
