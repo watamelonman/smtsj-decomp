@@ -1371,3 +1371,72 @@ void func_0205a508(Unk058a1cCanvas *canvas, Unk058a1cTex *tex, Unk058a1cBlitRect
         }
     }
 }
+
+/** Decode the two GX texture size fields to pixel counts for storage calculations. */
+static inline s32 textureExtent(u32 code)
+{
+    switch (code) {
+    case 0: return 8;
+    case 1: return 16;
+    case 2: return 32;
+    case 3: return 64;
+    case 4: return 128;
+    case 5: return 256;
+    case 6: return 512;
+    case 7: return 1024;
+    default:
+        func_02007e94();
+        return 8;
+    }
+}
+
+/**
+ * Report texture and palette byte counts and pixel extents independently.
+ * func_0205acd4 advances by the first count and func_0205ac68 stores the extents.
+ * The borrowed descriptor holds format, width code and height code in that order.
+ */
+void func_0205aa78(void *bounds, u32 *bytes, u32 *palette, u16 *width, u16 *height)
+{
+    u32 *desc = bounds;
+    s32 w = textureExtent(desc[1]);
+    s32 h = textureExtent(desc[2]);
+
+    switch (desc[0]) {
+    case 2:
+        if (bytes)
+            *bytes = w * h / 4;
+        if (palette)
+            *palette = 8;
+        break;
+    case 3:
+        if (bytes)
+            *bytes = w * h / 2;
+        if (palette)
+            *palette = 32;
+        break;
+    case 4:
+        if (bytes)
+            *bytes = w * h;
+        if (palette)
+            *palette = 512;
+        break;
+    case 1:
+    case 6:
+        if (bytes)
+            *bytes = w * h;
+        if (palette)
+            *palette = 512;
+        break;
+    default:
+        func_02007e94();
+        if (bytes)
+            *bytes = 32;
+        if (palette)
+            *palette = 32;
+        break;
+    }
+    if (width)
+        *width = w;
+    if (height)
+        *height = h;
+}

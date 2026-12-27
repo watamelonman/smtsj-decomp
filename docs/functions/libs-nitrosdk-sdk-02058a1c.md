@@ -82,9 +82,19 @@ replaces only nonzero source indices. The 2-bit writer narrows both the shifted 
 and the mask to bytes. In `func_0205a644`, a volatile destination read preserves the
 separate empty check and byte reload observed in the original instructions.
 
+## M2-T970
+
+- `func_0205aa78` (496 bytes, 100%) decodes GX size codes 0 through 7 into
+  8 through 1024 pixels. Each output is optional. Formats 2 and 3 pack four
+  and two pixels per byte and use 8 and 32 palette bytes respectively.
+  Formats 4, 1 and 6 use one byte per pixel and 512 palette bytes. The
+  offset calculation in `func_0205acd4` and extent stores in `func_0205ac68`
+  establish the output order. The local NitroSDK sources yielded no matching
+  implementation for this descriptor.
+
 ## Hard list
 
-Four functions remain delinked because register allocation or instruction scheduling still
+Five functions remain delinked because register allocation or instruction scheduling still
 differs.
 
 - `func_0205a0d8` (plot one texel; formats 2/3/1-4-6): every case matches except the 2-bit
@@ -102,6 +112,18 @@ differs.
   register colouring (original: out r4, w r5, texel r6, i r7, j r8, src width fp, src lr) and in
   where `movgt` (colour override) is scheduled. Tried: inline 8-bit get/set helpers and several
   declaration orders.
+
+- `func_02058fd0` (2100 bytes, delinked) selects an 8- or 12-byte frame,
+  prepares the four corners, writes translation, rotation and scale, then
+  submits the quad through `func_0205798c`. An m2c-based draft reached 98.27%
+  with individual rectangle field copies, layer arguments on the depth reads,
+  unsigned 16-bit angle narrowing and inline matrix writes. MWCC assigned
+  the frame to r4 and x offset to r5 instead of r5 and fp. The offset-only
+  translation and sine/cosine loads also differed in scheduling. Tried varying
+  offset types, factoring the depth conversion and a bounded decomp-permuter
+  search. The best permuter candidate read an uninitialized offset on flag 4
+  and was discarded. Start a scratch with the layer-dependent depth calls
+  and preserve the three distinct translation branches.
 
 A decomp.me scratch for each (tools/decompme.py) is the suggested next step. No tests were
 added because this card uses instruction matching and the ROM checksum as its oracle.
