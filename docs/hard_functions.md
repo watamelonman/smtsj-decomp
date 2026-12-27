@@ -1,5 +1,8 @@
 # Hard list: functions skipped by the 2026-10-14 hand-matching batch
 
+- `func_02008644` (M2-T738): MIi_CpuClear16 handwritten SP1P3_BUG `blt`/`b` pairs; C cannot emit them
+- `func_0200866c` (M2-T739): MIi_CpuCopy16 handwritten SP1P3_BUG `blt`/`b` pairs around `ldrh`/`strh`/`add`; C cannot emit them
+
 Each line: function, card, reason. Candidates for decomp.me (tools/decompme.py).
 
 - `Unk02e000_GetWorkArea` (M1-T649): left out of the card
@@ -248,3 +251,25 @@ Local verify/cmp now use `-z`. The project gates (objdump-free objdiff) were nev
   from the exact public MSL `ansi_fp.c` body.
 - `func_0201cff0` (binary64 add, 792 B), `_dmul` (868 B), `_dadd` (948 B):
   hand-written runtime assembly; no C attempt.
+
+## M2-T827 (libs/NitroSDK/sdk_02005c80)
+
+- `func_02005d6c` (`OS_GetLockID`, 104 B): left out; public `asm s32` with two
+  `clz` instructions and SP1P3 branch pairs. No C CLZ intrinsic; software
+  loops emit `tst`/`lsr`.
+- `func_0200676c` (`OS_InitContext`, 132 B): left out; public `asm void` with
+  SP1P3 `bne/b` pairs. C emits predicated `subne`/`movne`/`moveq` (108–112 B,
+  71%).
+- `func_020073c8` (`OSi_DisplayExContext` final-ROM, 124 B): left out; inline
+  `mrs`/`msr` CPSR switch and `bx` into the user handler. No CPSR intrinsic.
+
+## M2-T1105 (libs/NitroSDK/sdk_02007444)
+
+- `func_02007a58` (`OS_DisableInterrupts`, 20 B): left out; public `asm OSIntrMode`
+  `mrs`/`orr #0x80`/`msr`/`and`/`bx lr`. No CPSR intrinsic (See DEC-559).
+- `func_02007a6c` (`OS_RestoreInterrupts`, 24 B): left out; public `asm OSIntrMode`
+  `mrs`/`bic`/`orr`/`msr`/`and`/`bx lr`. Same CPSR gap.
+- `func_02007a84` (`OS_DisableInterrupts_IrqAndFiq`, 20 B): left out; same disable
+  sequence with mask `0xc0`.
+- `func_02007a98` (`OS_RestoreInterrupts_IrqAndFiq`, 24 B): left out; same restore
+  sequence with mask `0xc0`.

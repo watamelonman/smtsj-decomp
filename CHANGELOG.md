@@ -2,6 +2,31 @@
 
 ## Unreleased
 - M2-T956: Verify exact matches for the CRI work-size query, playback start and both fade conversions. Keep slot setup (`func_0208b4fc`) in the delink pending a register match.
+- M2-T892: Match six Mobiclip playback routines covering display reset, fade and buffer switching, PCM refill, frame decode, output and cleanup.
+- M2-T891: Match playback timer shutdown, the VCOUNT hand-off, newly pressed input and held L+R+SELECT+START checks, player initialization, slot advance and source binding in `sdk_0208e1f0.c`. `func_0208e574` remains delinked.
+- M2-T829: Match NitroSDK thread reschedule, init and create, the arena initialization helpers and the heap `DLInsert` (seven functions) in `libs/NitroSDK/sdk_02005c80.c`.
+- M2-T742: match NitroSDK alarm insertion and dispatch, low-entropy sampling, asynchronous DMA fill and chunked GX submission. OS_ResetSystem remains delinked for its stack switch.
+- M2-T741: match NitroSDK `OS_GetTick`, `OSi_SetTimer`, `OS_CancelAlarm`, `OSi_UnlockVram`, `MI_DmaCopy32Async`, `MIi_CheckAnotherAutoDMA`, `MIi_FIFOCallback` and `MI_SendGXCommandAsyncFast` in `sdk_02007444.c`.
+- M2-T740: match NitroSDK `OS_InitTick`, `OS_SetAlarm`, `OS_GetOwnerInfo`, `MI_DmaFill32`, `MI_DmaCopy32`, `MI_DmaCopy16`, `MI_WaitDma` and `MI_StopDma` in `sdk_02007444.c`.
+- M2-T739: match NitroSDK `OSi_CountUpTick`, `OS_InitAlarm`, `OS_InitVAlarm`, `OS_InitReset`, `OSi_InitVramExclusive`, `MIi_CheckDma0SourceAddress` and `MIi_DMACallback` in `sdk_02007444.c`; `MIi_CpuCopy16` stays on the hard list as handwritten SP1P3 conditional-asm.
+- M2-T1006: match the NitroSDK `sdk_0200a528.c` PXI receive-FIFO handler, command translator, read-dir/find-path/send-command helpers, archive-table loader, ROM initializer and SHA-1 source update (`func_0200a528`, `func_0200a69c`, `func_0200aa60`, `func_0200b564`, `func_0200b898`, `func_0200bab0`, `func_0200c070`, `func_0200c854`).
+- M2-T1071: match four `libs/unknown/lib_02061798` text-library helpers (device-poll menu update, singleton advance, three-strip frame draw and idle/active sprite group draw) at 100% objdiff; document the decoder, sprite interpolator, enabled-sprite walker and message-setup routine on the hard list.
+- M2-T738: match NitroSDK `OSi_SetTimerReserved`, `OS_WaitVBlankIntr`, `OSi_CommonCallback`, `OSi_SendToPxi`, `OS_GetMacAddress`, the four-channel `MI_StopDma` sequence and `MIi_DMAFastCallback` in `sdk_02007444.c`; `MIi_CpuClear16` stays on the hard list as handwritten SP1P3 conditional-asm.
+- M2-T735: match the CRI ADXT trap-entry and decode-info routines (`func_0207fca0`, `func_0207ffb4`) in `libs/CRI/cri_0207f504.c`.
+- M2-T717: leave CRI `func_02084a10` on the delink (r4/r6 length vs call-result colouring); keep the player voice/stage views used by the matched slot helpers.
+- M2-T1005: match the NitroSDK `sdk_0200a528.c` table-read, seek-dir, archive-register, wait-async, overlay-info and overlay-end helpers; `func_0200c570` (`FS_StartOverlay`) stays on the hard list for its duplicate same-symbol digest literal.
+
+- M2-T1105: document NitroSDK `OS_DisableInterrupts`, `OS_RestoreInterrupts` and the IRQ+FIQ pair (`func_02007a58`/`func_02007a6c`/`func_02007a84`/`func_02007a98`) on the `sdk_02007444` hard list as handwritten `mrs`/`msr` bodies (See DEC-559).
+- M1-T1144: document the kind-3 select input callback `func_020c25d0` on the hard list in `game/unit_020bd5f0` (best compiled draft 11228/10948 bytes, frame 0x270 vs 0x278); it stays linked from the delink.
+
+- M1-T993: match all eight ScanVisor drawing, refresh and interaction functions in `src/ScanVisor.c`, including `func_020a4a70` at 100% via typed integer-to-float conversion helpers.
+- M2-T1104: match NitroSDK `OS_Terminate` and `MI_SetWramBank` in `sdk_02007444.c`; `OSi_AlarmHandler` and `OS_EnableInterrupts` stay on the hard list as assembly-only bodies (See DEC-558).
+- M1-T1143: document the kind-0 list input callback `func_020bda18` on the hard list in `game/unit_020bd5f0` (best objdiff 98.87% at 6180/6184 bytes); it stays linked from the delink.
+- M2-T856: Match `NNS_SndArcSetup` (`func_0202b1a4`) in `libs/unknown/lib_0202b124.c`, which reads the archive header and loads the info, FAT and optional symbol blocks.
+- M1-T1142: document the kind-0 list draw callback `func_020bfddc` on the hard list in `game/unit_020bd5f0` (best objdiff 96.14% at 3704/3712 bytes); it stays linked from the delink.
+- M2-T855: Match eight NitroSystem sound helpers in `libs/unknown/lib_0202b124.c` (archive file read, heap load-state, group and bank loaders, StartSeqArc, LoadSingleWave, stream main and LoadWaveArcTable).
+- M2-T828 matches `OS_SetThreadPriority`, `OS_Sleep`, `OS_SendMessage`, `OS_ReceiveMessage`, `OS_JamMessage` and `OS_LockMutex` in NitroSDK `sdk_02005c80.c`; `OSi_ExceptionHandler` and `OSi_SetExContext` join the hard list (See DEC-557).
+- M2-T827 matches `OS_WakeupThread`, `OS_FreeToHeap`, `OS_InitArenaEx`, `OS_InitException` and `OSi_InsertLinkToQueue` in NitroSDK `sdk_02005c80.c`; `OS_GetLockID`, `OS_InitContext` and the `OSi_DisplayExContext` final-ROM inline-asm body join the hard list.
 - M2-T847: Match five CRI work-record and slot routines (record creation/teardown, slot update/opening and channel value setter) in `cri_0207dc1c.c`.
 - M2-T834: match `func_0204d7d8` in `libs/unknown/lib_0204d1bc.c` (the two-argument-predicate slot scan); the 4256-byte condition evaluator `func_0204d938` is documented on the hard list (literal-pool placement differs).
 - Document the ARM9 context-save relocation and clarify that unlocking a mutex wakes waiters without assigning a new owner.
@@ -19,6 +44,7 @@
   in `libs/unknown/lib_020b8ac8.c` at 100% objdiff.
 
 - M2-T323: match the 0205f70c creation thunk, pixel copier, full 792-byte text renderer and polling callback in `libs/unknown/lib_0205f70c.c`, with the borrowed renderer state view in `include/libs/unknown/lib_0205f70c.h`.
+- M2-T1070: match eight more `libs/unknown/lib_02061798` text-library helpers (vector append, buffer append, state switch, text measurement, glyph metrics, object cleanup, formatted glyph conversion and message state) at 100% objdiff.
 - Matched eight more `libs/unknown/lib_02061798` functions (text setup, skip and count helpers, transition countdowns; M2-T1068).
 - M2-T1069: match the text-library record registration, setup dispatch, packed text counter, render-state reset, strip draw, state update and flag-application helpers at 100% objdiff.
 - M2-T1067: match eight text-library registry, update, status, fade-quad and
@@ -28,6 +54,7 @@
   at 100% objdiff; verify the full 96-byte `func_02062208` candidate against the
   ROM, and keep the eight-function goal blocked on the documented human-owned
   symbol split that stores its unreachable epilogue as `func_02062264`.
+- M2-T1004: match the NitroSDK `sdk_0200a528.c` FS fast-open command/file open, async command walker, archive async-end handler, read-file core and overlay image loader, plus the overlay digest comparison and Hash2 HMAC wrapper.
 - M2-T1003: match the NitroSDK `sdk_0200a528.c` release-command/archive/path and ROM-archive helpers, file seek/load-archive/overlay-load helpers, packed-name/string compare and SHA-1 reset; document `func_0200c570` on the hard list for its duplicate same-symbol literal relocation.
 - M1-T1085: matched 2 of 4 functions in `game/unit_020aa118` (`func_020ae550`
   and `func_020aadcc` at 100% objdiff); `func_020adb30` and `func_020ab97c`
@@ -1265,3 +1292,4 @@
 - `src/game/unit_021250a8.c`: `func_021250a8`, `func_02125104`, `func_0212528c` (ImageBgDual3D task setup, message handler, activation) in matching C.
 - `src/game/unit_02000c04.c`: `main` (ARM9 entry point and frame loop) in matching C.
 - Matched `func_02126178` and `func_021261d8` in `src/game/unit_02126178.c` (100% in objdiff).
+- Documented the two unmatched CRI `adxt_trap_entry`/`adxt_stat_decinfo` candidates and their hard-list status in `docs/functions/libs-cri-cri-0207f504.md`; both remain in the delink.

@@ -107,7 +107,9 @@ Objdiff: 100%.
 ## func_020619f8 — 12 bytes
 
 Tail wrapper for `func_02061970`, with the font id passed in r0 (call site
-`0x02061b9c`). Objdiff: 100%.
+`0x02061b9c`). The declaration keeps a second, unused argument because
+`func_02061ae4` sets r1 to the glyph index before calling it, matching the
+original call sequence. Objdiff: 100%.
 
 ## func_02061e98 — 28 bytes
 
@@ -932,3 +934,193 @@ bit 8 (0x100) sets +0x64 to 2 and calls `func_020bac48`; bit 2 calls
 `func_020bac34` with 0/1/2; bit 9 (0x200) sets the +0x68 byte to 10. Call
 sites span the message/task UI (for example 0x0203c840, 0x020d2238 and
 0x020f32b8). Objdiff: 100%.
+
+
+## M2-T1070 source search
+
+Rechecked the public NitroSystem/NitroSDK font and text-canvas sources and the
+local pret/pokeplatinum references for the eight helpers below. No matching
+public implementation of the vector append, packed-run measurement, metric
+layout, object state cleanup, formatted glyph conversion or message state
+helper was identified; the bodies follow the ARM instructions and retain the
+neutral linker symbols. The header adds only borrowed views observed at the
+call sites: `Unk061798U16Vec`, `Unk061798FontInfo`/`Unk061798FontData`, the
+object words `+0x54`, `+0xa8`, `+0xac`, and the signed buffer count.
+
+## func_020634a0 — 220 bytes
+
+Appends text to a caller-owned halfword vector (`u16 *buf`, `s32 count`,
+`s32 capacity`). A plain string is measured by `func_0201703c`, clamped to
+`limit`, copied with `func_02008904` and counted; a `0xffff` stream pushes the
+low byte and, when nonzero, the high byte of each packed halfword through
+`Unk0d297c_PushU16`, stopping at zero or `0xfffe` and honoring `limit`.
+Call sites at report addresses such as `0x02062c14` pass the vector in r0, the
+halfword source in r1 and a bound in r2. `u16` high/low temporaries preserve
+the original shift/mask and register order. Objdiff: 100%.
+
+## func_02063954 — 220 bytes
+
+Appends `text` and `code` to the global text buffer descriptor at
+`data_0216b5a0`. A null text pointer writes the terminator-like code `0x8001`,
+advances the descriptor pointer and returns the new pointer; otherwise it
+measures the text with `func_0201703c`, clamps the copy length to the
+`511 - count` remaining capacity, copies into `data_0216b5a8` with
+`func_02008904`, stores `code` when nonzero, advances count and pointer while
+below 512, writes a zero terminator and returns `data_0216b5a8`. The signed
+buffer count gives the original `ldrlt`/`ldrcc` split. Objdiff: 100%.
+
+## func_02065cfc — 220 bytes
+
+Reads the shared `func_02063a50` singleton's `+0x32` signed halfword and its
+incoming `value`, choosing state 1 when the old value is zero and `value > 0`,
+state 2 when old is positive and `value == 0`. Positive values install the
+text selected by `mode` (0: `Unk095560_Unk_09579c`, 1:
+`Unk095560_Call_0a1814`) for the singleton's second render object through
+`func_02061f10(object, -1, 0, 0, text)`, set state words to 2 or call
+`func_0206435c` for state 1 depending on `+0x58`, and store `value` at
+`+0x32`. State 2 on non-positive input calls `func_0206435c` and stores the
+value at both `+0x32` and `+0x34`. Call sites pass `(1, s16 id)` or `(1, 0)`;
+the second argument is signed because both `movgt` and `ble` test it.
+Objdiff: 100%.
+
+## func_02061a04 — 224 bytes
+
+Measures a text run in the selected font, adding `func_020619b8(font, glyph)`
+and `mode` per glyph. A `0xffff` halfword starts a packed byte run whose two
+bytes are each counted unless high is zero, ending at `0xfffe` or zero; plain
+codes accumulate until zero, a `0xffff` switch or a code at or above `0x8000`,
+which returns the running total. Each advance is added to the total before
+mode, matching `add r0,r8,r0; add r8,r0,r4`, and `u16` high/low temporaries
+preserve the shift/mask order. The accumulator's single live range is retained
+with `opt_lifetimes off` (See DEC-556). Objdiff: 100%.
+
+## func_02061ae4 — 240 bytes
+
+Writes four glyph metrics at `out`: width (`+8`) and height (`+0`) come from the
+font header bytes and either the `+0x2c` record bytes for `index < 2550` or
+the fallback `(index - 2550) * header0` and `50 * header1`. With nonzero
+`flag`, an optional `func_02061980` bearing adjusts width. The nonzero flag path
+stores `width + func_020619b8` at `+0xc`, `height + func_020619f8` at `+4` and
+returns the final `func_020619b8`; the zero flag path stores `width + header0`
+and `height + header1` and returns `header0`. `func_020619f8` is called with the
+index in r1, matching the original call setup. Objdiff: 100%.
+
+## func_02062044 — 252 bytes
+
+Clears byte flags `+0x37` and `+0x38` of the object. When the child pointer at
+`+0` is present, it derives `flag = 0`; if `+0x50` is nonzero, `flag` becomes
+the boolean of `+0x54` (otherwise zero), then sets `+0x38` to 2 or calls
+`func_0205a21c(child, 0)`. It reads the font data through `func_02062a2c` and,
+when `data->unk_0010->unk_000c` is 1 or 6, copies `data->unk_000c` into the
+child through `func_02059ea8`; otherwise it fills the child with zero through
+`func_02059ec8`. With no child, it either resets the `+0xb0` state through
+`func_02125f60`/`func_02126178` when positive, or clears and uploads the `+0xa8`
+palette record through `func_02055cb0`, `func_02055b40` and `func_02055990`
+with the font pointer from `func_0206191c`. Returns 1. Objdiff: 100%.
+
+## func_02061d44 — 256 bytes
+
+Formats `value` with `func_02013c3c` into a zero-initialized 16-byte stack
+buffer, measures it with `func_02015118`, and returns the length unchanged
+when it reaches 16. Otherwise each character is converted into a halfword-like
+byte pair in a zero-initialized 32-byte buffer: decimal digits become their
+ASCII code and all other characters become space (`0x20`), with high byte first
+and low byte second. The byte string is then decoded into caller-owned `out`
+through `func_02061c28`. All locals are declared at function scope so the
+compiler emits the original clearing-loop and loop-register allocation.
+Objdiff: 100%.
+
+## func_020659a4 — 256 bytes
+
+Plays a state-dependent sound by `Unk09974c_GetEntryUnk08(id)`: kind 7 plays 83
+and selects state 2; kind 0 plays 19 and selects state 0; otherwise
+`Unk09974c_Unk_09a1e4(id)` decides between the 19/0 fallback and state 1, where
+`Unk0a0ce4_Get_data_02176afc() == 5` plays 198 (otherwise `Unk0caea8_Unk_0caf98`
+with state 1 followed by sound 83). It registers message arguments 8 = `id`
+and 1 = low half of `value` through `func_0204faf0`, then shows message 13,
+12 or 90 depending on the state and repeated entry kind through
+`func_0206597c`, and sets the singleton's `+0x24` word. Writing the switch
+with case 7 before case 0 reproduces the original compare/body layout.
+Objdiff: 100%.
+
+## M2-T1071 source search
+
+Rechecked the public NitroSystem G2D font/text-canvas sources, pret/pokeplatinum
+and zeldaret/ph references for the eight helpers below. No matching public
+implementation of this device-poll menu update, singleton advance, three-strip
+frame, sprite interpolation or message-setup routine was identified. Bodies
+follow the ARM instructions and keep the neutral linker symbols.
+
+## func_02063fb8 — 264 bytes
+
+Polls device 0 for masks 0x20, 0x40, 0x10 and 0x80 and dispatches to the
+menu-move providers (`func_020ba9a4` / `func_020ba9e8` / `func_020baa6c` /
+`func_020baab4`). Mask 1 returns without further work. Mask 2 with singleton
+`+0x64` equal to 1, or 2 when `func_020bac60` is true, stores 1 at `+0x24` and
+calls `func_020bab64`; otherwise a nonzero `+0x60` calls `func_020bab40`.
+Objdiff: 100%.
+
+## func_020640c0 — 260 bytes
+
+Returns unless singleton `+8` is 1, `+0x1c` is active and `func_02060f40` on
+the `+0` render object succeeds. A positive signed `+0x30` countdown is
+decremented and sets `+0x18` when it reaches zero. Mode 1 at `+0x50` polls
+device mask 1 then `func_02063f84`. Mode 2 runs `func_020642bc`: status 1
+polls mask 1; status 3 runs `func_02063fb8` then mask 1; other statuses clear
+`+0x24`, call `func_02065dd8` and clear `+0x18`. Objdiff: 100%.
+
+## func_020644c0 — 300 bytes
+
+Draws a three-strip frame at `(x, y)`. Alpha is
+`abs(45 - angle%90) * 12 / 45 + 19` unless `force_alpha` forces 1. The middle
+width is `(arg3 - 7) * 11` clamped to `[0, 130]`. Submits textures 0x5F00
+(left, width 8), 0x5F01 (right, width 24 at `x+width`) and 0x5F02 (middle,
+width `width+58`), height 12, stride 19, then restores alpha 31.
+`func_02011804` is the existing signed-magnitude helper. Objdiff: 100%.
+
+## func_02064714 — 284 bytes
+
+When `d` is 0, draws five idle sprites from `data_02143e60 + index*5` and ten
+from `data_021443dc + index*10` by interpolating each record with itself at
+`t=0`. When `d` is nonzero, `flag = (f > e)` is forwarded to `func_02064978`
+and `func_02064830`; `e==3` replaces `d` with `5-d`, and `f==3` replaces
+`index` with `(e-3)` as a byte. Objdiff: 100%.
+
+## Hard list (M2-T1071)
+
+- `func_02061c28` (284 bytes): typed candidate compiles to 280 bytes. Control
+  flow (prefix decode via `func_0204f914`, 0xFFFF table walk on the font
+  `+0x2c` records, three-byte fallback store, terminator) matches the ROM.
+  Remaining diffs are callee-saved assignment (`n`/`pos`/`i` in r6/r7/r5 vs
+  r7/r5/r6) and a CSE of the post-loop `i*4` halfword reload (`lsl` + `ldrh`
+  vs reusing the test's shifted index). Tried goto-shaped loops, DEC-541
+  dual spellings of the table load, DEC-029 loop pragmas, `opt_lifetimes
+  off`, a 3+4 stack struct for the unused fallback bytes, and `s8 *` text
+  for the original `ldrsb`. Permuter import scored 625; its multiprocessing
+  queue cannot run in this sandbox. Leave linked from the delink.
+
+- `func_020645ec` (296 bytes): typed candidate compiles to 280 bytes. Signed
+  `/5` interpolation of `x0`/`y0` and unsigned `/5` of extents, extra-color
+  `func_02057dcc(0, 0x20ACFB00, ...)` and `func_02058f10` of `format|1` all
+  match in kind. The original keeps `a` in r8, spills format and a dead
+  `smull` low (lr) for a 24-byte frame, and delays `beq` on flags from an
+  early `cmp` of `+0x20`. Best draft uses a 16-byte frame and compares
+  extra-color late. Leave linked from the delink.
+
+- `func_02064830` (328 bytes): typed candidate compiles to 332 bytes. Flag
+  logic (`cmp`/`cmpne` for c in {1,2}), `ldrb` of the stack scale/group, the
+  five-sprite loop over `data_02143e60`/`data_02143c44` and the 10/8 second
+  table select all match in isolation when the last two parameters are `u8`.
+  That prototype makes `func_02064714` truncate before `stm`, so the
+  parameters stay `s32` (matching 64714 at 100%). The extra four bytes are
+  a predicated second-loop setup (`movgt`/`cmpgt`) vs the original's
+  `i=0; mla; cmp; pople`. Leave linked from the delink.
+
+- `func_020656ac` (440 bytes): typed candidate is the same size and matches
+  every instruction except one: `ldrsb r6, [r0, r2]` (table in r0, index in
+  r2) vs `ldrsb r6, [r2, r0]`. mwcc 2.0/sp1p5 commutes a pool-constant base
+  `0x0212e3bc` so the index becomes Rn; `s8 *volatile` produces the original
+  encoding but adds a stack round-trip. The address has no reloc in
+  `relocs.txt`. The rest of the setup (message-1 concat when mode is 1,
+  `+0x8c` fade, `func_0204fb38` 0x801F/0x8066, `func_02065cfc`) matches.
+  Leave linked from the delink.

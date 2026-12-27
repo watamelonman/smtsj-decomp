@@ -6,7 +6,10 @@
 /** Borrowed view of the module work area at data_02175ce8.
  *  Only the members read by this unit are represented; the +0x1e member is a
  *  halfword count, +0x18 and +0x20 are words. The provider owns the storage;
- *  these helpers add no lifetime guarantee. */
+ *  these helpers add no lifetime guarantee. The +0x32/+0x33 bytes are mode
+ *  flags, the word at +0x34 blocks func_0208e8f0 when equal to one, and
+ *  +0x58..+0x78 are the sequencer words
+ *  read by the playback helpers. */
 typedef struct Sdk0208e1f0Work {
     u8 pad_00[0x18];
     u32 unk_18;
@@ -15,8 +18,27 @@ typedef struct Sdk0208e1f0Work {
     u32 unk_20;
     u32 pad_24;
     u32 unk_28;
-    u8 pad_2c[0x28];
+    u8 pad_2c[6];
+    u8 unk_32;
+    u8 unk_33;
+    u32 unk_34;
+    u32 startTick;
+    u32 pad_3c;
+    s16 *samples[2];
+    u32 offset;
+    u32 blocks;
+    u32 pad_50;
     u32 unk_54;
+    u32 unk_58;
+    u32 unk_5c;
+    s32 unk_60;
+    u32 unk_64;
+    u32 unk_68;
+    u32 unk_6c;
+    u32 unk_70;
+    u32 unk_74;
+    u32 unk_78;
+    float volume;
 } Sdk0208e1f0Work;
 
 extern Sdk0208e1f0Work data_02175ce8;
@@ -65,6 +87,19 @@ u32 func_0208fe58(const Sdk0208e1f0Slots *record);
 
 /** Select VRAM bank B only when the singleton word at +0x54 equals one, otherwise bank A. */
 void *func_0208e554(void);
+/** Stop timers for channels 0 and 1 plus alarm 0 when work +0x32 is
+ *  nonzero, or for channel 0 alone when zero. Send sound command 27 with
+ *  the same channel mask, then flush. */
+void func_0208e3a8(void);
+/** Start the deferred playback hand-off once VCOUNT reaches the blank window. */
+void func_0208e500(void);
+/** Return zero if work +0x34 is one, func_02053800(0, mask) finds no newly pressed bits, or
+ *  work +0x33 is set; otherwise one. The scaled tick quotient it computes
+ *  cannot change the result. */
+u32 func_0208e8f0(u32 mask);
+/** Report whether L, R, SELECT and START are all held on input device 0.
+ *  Always return zero while work +0x33 is set. See sdk_020535cc.h. */
+u32 func_0208e964(Sdk0208e1f0Work *work);
 /** Set mode zero before CRI teardown and the final call to func_0208ef28. */
 void func_0208f020(void);
 /** Return zero for null, otherwise read the +0x20 word through func_0208fa3c. */
@@ -86,12 +121,12 @@ void func_0208f168(Sdk0208e1f0Work *work);
 u32 func_0208f1e8(Sdk0208e1f0Work *work);
 /** Return 1 only when func_0208fbb0 reports exactly one, otherwise 0. */
 u32 func_0208f20c(Sdk0208e1f0Work *work);
-/** Return 1 only when func_0208fc94 reports exactly one, otherwise 0. */
-u32 func_0208f230(Sdk0208e1f0Work *work);
+/** Forward the destination, halfword pitch and filter mode. Return 1 on conversion success. */
+u32 func_0208f230(Sdk0208e1f0Work *work, void *dst, u32 pitch, u32 mode);
 /** Return 1 only when func_0208fe18 reports exactly one, otherwise 0. */
 u32 func_0208f254(Sdk0208e1f0Work *work);
-/** Return 1 only when func_0208fe68 reports exactly one, otherwise 0. */
-u32 func_0208f290(Sdk0208e1f0Work *work);
+/** Decode into the caller's PCM buffer and report whether func_0208fe68 returned one. */
+u32 func_0208f290(Sdk0208e1f0Work *work, s16 *dst);
 /** Select a 0/0x80/0x100 value from the +0x20 and +0x28 work words. */
 u32 func_0208fa54(Sdk0208e1f0Work *work);
 /** Log the module version string, then build one object from source and context. */
