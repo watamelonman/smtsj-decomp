@@ -1,27 +1,21 @@
 # game/unit_0212ee24
 
-## func_0212ee24 (0x0212ee24, size 0x4): not matched
+## func_0212ee24 (0x0212ee24, size 0x4)
 
-The function is a single tail branch, `b 0x0212f634`. It passes its registers
-through and the target returns directly to the caller. The purpose is unknown.
+A single tail branch to 0x0212f634: registers pass through and the target
+returns directly to the caller. The purpose is unknown, so the name is neutral.
 The recorded caller is the call at 0x0208fed8 (`config/arm9/relocs.txt`).
 
-### Attempts
+`#pragma interworking off` is needed. With interworking on, the call compiles to
+a 12-byte `ldr ip` / `bx ip` veneer; an empty function compiles to `bx lr`.
 
-| C source | Result |
-| --- | --- |
-| Empty `void` function | 40%: compiles to `bx lr` (`e12fff1e`), original is `ea000202` |
-| `void` call to `extern void func_0212f634(void)` | 0%: 12 bytes (`ldr ip, [pc]`, `bx ip`, literal) instead of 4 |
+objdiff reports 100%, but `tools/hand/cmp.py` still fails on the call target:
+ours names `func_0212f634`, while the original branch has no symbol.
 
-No source file is committed, so the TU stays linked from the delink.
+## Before marking the TU `complete`
 
-## Hard list
-
-- `func_0212ee24`
-  - `config/arm9/symbols.txt` has no symbol at 0x0212f634 and `relocs.txt` has no
-    relocation for the branch, so a C call has nothing to match against. A human
-    needs to add both.
-  - The surrounding code looks like hand-written assembly: the neighbouring
-    `func_0212ee34` writes r6-r11 without saving them, reads r3 as input and
-    returns with `mov pc, lr`. This suggests the branch is hand-written too, and
-    that it may not be expressible in C under the current flags.
+- `config/arm9/symbols.txt` has no `func_0212f634` and `config/arm9/relocs.txt`
+  has no relocation for this branch. Linking this source would fail on the
+  undefined symbol until a human adds them.
+- The source defines only this function. The rest of the TU's range, including
+  `func_0212ee34` and the routine at 0x0212f634, is still supplied by the delink.
