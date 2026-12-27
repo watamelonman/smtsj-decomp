@@ -5,7 +5,7 @@ extern s32 func_0204f9fc(u32 code);
 /* Prepares the singleton after its active flag is set (0x02065bf4). */
 extern void func_02063a6c(Unk061798ResultB *result);
 /* Decodes a terminated byte string into caller-owned font indices. */
-extern s32 func_02061c28(u32 id, u16 *out, const char *text);
+extern s32 func_02061c28(u32 id, u16 *out, const s8 *text);
 
 /* Provider contracts follow the argument registers in the calls below. */
 extern s32 func_020bab80(void);
@@ -657,6 +657,103 @@ void func_02063f84(Unk061798Object *object)
     object->unk_0000->unk_0084 = 1;
 }
 
+extern void func_020ba9a4(void);
+extern void func_020ba9e8(void);
+extern void func_020baa6c(void);
+extern void func_020baab4(void);
+extern void func_020bab40(void);
+extern void func_020bab64(void);
+extern s32 func_020bac60(void);
+extern s32 func_02060f40(void *object);
+extern void func_02065dd8(void);
+
+/* Polls device 0 for masks 0x20/0x40/0x10/0x80 (menu move) and 1/2 (confirm).
+ * Mask 2 with singleton +0x64 state 1/2 raises +0x24 and restores the saved
+ * menu value; otherwise +0x60 selects the last-entry jump. */
+void func_02063fb8(Unk061798ResultB *result)
+{
+    s32 handled;
+
+    if (func_02053800(0, 0x20) != 0) {
+        func_020ba9a4();
+        return;
+    }
+    if (func_02053800(0, 0x40) != 0) {
+        func_020ba9e8();
+        return;
+    }
+    if (func_02053800(0, 0x10) != 0) {
+        func_020baa6c();
+        return;
+    }
+    if (func_02053800(0, 0x80) != 0) {
+        func_020baab4();
+        return;
+    }
+    if (func_02053800(0, 1) != 0) return;
+    if (func_02053800(0, 2) == 0) return;
+
+    handled = 0;
+    switch (result->unk_0064) {
+    case 1:
+        result->unk_0024 = 1;
+        func_020bab64();
+        handled = 1;
+        break;
+    case 2:
+        if (func_020bac60() != 0) {
+            result->unk_0024 = 1;
+            func_020bab64();
+            handled = 1;
+        }
+        break;
+    }
+    if (handled != 0) return;
+    if (result->unk_0060 == 0) return;
+    func_020bab40();
+}
+
+/* Advances the singleton while +8 is 1 and +0x1c is active. A positive +0x30
+ * countdown ticks down and sets +0x18 when it expires; mode 1 polls device
+ * mask 1, mode 2 runs the status helper and may consume confirm input. */
+void func_020640c0(Unk061798ResultB *result)
+{
+    s32 status;
+
+    if (result->unk_0008 != 1) return;
+    if (result->unk_001c == 0) return;
+    if (func_02060f40(result->unk_0000) == 0) return;
+    if (result->unk_0030 > 0) {
+        result->unk_0030 = result->unk_0030 - 1;
+        if (result->unk_0030 == 0) result->unk_0018 = 1;
+        return;
+    }
+    if (result->unk_0018 == 0) return;
+    if (func_02062a74(result->unk_0000) != 0) return;
+    switch (result->unk_0050) {
+    case 1:
+        if (func_02063f54((Unk061798Object *)result) != 0) return;
+        func_02063f84((Unk061798Object *)result);
+        return;
+    case 2:
+        status = func_020642bc((Unk061798Object *)result);
+        if (status == 1) goto status_one;
+        if (status != 3) goto tail;
+        func_02063fb8(result);
+        func_02063f54((Unk061798Object *)result);
+        goto tail;
+    status_one:
+        func_02063f54((Unk061798Object *)result);
+        return;
+    tail:
+        if (result->unk_0024 == 0) return;
+        result->unk_0024 = 0;
+        func_02065dd8();
+        result->unk_0018 = 0;
+        return;
+    }
+}
+
 /* Sends command 25 with value 0xffff only while the shared singleton is
  * absent; the original always returns one (0x020654a0..0x020654bc). */
 s32 func_02065498(void)
@@ -884,7 +981,7 @@ void func_02061e44(u32 id, u16 *out, s32 letter)
         u16 code = letter + 64;
         text[1] = (code & 0xff00) >> 8;
         text[0] = code;
-        func_02061c28(id, out, text);
+        func_02061c28(id, out, (const s8 *)text);
     }
 }
 
@@ -1427,6 +1524,77 @@ void func_02064410(s32 index)
                   result->unk_0012 + offset, 8, 4, 19);
 }
 
+extern s32 func_02011804(s32 value);
+extern void func_02064978(s32 flag, s32 g, s32 h, s32 d);
+
+/* Draws a three-strip frame at (x, y). The middle width is (arg3-7)*11
+ * clamped to [0, 130]; alpha follows abs(45 - angle%90)*12/45 + 19 unless
+ * force_alpha is set. Textures 0x5F00/0x5F01/0x5F02 are the left, right and
+ * middle strips. */
+void func_020644c0(s32 x, s32 y, s32 angle, s32 arg3, s32 force_alpha)
+{
+    s32 width;
+    u8 alpha;
+
+    alpha = (u8)(func_02011804(45 - (angle % 90)) * 12 / 45 + 19);
+    width = (arg3 - 7) * 11;
+    if (width < 0) width = 0;
+    if (width > 130) width = 130;
+    if (force_alpha != 0) alpha = 1;
+    func_02057fd8();
+    func_02057e18(alpha);
+    func_02058f10(2, 0x5F00, x, y, 8, 12, 19);
+    func_02058f10(2, 0x5F01, x + width, y, 24, 12, 19);
+    func_02058f10(2, 0x5F00 + 2, x, y, width + 58, 12, 19);
+    func_02057e18(31);
+}
+
+/* Draws a group's idle sprites (d == 0), or the active pair through
+ * func_02064978/func_02064830 when d is nonzero. Idle walks five records
+ * from data_02143e60 and ten from data_021443dc. */
+void func_02064714(s32 index, s32 b, s32 c, s32 d, u8 e, u8 f, s32 g, s32 h)
+{
+    s32 i;
+    Unk061798Sprite *p;
+    Unk061798Sprite *q;
+    s32 t;
+    s32 flag;
+
+    (void)c;
+    if (d == 0) {
+        p = &data_02143e60[index * 5];
+        i = 0;
+        q = p;
+        t = i;
+        for (; i < 5; i++) {
+            func_020645ec(q, p, t, t);
+            p++;
+            q++;
+        }
+        {
+            s32 i2;
+            Unk061798Sprite *p2;
+            Unk061798Sprite *q2;
+            s32 t2;
+            p2 = &data_021443dc[index * 10];
+            i2 = 0;
+            q2 = p2;
+            t2 = i2;
+            for (; i2 < 10; i2++) {
+                func_020645ec(q2, p2, t2, t2);
+                p2++;
+                q2++;
+            }
+        }
+        return;
+    }
+    flag = (u32)f > (u32)e;
+    func_02064978(flag, g, h, d);
+    if (e == 3) d = 5 - d;
+    if (f == 3) index = (u8)(e - 3);
+    func_02064830(flag, g, h, d, b, index);
+}
+
 /* Returns when the object state at +8 or its +0x4c flag is zero. Otherwise
  * resets the display registers, applies the +0x74 fade level when +0x70 is
  * set, updates the object, and on active states 1 (with +0xc <= 0) or 5
@@ -1780,7 +1948,7 @@ s32 func_02061d44(u32 id, u16 *out, const char *format, u32 value)
         converted[i * 2 + 1] = (u8)((code & 0xff00) >> 8);
         converted[i * 2] = (u8)code;
     }
-    return func_02061c28(id, out, converted);
+    return func_02061c28(id, out, (const s8 *)converted);
 }
 
 /* Registers message arguments 8/1 for id/value, plays the state-dependent

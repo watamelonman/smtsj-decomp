@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T1071: match four `libs/unknown/lib_02061798` text-library helpers (device-poll menu update, singleton advance, three-strip frame draw and idle/active sprite group draw) at 100% objdiff; document the decoder, sprite interpolator, enabled-sprite walker and message-setup routine on the hard list.
 - M2-T1005: match the NitroSDK `sdk_0200a528.c` table-read, seek-dir, archive-register, wait-async, overlay-info and overlay-end helpers; `func_0200c570` (`FS_StartOverlay`) stays on the hard list for its duplicate same-symbol digest literal.
 
 - M2-T1105: document NitroSDK `OS_DisableInterrupts`, `OS_RestoreInterrupts` and the IRQ+FIQ pair (`func_02007a58`/`func_02007a6c`/`func_02007a84`/`func_02007a98`) on the `sdk_02007444` hard list as handwritten `mrs`/`msr` bodies (See DEC-559).

@@ -508,7 +508,7 @@ s32 func_02061d44(u32 id, u16 *out, const char *format, u32 value);
 void func_020659a4(s32 id, s32 value);
 /* Decodes a terminated byte string into caller-owned font indices using the
  * font's +0x2c table and command prefixes from func_0204f914. */
-s32 func_02061c28(u32 id, u16 *out, const char *text);
+s32 func_02061c28(u32 id, u16 *out, const s8 *text);
 /* Polls device 0 for several input masks and updates menu/shared state. */
 void func_02063fb8(Unk061798ResultB *result);
 /* Advances the singleton while +8 is 1 and +0x1c is active. */
