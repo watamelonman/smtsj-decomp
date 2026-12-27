@@ -59,9 +59,9 @@ human-owned; contracts below come from the original ARM instructions.
 | `func_02059d5c` | Allocates a texture into the first free data_02169974 slot: stores format and size shifts at +0x18/+0x1c/+0x20, names it with `func_02013c3c` and "CreateTex %dx%d" (data_02143bbc), creates the entry, parses the +0x18 parameter block, allocates and clears the two data halves and links them at entry +0x0c/+0x10/+0x58; returns the slot or null after `func_02007e94`. | 100% |
 | `func_02059ae8` | Flips four 20-byte corners by swapping pairs with a -0x1000 offset; flags 0x1000/0x2000/0x4000 select the horizontal, vertical or combined swap sequence. | 100% |
 | `func_02058d04` | Builds a 56-byte draw descriptor from a record, mode, coordinates, scale and flags, fills the bounds from the record's +0x50 table or +0x28/+0x2a fallback, selects a geometry mode and submits slot 0 between the matrix push/pop writes. | 100% |
-| `func_0205a3d8` | 4-bit texel blit that writes only zero destination texels, with the style colour override. | not matched (hard list) |
-| `func_0205a508` | 2-bit texel blit that overwrites destination texels, with the style colour override. | not matched (hard list) |
-| `func_0205a644` | 2-bit texel blit that writes only zero destination texels, with the style colour override. | not matched (hard list) |
+| `func_0205a3d8` | 4-bit texel blit that writes only zero destination texels, with the style colour override. | 100% |
+| `func_0205a508` | 2-bit texel blit that overwrites destination texels, with the style colour override. | 100% |
+| `func_0205a644` | 2-bit texel blit that writes only zero destination texels, with the style colour override. | 100% |
 
 No new module boundary was added: the borrowed global, table and object views live in the source
 file, and the original linker symbols keep their relocation targets. The new functions add a
@@ -75,9 +75,16 @@ M2-T969 adds a draw-state view for `func_020598ac`, a 20-byte corner view for `f
 and extends the 60-byte slot view with the +0x18 parameter block, the +0x28 allocation, the
 +0x2c/+0x30 byte sizes and the +0x34/+0x36 dimension halfwords for `func_02059d5c`.
 
+The three M2-T969 blits borrow a source rectangle with exclusive right and bottom edges
+and a destination origin at offsets +8 (x) and +0 (y). The format switch in the inline
+source reader lets MWCC specialize the packed reads for each blit. A positive colour
+replaces only nonzero source indices. The 2-bit writer narrows both the shifted value
+and the mask to bytes. In `func_0205a644`, a volatile destination read preserves the
+separate empty check and byte reload observed in the original instructions.
+
 ## Hard list
 
-Seven functions remain delinked because register allocation or instruction scheduling still
+Four functions remain delinked because register allocation or instruction scheduling still
 differs.
 
 - `func_0205a0d8` (plot one texel; formats 2/3/1-4-6): every case matches except the 2-bit
@@ -95,20 +102,6 @@ differs.
   register colouring (original: out r4, w r5, texel r6, i r7, j r8, src width fp, src lr) and in
   where `movgt` (colour override) is scheduled. Tried: inline 8-bit get/set helpers and several
   declaration orders.
-
-For the three M2-T969 blits below, additional trials used inline packed-pixel readers and
-writers, all six orders of the width and coordinate arguments, and all 120 setup orders for the
-two buffers, stride and extents. Separating declarations from initialization and nesting the
-write under a zero check still left register and scheduling differences.
-
-- `func_0205a3d8` (4-bit blit, write only zero destination texels): format check, source and
-  destination index arithmetic, nibble parity and the colour override match (62.67%). The inline helpers
-  produce the original 12-byte frame but spill the source pointer instead of the override.
-- `func_0205a508` (2-bit overwrite): inline helpers reproduce the eight-byte frame and
-  keep the source in fp. The loop counters still use r4/r5 instead of r9/r8 and the mask
-  inversion is scheduled after the row calculation.
-- `func_0205a644` (2-bit fill of empty pixels): the source pointer spills to sp+8 as
-  expected, but the loop counters and destination pointer occupy different registers.
 
 A decomp.me scratch for each (tools/decompme.py) is the suggested next step. No tests were
 added because this card uses instruction matching and the ROM checksum as its oracle.

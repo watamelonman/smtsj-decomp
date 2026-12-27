@@ -1201,3 +1201,173 @@ void func_02059ae8(u32 flags, Unk058a1cCorner *c)
         swapCorners(c + 3, c + 2, 0, 4096);
     }
 }
+
+/** Borrowed source bounds in texels, with exclusive bottom and right edges. */
+typedef struct Unk058a1cBlitRect {
+    u32 top, bottom, left, right;
+} Unk058a1cBlitRect;
+
+/** Destination origin in texels. The blits only read offsets zero and eight. */
+typedef struct Unk058a1cBlitOrigin {
+    u32 y, unk_04, x;
+} Unk058a1cBlitOrigin;
+
+/* Packed source rows use the same low-bit-first layout as func_0205a18c. */
+static inline u8 readPackedTexel(u32 width, u8 *data, u32 x, u32 y, u32 format)
+{
+    u32 index = width * y + x;
+    u8 value = 0;
+
+    switch (format) {
+    case 2:
+        value = (data[index >> 2] >> ((x & 3) * 2)) & 3;
+        break;
+    case 3:
+        if (x & 1) {
+            value = (data[index >> 1] >> 4) & 15;
+        } else {
+            value = data[index >> 1] & 15;
+        }
+        break;
+    }
+    return value;
+}
+
+static inline u32 readCanvas4(Unk058a1cCanvas *canvas, u8 *data, u32 x, u32 y)
+{
+    u32 index = canvas->unk_34 * y + x;
+    u32 value;
+    s32 pair = data[index >> 1];
+
+    if (x & 1) {
+        value = (pair >> 4) & 15;
+    } else {
+        value = pair & 15;
+    }
+    return value;
+}
+
+static inline void writeCanvas4(Unk058a1cCanvas *canvas, u8 *data, u32 x, u32 y, u8 value)
+{
+    u32 index = x + y * canvas->unk_34;
+    u32 offset = index >> 1;
+
+    if (x & 1) {
+        data[offset] = (data[offset] & 15) | (value << 4);
+    } else {
+        data[offset] = value | (data[offset] & 0xf0);
+    }
+}
+
+/** Copy into empty 4-bit texels only. A positive colour replaces nonzero source indices. */
+void func_0205a3d8(Unk058a1cCanvas *canvas, Unk058a1cTex *tex, Unk058a1cBlitRect *src,
+                   Unk058a1cBlitOrigin *dst, s32 color)
+{
+    u32 stride;
+    u8 *in;
+    u8 *out;
+    u32 height, row, width, col;
+
+    if (canvas->unk_18 != 3 || tex->unk_10->unk_0c != 3) {
+        func_02007e94();
+        return;
+    }
+    out = canvas->unk_14->unk_0c;
+    stride = 1 << (tex->unk_10->unk_10 + 3);
+    width = src->right - src->left;
+    in = tex->unk_08;
+    height = src->bottom - src->top;
+    for (row = 0; row < height; row++) {
+        for (col = 0; col < width; col++) {
+            if (readCanvas4(canvas, out, dst->x + col, dst->y + row) == 0) {
+                u8 value = readPackedTexel(stride, in, src->left + col, src->top + row, 3);
+                if (value && color > 0) {
+                    value = color;
+                }
+                writeCanvas4(canvas, out, dst->x + col, dst->y + row, value);
+            }
+        }
+    }
+}
+
+/* The destination check samples the byte separately from the later read-modify-write. */
+static inline u8 readCanvas2(u32 width, volatile u8 *data, u32 x, u32 y)
+{
+    u32 index = width * y + x;
+    u32 shift = (x & 3) * 2;
+
+    return (data[index >> 2] >> shift) & 3;
+}
+
+/* Reload the packed byte at write time to preserve all three neighbouring texels. */
+static inline void writeCanvas2(u32 width, u8 *data, u32 x, u32 y, u8 value)
+{
+    s32 shift = (x & 3) * 2;
+    u32 index = width * y + x;
+    value <<= shift;
+    u8 mask = 3 << shift;
+    mask = ~mask;
+
+    data[index >> 2] = (data[index >> 2] & mask) | value;
+}
+
+/** Fill only empty 2-bit texels. Positive colour overrides apply to nonzero indices. */
+void func_0205a644(Unk058a1cCanvas *canvas, Unk058a1cTex *tex, Unk058a1cBlitRect *src,
+                   Unk058a1cBlitOrigin *dst, s32 color)
+{
+    u8 *out;
+    u32 width, stride;
+    u32 col, row, height;
+    u8 *in;
+
+    if (canvas->unk_18 != 2 || tex->unk_10->unk_0c != 2) {
+        func_02007e94();
+        return;
+    }
+    out = canvas->unk_14->unk_0c;
+    stride = 1 << (tex->unk_10->unk_10 + 3);
+    width = src->right - src->left;
+    in = tex->unk_08;
+    height = src->bottom - src->top;
+    for (row = 0; row < height; row++) {
+        for (col = 0; col < width; col++) {
+            if (readCanvas2(canvas->unk_34, out, dst->x + col, dst->y + row) == 0) {
+                u8 value = readPackedTexel(stride, in, src->left + col, src->top + row, 2);
+                if (value && color > 0) {
+                    value = color;
+                }
+                writeCanvas2(canvas->unk_34, out, dst->x + col, dst->y + row, value);
+            }
+        }
+    }
+}
+
+/** Overwrite the full 2-bit rectangle, including zero indices. Only nonzero indices take the override. */
+void func_0205a508(Unk058a1cCanvas *canvas, Unk058a1cTex *tex, Unk058a1cBlitRect *src,
+                   Unk058a1cBlitOrigin *dst, s32 color)
+{
+    u32 stride;
+    u8 *in;
+    u32 height;
+    u8 *out;
+    u32 width, row, col;
+
+    if (canvas->unk_18 != 2 || tex->unk_10->unk_0c != 2) {
+        func_02007e94();
+        return;
+    }
+    in = tex->unk_08;
+    out = canvas->unk_14->unk_0c;
+    stride = 1 << (tex->unk_10->unk_10 + 3);
+    width = src->right - src->left;
+    height = src->bottom - src->top;
+    for (row = 0; row < height; row++) {
+        for (col = 0; col < width; col++) {
+            u8 value = readPackedTexel(stride, in, src->left + col, src->top + row, 2);
+            if (value && color > 0) {
+                value = color;
+            }
+            writeCanvas2(canvas->unk_34, out, dst->x + col, dst->y + row, value);
+        }
+    }
+}

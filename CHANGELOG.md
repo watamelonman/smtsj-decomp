@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T969: match the NitroSDK 02058a1c geometry-register writer, the scroll-shifted four-corner writer and the named texture-slot allocator in `libs/NitroSDK/sdk_02058a1c.c`; the draw-state packet submission and corner flip also match. Three packed-pixel blits remain on the hard list.
+- M2-T969: match the NitroSDK 02058a1c geometry-register writer, the scroll-shifted four-corner writer and the named texture-slot allocator in `libs/NitroSDK/sdk_02058a1c.c`; the draw-state packet submission and corner flip also match. The 4-bit and 2-bit blits into empty texels and the 2-bit overwrite blit also match.
 - M2-T893: matched five more `sdk_0208e1f0` movie player routines (open, playback loop,
   alarm handler, audio start and audio block decode).
 - M2-T956: Verify exact matches for the CRI work-size query, playback start and both fade conversions. Keep slot setup (`func_0208b4fc`) in the delink pending a register match.
