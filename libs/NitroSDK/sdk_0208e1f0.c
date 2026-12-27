@@ -489,3 +489,22 @@ u32 func_0208f050(void *object, void *source, u32 context)
     func_02000b9c((const char *)0x02000bdc);
     return func_0208f328(object, source, context);
 }
+
+extern u64 func_0201f194(u64 numerator, u64 denominator);
+
+s64 func_0208e574(Sdk0208e1f0Work *arg)
+{
+    Sdk0208e1f0Work *work = func_0208e1f0();
+    u32 rate = func_0208f188(arg);
+    u64 total;
+    s64 now;
+    if (rate != 0) {
+        u32 count = func_0208f1b8(arg);
+        total = func_0201f194((u64)count * 0x00ffb0ff, func_0201f194(0x00ffb0ff, rate) * rate);
+    } else {
+        total = func_0208f1b8(arg);
+    }
+    now = func_02007550();
+    return func_0201f194((s64)(work->unk_60 + 1) * 0x7fd88400000LL, total)
+         - (now - ((s64)work->unk_78 << 32 | work->unk_74));
+}
