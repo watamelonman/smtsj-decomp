@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M1-T1145: `func_020c8ce0` in `game/unit_020c855c` is still unmatched; added notes on the latest attempt to its function doc.
 - M1-T933: matched `func_020c98ec`, `func_020c9ee0` and `func_020c85c8` in `game/unit_020c855c`; `func_020c92f0` remains original (hard list).
 - M2-T1073: matched the text command expander `func_02062a88` in `libs/unknown/lib_02061798.c`.
 - M1-T005: matched the tail-branch function `func_0212ee24` in `src/game/unit_0212ee24.c`. Its target has no symbol yet, so the TU cannot be marked complete (see `docs/functions/game-unit-0212ee24.md`).

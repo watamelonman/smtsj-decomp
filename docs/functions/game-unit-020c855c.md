@@ -241,6 +241,30 @@ the r7/r9 exchange, and several made other registers worse:
 The permuter could not run in this sandbox. The function stays on the hard list
 and in the delink. The eighth 100% match is still missing.
 
+### M1-T1145 follow-up
+
+Not matched; no body is retained. Several thousand generated source variants
+(standalone compile with the `tools/hand/hl.py` flags, compared word by word
+with the ROM) all stopped at the same 10 differing words as earlier attempts:
+the original keeps the resource slot in `r7` and the battle byte offset in `r9`,
+the candidate swaps them.
+
+One shape that reaches those 10 words, for a future scratch:
+
+- `static inline` helper for the handle loop (`Rec *record = work->records;
+  int j = 0, i = 0;`), taking `work, arg`;
+- a second such helper for the effect loop, taking `work`;
+- in the main body, the resource loop with an explicit offset:
+  `for (i = 0, off = 0; i < 12; i++, off += 0x2e0)`, with `int off = 0;` or
+  `int off;`;
+- `func_0205c2c4` takes only the path (`r1` is not reloaded before the call).
+
+Also tried without getting past it: other helper groupings and parameter orders,
+a helper for one iteration of each loop, sharing `i`/`j`/`mode` as the slot or
+offset, `register` and integer types, struct and bitfield views of the battle
+entry, and `records[i]` indexing. The permuter needed a command approval this
+session did not have; it is the next thing to try.
+
 ## M1-T933
 
 Three of four card functions report 100% objdiff; `func_020c92f0` stays in the
