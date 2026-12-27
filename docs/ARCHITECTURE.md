@@ -478,8 +478,11 @@ flushes the links under its mutex while the bank retains their storage.
 
 `include/libs/unknown/lib_0202b124.h` exposes the sound archive's FAT with
 16-byte file entries and a caller-owned four-word fader. Cached file addresses
-are borrowed. Wave table disposal uses the existing NitroSDK counted archive
-view to disconnect bank links after clearing the cached address.
+are borrowed. The archive record starts with the 0x30-byte NNSSndArcHeader
+(symbol/info/FAT/file-image offset and size pairs at +0x10..+0x2c) that
+NNS_SndArcSetup reads from the open file. Wave table disposal uses the existing
+NitroSDK counted archive view to disconnect bank links after clearing the
+cached address.
 It also exposes the archive info block with its six offset tables at
 +0x08..+0x1c, a borrowed archive-stream player view with signed state bits at
 +0x110, channel users at +0x120, an optional handle at +0x14c and a dispose

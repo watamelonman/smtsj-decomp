@@ -43,7 +43,7 @@ typedef struct Unk0bd5f0WorkArea {
    distance between the copies at +0x20/+0x3c (kind 0) and +0x44/+0x60 (kind 3);
    +8 is the first collected mapping index and +0x10 the selected index. */
 typedef struct Unk0bd5f0SubObj {
-    u8 pad_0000[0x4];
+    s32 unk_0000; /* Visible row count written by Unk0bcef4_Unk_0bcef4. */
     s32 unk_0004; /* Row count used to bound the selection search. */
     u32 unk_0008;
     u8 pad_000c[0x4];
@@ -88,7 +88,10 @@ typedef struct Unk0bd5f0List {
     s32 unk_0060; /* count of valid mappings */
     u32 unk_0064;
     u32 unk_0068;
-    u8 unk_006c[0x30]; /* filled with 150 at init */
+    s32 unk_006c; /* first of 12 words filled with 150 at init */
+    s32 unk_0070[4];
+    s32 unk_0080;
+    s32 unk_0084[6];
     u32 unk_009c;
     u32 unk_00a0;
     u32 unk_00a4;
@@ -100,13 +103,18 @@ typedef struct Unk0bd5f0List {
     u32 unk_00bc;
     u32 unk_00c0;
     u32 unk_00c4;
-    u8 pad_00c8[0x1c];
+    u8 pad_00c8[0x4];
+    u8 unk_00cc; /* fade byte used by the kind-0 draw callback */
+    u8 pad_00cd[0xb];
+    s32 unk_00d8;
+    u8 pad_00dc[0x4];
+    s32 unk_00e0;
     u32 unk_00e4;
-    u16 unk_00e8;
-    u16 unk_00ea;
+    s16 unk_00e8;
+    s16 unk_00ea;
     u16 unk_00ec;
-    u16 unk_00ee[12];
-    u16 unk_0106[12];
+    s16 unk_00ee[12];
+    s16 unk_0106[12];
     u16 unk_011e[12];
     u8 pad_0136[0x2];
     Unk0bd5f0Text *unk_0138; /* output; byte +0x40 is set to 2 */
@@ -277,7 +285,7 @@ void func_020bd630(Unk0bd5f0List *p)
     func_02008644(0, p->unk_00ee, 24);
     func_02008644(0, p->unk_0106, 24);
     func_02008644(0, p->unk_011e, 24);
-    func_020086a0(150, p->unk_006c, 48);
+    func_020086a0(150, &p->unk_006c, 48);
     p->unk_0064 = 0;
     p->unk_0068 = 0;
     p->unk_009c = 0;
