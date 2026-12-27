@@ -438,3 +438,61 @@ buffer and two `data_0213c4fc` words. `Unk0bd5f0SubObj` now names `unk_000c` /
   `func_020c1c4c`, `func_020c6888`) stayed 100% with the typed draft in the TU.
   The body is not kept. A human can open a scratch with
   `python3 tools/decompme.py scratch func_020bda18`.
+
+## M1-T1144
+
+This card covers only `func_020c25d0`. No C body is retained: the match gate
+requires 100% for every defined function, and the best draft did not reach it.
+
+`func_020c25d0` is the kind-3 select-screen input callback installed by
+`func_020c2578` at descriptor +0x10. It borrows the live 448-byte
+`Unk0bd5f0SelectObj`. Prologue is `{r3-r11,lr}` with a 0x278 local frame
+(20-byte prefix plus nine 68-byte `Unk0bd5f0InputDescriptor` objects at
++0x14, +0x58, +0x9c, +0xe0, +0x124, +0x168, +0x1ac, +0x1f0, +0x234). Two
+jump tables exist; every other dispatch is an if/else chain.
+
+Reconstructed behaviour:
+
+- State 25 (`unk_0000 == 0x19`): `Unk0bcef4_Unk_0bd368` on +0x60/+0x44 must
+  succeed, then state becomes 24. Selector `unk_0110 == 1` plays
+  `func_020e7f44(0, 0, 9, 12)` and jump-table-dispatches the selected row
+  `unk_0044.unk_0010` (0..7) onto new selectors 2, 9, 15, 10, 24, 16, 14, 26,
+  with row-1/row-2 posting kind-1 `func_020bcacc` descriptors. Other
+  selectors 2, 3, 4, 9, 10, 14, 16, 18, 24, 25, 26 push, refresh, or pop
+  rows (`func_020c7304` / `func_020c7428` / `func_020c84c0`) and post
+  descriptors. Selector 18 also counts nonnegative work-area +0x348
+  mappings and either posts kind 7 or sets state 2.
+- State 24 (`unk_0000 == 0x18`) with `unk_016c == 0`: `unk_0170` pushes
+  stack value 6 and sets state 8; `unk_0174` posts a kind-4 confirm overlay
+  (`Unk0bc1a8_Unk_0bc928`) and selector 23. Otherwise `Unk0bcc7c_Unk_0bcdf8`
+  on +0x44, A-button (`func_02053800(0, 1)`) confirms the row, and the
+  remaining selector arms handle L/R/B/X, range fills via `func_020c760c`
+  (211..260 / 261..310 / 311..360 / 361..410), and the final jump table on
+  `unk_0110` (0..26) which refreshes `unk_0108` through `func_020c72a4`.
+
+Observed padding fields, not named in the TU because no body is kept:
++0x198 (handle from `func_0205ad9c`), +0x1a8..+0x1b4 (cursor-repeat
+latches), +0x1bc, and anim +0x3a (`Unk065e88_SetFlag3a` companion).
+
+### Hard list for M1-T1144
+
+- `func_020c25d0` (10,948 bytes): kind-3 input callback. m2c
+  (`--void --no-switches --context` with `Unk0bd5f0SelectObj`) plus stack
+  overlay of nine `s32[17]` descriptors compiled at **11,228 bytes**
+  (280 over), frame **0x270 vs 0x278**. Prologue sequence matches (r9
+  object, `cmp #0x19`, `Unk0bcef4_Unk_0bd368`, store 24, selector `cmp #1`,
+  first jump table) once irregular switches are if/else. Wrapping locals in
+  a struct to force the missing 8 bytes produced 0x27c or 0x280. A typed
+  partial of only the selector-1 jump table DCE'd unused descriptors down
+  to a 68-byte frame and r4 instead of r9.
+
+  Word-level compare against the ROM was ~1.5% because every `sp` offset
+  and branch displacement shifts with the 8-byte frame gap and the extra
+  280 bytes (m2c dropped `func_020bcacc`'s reused r1, extra pointer casts,
+  and non-CSE'd clear loops). `clearDesc`/`setDesc` as used by
+  `func_020c6888` were not enough to recover the frame in isolation.
+
+  Trials: raw m2c; typed `--context`; `--no-switches`; nine `s32[17]`
+  overlays vs nine named descriptors; struct-wrapped stack (`pad[2]` /
+  `pad[1]`); partial jump-table-only body. No nonmatching body is kept. A
+  human can open a scratch with `python3 tools/decompme.py scratch func_020c25d0`.

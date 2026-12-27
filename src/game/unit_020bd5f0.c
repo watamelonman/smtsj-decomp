@@ -208,6 +208,9 @@ extern void func_020bfddc(void *);
 extern void func_020c0c5c(void *);
 extern void func_020c0d48(void *);
 extern void func_020c5094(void *);
+/* Kind-3 select-screen input callback installed at descriptor +0x10 by
+   func_020c2578. Signature stays void * to match the stored callback slot.
+   See docs/functions/game-unit-020bd5f0.md (M1-T1144 hard list). */
 extern void func_020c25d0(void *);
 extern void func_020c5dc0(void *);
 extern void func_020c67a0(void *);
