@@ -37,6 +37,11 @@
  * - OS_SendMessage, OS_ReceiveMessage and OS_JamMessage in
  *   libraries/os/src/os_message.c
  * - OS_LockMutex in libraries/os/src/os_mutex.c
+ * - OSi_RescheduleThread, OS_InitThread and OS_CreateThread in
+ *   libraries/os/src/os_thread.c
+ * - OS_InitArena, OS_GetInitArenaHi and OS_GetInitArenaLo in
+ *   libraries/os/src/os_arena.c
+ * - DLInsert in libraries/os/src/os_alloc.c
  * OS_DisableScheduler, OS_ReleaseLockID and OS_SaveContext remain delinked, as
  * do OS_LoadContext, OS_GetLockID, OS_InitContext, the OSi_DisplayExContext
  * final-ROM body (See DEC-556), OSi_ExceptionHandler and OSi_SetExContext
@@ -50,41 +55,34 @@
 extern u32 func_02007a44(void);
 extern void func_02007ea4(void);
 
-/* OS_DisableInterrupts, OSi_RescheduleThread and OS_RestoreInterrupts live in
- * this unit but are not part of this card; they still link from the delink. */
+/* OS_DisableInterrupts and OS_RestoreInterrupts live in the following unit. */
 extern u32 func_02007a58(void);
-extern void func_0200600c(void);
 extern void func_02007a6c(u32 state);
+extern u32 func_02007abc(void);
 
 /* OS_Terminate (func_02007e94) lives in the following unit. */
 extern void func_02007e94(void);
 
 /* OS_Init (func_02006d0c) calls each subsystem initializer in the public
- * NitroSDK order. All of them are still supplied by their own delink units. */
-extern void func_02006d54(void);
+ * NitroSDK order. Callees not defined in this card still link from the delink. */
 extern void func_0200a324(void);
 extern void func_020057c0(void);
 extern void func_02009230(void);
 extern void func_020079fc(void);
 extern void func_02007d08(void);
-extern void func_020060d4(void);
 extern void func_02007af0(void);
 extern void func_020112b0(void);
 extern void func_02010260(void);
 extern void func_0200db08(void);
 extern void func_02006cec(void);
 
-/* Arena and exception helpers in this unit that are still supplied by the
- * delink: OS_GetInitArenaHi/Lo, OS_SetProtectionRegion1/2 and the exception
- * handler entry point OSi_ExceptionHandler. */
-extern void *func_02006eec(u32 id);
-extern void *func_02006fd0(u32 id);
+/* OS_SetProtectionRegion1/2 live in this unit and stay delinked. */
 extern void func_02007220(void *param);
 extern void func_02007228(void *param);
 extern void func_020072a0(u32 exinfo, void *stack);
 
-/* DLInsert in os_alloc.c (OS_FreeToHeap inserts the freed cell into free). */
-extern Unk05c80_Cell *func_020070c8(Unk05c80_Cell *list, Unk05c80_Cell *cell);
+/* MIi_CpuClear32: fill `dest` with `value` for `size` bytes. */
+extern void func_020086a0(u32 value, void *dest, u32 size);
 
 /* OS_CreateAlarm and OS_SetAlarm live in the following unit (0x02007444). */
 extern void func_020076cc(Unk05c80_Alarm *alarm);
@@ -93,6 +91,15 @@ extern void func_02007808(Unk05c80_Alarm *alarm, u64 tick, void (*handler)(void 
 
 /** OSi_IdleThread: OS_SetThreadPriority refuses to retarget this member. */
 extern Unk05c80_Thread data_02152294;
+
+/** OSi_LauncherThread, at data_02152260+0xf4. */
+extern Unk05c80_Thread data_02152354;
+
+/** OSi_ThreadInfo.current; OS_InitThread stores its address into currentSlot. */
+extern Unk05c80_Thread *data_02152288;
+
+/** HW_DTCM base; OS_GetInitArenaHi and OS_InitThread relocate this load. */
+extern u8 data_027e0000[];
 
 /* Arena initialization flags and heap-info table at data_021524dc/e4. */
 extern Unk05c80_ArenaState data_021524dc;
@@ -972,4 +979,283 @@ void func_02007230(void)
     }
 
     data_02152508.userExceptionHandler = 0;
+}
+
+#define OSi_STACK_CHECKNUM_BOTTOM 0xfddb597dUL
+#define OSi_STACK_CHECKNUM_TOP 0x7bf9dd5bUL
+#define OS_THREAD_LAUNCHER_PRIORITY 16
+#define OS_THREAD_PRIORITY_MAX 31
+#define OS_PROCMODE_IRQ 0x12
+/* Linker-defined stack sizes; their addresses are the numeric values 0x1000
+ * and 0x400. Casting the symbols keeps the three-way SYS_STACKSIZE tests. */
+extern void SDK_SYS_STACKSIZE(void);
+extern void SDK_IRQ_STACKSIZE(void);
+#define OSi_SYS_STACKSIZE ((s32)SDK_SYS_STACKSIZE)
+#define OSi_IRQ_STACKSIZE ((s32)SDK_IRQ_STACKSIZE)
+#define OSi_IDLE_THREAD_STACK_SIZE 0xc8
+#define HW_THREADINFO_MAIN ((Unk05c80_ThreadInfoCore **)0x027fffa0)
+#define OSi_DTCM_ARENA_LO_DEFAULT 0x027e0080
+#define OSi_MAIN_ARENA_LO_DEFAULT 0x02178ee0
+#define OSi_MAIN_ARENA_HI_DEFAULT 0x023e0000
+#define OSi_MAINEX_ARENA_LO_DEFAULT 0x023e0000
+#define OSi_MAINEX_ARENA_HI_DEFAULT 0x02700000
+#define HW_ITCM_ARENA_HI_DEFAULT 0x02000000
+#define OSi_ITCM_ARENA_LO_DEFAULT 0x01ff85c0
+#define HW_SHARED_ARENA_HI_DEFAULT 0x027ff680
+#define HW_SHARED_ARENA_LO_DEFAULT 0x027ff000
+#define OSi_WRAM_ARENA 0x037f8000
+#define OS_CONSOLE_SIZE_MASK 3
+#define OS_CONSOLE_SIZE_4MB 1
+
+/** OSi_RescheduleThread in the public NitroSDK thread source: when the
+ * scheduler is enabled, either defers a switch (IRQ depth or IRQ processor
+ * mode) or saves the current context, runs the switch callbacks and loads the
+ * next READY thread. The system callback lives at data_02152260+0; the
+ * user callback is data_02152284+0xc. */
+void func_0200600c(void)
+{
+    if (data_02152260.rescheduleCount <= 0) {
+        Unk05c80_ThreadInfoCore *info = &data_02152284;
+
+        if (data_02152260.irqDepth > 0 || func_02007abc() == OS_PROCMODE_IRQ) {
+            info->isNeedRescheduling = 1;
+        } else {
+            Unk05c80_Thread *currentThread = *data_02152260.currentSlot;
+            Unk05c80_Thread *nextThread = func_02006508();
+
+            if (currentThread == nextThread || nextThread == 0) {
+                return;
+            }
+            if (currentThread->state != OS_THREAD_STATE_TERMINATED
+                && func_020067f0(&currentThread->context)) {
+                return;
+            }
+            if (data_02152260.systemCallback) {
+                data_02152260.systemCallback(currentThread, nextThread);
+            }
+            if (info->switchCallback) {
+                info->switchCallback(currentThread, nextThread);
+            }
+            data_02152260.current = nextThread;
+            func_0200683c(&nextThread->context);
+        }
+    }
+}
+
+/** OS_CreateThread in the public NitroSDK thread source: fills a caller-owned
+ * thread with a fresh id, WAITING state and stack cookies, inserts it into the
+ * scheduler list, and arms OS_ExitThread as lr. The stack range is
+ * [stack-stackSize, stack). */
+void func_0200621c(Unk05c80_Thread *thread, void (*func)(void *), void *arg,
+                   void *stack, u32 stackSize, u32 prio)
+{
+    u32 enable;
+    s32 index;
+
+    enable = func_02007a58();
+    index = func_02005e1c();
+    thread->priority = prio;
+    thread->id = (u32)index;
+    thread->state = OS_THREAD_STATE_WAITING;
+    thread->profiler = 0;
+    func_02005f64(thread);
+
+    thread->stackBottom = (u32)stack;
+    thread->stackTop = (u32)stack - stackSize;
+    thread->stackWarningOffset = 0;
+    *(u32 *)(thread->stackBottom - sizeof(u32)) = OSi_STACK_CHECKNUM_BOTTOM;
+    *(u32 *)thread->stackTop = OSi_STACK_CHECKNUM_TOP;
+    thread->joinQueue.head = thread->joinQueue.tail = 0;
+    func_0200676c(&thread->context, (u32)func, (u32)stack - sizeof(u32));
+    thread->context.r[0] = (u32)arg;
+    thread->context.lr = (u32)func_02006318;
+    func_020086a0(0, (void *)((u32)stack - stackSize + sizeof(u32)),
+                  stackSize - sizeof(u32) * 2);
+    thread->mutex = 0;
+    thread->mutexQueue.head = 0;
+    thread->mutexQueue.tail = 0;
+    func_02006764(thread, 0);
+    thread->queue = 0;
+    thread->linkPrev = thread->linkNext = 0;
+    func_020086a0(0, &thread->specific[0], sizeof(void *) * 3);
+    thread->alarmForSleep = 0;
+    (void)func_02007a6c(enable);
+}
+
+/** OS_InitThread in the public NitroSDK thread source (SDK_ARM9,
+ * SDK_THREAD_INFINITY): one-time setup of the launcher thread on the DTCM
+ * stack, the idle thread at data_02152294, and the shared thread-info pointer
+ * at HW_THREADINFO_MAIN. Subsequent calls return immediately. */
+void func_020060d4(void)
+{
+    void *stackLo;
+
+    if (data_02152260.initialized) {
+        return;
+    }
+
+    data_02152260.initialized = 1;
+    data_02152260.currentSlot = &data_02152288;
+    data_02152260.launcher.priority = OS_THREAD_LAUNCHER_PRIORITY;
+    data_02152260.launcher.id = 0;
+    data_02152260.launcher.state = OS_THREAD_STATE_READY;
+    data_02152260.launcher.next = 0;
+    data_02152260.launcher.profiler = 0;
+    data_02152260.list = &data_02152354;
+    data_02152260.current = &data_02152354;
+
+    stackLo = (OSi_SYS_STACKSIZE <= 0) ?
+              (void *)((u32)OSi_DTCM_ARENA_LO_DEFAULT - OSi_SYS_STACKSIZE) :
+              (void *)(((u32)data_027e0000 + 0x3f80 - OSi_IRQ_STACKSIZE) - OSi_SYS_STACKSIZE);
+
+    data_02152260.launcher.stackBottom = (u32)data_027e0000 + 0x3f80 - OSi_IRQ_STACKSIZE;
+    data_02152260.launcher.stackTop = (u32)stackLo;
+    data_02152260.launcher.stackWarningOffset = 0;
+    *(u32 *)(data_02152260.launcher.stackBottom - sizeof(u32)) = OSi_STACK_CHECKNUM_BOTTOM;
+    *(u32 *)data_02152260.launcher.stackTop = OSi_STACK_CHECKNUM_TOP;
+    data_02152260.launcher.joinQueue.tail = 0;
+    data_02152260.launcher.joinQueue.head = 0;
+    data_02152260.isNeedRescheduling = 0;
+    data_02152260.irqDepth = 0;
+    *HW_THREADINFO_MAIN = &data_02152284;
+    (void)func_020066c4(0);
+    func_0200621c(&data_02152294, (void (*)(void *))func_020066ec, 0,
+                  &data_021524dc, OSi_IDLE_THREAD_STACK_SIZE, OS_THREAD_PRIORITY_MAX);
+    data_02152260.idle.priority = OS_THREAD_PRIORITY_MAX + 1;
+    data_02152260.idle.state = OS_THREAD_STATE_READY;
+}
+
+/** OS_GetInitArenaHi in the public NitroSDK arena source (SDK_ARM9): default
+ * high bound for arena `id`. MAINEX is empty when disabled or the console is
+ * 4MB. DTCM hi is the system-stack floor below the IRQ stack. */
+void *func_02006eec(u32 id)
+{
+    switch (id) {
+    case 0:
+        return (void *)OSi_MAIN_ARENA_HI_DEFAULT;
+    case 2:
+        if (!data_021524dc.mainExArenaEnabled ||
+            ((func_02006888() & OS_CONSOLE_SIZE_MASK) == OS_CONSOLE_SIZE_4MB)) {
+            return (void *)0;
+        } else {
+            return (void *)OSi_MAINEX_ARENA_HI_DEFAULT;
+        }
+    case 3:
+        return (void *)HW_ITCM_ARENA_HI_DEFAULT;
+    case 4: {
+        u32 irqStackLo;
+        u32 sysStackLo;
+
+        irqStackLo = (u32)data_027e0000 + 0x3f80 - OSi_IRQ_STACKSIZE;
+        if (OSi_SYS_STACKSIZE == 0) {
+            sysStackLo = (u32)data_027e0000;
+            if (sysStackLo < OSi_DTCM_ARENA_LO_DEFAULT) {
+                sysStackLo = OSi_DTCM_ARENA_LO_DEFAULT;
+            }
+        } else if (OSi_SYS_STACKSIZE < 0) {
+            sysStackLo = OSi_DTCM_ARENA_LO_DEFAULT - OSi_SYS_STACKSIZE;
+        } else {
+            sysStackLo = irqStackLo - OSi_SYS_STACKSIZE;
+        }
+        return (void *)sysStackLo;
+    }
+    case 5:
+        return (void *)HW_SHARED_ARENA_HI_DEFAULT;
+    case 6:
+        return (void *)OSi_WRAM_ARENA;
+    default:
+        return 0;
+    }
+}
+
+/** OS_GetInitArenaLo in the public NitroSDK arena source (SDK_ARM9): default
+ * low bound for arena `id`. MAINEX is empty when disabled or the console is
+ * 4MB. MAIN lo is the overlay-1 BSS start 0x02178ee0. */
+void *func_02006fd0(u32 id)
+{
+    switch (id) {
+    case 0:
+        return (void *)OSi_MAIN_ARENA_LO_DEFAULT;
+    case 2:
+        if (!data_021524dc.mainExArenaEnabled ||
+            ((func_02006888() & OS_CONSOLE_SIZE_MASK) == OS_CONSOLE_SIZE_4MB)) {
+            return (void *)0;
+        } else {
+            return (void *)OSi_MAINEX_ARENA_LO_DEFAULT;
+        }
+    case 3:
+        return (void *)OSi_ITCM_ARENA_LO_DEFAULT;
+    case 4:
+        return (void *)OSi_DTCM_ARENA_LO_DEFAULT;
+    case 5:
+        return (void *)HW_SHARED_ARENA_LO_DEFAULT;
+    case 6:
+        return (void *)OSi_WRAM_ARENA;
+    default:
+        return 0;
+    }
+}
+
+/** OS_InitArena in the public NitroSDK arena source (SDK_ARM9): one-time
+ * initialization of MAIN, MAINEX (cleared), ITCM, DTCM, SHARED and WRAM_MAIN
+ * through OS_InitArenaHiAndLo / OS_SetArenaHi/Lo. Defined after GetInitArenaHi/Lo
+ * so same-unit callees precede this caller (See DEC-005). */
+void func_02006d54(void)
+{
+    if (data_021524dc.initialized) {
+        return;
+    }
+    data_021524dc.initialized = 1;
+    func_02007078(0, func_02006eec(0));
+    func_0200708c(0, func_02006fd0(0));
+    func_0200708c(2, 0);
+    func_02007078(2, 0);
+    func_02007078(3, func_02006eec(3));
+    func_0200708c(3, func_02006fd0(3));
+    func_02007078(4, func_02006eec(4));
+    func_0200708c(4, func_02006fd0(4));
+    func_02007078(5, func_02006eec(5));
+    func_0200708c(5, func_02006fd0(5));
+    func_02007078(6, func_02006eec(6));
+    func_0200708c(6, func_02006fd0(6));
+}
+
+/** DLInsert in the public NitroSDK heap allocator source: inserts `cell` into
+ * the address-ordered doubly linked free list and coalesces with the next and
+ * previous neighbours when they are adjacent. Returns the new list head. */
+Unk05c80_Cell *func_020070c8(Unk05c80_Cell *list, Unk05c80_Cell *cell)
+{
+    Unk05c80_Cell *prev;
+    Unk05c80_Cell *next;
+
+    for (next = list, prev = 0; next; prev = next, next = next->next) {
+        if (cell <= next) {
+            break;
+        }
+    }
+    cell->next = next;
+    cell->prev = prev;
+    if (next) {
+        next->prev = cell;
+        if ((char *)cell + cell->size == (char *)next) {
+            cell->size += next->size;
+            cell->next = next = next->next;
+            if (next) {
+                next->prev = cell;
+            }
+        }
+    }
+    if (prev) {
+        prev->next = cell;
+        if ((char *)prev + prev->size == (char *)cell) {
+            prev->size += cell->size;
+            prev->next = next;
+            if (next) {
+                next->prev = prev;
+            }
+        }
+        return list;
+    } else {
+        return cell;
+    }
 }

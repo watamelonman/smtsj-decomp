@@ -44,11 +44,12 @@ typedef struct Unk05c80_ThreadQueue {
  *  state +0x64, next +0x68, id +0x6c, priority +0x70, profiler +0x74, queue
  *  +0x78 and link prev/next +0x7c/+0x80. The mutex the thread is waiting on is
  *  at +0x84 (OS_LockMutex), the held-mutex queue head and tail are at
- *  +0x88/+0x8c, the join queue at +0x9c (OS_WakeupThread(&thread->joinQueue)
- *  in func_020063cc), the sleep alarm at +0xb0 and the optional destructor at
- *  +0xb4, as established by the original loads/stores (OS_SetThreadPriority
- *  reads and writes the same +0x70 priority field). The thread storage itself
- *  remains owned by the OS thread subsystem. */
+ *  +0x88/+0x8c, stack top/bottom/warning at +0x90/+0x94/+0x98 (OS_CreateThread),
+ *  the join queue at +0x9c (OS_WakeupThread(&thread->joinQueue)
+ *  in func_020063cc), specific[3] at +0xa4, the sleep alarm at +0xb0 and the
+ *  optional destructor at +0xb4, as established by the original loads/stores
+ *  (OS_SetThreadPriority reads and writes the same +0x70 priority field). The
+ *  thread storage itself remains owned by the OS thread subsystem. */
 typedef struct Unk05c80_Thread {
     Unk05c80_Context context;     /* +0x00: complete 0x64-byte context */
     u32 state;                    /* +0x64 */
@@ -61,11 +62,15 @@ typedef struct Unk05c80_Thread {
     struct Unk05c80_Thread *linkNext;   /* +0x80 */
     struct Unk05c80_Mutex *mutex;  /* +0x84: mutex this thread is waiting on */
     Unk05c80_MutexQueue mutexQueue; /* +0x88 */
-    u8 pad_0090[0xc];
+    u32 stackTop;                 /* +0x90 */
+    u32 stackBottom;              /* +0x94 */
+    u32 stackWarningOffset;       /* +0x98 */
     Unk05c80_ThreadQueue joinQueue; /* +0x9c */
-    u8 pad_00a4[0xc];
+    void *specific[3];            /* +0xa4 */
     struct Unk05c80_Alarm *alarmForSleep; /* +0xb0 */
     void (*destructor)(void *);   /* +0xb4 */
+    void *userParameter;          /* +0xb8 */
+    s32 systemErrno;              /* +0xbc */
 } Unk05c80_Thread;
 
 /** Callback run around a thread switch; both threads are borrowed and remain
@@ -73,24 +78,32 @@ typedef struct Unk05c80_Thread {
 typedef void (*Unk05c80_SwitchThreadCallback)(Unk05c80_Thread *from, Unk05c80_Thread *to);
 
 /** Borrowed prefix of the OS thread-system block at data_02152260. The word at
+ *  +0x00 is OSi_SystemCallbackInSwitchThread (OSi_RescheduleThread). The word at
  *  +0x20 is the next thread id: func_02005e1c increments and returns it, and
  *  its only caller (OS_CreateThread, func_0200621c) stores the result into the
  *  new thread's id field at +0x6c. The destructor stack that
- *  OSi_ExitThread_ArgSpecified (func_02006338) reads is at +0x1c. The running
- *  thread is at +0x28, the priority-ordered thread list at +0x2c and the switch
- *  callback at +0x30, as read by func_02006318, func_02006508 and
- *  func_020066c4. The rest of the block is owned by the OS thread subsystem. */
+ *  OSi_ExitThread_ArgSpecified (func_02006338) reads is at +0x1c. Initialized
+ *  at +0x0c and irqDepth at +0x26 are the OS_InitThread / OSi_RescheduleThread
+ *  fields. The running thread is at +0x28, the priority-ordered thread list at
+ *  +0x2c and the switch callback at +0x30, as read by func_02006318,
+ *  func_02006508 and func_020066c4. Idle and launcher threads occupy +0x34 and
+ *  +0xf4 (data_02152294 / data_02152354). The rest of the block is owned by the
+ *  OS thread subsystem. */
 typedef struct Unk05c80_ThreadState {
-    u8 pad_0000[4];
+    Unk05c80_SwitchThreadCallback systemCallback; /* +0x00 */
     u32 rescheduleCount;          /* +0x04: scheduler disable nesting */
     Unk05c80_Thread **currentSlot; /* +0x08: indirect current thread */
-    u8 pad_000c[0x10];
+    u32 initialized;              /* +0x0c: OSi_IsThreadInitialized */
+    u8 pad_0010[0xc];
     void *stackForDestructor;     /* +0x1c: stack used to run destructors */
     u32 nextThreadId;             /* +0x20 */
-    u8 pad_0024[0x4];
+    u16 isNeedRescheduling;       /* +0x24 */
+    u16 irqDepth;                 /* +0x26 */
     Unk05c80_Thread *current;     /* +0x28: running thread (OS_ExitThread) */
     Unk05c80_Thread *list;        /* +0x2c: priority-ordered thread list */
     Unk05c80_SwitchThreadCallback switchCallback; /* +0x30 */
+    Unk05c80_Thread idle;         /* +0x34: OSi_IdleThread (data_02152294) */
+    Unk05c80_Thread launcher;     /* +0xf4: OSi_LauncherThread (data_02152354) */
 } Unk05c80_ThreadState;
 
 /** Borrowed OSi_ThreadInfo core as the mutex helpers address it: the scheduler
@@ -98,12 +111,15 @@ typedef struct Unk05c80_ThreadState {
  *  The original OS_UnlockMutex (func_02006b10) and OS_LockMutex
  *  (func_02006a8c) load the running thread with the literal 0x02152284 plus
  *  offset 4, i.e. through this base rather than data_02152260, and the same
- *  slots alias data_02152260+0x24..+0x2c. The OS owns the block; callers only
- *  read the observed fields. */
+ *  slots alias data_02152260+0x24..+0x2c. OSi_RescheduleThread also reads the
+ *  list at +8 and the switch callback at +0xc. The OS owns the block; callers
+ *  only read the observed fields. */
 typedef struct Unk05c80_ThreadInfoCore {
     u16 isNeedRescheduling;       /* +0x00: set when a switch was deferred */
     u16 irqDepth;                 /* +0x02: interrupt nesting depth */
     Unk05c80_Thread *current;     /* +0x04: running thread */
+    Unk05c80_Thread *list;        /* +0x08 */
+    Unk05c80_SwitchThreadCallback switchCallback; /* +0x0c */
 } Unk05c80_ThreadInfoCore;
 
 
@@ -153,11 +169,13 @@ typedef struct Unk05c80_Alarm {
     u32 startHi;                  /* +0x28 */
 } Unk05c80_Alarm;
 
-/** Borrowed os_alloc.c Cell prefix: prev at +0 and next at +4. Only the list
- *  links are accessed here; the heap owns the size field that follows. */
+/** Borrowed os_alloc.c Cell prefix: prev at +0, next at +4 and size at +8.
+ *  DLExtract uses the links; DLInsert (func_020070c8) also coalesces through
+ *  size. The heap owns the cell storage. */
 typedef struct Unk05c80_Cell {
     struct Unk05c80_Cell *prev;   /* +0x00 */
     struct Unk05c80_Cell *next;   /* +0x04 */
+    s32 size;                     /* +0x08 */
 } Unk05c80_Cell;
 
 /** Borrowed os_alloc.c HeapDesc prefix: size at +0, free-list head at +4 and
@@ -469,6 +487,33 @@ void func_02006b10(Unk05c80_Mutex *mutex);
 
 /** OS_Init equivalent: initializes every OS subsystem in the original order. */
 void func_02006d0c(void);
+
+/** OSi_RescheduleThread equivalent: switches to the highest-priority READY
+ *  thread, or defers the switch while IRQs are nested. */
+void func_0200600c(void);
+
+/** OS_InitThread equivalent: one-time thread-system setup, including the
+ *  launcher and idle threads. */
+void func_020060d4(void);
+
+/** OS_CreateThread equivalent: initializes a caller-owned thread record with
+ *  `func`/`arg`/`stack`/`stackSize`/`prio` and inserts it into the scheduler
+ *  list as WAITING. */
+void func_0200621c(Unk05c80_Thread *thread, void (*func)(void *), void *arg,
+                   void *stack, u32 stackSize, u32 prio);
+
+/** OS_InitArena equivalent: one-time ARM9 arena bound setup. */
+void func_02006d54(void);
+
+/** OS_GetInitArenaHi equivalent: default high bound for arena `id`. */
+void *func_02006eec(u32 id);
+
+/** OS_GetInitArenaLo equivalent: default low bound for arena `id`. */
+void *func_02006fd0(u32 id);
+
+/** DLInsert equivalent: inserts `cell` into the address-ordered free list and
+ *  coalesces with neighbours. */
+Unk05c80_Cell *func_020070c8(Unk05c80_Cell *list, Unk05c80_Cell *cell);
 
 /** OS_SaveContext saves the current 0x64-byte register and coprocessor frame
  *  into `context` for a later OS_LoadContext; the caller must provide complete
