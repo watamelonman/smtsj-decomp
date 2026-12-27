@@ -531,3 +531,8 @@ The text library in `include/libs/unknown/lib_02061798.h` borrows a halfword
 stream and views the render object's +0x50 region as a five-slot line ring
 during paging. The caller owns the stream and saved offsets. The command
 reader receives the skip count as a word and narrows it after decrement.
+
+The command expander `func_02062a88` in the same text library reads borrowed
+8-byte id entries and a record byte at +0x22 (`Unk061798IdEntry`,
+`Unk061798NameRecord`); both stay owned by their providers.
+
