@@ -8,11 +8,15 @@ The C definitions retain the original delink symbols.
 - `s32 func_020074d8(void)` — OS_IsTickAvailable in OS_tick.c. The timer-zero initializer at 02007460 sets the halfword at data_021525b8. The getter widens it without normalization.
 - `u16 func_020075f0(void)` — OS_GetTickLo in OS_tick.c. Reads TM0CNT_L once at 0x04000100, without sampling the software overflow count.
 - `void func_020076cc(AlarmPrefix *alarm)` — OS_CreateAlarm in OS_alarm.c. Clears the handler at +0 and tag at +8, preserving the callback argument and remaining caller storage.
+- `void func_02007e94(void)` — OS_Terminate in os_terminate_proc.c. Loops `OS_DisableInterrupts` (`func_02007a58`) then `OS_Halt` (`func_02007ea4`). Callers treat it as non-returning.
+- `void func_02007eb0(u32 cnt)` — MI_SetWramBank in mi_wram.c. Stores the low byte of `cnt` at VRAMCNT_WRAM `0x04000247`. The MI_Init caller at 02009230 writes 3 (`MI_WRAM_ARM7_ALL`).
 
 ## Hard list for decomp.me
 
-These remain in the delink. Probes used mwccarm 2.0/sp1p5 targeting ARM946E. The first three correspond to assembly routines in OS_system.c.
+These remain in the delink. Probes used mwccarm 2.0/sp1p5 targeting ARM946E.
 
+- `void func_020078fc(void *arg)` — OSi_AlarmHandler in OS_alarm.c, a hand-written `asm void` wrapper: `stmfd sp!, {r0, lr} ; bl OSi_ArrangeTimer (func_0200790c) ; ldmfd sp!, {r0, lr} ; bx lr`. A void call compiles to a 12-byte interworking tail (`ldr ip, [pc] ; bx ip`). Returning `arg` is 20 bytes (`push {r4, lr} ; mov r4, r0 ; bl ; mov r0, r4 ; pop {r4, pc}`). mwccarm never preserves incoming r0 across the call or splits the return into `ldmfd` plus `bx lr` (same gap as `func_02007324` in sdk_02005c80). See DEC-558.
+- `u32 func_02007a44(void)` — OS_EnableInterrupts in OS_system.c: `mrs r0, cpsr ; bic r1, r0, #0x80 ; msr cpsr_c, r1 ; and r0, r0, #0x80 ; bx lr`. mwccarm has no CPSR intrinsic; the `__get_CPSR`/`__mrs` probes recorded in DEC-556 emit external calls. See DEC-558.
 - `u32 func_02007ab0(void)` — OS_GetCpsrIrq returns CPSR bit 7 in place. The compiler emitted a call for `__get_CPSR()` instead of the required MRS.
 - `u32 func_02007abc(void)` — OS_GetProcMode returns the low five CPSR bits. The `__mrs(0)` probe also generated an external call.
 - `void func_02007ac8(u32 cycles)` — OS_SpinWait subtracts four repeatedly until unsigned borrow. At O4 the compiler removed the empty countdown. Comparing old and new values kept a separate CMP. At optimization level 1 the wraparound test also needed CMP instead of branching directly on SUBS carry.

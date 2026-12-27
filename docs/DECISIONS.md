@@ -1488,3 +1488,14 @@ workaround branch pairs. Inline assembly is forbidden, so both stay linked from
 the delinked object with typed prototypes in
 `include/libs/NitroSDK/sdk_02005c80.h`. See
 `docs/functions/libs-nitrosdk-sdk-02005c80.md`.
+
+## DEC-558 — Leave OSi_AlarmHandler and OS_EnableInterrupts on the hard list
+
+`func_020078fc` (`OSi_AlarmHandler`) and `func_02007a44` (`OS_EnableInterrupts`)
+are `asm` bodies in the pinned NitroSDK `os_alarm.c` and `os_system.c`. The
+alarm wrapper is `stmfd {r0, lr} / bl OSi_ArrangeTimer / ldmfd {r0, lr} / bx lr`;
+a C void call becomes a 12-byte `ldr ip / bx ip` tail, and returning the unused
+argument is a 20-byte `{r4, lr}` save. `OS_EnableInterrupts` is `mrs`/`bic`/`msr`
+of CPSR bit 7; mwccarm 2.0/sp1p5 has no CPSR intrinsic (the `__get_CPSR`/`__mrs`
+probes in DEC-556 emit external calls). Inline assembly is forbidden, so both
+stay linked from the delink. See `docs/functions/libs-nitrosdk-sdk-02007444.md`.
