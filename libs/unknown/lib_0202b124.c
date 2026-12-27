@@ -26,9 +26,16 @@ extern int func_0200bc70(Unk02b124FileId *fileId, const char *path);
 extern void func_0200ba88(void *file);
 /** FS_OpenFileFast: open a file by its id. */
 extern int func_0200bcf8(void *file, Unk02b124FileId fileId);
-/** snd_arc.c NNSi_SndArcLoadHeaderBlocks: read the archive header, FAT, info
- * and optional symbol blocks into the sound heap. */
-extern int func_0202b1a4(Unk02b124SndArc *arc, Unk02b124SndHeap *heap, int symbolLoad);
+/** FS_SeekFile and FS_ReadFile on an open FSFile. */
+extern int func_0200bf14(void *file, s32 offset, int origin);
+extern s32 func_0200bf04(void *file, void *buffer, s32 length);
+/** snd_arc.c NNS_SndArcSetup: read the archive header, FAT, info and optional
+ * symbol blocks into the sound heap. */
+int func_0202b1a4(Unk02b124SndArc *arc, Unk02b124SndHeap *heap, int symbolLoad);
+/** Info/FAT/symbol heap-disposal callbacks used while loading header blocks. */
+int func_0202b744(void *mem, u32 size, Unk02b124SndArc *arc, void *arg);
+int func_0202b750(void *mem, u32 size, Unk02b124SndArc *arc, void *arg);
+int func_0202b75c(void *mem, u32 size, Unk02b124SndArc *arc, void *arg);
 /** Loader-side disposal callback: the first user word is the archive and the
  * second is the file id whose cached address is dropped. */
 typedef void (*Unk02b124LoadDisposeFunc)(void *mem, u32 size, Unk02b124SndArc *arc, u32 fileId);
@@ -101,6 +108,74 @@ void func_0202b124(Unk02b124SndArc *arc, const char *path, Unk02b124SndHeap *hea
     if (func_0202b1a4(arc, heap, symbolLoad)) {
         data_0215d070 = arc;
     }
+}
+
+/** snd_arc.c NNS_SndArcSetup: seek the open archive file to its start, read
+ * the 0x30-byte NNSSndArcHeader into the archive, and when a heap is supplied
+ * load the info, FAT and optional symbol blocks through NNS_SndHeapAlloc with
+ * their dispose callbacks. A null heap keeps only the header. symbolLoad with
+ * a non-zero symbolSize loads the symbol block. Evidence: nnsys/snd/sndarc.h
+ * NNS_SndArcSetup and NNSSndArcHeader offsets +0x10..+0x24; pokeheartgold
+ * snd_arc.c. Returns true on success. */
+int func_0202b1a4(Unk02b124SndArc *arc, Unk02b124SndHeap *heap, int symbolLoad)
+{
+    if (!func_0200bf14(arc->file, 0, 0)) {
+        return 0;
+    }
+    if (func_0200bf04(arc->file, arc, sizeof(Unk02b124ArcHeader)) != sizeof(Unk02b124ArcHeader)) {
+        return 0;
+    }
+    if (heap != 0) {
+        arc->info = func_0202b8ac(heap, arc->header.infoSize,
+            (Unk02b124DisposeFunc)func_0202b744, (u32)arc, 0);
+        if (arc->info == 0) {
+            return 0;
+        }
+        if (!func_0200bf14(arc->file, arc->header.infoOffset, 0)) {
+            return 0;
+        }
+        {
+            /* Keep the read result in a local so mwcc emits cmp r0, r1. */
+            s32 nread = func_0200bf04(arc->file, arc->info, arc->header.infoSize);
+
+            if (nread != arc->header.infoSize) {
+                return 0;
+            }
+        }
+        arc->fat = func_0202b8ac(heap, arc->header.fatSize,
+            (Unk02b124DisposeFunc)func_0202b750, (u32)arc, 0);
+        if (arc->fat == 0) {
+            return 0;
+        }
+        if (!func_0200bf14(arc->file, arc->header.fatOffset, 0)) {
+            return 0;
+        }
+        {
+            s32 nread = func_0200bf04(arc->file, arc->fat, arc->header.fatSize);
+
+            if (nread != arc->header.fatSize) {
+                return 0;
+            }
+        }
+        if (symbolLoad && arc->header.symbolSize != 0) {
+            arc->symbol = func_0202b8ac(heap, arc->header.symbolSize,
+                (Unk02b124DisposeFunc)func_0202b75c, (u32)arc, 0);
+            if (arc->symbol == 0) {
+                return 0;
+            }
+            if (!func_0200bf14(arc->file, arc->header.symbolOffset, 0)) {
+                return 0;
+            }
+            {
+                s32 nread = func_0200bf04(arc->file, arc->symbol, arc->header.symbolSize);
+
+                if (nread != arc->header.symbolSize) {
+                    return 0;
+                }
+            }
+        }
+    }
+    return 1;
 }
 
 /** NNS_SndArcSetCurrent: make arc the current sound archive and return the

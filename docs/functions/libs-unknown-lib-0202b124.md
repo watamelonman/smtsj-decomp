@@ -1,6 +1,6 @@
 # libs/unknown/lib_0202b124
 
-The sixty-four matched functions below reach 100% with the configured mwccarm
+The sixty-five matched functions below reach 100% with the configured mwccarm
 2.0/sp1p5. They are NitroSystem sound archive, heap, stream-player, loader and
 fade helpers from `snd_arc.c`, `snd_heap.c`, `snd_arc_loader.c`,
 `snd_arc_loader_wave.c`, `snd_arc_player.c`, `snd_fader.c` and
@@ -17,6 +17,14 @@ contains the exact implementations, and
 plus [`lib/include/nnsys/snd/sndarc.h`](https://github.com/ctrl-cheeb-del/pokeheartgold/blob/master/lib/include/nnsys/snd/sndarc.h)
 define the layouts:
 
+- `snd_arc.c` — `NNS_SndArcSetup` (`func_0202b1a4`) seeks the open archive file
+  to offset 0, reads the 0x30-byte `NNSSndArcHeader` into the archive record,
+  and when a heap is supplied allocates and reads the info (+0x18/+0x1c), FAT
+  (+0x20/+0x24) and optional symbol (+0x10/+0x14) blocks with
+  `InfoDisposeCallback` / `FatDisposeCallback` / `SymbolDisposeCallback`. A
+  null heap keeps only the header. The symbol block loads only when
+  `symbolLoad` is set and `symbolSize` is non-zero. Declared in
+  [`nnsys/snd/sndarc.h`](https://github.com/ntrtwl/NitroSystem/blob/master/include/nnsys/snd/sndarc.h).
 - `snd_arc.c` — `NNS_SndArcSetCurrent` (`func_0202b37c`),
   `NNS_SndArcGetCurrent` (`func_0202b394`), `InfoDisposeCallback`
   (`func_0202b744`), `FatDisposeCallback` (`func_0202b750`) and
@@ -159,6 +167,7 @@ the "0 reads the whole file at once" contract.
 | `func_0202b768` | 112 | `NNS_SndHeapCreate` aligns the start to four bytes, rejects storage under 16 bytes, creates a frame heap over the rest and initializes the heap, destroying the frame heap on failure. |
 | `func_0202c954` | 112 | With IRQs masked, walks an archive-stream command list and removes and frees (0x0202c9c4) every command whose +8 player matches. Defined before its caller 0x0202c8cc so objdiff scores that caller at 100%. |
 | `func_0202b124` | 128 | `NNS_SndArcInit` clears the cached blocks, resolves the path (`FS_ConvertPathToFileID`), opens the file by ID, sets the open flag and loads the header blocks (0x0202b1a4); on success it becomes the current archive. Returns nothing: the original clobbers r0 on the success path. |
+| `func_0202b1a4` | 472 | `NNS_SndArcSetup` — seek to the start of the open archive file, read the 0x30-byte header into the archive, and load the info, FAT and optional symbol blocks into the sound heap. A null heap skips the block loads. Returns true on success. |
 | `func_0202b7f0` | 188 | `NNS_SndHeapClear` releases every block newest-first through its disposal callback, removes each section, frees the whole frame heap, waits for the driver when a callback ran and returns whether a fresh section could be created. |
 | `func_0202bc14` | 132 | `NNSi_SndArcLoadSeq` loads the sequence's bank through 0x0202bcf8, then loads the sequence file through 0x0202bf64 when load flag bit 0 is set or uses the cached address. Propagates bank errors and returns 2 for a missing sequence or 6 for a failed sequence file load. |
 | `func_0202be38` | 140 | `NNSi_SndArcLoadWaveArc` indexes the wave-archive table, selects the header/table loader 0x0202c114 when entry flag bit 0 is set (otherwise 0x0202c0a8), or uses the cached address. Returns 5 for a missing entry and 9 when loading fails. |
@@ -180,10 +189,10 @@ the "0 reads the whole file at once" contract.
 
 None.
 
-The borrowed views in the header (`Unk02b124ArcInfo`, `Unk02b124SeqInfo`,
-`Unk02b124SeqArcSeqInfo`, `Unk02b124WaveArcInfo`, `Unk02b124PlayerInfo`,
-`Unk02b124ArcStrmPlayer`, `Unk02b124ArcStrmWork`, `Unk02b124ArcStrmCommand`,
-`Unk02b124SndHeapBlock`, `Unk02b124StrmUser`, `Unk02b124FlagOwner`,
-`Unk02b124Mutex` and `Unk02b124SndHandle`) only name the offsets these
-instructions access; the archive, stream subsystem and callers retain ownership
-of all storage.
+The borrowed views in the header (`Unk02b124ArcHeader`, `Unk02b124ArcInfo`,
+`Unk02b124SeqInfo`, `Unk02b124SeqArcSeqInfo`, `Unk02b124WaveArcInfo`,
+`Unk02b124PlayerInfo`, `Unk02b124ArcStrmPlayer`, `Unk02b124ArcStrmWork`,
+`Unk02b124ArcStrmCommand`, `Unk02b124SndHeapBlock`, `Unk02b124StrmUser`,
+`Unk02b124FlagOwner`, `Unk02b124Mutex` and `Unk02b124SndHandle`) only name the
+offsets these instructions access; the archive, stream subsystem and callers
+retain ownership of all storage.
