@@ -68,3 +68,10 @@ the objdiff GUI to compare functions.
 | `config/arm9/` | dsd split config (`delinks.txt`, symbols, relocations) |
 | `docs/` | notes, per-unit function documentation |
 | `tools/` | build, verification and helper scripts |
+
+## License
+
+The original build, verification, and helper tooling (`configure.py`, `tools/`, and `config/`) is licensed under the
+[MIT License](LICENSE). Decompiled game code and headers (`src/`, `include/`, `libs/`) are not covered by that
+license; all original game rights belong to their respective owners, and no ROM data or copyrighted assets are included
+in this repository.
