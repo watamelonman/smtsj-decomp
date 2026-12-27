@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T956: match the sound work-size query `func_0208b10c` in `libs/CRI/cri_0208aba0.c` and type its 40-byte config block; `func_0208b4fc`, `func_0208cd30`, `func_0208cb00` and `func_0208bf54` go on the unit's hard list.
+- M2-T956: Verify exact matches for the CRI work-size query, playback start and both fade conversions. Keep slot setup (`func_0208b4fc`) in the delink pending a register match.
 - M2-T847: Match five CRI work-record and slot routines (record creation/teardown, slot update/opening and channel value setter) in `cri_0207dc1c.c`.
 - M2-T834: match `func_0204d7d8` in `libs/unknown/lib_0204d1bc.c` (the two-argument-predicate slot scan); the 4256-byte condition evaluator `func_0204d938` is documented on the hard list (literal-pool placement differs).
 - Document the ARM9 context-save relocation and clarify that unlocking a mutex wakes waiters without assigning a new owner.
