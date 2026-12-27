@@ -381,3 +381,60 @@ starts 4 bytes before each 60-byte `Unk0bd5f0Record` (work-area +0x74 + index*0x
   duplicated cursor y expressions. Adding the draft also dropped
   `func_020c1c4c` to 99.85% and `func_020c6888` to 99.97%, so it is not kept.
   A human can open a scratch with `python3 tools/decompme.py scratch func_020bfddc`.
+
+## M1-T1143
+
+This card covers only `func_020bda18`. No C body is retained: the match gate
+requires 100% for every defined function, and the best draft did not reach it.
+
+`func_020bda18` is the kind-0 list input callback installed by `func_020bd9c4` at
+descriptor +0x10. It borrows the live 352-byte `Unk0bd5f0List` and the shared
+work area. It returns immediately unless state (`unk_0000`) is 17; kind 37 also
+requires `Unk0bd5f0_IsState22or24`. The reconstructed behaviour:
+
+- Copies `unk_003c.unk_0008` into `unk_00b8`, then dispatches on mode `unk_0008`.
+- Mode 27 (confirm overlay): A-button (`func_02053800(0, 1)`) runs kind 33 through
+  `func_020e7194` or kind 35 through `func_020f8ff4`, flashing `unk_0018[1]` with
+  color `0x6BFFB5FF` on success.
+- Mode 25 (party rows): auto-repeat up/down on relative row
+  `unk_0020.unk_0010 - unk_0020.unk_0008`, a six-slot `Unk0bd5f0InputDescriptor`
+  submit on release, A-button per kind (29/31/32/34/36/37), then
+  `Unk0bcc7c_Unk_0bcdf8` on `unk_0020` with cross-list jumps at relative rows 0
+  and 3.
+- Mode 26 (mapped-id list): the same cursor-hold pattern on `unk_003c`, A-button
+  per kind, and `Unk0bcc7c_Unk_0bcdf8` on `unk_003c` with jumps at the first and
+  last visible rows.
+- If `unk_003c.unk_0008` moved, rebuilds six mapped ids (`+0x348` / `+0xaa`) into
+  `unk_00b4` via `CampStatus_Unk_0dde3c` and `func_020c1cd0`.
+- B (`mask 2`) and X (`mask 0x800`) when nothing else handled.
+
+The 0x1bc local frame is six `Unk0bd5f0InputDescriptor` objects plus a six-id
+buffer and two `data_0213c4fc` words. `Unk0bd5f0SubObj` now names `unk_000c` /
+`unk_0014` / `unk_0018` (previous start, previous selected, wrap) to match
+`SelectionState`; the list object names `unk_00c8` / `unk_00d0` / `unk_00d4` /
+`unk_00dc` from these accesses. Offsets of existing fields are unchanged.
+
+### Hard list for M1-T1143
+
+- `func_020bda18` (6,184 bytes): kind-0 input callback. A complete typed C draft
+  from m2c plus goto-shaped navigation reached **98.87%** at 6,180 bytes (4 bytes
+  short of the ROM, same 0x1bc local frame and `{r3-r11,lr}` prologue). Remaining
+  differences:
+  - Kind reload after `Unk0bcc7c_Unk_0bcdf8` uses r7; the ROM uses r1.
+  - Mode-26 cursor tests load `unk_003c.unk_0010` / `unk_0008` into r1; the ROM
+    uses r5 (`temp_r5_6` / `temp_r5_7` comma expressions).
+  - `data_0213c4fc` address is loaded after the `unk_00c4` stores; the ROM loads
+    the literal first.
+  - Final `func_020c1968(unk_003c.unk_0010)` CSEs to one `ldr r0`; the ROM does
+    `ldr r2, [r4, #0x4c]` / `mov r0, r2` (the missing 4 bytes).
+
+  Trials: m2c control-flow cleanup; six function-scope descriptors for the 0x1bc
+  frame; extra `GetWorkArea` removed so the cursor-hold path reuses r0; `unk_00e0
+  = 0x19` duplicated in both kind-37 arms; party up-navigation as five
+  `cmp`/`beq` gotos into a shared block plus `sel == 1 && (kind == 29 || 31)`;
+  list down-navigation as `cmpne`/`beq` then `bhi` to kind 30; swapped
+  `kind == 29 || 31` vs else on the relative-row-3 jump so the ROM's `bne` polarity
+  matches. Sibling functions (`func_020bd9c4`, `func_020bd630`, `func_020c1f40`,
+  `func_020c1c4c`, `func_020c6888`) stayed 100% with the typed draft in the TU.
+  The body is not kept. A human can open a scratch with
+  `python3 tools/decompme.py scratch func_020bda18`.
