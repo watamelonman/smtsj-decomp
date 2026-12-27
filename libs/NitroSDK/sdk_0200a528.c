@@ -72,6 +72,61 @@ typedef struct Unk0200a528FileId {
     u32 file_id;
 } Unk0200a528FileId;
 
+/* Borrowed FSDirPos (file.h): archive plus 16-bit directory id/index and the
+ * current FNT byte offset. */
+typedef struct Unk0200a528DirPos {
+    Unk0200a528Archive *arc;
+    u16 own_id;
+    u16 index;
+    u32 pos;
+} Unk0200a528DirPos;
+
+/* arc_list followed immediately by current_dir_pos, matching the original
+ * adjacent statics in FS_archive.c. Registering the first archive writes the
+ * directory position as offsets from data_02154208. */
+typedef struct Unk0200a528ArchiveGlobals {
+    Unk0200a528Archive *list;
+    Unk0200a528DirPos current_dir;
+} Unk0200a528ArchiveGlobals;
+
+/* Borrowed FSArchiveFNT record (archive.h): start offset, first file index and
+ * 12-bit parent id packed in the last halfword. */
+typedef struct Unk0200a528Fnt {
+    u32 start;
+    u16 index;
+    u16 parent;
+} Unk0200a528Fnt;
+
+/* Borrowed CARDRomRegion (card/rom.h): overlay-table offset/length pair. */
+typedef struct Unk0200a528RomRegion {
+    u32 offset;
+    u32 length;
+} Unk0200a528RomRegion;
+
+/* Borrowed MWiDestructorChain (fs/mw_dtor.h): C++ global destructor node
+ * walked by FS_EndOverlay. */
+typedef struct Unk0200a528DtorChain {
+    struct Unk0200a528DtorChain *next;
+    void (*dtor)(void *obj);
+    void *obj;
+} Unk0200a528DtorChain;
+
+typedef void (*Unk0200a528OverlayInitFunc)(void);
+
+/* Overlay-info header prefix; sizeof is 32, matching `id << 5` in the
+ * overlay-table readers. */
+typedef struct Unk0200a528OverlayHeader {
+    u32 id;
+    u8 *ram_address;
+    u32 ram_size;
+    u32 bss_size;
+    Unk0200a528OverlayInitFunc *sinit_init;
+    Unk0200a528OverlayInitFunc *sinit_init_end;
+    u32 file_id;
+    u32 compressed : 24;
+    u32 flag : 8;
+} Unk0200a528OverlayHeader;
+
 /* Borrowed FSArchiveFAT record (archive.h): the image top/bottom pair read
  * for an index in the archive FAT. */
 typedef struct Unk0200a528Fat {
@@ -113,10 +168,8 @@ struct Unk0200a528File {
             u32 pos;
         } file;
         struct {
-            u32 pad_00;
-            u32 pad_04;
-            u32 pad_08;
-            u32 pad_0c;
+            Unk0200a528DirPos pos;
+            u32 parent;
         } dir;
     } prop;
     union {
@@ -131,10 +184,7 @@ struct Unk0200a528File {
             u32 len;
         } writefile;
         struct {
-            void *arc;
-            u16 own_id;
-            u16 index;
-            u32 pos;
+            Unk0200a528DirPos pos;
         } seekdir;
         struct {
             Unk0200a528FileId id;
@@ -165,8 +215,6 @@ struct Unk0200a528File {
  * overlay table followed by the processor and ROM file range. The header's
  * last word packs compressed:24 and flag:8, matching the `lsr #24; tst` tests
  * in the overlay routines. Storage remains owned by the caller. */
-typedef void (*Unk0200a528OverlayInitFunc)(void);
-
 typedef struct Unk0200a528OverlayInfo {
     u32 id;
     u8 *ram_address;
@@ -284,6 +332,7 @@ extern void func_0200c070(u32 mode);
 extern u32 func_02010534(void);
 extern int func_0200b898(Unk0200a528Work *work, void *buffer, u32 size);
 extern int func_0200b564(Unk0200a528File *file, u32 command);
+int func_0200bcb0(Unk0200a528File *file, Unk0200a528Archive *arc, u32 top, u32 bottom, u32 index);
 extern void func_02008848(void *destination, int value, u32 size);
 extern void func_02006cd0(void *base, u32 size);
 extern void func_02006c5c(void *base, u32 size);
@@ -291,9 +340,13 @@ extern u32 func_02007a58(void);
 extern void func_02007a6c(u32 state);
 extern void func_02010168(u32 dma, const void *src, void *dst, u32 len,
     void (*callback)(void *), void *arg, int is_async);
-extern int func_0200c350(Unk0200a528OverlayInfo *info, u32 target, u32 id);
+int func_0200c258(Unk0200a528OverlayInfo *info, u32 target, u32 id,
+    Unk0200a528Archive *arc, u32 offset_arm9, u32 len_arm9, u32 offset_arm7,
+    u32 len_arm7);
+int func_0200c350(Unk0200a528OverlayInfo *info, u32 target, u32 id);
 extern int func_0200c44c(Unk0200a528OverlayInfo *info);
 extern void func_0200c570(Unk0200a528OverlayInfo *info);
+extern void func_02006428(Unk0200a528Queue *queue);
 extern void func_02006478(Unk0200a528Queue *queue);
 extern int func_0200f390(u32 lockId);
 extern void func_0200f3ac(u16 lockId);
@@ -304,7 +357,10 @@ extern u32 data_02154218;
 extern Unk0200a528Work data_02154234;
 /* Head of the registered-archive list (FS_archive.c arc_list). Evidence: the
  * +0x04 next-chain walk and name.pack compare in func_0200b734. */
-extern Unk0200a528Archive *data_02154208;
+extern Unk0200a528ArchiveGlobals data_02154208;
+extern Unk0200a528RomRegion data_02154224;
+extern Unk0200a528RomRegion data_0215422c;
+extern Unk0200a528DtorChain *data_02155d44;
 /* ROM archive globals; func_0200bfa4 reads the default DMA channel at +0x04. */
 extern Unk0200a528RomState data_0215421c;
 
@@ -314,18 +370,16 @@ extern Unk0200a528RomState data_0215421c;
  * transferred byte count (or -1 on failure). Evidence: the delinked body
  * 0x0200bbf4 and its use of the +40/+44/+48/+52/+56 members. */
 extern s32 func_0200bbf4(Unk0200a528File *file, void *destination, s32 len, int async);
-extern int func_0200a87c(Unk0200a528SyncReadParam *param, void *dst, u32 len);
-extern int func_0200bdec(Unk0200a528File *file);
+int func_0200a87c(Unk0200a528SyncReadParam *param, void *dst, u32 len);
+int func_0200bdec(Unk0200a528File *file);
+int func_0200b520(Unk0200a528File *file);
 extern void func_0200c854(Unk0200a528Hash2Context *context, const void *data, u32 len);
 extern void func_0200c9a8(Unk0200a528Hash2Context *context, void *digest);
 extern void func_0200cba4(void *digest, void *bin_ptr, s32 bin_len, void *key_ptr, s32 key_len);
 extern void func_0200cc38(void *digest, void *bin_ptr, s32 bin_len, void *key_ptr, s32 key_len,
     Unk0200a528HmacContext *hmac);
 
-/* Walks the allocation free list rooted at data_02155d44 and merges the
- * released block back into its neighbours. Evidence: the delinked body at
- * 0x0200c664, and sdk_020519e8.c documents the same call chain. */
-extern void func_0200c664(void *block);
+void func_0200c664(Unk0200a528OverlayInfo *info);
 
 /* FSi_ReleaseCommand: under an interrupt lock, unlink the file from the
  * archive list, clear its BUSY/CANCEL/SYNC/ASYNC/OPERATING status bits
@@ -372,6 +426,46 @@ s32 func_0200a82c(const char *str1, const char *str2, u32 len)
             return c - d;
     }
     return 0;
+}
+
+/* FSi_ReadTable: set the archive IS_SYNC flag, invoke table_func, then either
+ * clear the flag (success/failure), wait on sync_q for PROC_ASYNC, or leave
+ * other results unchanged. The table cursor advances by len in every case.
+ * Reproduces the public NitroSDK FS_command_default.c body. Evidence: the
+ * `orr #512` / table_func `blx`, the 0/1/6 switch, the sleep on +0x0c and the
+ * `list.next->error` reload at 0x0200a87c. */
+int func_0200a87c(Unk0200a528SyncReadParam *param, void *dst, u32 len)
+{
+    int result;
+    Unk0200a528Archive *const arc = param->arc;
+
+    arc->flag |= 0x200u;
+    result = (*arc->table_func)(arc, dst, param->pos, len);
+
+    switch (result) {
+    case 0:
+    case 1:
+        arc->flag &= ~0x200u;
+        break;
+    case 6: {
+        const volatile Unk0200a528Archive *volatile_arc = arc;
+        u32 state = func_02007a58();
+        int is_sync = (volatile_arc->flag & 0x200) ? 1 : 0;
+
+        if (is_sync) {
+            do {
+                func_02006428(&arc->sync_q);
+                is_sync = (volatile_arc->flag & 0x200) ? 1 : 0;
+            } while (is_sync);
+        }
+
+        func_02007a6c(state);
+        result = arc->list.next->error;
+        break;
+    }
+    }
+    param->pos += len;
+    return result;
 }
 
 /* Dispatch-table entry loaded from 0x0212af04 (relocation in
@@ -458,12 +552,13 @@ int func_0200c068(void)
     return 4;
 }
 
-/* Releases a block through func_0200c664 and always reports success.
- * Evidence: the delinked body at 0x0200c754 calls func_0200c664 and returns 1,
- * and func_0200c7b8 branches on the result as a success flag. */
-int func_0200c754(void *block)
+/* FS_UnloadOverlayImage: run func_0200c664 (FS_EndOverlay) on the overlay
+ * image and always report success. Evidence: the delinked body at 0x0200c754
+ * calls func_0200c664 and returns 1, and func_0200c7b8 branches on the result
+ * as a success flag. */
+int func_0200c754(Unk0200a528OverlayInfo *info)
 {
-    func_0200c664(block);
+    func_0200c664(info);
     return 1;
 }
 
@@ -563,10 +658,10 @@ u32 func_0200c1d8(Unk0200a528Work *work)
 int func_0200a93c(Unk0200a528File *file, u16 id)
 {
     file->stat |= 4;
-    file->arg.seekdir.arc = file->arc;
-    file->arg.seekdir.pos = 0;
-    file->arg.seekdir.index = 0;
-    file->arg.seekdir.own_id = id;
+    file->arg.seekdir.pos.arc = file->arc;
+    file->arg.seekdir.pos.pos = 0;
+    file->arg.seekdir.pos.index = 0;
+    file->arg.seekdir.pos.own_id = id;
     return func_0200a69c(file, 2);
 }
 
@@ -601,6 +696,38 @@ int func_0200a99c(Unk0200a528File *file)
 
     file->prop.file.pos += len;
     return (*arc->write_func)(arc, src, pos, len);
+}
+
+/* FSi_SeekDirCommand: read the 8-byte FNT entry for the seek argument's
+ * own_id, copy the argument into prop.dir.pos, and when index and pos are
+ * both zero fill them from the FNT start/index. Parent is the FNT parent
+ * masked to 12 bits. Reproduces the public NitroSDK FS_command_default.c body.
+ * Evidence: the `fnt + own_id << 3` table read, 12-byte DirPos copy and
+ * `and #0xfff` parent store at 0x0200a9c8. */
+int func_0200a9c8(Unk0200a528File *file)
+{
+    int result;
+    Unk0200a528Archive *const arc = file->arc;
+    const Unk0200a528DirPos *const arg = &file->arg.seekdir.pos;
+    Unk0200a528Fnt fnt_entry;
+    Unk0200a528SyncReadParam param;
+
+    param.arc = arc;
+    param.pos = arc->fnt + arg->own_id * sizeof(fnt_entry);
+    result = func_0200a87c(&param, &fnt_entry, sizeof(fnt_entry));
+
+    if (result == 0) {
+        file->prop.dir.pos = *arg;
+
+        if ((arg->index == 0) && (arg->pos == 0)) {
+            file->prop.dir.pos.index = fnt_entry.index;
+            file->prop.dir.pos.pos = arc->fnt + fnt_entry.start;
+        }
+
+        file->prop.dir.parent = (u32)(fnt_entry.parent & 0xfff);
+    }
+
+    return result;
 }
 
 /* Initializes an archive record: zero-fills the whole 0x5c-byte FSArchive and
@@ -677,6 +804,151 @@ void func_0200c230(Unk0200a528FileId *id, Unk0200a528PairSource *source)
     *id = local;
 }
 
+/* FSi_LoadOverlayInfoCore: pick the ARM9 or ARM7 overlay-table range, reject
+ * an id whose 32-byte slot is past the table, then open that slot directly,
+ * copy the header, and fill file_pos from the overlay's ROM file. Reproduces
+ * the public NitroSDK FS_overlay.c body. Evidence: the target==0 conditional
+ * stack loads, `id << 5` bound, OpenFileDirect with index ~0, 32-byte read and
+ * file_pos stores at 0x0200c258. */
+int func_0200c258(Unk0200a528OverlayInfo *info, u32 target, u32 id, Unk0200a528Archive *arc, u32 offset_arm9, u32 len_arm9, u32 offset_arm7, u32 len_arm7)
+{
+    u32 pos;
+    Unk0200a528RomRegion pr;
+    Unk0200a528File file;
+    Unk0200a528FileId file_id;
+
+    if (target == 0) {
+        pr.offset = offset_arm9;
+        pr.length = len_arm9;
+    } else {
+        pr.offset = offset_arm7;
+        pr.length = len_arm7;
+    }
+
+    pos = id * sizeof(Unk0200a528OverlayHeader);
+    if (pos >= pr.length)
+        return 0;
+
+    func_0200ba88(&file);
+    if (!func_0200bcb0(&file, arc, pr.offset + pos, pr.offset + pr.length, (u32)~0))
+        return 0;
+
+    if (func_0200bf04(&file, info, sizeof(Unk0200a528OverlayHeader))
+        != (s32)sizeof(Unk0200a528OverlayHeader)) {
+        func_0200bdb0(&file);
+        return 0;
+    }
+
+    func_0200bdb0(&file);
+    info->target = target;
+    func_0200c230(&file_id, (Unk0200a528PairSource *)info);
+    if (!func_0200bcf8(&file, file_id))
+        return 0;
+
+    info->file_pos_offset = file.prop.file.top;
+    info->file_pos_length = file.prop.file.bottom - file.prop.file.top;
+    func_0200bdb0(&file);
+    return 1;
+}
+
+/* FS_LoadOverlayInfo: if the attached overlay table (data_02154224/2c) has a
+ * nonzero offset, copy the 32-byte header from that table; otherwise fall
+ * back to FSi_LoadOverlayInfoCore against the ROM header OVT at 0x027ffe50
+ * and the ROM archive at data_02154234. Reproduces the public NitroSDK
+ * FS_overlay.c body. Evidence: the ARM9/ARM7 table literals, 0x027ffe50 core
+ * call and file_pos fill at 0x0200c350. */
+int func_0200c350(Unk0200a528OverlayInfo *info, u32 target, u32 id)
+{
+    Unk0200a528RomRegion *const pr = (target == 0) ? &data_02154224 : &data_0215422c;
+
+    if (pr->offset) {
+        const u32 pos = id * sizeof(Unk0200a528OverlayHeader);
+
+        if (pos >= pr->length) {
+            return 0;
+        } else {
+            Unk0200a528File file;
+            Unk0200a528FileId file_id;
+
+            func_02008904((const void *)(pr->offset + pos), info,
+                sizeof(Unk0200a528OverlayHeader));
+            info->target = target;
+            func_0200ba88(&file);
+            func_0200c230(&file_id, (Unk0200a528PairSource *)info);
+            if (!func_0200bcf8(&file, file_id))
+                return 0;
+
+            info->file_pos_offset = file.prop.file.top;
+            info->file_pos_length = file.prop.file.bottom - file.prop.file.top;
+            func_0200bdb0(&file);
+            return 1;
+        }
+    } else {
+        const Unk0200a528RomRegion *const ovt =
+            (const Unk0200a528RomRegion *)0x027ffe50;
+
+        return func_0200c258(info, target, id,
+            (Unk0200a528Archive *)&data_02154234,
+            ovt[0].offset, ovt[0].length, ovt[1].offset, ovt[1].length);
+    }
+}
+
+/* FS_EndOverlay: walk the C++ global destructor chain at data_02155d44 and
+ * invoke every node whose object (or, if the object is null, destructor)
+ * lies in [ram_address, ram_address + ram_size + bss_size). Matching nodes
+ * are unlinked into a local list, run, then the walk repeats until the
+ * region contributes no more nodes. Reproduces the public NitroSDK
+ * FS_overlay.c body. Evidence: the region_top/bottom setup, interrupt-locked
+ * chain edit and dtor `blx` loop at 0x0200c664. */
+void func_0200c664(Unk0200a528OverlayInfo *info)
+{
+    for (;;) {
+        Unk0200a528DtorChain *head = 0;
+        Unk0200a528DtorChain *tail = 0;
+        const u32 region_top = (u32)info->ram_address;
+        const u32 region_bottom = region_top + (info->ram_size + info->bss_size);
+        u32 state = func_02007a58();
+        Unk0200a528DtorChain *prev = 0;
+        Unk0200a528DtorChain *base = data_02155d44;
+        Unk0200a528DtorChain *p = base;
+
+        while (p) {
+            Unk0200a528DtorChain *next = p->next;
+            const u32 dtor = (u32)p->dtor;
+            const u32 obj = (u32)p->obj;
+
+            if (((obj == 0) && (dtor >= region_top) && (dtor < region_bottom))
+                || ((obj >= region_top) && (obj < region_bottom))) {
+                if (!tail)
+                    head = p;
+                else
+                    tail->next = p;
+                if (base == p)
+                    base = data_02155d44 = next;
+                tail = p;
+                p->next = 0;
+                if (prev)
+                    prev->next = next;
+            } else {
+                prev = p;
+            }
+            p = next;
+        }
+        func_02007a6c(state);
+
+        if (!head)
+            break;
+
+        do {
+            Unk0200a528DtorChain *next = head->next;
+
+            if (head->dtor)
+                (*head->dtor)(head->obj);
+            head = next;
+        } while (head);
+    }
+}
+
 /* FSi_ExecuteSyncCommand: translate and release the file's queued command,
  * then start the next command of the same archive asynchronously. Returns
  * whether the released command left FS_RESULT_SUCCESS in file->error.
@@ -695,6 +967,38 @@ int func_0200b520(Unk0200a528File *file)
     return file->error == 0;
 }
 
+/* FS_WaitAsync: if the file is busy, either take ownership (set SYNC and wait
+ * until OPERATING, then run FSi_ExecuteSyncCommand) or wait until it is idle.
+ * A non-owner returns whether error is SUCCESS. Reproduces the public NitroSDK
+ * FS_file.c body. Evidence: the busy `tst #1` 0/1 flag, `tst #68` owner test,
+ * sleep on +0x18 and the success compare at 0x0200bdec. */
+int func_0200bdec(Unk0200a528File *file)
+{
+    volatile Unk0200a528File *volatile_file = file;
+    int is_owner = 0;
+    u32 state = func_02007a58();
+
+    if ((volatile_file->stat & 1) ? 1 : 0) {
+        is_owner = !(file->stat & 0x44);
+        if (is_owner) {
+            file->stat |= 4;
+            do {
+                func_02006428(&file->queue);
+            } while (!(file->stat & 0x40));
+        } else {
+            do {
+                func_02006428(&file->queue);
+            } while ((volatile_file->stat & 1) ? 1 : 0);
+        }
+    }
+    func_02007a6c(state);
+
+    if (is_owner)
+        return func_0200b520(file);
+
+    return (file->error == 0) ? 1 : 0;
+}
+
 /* FS_FindArchive: packs the name with func_0200b1cc (FSi_GetPackedName) and
  * returns the first registered archive with the same packed name, or null.
  * The search runs with interrupts disabled because the archive list is shared.
@@ -704,12 +1008,49 @@ Unk0200a528Archive *func_0200b734(const char *name, int name_len)
 {
     const u32 pack = func_0200b1cc(name, name_len);
     const u32 state = func_02007a58();
-    Unk0200a528Archive *arc = data_02154208;
+    Unk0200a528Archive *arc = data_02154208.list;
 
     while (arc != 0 && arc->name.pack != pack)
         arc = arc->next;
     func_02007a6c(state);
     return arc;
+}
+
+/* FS_RegisterArchiveName: if the packed name is free, append the archive to
+ * the data_02154208 list (or become the head and current directory), store the
+ * packed name and set REGISTER. Reproduces the public NitroSDK FS_archive.c
+ * body. Evidence: the FindArchive guard, first-archive stores at
+ * +0/+4/+12/+10/+8 of data_02154208, next/prev link and `orr #1` at
+ * 0x0200b774. */
+int func_0200b774(Unk0200a528Archive *arc, const char *name, u32 name_len)
+{
+    int ret = 0;
+    u32 state = func_02007a58();
+
+    if (!func_0200b734(name, (s32)name_len)) {
+        Unk0200a528Archive *tail = data_02154208.list;
+
+        if (!tail) {
+            data_02154208.list = arc;
+            data_02154208.current_dir.arc = arc;
+            data_02154208.current_dir.pos = 0;
+            data_02154208.current_dir.index = 0;
+            data_02154208.current_dir.own_id = 0;
+        } else {
+            while (tail->next)
+                tail = tail->next;
+
+            tail->next = arc;
+            arc->prev = tail;
+        }
+
+        arc->name.pack = func_0200b1cc(name, (s32)name_len);
+        arc->flag |= 1;
+        ret = 1;
+    }
+
+    func_02007a6c(state);
+    return ret;
 }
 
 /* FS_LoadArchive: install base/FAT/FNT ranges and their backups, select the

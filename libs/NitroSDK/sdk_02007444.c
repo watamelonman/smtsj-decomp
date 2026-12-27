@@ -1,15 +1,10 @@
-#include "types.h"
-
-/** Caller-owned OSAlarm prefix. The argument survives alarm creation. */
-typedef struct {
-    void (*handler)(void *);
-    void *argument;
-    u32 tag;
-} AlarmPrefix;
+#include "libs/NitroSDK/sdk_02007444.h"
 
 extern u16 data_021525b8;
-extern u32 func_02007a58(void);
-extern void func_02007ea4(void);
+
+/* OS_DisableInterrupts, OS_RestoreInterrupts and the IRQ+FIQ pair
+ * (func_02007a58 / func_02007a6c / func_02007a84 / func_02007a98) stay linked
+ * from the delink: they are handwritten mrs/msr bodies. See DEC-559. */
 
 /** OS_IsTickAvailable returns the flag set by the timer-zero setup at 02007460. */
 s32 func_020074d8(void)
