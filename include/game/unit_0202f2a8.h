@@ -83,23 +83,28 @@ typedef struct Unk02f2a8Action {
 
 /* Borrowed root fields used when arming and resetting the state. */
 typedef struct Unk02f2a8StateRoot {
-    u8 pad_0000[4];
+    u32 unk_0000;               /* active map block selected by func_020343ec */
     u32 unk_0004;
     u8 pad_0008[0x10 - 8];
     u32 unk_0010;
     u32 unk_0014;               /* 1/2/0 stored by Unk_032f3c */
     u32 unk_0018;
     u32 unk_001c;
-    u8 pad_0020[0x34 - 0x20];
+    u32 unk_0020;               /* request flags consumed by func_0203229c */
+    u32 unk_0024;
+    u32 unk_0028;
+    u32 unk_002c;
+    u32 unk_0030;
     u32 unk_0034;
     u32 unk_0038;
-    u8 pad_003c[8];
+    u32 unk_003c; /* armed after the 031758 transition when +0x73e0 is zero */
+    u8 pad_0040[4];
     u32 unk_0044;
-    u8 pad_0048[4];
+    u32 unk_0048;
     u32 unk_004c;
     u32 unk_0050;
     u32 unk_0054;
-    u8 pad_0058[4];
+    u32 unk_0058;
     u32 unk_005c;               /* one-shot request consumed by func_02033f1c */
     u8 pad_0060[0x7c - 0x60];
     u8 unk_007c[0x94 - 0x7c];   /* size guessed: position block passed to func_0203721c */
@@ -114,13 +119,16 @@ typedef struct Unk02f2a8MapBlock {
     u8 *unk_0000;               /* nonzero required by Unk_0351b4; +8..+11 bound the
                                  * cell grid scanned by func_02035890 */
     u8 *unk_0004;              /* byte table indexed by 034a8c's result + 15 */
-    u8 pad_0008[0x2c8 - 0x23c - 8];
+    u8 *unk_0008;              /* cell array scanned by func_02030e80 */
+    u8 pad_000c[0x2c8 - 0x23c - 0x0c];
 } Unk02f2a8MapBlock;
 
 /* Body view used by Unk02f2a8_Unk_034970 (callers pass state +4). */
 typedef struct Unk02f2a8Body {
     u32 unk_0000;               /* nonzero once the body is live (func_02034128) */
-    u8 pad_0004[0x14 - 4];
+    u32 unk_0004;               /* selected variant flag written by func_020343ec */
+    u8 pad_0008[8];
+    u32 unk_0010;               /* phase of the func_020343ec reload */
     u8 unk_0014[0x24 - 0x14];   /* size guessed: block handed to func_020a7474 / func_02038888 */
     s16 unk_0024[6]; /* size guessed: indexed by bits 20..23 of a cell word (func_020305a8) */
     s8 unk_0030[15]; /* size guessed: indexed by a 4-bit cell id minus 1 */
@@ -151,13 +159,17 @@ typedef struct Unk02f2a8State {
     u8 unk_5508[0x631c - 0x5508]; /* buffer rebuilt by func_02031274; same size as +0x631c */
     u8 unk_631c[0x7130 - 0x631c];
     u8 unk_7130[0x7330 - 0x7130];
-    u8 unk_7330[0x73c8 - 0x7330];
+    u8 unk_7330[0x7384 - 0x7330];
+    u32 unk_7384; /* output passed to 0204870c */
+    u8 pad_7388[0x73c0 - 0x7388];
+    u32 unk_73c0; /* bits 2..9 select the phase-four branch in 02032fb8 */
+    u8 pad_73c4[4];
     u32 unk_73c8;
     u32 unk_73cc;
     u32 unk_73d0;
     u32 unk_73d4;               /* cell selector compared by func_02034b7c */
     u32 unk_73d8;
-    u8 pad_73dc[4];
+    u32 unk_73dc;
     u32 unk_73e0;
     u32 unk_73e4;
     u32 unk_73e8;
@@ -174,7 +186,7 @@ typedef struct Unk02f2a8State {
     u32 unk_743c;               /* 1: transition armed by func_02034b7c */
     u32 unk_7440;
     u32 unk_7444;
-    u32 unk_7448;
+    s32 unk_7448; /* signed call counter for the 031758 transition */
     u16 unk_744c;               /* func_02034b7c destination id, x, y, heading */
     s8 unk_744e;
     s8 unk_744f;
@@ -188,7 +200,10 @@ typedef struct Unk02f2a8State {
     u32 unk_7464;
     u32 unk_7468;
     u32 unk_746c;               /* 1 when the destination id differs */
-    u8 pad_7470[0x7478 - 0x7470];
+    u32 unk_7470; /* request to mark the saved cell after a transition */
+    u16 unk_7474; /* saved id and signed grid coordinates */
+    s8 unk_7476;
+    s8 unk_7477;
     u32 unk_7478;               /* +0x7478..+0x748b cleared by Unk_032f3c */
     u32 unk_747c;
     s8 unk_7480;                /* id handed to func_02038888/func_02030924 */
@@ -208,9 +223,18 @@ typedef struct Unk02f2a8State {
     u8 pad_74e8[0x74f0 - 0x74e8];
     u32 unk_74f0;               /* compared with Unk03e43c_Unk_03fa28 by func_02035008 */
     u8 pad_74f4[0x7550 - 0x74f4];
-    u8 unk_7550[0x757c - 0x7550]; /* size guessed: block handed to func_02099494 */
+    u8 unk_7550[0x756c - 0x7550]; /* block handed to func_02099494 */
+    u32 unk_756c;               /* pending-request selector in func_0203229c */
+    u32 unk_7570;
+    u32 unk_7574;
+    u32 unk_7578;
     u32 unk_757c;
-    u8 pad_7580[0x18];
+    u32 unk_7580;
+    u32 unk_7584;
+    u8 pad_7588[0x7595 - 0x7588];
+    s8 unk_7595;
+    s8 unk_7596;
+    u8 pad_7597[1];
     u32 unk_7598;
 } Unk02f2a8State;
 
@@ -721,5 +745,51 @@ typedef struct Unk02f2a8PositionBlock {
     s8 y;
     u8 pad_0025[0x228 - 0x25];
 } Unk02f2a8PositionBlock;
+
+/* Start and poll the task used by phase two of 02032fb8. */
+void func_0204870c(void *work, u32 *result);
+int BattleTask_Unk_0481d4(void);
+/* Poll the secondary transition after its state reaches one. */
+void Unk02dcfc_Unk_02ddf4(void);
+int Unk02dcfc_GetTimer(void);
+/* Request the scan-visor mode after a transition into a marked cell. */
+void ScanVisor_Unk_0a2a38(int value);
+/* Finish the secondary map refresh requested by state +0x7464. */
+void func_020a03fc(void);
+/* Recount map cells for the current id after changing maps. */
+void func_02030e80(Unk02f2a8State *state, int id);
+
+/* Helpers used by the map recount, reload, message and request handlers. */
+int Unk04bb9c_IsKind02Or32to34(int kind);
+u8 *func_0202e4dc(int value);
+int func_0202e520(int value);
+u8 *Unk02e000_Call_02e4dc(int base, int index);
+int Unk02e000_Call_02e520(int base, int index);
+void func_02038934(void *block, int id, int a, int b, int c, int d);
+void Unk04bb9c_SetCtxUnka14(u32 value);
+void func_020519fc(void *context, int a, int b);
+int func_02051a44(void *context, int size);
+int func_02051b0c(void *block);
+void func_ov000_02178b94(void *body);
+int func_020a25e0(void);
+void func_0209b960(void);
+void func_0209b774(u32 value);
+void func_020bcbc4(u32 slot, void *message);
+int Unk09a268_Unk_09bb38(void);
+int Unk02d15c_IsMode0Match(int mode);
+void Unk02d15c_Call_02d91c(void);
+void Unk02d15c_ReleaseImage(void);
+int Unk02d15c_MapKind_02d2a0(int value);
+void Unk02d15c_Unk_02d8a8(int a, int b, int c);
+int func_0202d710(void *work, int x, int y);
+void func_0204d200(u32 value);
+int Unk0a23f4_Unk_0a246c(void);
+
+/* Two flag bytes followed by sixteen optional payload words. */
+typedef struct Unk02f2a8SlotMessage {
+    u8 flags[2];
+    u8 pad_02[2];
+    u32 words[16];
+} Unk02f2a8SlotMessage;
 
 #endif

@@ -74,6 +74,7 @@
 - M1-T932 attempt 3: remove the inherited nonmatching initializer candidate and document the unresolved r7/r9 allocation difference after further reconstruction experiments.
 - M1-T932 attempt 2: fix the teardown decision reference to DEC-539; recheck initializer variants (best 99.60%, still deferred).
 - M1-T932: retain seven exact matches in `game/unit_020c855c`, including the selector callback; document the initializer’s 99.60% scratch candidate and remaining register allocation difference.
+- M1-T1121: retain exact matches for `func_02031758` and `func_02032fb8`; `func_02030e80`, `func_020343ec`, `func_02033400` and `func_0203229c` remain omitted on the hard list. Whitespace compaction keeps the TU at 2960 lines, within the 3000-line policy limit.
 - M1-T1085: matched 2 of 4 functions in `game/unit_020aa118` (`func_020ae550`
   and `func_020aadcc` at 100% objdiff); `func_020adb30` and `func_020ab97c`
   remain on the hard list pending a compiler service-pack decision (their

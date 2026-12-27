@@ -2872,3 +2872,275 @@ void func_02032020(Unk02f2a8State *s)
         break;
     }
 }
+
+/* The original's early-return request scan is inlined into phase seven.
+ * Consume unmatched requests and leave a matching request for its caller. */
+static inline int Unk02f2a8_HasPendingMode4(void)
+{
+    while (func_0202d170() != 0) {
+        if (Unk02d15c_IsMode1Match(4) != 0) return 1;
+        func_0202d198();
+    }
+    return 0;
+}
+/* Advance the eight phases selected by signed byte +0x7481. Original calls
+ * 0204870c and 020481d4 start and poll the task; +0x7484 counts frames.
+ * State and its root are borrowed and must remain live throughout the sequence. */
+void func_02032fb8(Unk02f2a8State *s)
+{
+    switch (s->unk_7481) {
+    case 0:
+        if (func_020a4f3c() != 0) return;
+        if (func_02052728() != 0) return;
+        GameState_ClearRootUnk60();
+        s->unk_73d8 = 0;
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 1:
+        s->unk_7484++;
+        if (s->unk_7484 <= 2) return;
+        Unk02f2a8_Unk_030d20((u8 *)s, 0);
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 2:
+        s->unk_7484++;
+        if (s->unk_7484 == 3) {
+            func_020572c0();
+            Unk02cad4_SetupDisplayMode(2, 0, 1);
+            func_02052634(1, 4, 32);
+        }
+        if (s->unk_7484 <= 4) return;
+        func_0204870c((u8 *)s + 0x7330, &s->unk_7384);
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 3:
+        if (BattleTask_Unk_0481d4() != 0) return;
+        s->unk_7481++;
+        break;
+    case 4:
+        s->unk_7484++;
+        if (s->unk_7484 == 2) {
+            Unk02cad4_SetupDisplayMode(1, 0, 0);
+            func_02052634(1, 3, 32);
+            func_0204b504();
+        }
+        if (s->unk_7484 < 3) return;
+        /* Extract the signed byte in bits 2..9, per unk_73c0 in the header. */
+        if ((s->unk_73c0 << 22 >> 24) == 3) {
+            s->unk_73cc = 12;
+            s->unk_73d0 = 4;
+            s->unk_73e0 = 0;
+            return;
+        }
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 5:
+        if (func_02030bb0(s) != 1) return;
+        func_0204ccb0();
+        func_0204b6f4();
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 6:
+        s->unk_7484++;
+        if (s->unk_7484 == 2) Unk0a0ce4_Unk_0a0d30(1);
+        if (s->unk_7484 < 3) return;
+        if (s->unk_73e0 != 1 || s->unk_73e4 != 1) {
+            func_020525cc(3);
+            Unk0a4e48_Unk_0a4e9c(0);
+            s->unk_73d8 = 1;
+        }
+        Unk02f2a8_Unk_036488();
+        Unk02f2a8_Call_02057660();
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 7:
+        {
+            int ready = 0;
+            if (s->unk_73e0 == 1 && s->unk_73e4 == 1) ready = 1;
+            else if (func_020a4f3c() == 0 && func_02052728() == 0) ready = 1;
+            if (ready != 1) return;
+            s->unk_73cc = 2;
+            if (s->unk_73e0 == 1) {
+                s->unk_73e8 = -1;
+                if (Unk02dcfc_GetState() == 1) {
+                    Unk02dcfc_Unk_02ddf4();
+                    if (Unk02dcfc_GetTimer() == 1)
+                        func_020305a8((Unk02f2a8GridState *)s, 1);
+                    return;
+                }
+                s->unk_73e0 = 0;
+            } else {
+                int pending = Unk02f2a8_HasPendingMode4();
+                if (pending != 0) {
+                    Unk02f2a8_Unk_03064c(s);
+                    func_02095f94();
+                } else s->unk_73e0 = 0;
+            }
+            func_020305a8((Unk02f2a8GridState *)s, 1);
+            func_020a269c(1);
+            func_02031628(s, 0);
+            s->root->unk_004c = 1;
+            s->root->unk_0044 = 1;
+            s->root->unk_0050 = 1;
+            s->root->unk_0038 = 0;
+            s->root->unk_0034 = 0;
+        }
+        break;
+    }
+}
+/* Drive the seven transition phases at +0x7444; +0x7448 counts calls.
+ * Original map comparisons retain overlay +0x7494 only within the same region.
+ * All state and map pointers are borrowed. */
+void func_02031758(Unk02f2a8State *s)
+{
+    s->unk_7448++;
+    switch (s->unk_7444) {
+    case 0:
+        {
+            int ready = 1;
+            if (s->unk_7460 == 1 && Unk0a50d4_IsSubBrightnessMax() == 0) {
+                func_020a4f3c();
+                ready = 0;
+            }
+            if (ready != 1) return;
+            if (func_02052728() != 0) return;
+            ScanVisor_Unk_0a2b38();
+            Unk095560_Unk_09615c();
+        }
+        s->unk_7448 = 0;
+        s->unk_7444++;
+        break;
+    case 1:
+        if (s->unk_7448 <= 2) return;
+        if (s->unk_7494 == 1) {
+            if (s->unk_746c == 1) s->unk_7494 = 0;
+            else {
+                Unk02f2a8Obj39160 *current = (Unk02f2a8Obj39160 *)Unk038fbc_Unk_039160(&s->body.unk_023c,
+                    Unk02e000_GetWorkArea()->unk_0364, Unk02e000_GetWorkArea()->unk_0365);
+                Unk02f2a8Obj39160 *next = (Unk02f2a8Obj39160 *)Unk038fbc_Unk_039160(&s->body.unk_023c, s->unk_744e, s->unk_744f);
+                if (current != 0 && next != 0) {
+                    int region = next->unk_0004_12;
+                    if (region == 0) s->unk_7494 = 0;
+                    else if (current->unk_0004_12 != region) s->unk_7494 = 0;
+                }
+            }
+            if (s->unk_7494 == 0) ScanVisor_Unk_0a2a8c(3);
+        }
+        if (s->unk_7460 == 1) {
+            Unk03e43c_SetMode30(2);
+            func_0204b504();
+        }
+        func_0203480c((u8 *)&s->body, s->unk_7460);
+        Unk09974c_Unk_09974c((Unk02f2a8AngledOwner *)s->unk_7550);
+        Unk11f2d0_Unk_11f2d0(&s->unk_7598);
+        s->unk_7448 = 0;
+        s->unk_7444++;
+        break;
+    case 2:
+        if (s->unk_7448 <= 2) return;
+        Unk02f2a8_Call_02036318((GameState *)s);
+        if (s->unk_746c == 1) {
+            ScanVisor_Unk_0a2acc();
+            for (int i = 0; i < 7; i++) ScanVisor_Unk_0a2a8c(i);
+            Unk02f2a8_SetField35c(s->unk_744c);
+            Unk095560_Unk_095af8(s->unk_744c);
+            Unk02f2a8_Unk_0306a8(s);
+        }
+        {
+            void *map = Unk02f2a8_Unk_034970(&s->body, s->unk_744e, s->unk_744f);
+            func_02099318(s->unk_7550, s->unk_314c, map, s->unk_5508);
+        }
+        Unk11ec7c_Unk_11f004(&s->unk_7598);
+        s->unk_7448 = 0;
+        s->unk_7444++;
+        /* fall through: phase 2 completes and runs the reload check immediately */
+    case 3:
+        if (func_020343ec(&s->body, s->unk_744c, s->unk_744e, s->unk_744f, s->unk_744c,
+                s->unk_7460, s->unk_7494, &s->unk_7494) != 1) return;
+        if (s->unk_746c == 1) func_02030e80(s, s->unk_744c);
+        func_02031448(s);
+        func_0209a884(s->unk_38e8, &s->body);
+        if (s->unk_7460 == 1) Unk03e43c_Thunk_0203fa84();
+        if (s->unk_746c == 1) func_02031274(s);
+        if (s->unk_7464 == 1) {
+            Unk02f2a8_Unk_0313a4((u8 *)s);
+            func_020a03fc();
+        }
+        if (s->unk_746c == 1 || s->unk_7464 == 1 || s->unk_7460 == 1) func_0204ccb0();
+        s->unk_7448 = 0;
+        s->unk_7444++;
+        break;
+    case 4:
+        if (s->unk_7470 == 1) func_0204b74c(s->unk_7476, s->unk_7477, s->unk_7474);
+        func_0204b74c(Unk02e000_GetWorkArea()->unk_0364, Unk02e000_GetWorkArea()->unk_0365,
+            Unk02e000_GetWorkArea()->unk_035c);
+        if (s->unk_7468 == 1 && Unk09a268_Unk_09beb0(Unk02e000_GetWorkArea()->unk_0364,
+                Unk02e000_GetWorkArea()->unk_0365) == 1) {
+            Unk02f2a8_Unk_03538c();
+            s->root->unk_0038 = 1;
+            s->root->unk_0034 = 1;
+        }
+        Unk02f2a8_Call_02035db8((u8 *)s->root);
+        Unk02f2a8_Unk_030578((Unk02f2a8AngledOwner *)s->root);
+        s->unk_7448 = 0;
+        s->unk_7444++;
+        break;
+    case 5:
+        s->unk_748c = 0;
+        s->unk_7490 = 0;
+        func_02034e90();
+        s->unk_73d8 = 1;
+        if (s->unk_746c == 1) {
+            Unk095560_Thunk_0202d15c();
+            while (func_0202d170() != 0) {
+                if (Unk02d15c_IsMode1Match(16) == 1) {
+                    Unk02f2a8_Unk_03064c(s);
+                    func_02095f94();
+                    ScanVisor_Unk_0a273c(0);
+                    func_02008848(&s->unk_743c, 0, 60);
+                    s->unk_7440 = 1;
+                    return;
+                }
+                func_0202d198();
+            }
+        }
+        if (func_021125e8() == 0) Unk02e000_GetWorkArea()->unk_0af2 = 0;
+        func_020525cc(s->unk_745c);
+        if (s->unk_7460 == 1) {
+            int mode = 2;
+            switch (s->unk_745c) {
+            case 0: case 1: case 3: mode = 0; break;
+            case 2: case 4: mode = 1; break;
+            }
+            Unk0a4e48_Unk_0a4e9c(mode);
+        }
+        func_020305a8((Unk02f2a8GridState *)s, 0);
+        s->unk_7448 = 0;
+        s->unk_7444++;
+        break;
+    case 6:
+        if (func_020a4f3c() != 0) return;
+        if (func_02052728() != 0) return;
+        func_02008848(&s->unk_743c, 0, 60);
+        s->unk_7440 = 1;
+        if (s->unk_7494 == 0 && Unk02f2a8_Unk_0351b4(Unk02e000_GetWorkArea()->unk_0364,
+                Unk02e000_GetWorkArea()->unk_0365) == 1) {
+            s->unk_73cc = 5;
+            s->root->unk_0004 = 0;
+            s->unk_747c = 3;
+            s->unk_7482 = Unk02e000_GetWorkArea()->unk_0364;
+            s->unk_7483 = Unk02e000_GetWorkArea()->unk_0365;
+            s->unk_757c = 4;
+            func_02031628(s, 1);
+            ScanVisor_Unk_0a2a38(3);
+        }
+        if (s->unk_73e0 == 0) s->root->unk_003c = 1;
+        break;
+    }
+}
