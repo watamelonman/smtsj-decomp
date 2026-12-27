@@ -2,6 +2,7 @@
 #define LIB_020B8AC8_H
 
 #include "types.h"
+#include "libs/unknown/lib_0204e9d8.h"
 
 /* Borrowed command prefix; fields follow stores in 020b8aec/020b8b18.
  * The provider retains ownership and must supply at least 20 bytes. */
@@ -18,6 +19,8 @@ typedef struct Unk020b8ac8Command {
 typedef struct Unk020b8ac8State {
     void *unk_00;
     Unk020b8ac8Command command;
+    u8 pad_18[8];
+    Unk04e9d8Request request;
 } Unk020b8ac8State;
 
 /* Returns a borrowed command pointer from the current provider. */
@@ -70,5 +73,23 @@ s32 func_020b8f08(void);
 s32 func_020b8f34(void);
 /* Submits selector 11 and argument zero, publishes the Boolean and returns 1. */
 s32 func_020b8f60(void);
+
+/* Borrowed registration slot; a zero ID denotes a free slot (ARM 020b8b78). */
+typedef struct Unk020b8ac8Slot {
+    u32 id;
+    u32 auxiliary;
+    u32 flag;
+} Unk020b8ac8Slot;
+
+/* Submits four request words and normalizes the provider result to zero or one. */
+s32 func_020b8b38(s32 selector, s32 argument, s32 value, s32 flag);
+/* Stores in the first zero-ID slot among six; a full table is unchanged. */
+void func_020b8b78(u32 id, u32 auxiliary, u32 flag);
+/* Registers low halfwords of script arguments zero and one; returns completion 1. */
+s32 func_020b8c94(void);
+/* Registers two halfword IDs with flags zero and one; returns completion 1. */
+s32 func_020b8d10(void);
+/* Expands 19 packed halfwords into provider words; returns script completion 1. */
+s32 func_020b8d6c(void);
 
 #endif

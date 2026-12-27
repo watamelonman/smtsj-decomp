@@ -9,8 +9,8 @@ extern struct {
 } data_02154c20;
 
 /* Card command/result record reached through the provider state's first word.
- * Only the result (+0), type (+4) and the two size words at +0x18/+0x1c are
- * read by this unit; the remaining fields belong to the CARD provider. */
+ * The first 0x18 bytes hold the request header; +0x18 begins the 0x48-byte
+ * backup-spec region populated by func_0200fa98/func_0200f400. */
 typedef struct Unk0200f064Command {
     u32 result;
     u32 type;
@@ -18,9 +18,25 @@ typedef struct Unk0200f064Command {
     u32 src;
     u32 dest;
     u32 len;
-    u32 totalSize;
-    u32 sectorSize;
-    u32 pad_20[16];
+    u32 totalSize;          /* spec +0x00: backing-store size in bytes */
+    u32 sectorSize;         /* spec +0x04: sector/erase block size */
+    u32 eraseChipSize;      /* spec +0x08: chip-erase chunk size */
+    u32 pageSize;           /* spec +0x0c */
+    u32 addrWidth;          /* spec +0x10 */
+    u32 programPage;        /* spec +0x14 */
+    u32 writePage;          /* spec +0x18 */
+    u32 writePageTotal;     /* spec +0x1c */
+    u32 eraseChip;          /* spec +0x20 */
+    u32 eraseChipTotal;     /* spec +0x24 */
+    u32 eraseSector;        /* spec +0x28 */
+    u32 eraseSectorTotal;   /* spec +0x2c */
+    u32 writeTiming48;      /* spec +0x30: timing pair for the 32Mbit type */
+    u32 writeTiming4c;      /* spec +0x34 */
+    u32 erasePage;          /* spec +0x38 */
+    u8 initialStatus;       /* spec +0x3c */
+    u8 pad_55[3];
+    u32 caps;               /* spec +0x40: capability bits */
+    u32 pad_5c;             /* spec +0x44 */
 } Unk0200f064Command;
 
 /* Shared card-provider state at data_021543c0, matching the CARDiCommon layout:
@@ -108,6 +124,25 @@ enum {
     CARD_REQUEST = 0x20,
     FIFO_FS = 11,
     FIFO_CARD = 14
+};
+
+/* CARD request/result values used by the backup and ROM paths below. */
+enum {
+    CARD_REQ_INIT = 0,
+    CARD_REQ_IDENTIFY = 2,
+    CARD_REQ_READ_BACKUP = 6,
+    CARD_REQ_VERIFY_BACKUP = 9,
+    CARD_REQ_ERASE_SECTOR_BACKUP = 11,
+    CARD_REQ_ERASE_CHIP_BACKUP = 15,
+    CARD_REQUEST_MODE_RECV = 0,
+    CARD_REQUEST_MODE_SEND = 1,
+    CARD_REQUEST_MODE_SEND_VERIFY = 2,
+    CARD_REQUEST_MODE_SPECIAL = 3,
+    CARD_RESULT_SUCCESS = 0,
+    CARD_RESULT_UNSUPPORTED = 3,
+    CARD_RESULT_TIMEOUT = 4,
+    CARD_RESULT_CANCELED = 7,
+    CARD_BACKUP_TYPE_NOT_USE = 0
 };
 
 /* Returns the word stored at data_02154340 (paired with the setter func_0200f2e8). */
@@ -463,15 +498,28 @@ extern struct {
     void *current;
 } data_02152284;
 extern void func_0200870c(u32 value, void *dst, u32 size);
+extern void func_02008848(void *dst, int value, u32 size);
 extern void func_02006c94(void *ptr, u32 size);
+extern void func_02006c5c(const void *ptr, u32 size);
+extern void func_02006c78(void *ptr, u32 size);
+extern void func_02006cb8(void);
+extern void func_02006cc4(void);
+extern void func_02006cd0(void *ptr, u32 size);
+extern void func_02006c28(void);
+extern u32 func_020071d8(void);
+extern void func_020057d8(u32 mask, void (*function)(void));
 extern void func_02008904(const void *src, void *dst, u32 size);
 extern void func_0200621c(void *thread, void (*entry)(void *), void *arg,
                           void *stackTop, u32 size, u32 priority);
 extern void func_020081e0(u32 dma);
+extern u32 func_020059a8(u32 mask);
 extern u32 func_020059d8(u32 mask);
 extern u32 func_02005a08(u32 mask);
 extern u32 func_0200e03c(void);
 extern void func_02007ac8(u32 cycles);
+extern s32 func_0200a47c(u32 tag, u32 processor);
+extern void func_0200f400(s32 type);
+extern void func_01ff8000(void);
 extern int func_0200fdf8(Unk0200f064RomStat *rom);
 extern void func_0200f784(Unk0200f064State *state);
 /* CARD_backup.c passes the SDK backup marker to OSi_ReferSymbol. */
@@ -737,3 +785,360 @@ void func_02010168(u32 dma, const void *src, void *dst, u32 len,
     }
 }
 #pragma pop
+
+/* CARDi_IdentifyBackupCore from NitroSDK's CARD_spi.c: clears the backup
+ * capability spec and fills timing/capability fields for the requested
+ * EEPROM, FLASH or FRAM type. Unknown types report UNSUPPORTED. */
+void func_0200f400(s32 type)
+{
+    Unk0200f064Command *const p = data_021543c0.cmd;
+
+    func_02008848(&p->totalSize, 0, 0x48);
+    p->type = type;
+    p->caps = 0x203f;
+    if (type != CARD_BACKUP_TYPE_NOT_USE) {
+        const u32 size = 1U << ((type >> 8) & 0xff);
+        const s32 device = (s32)(type & 0xff);
+        const s32 vendor = (s32)((type >> 16) & 0xff);
+
+        p->totalSize = size;
+        p->initialStatus = 0xff;
+        if (device == 1) {
+            switch (size) {
+                default:
+                    goto invalid_type;
+                case 0x000200:
+                    p->pageSize = 0x10;
+                    p->addrWidth = 1;
+                    p->programPage = 5;
+                    p->initialStatus = 0xf0;
+                    break;
+                case 0x002000:
+                    p->pageSize = 0x20;
+                    p->addrWidth = 2;
+                    p->programPage = 5;
+                    p->initialStatus = 0x00;
+                    break;
+                case 0x010000:
+                    p->pageSize = 0x80;
+                    p->addrWidth = 2;
+                    p->programPage = 10;
+                    p->initialStatus = 0x00;
+                    break;
+                case 0x020000:
+                    p->pageSize = 0x100;
+                    p->addrWidth = 3;
+                    p->programPage = 5;
+                    p->initialStatus = 0x00;
+                    break;
+            }
+            p->sectorSize = p->pageSize;
+            /* Separate capability bits reproduce the original OR schedule. */
+            p->caps |= 0x40;
+            p->caps |= 0x4300;
+        } else if (device == 2) {
+            switch (size) {
+                default:
+                    goto invalid_type;
+                case 0x040000:
+                case 0x080000:
+                case 0x100000:
+                    p->writePage = 25;
+                    p->writePageTotal = 300;
+                    p->erasePage = 300;
+                    p->eraseSector = 5000;
+                    p->caps |= 0x480;
+                    break;
+                case 0x200000:
+                    p->writePage = 23;
+                    p->writePageTotal = 300;
+                    p->eraseSector = 500;
+                    p->eraseSectorTotal = 5000;
+                    p->eraseChip = 10000;
+                    p->eraseChipTotal = 60000;
+                    p->initialStatus = 0x00;
+                    p->caps |= 0x80;
+                    p->caps |= 0x5400;
+                    break;
+                case 0x400000:
+                    p->eraseSector = 600;
+                    p->eraseSectorTotal = 3000;
+                    p->writeTiming48 = 70;
+                    p->writeTiming4c = 150;
+                    p->eraseChip = 23000;
+                    p->eraseChipTotal = 800000;
+                    p->initialStatus = 0x00;
+                    p->eraseChipSize = 0x1000;
+                    p->caps |= 0x1000;
+                    p->caps |= 0x4000;
+                    p->caps |= 0x8000;
+                    break;
+                case 0x800000:
+                    if (vendor == 0) {
+                        p->eraseSector = 1000;
+                        p->eraseSectorTotal = 3000;
+                        p->eraseChip = 68000;
+                        p->eraseChipTotal = 160000;
+                        p->initialStatus = 0x00;
+                        p->caps |= 0x1000;
+                        p->caps |= 0x4000;
+                    } else if (vendor == 1) {
+                        p->eraseSector = 1000;
+                        p->eraseSectorTotal = 3000;
+                        p->eraseChip = 68000;
+                        p->eraseChipTotal = 160000;
+                        p->initialStatus = 0x84;
+                        p->caps |= 0x1000;
+                        p->caps |= 0x4000;
+                    }
+                    break;
+            }
+            p->sectorSize = 0x10000;
+            p->pageSize = 0x100;
+            p->addrWidth = 3;
+            p->programPage = 5;
+            p->caps |= 0xb40;
+        } else if (device == 3) {
+            if (size != 0x2000 && size != 0x8000) {
+                goto invalid_type;
+            }
+            p->pageSize = size;
+            p->sectorSize = size;
+            p->addrWidth = 2;
+            p->initialStatus = 0x00;
+            p->caps |= 0x40;
+            p->caps |= 0x4300;
+        } else {
+        invalid_type:
+            p->type = CARD_BACKUP_TYPE_NOT_USE;
+            p->totalSize = 0;
+            data_021543c0.cmd->result = CARD_RESULT_UNSUPPORTED;
+            return;
+        }
+    }
+}
+
+/* CARDi_EndTask releases the busy/task/cancel flags, wakes waiters and then
+ * calls the saved callback on the worker's behalf. */
+static inline void cardEndTask(Unk0200f064State *p, int isOwnTask)
+{
+    void (*const func)(void *) = p->callback;
+    void *const arg = p->callbackArg;
+
+    {
+        u32 bakPsr = func_02007a58();
+
+        p->flags &= ~(CARD_BUSY | CARD_TASK | 0x40);
+        func_02006478(p->busyQueue);
+        if (p->flags & 0x10) {
+            func_020064e0(p->thread);
+        }
+        func_02007a6c(bakPsr);
+    }
+    if (isOwnTask && func) {
+        func(arg);
+    }
+}
+
+/* CARDi_RequestStreamCommandCore from NitroSDK's CARD_backup.c: sends the
+ * queued backup stream in cache-sized chunks, verifying or copying received
+ * data, then releases waiters and invokes the saved callback. */
+void func_0200f784(Unk0200f064State *p)
+{
+    const s32 reqMode = p->reqMode;
+    const s32 retryCount = p->reqRetry;
+    u32 size = 0x100;
+    /* Keep the cache-page address as a u32 word for command fields and the
+     * original register assignment. See DEC-547. */
+    u32 cache;
+    const s32 reqType = p->reqType;
+
+    func_02000b9c((void *)0x02000bc4);
+    if (reqType == CARD_REQ_ERASE_SECTOR_BACKUP) {
+        size = func_0200fa84();
+    } else if (reqType == CARD_REQ_ERASE_CHIP_BACKUP) {
+        size = data_021543c0.cmd->eraseChipSize;
+    }
+    cache = (u32)p->backupCachePageBuf;
+    do {
+        const u32 len = (size < p->len) ? size : p->len;
+        p->cmd->len = len;
+        if (p->flags & 0x40) {
+            p->flags &= ~0x40;
+            p->cmd->result = CARD_RESULT_CANCELED;
+            break;
+        }
+        switch (reqMode) {
+            case CARD_REQUEST_MODE_RECV:
+                func_02006c5c((const void *)cache, len);
+                p->cmd->src = p->src;
+                p->cmd->dest = cache;
+                break;
+            case CARD_REQUEST_MODE_SEND:
+            case CARD_REQUEST_MODE_SEND_VERIFY:
+                func_02008904((const void *)p->src, (void *)cache, len);
+                func_02006c94((void *)cache, len);
+                func_02006cb8();
+                p->cmd->src = cache;
+                p->cmd->dest = p->dst;
+                break;
+            case CARD_REQUEST_MODE_SPECIAL:
+                p->cmd->src = p->src;
+                p->cmd->dest = p->dst;
+                break;
+        }
+        if (!func_02010360(p, reqType, retryCount)) {
+            break;
+        }
+        if (reqMode == CARD_REQUEST_MODE_SEND_VERIFY) {
+            if (func_02010360(p, CARD_REQ_VERIFY_BACKUP, 1)) {
+                goto next_chunk;
+            }
+            break;
+        } else if (reqMode == CARD_REQUEST_MODE_RECV) {
+            func_02008904((const void *)cache, (void *)p->dst, len);
+        }
+    next_chunk:
+        p->src += len;
+        p->dst += len;
+        p->len -= len;
+    } while (p->len != 0);
+
+    cardEndTask(p, 1);
+}
+
+/* CARD_IdentifyBackup from NitroSDK's CARD_backup.c: probes the backup
+ * device type, asks the ARM7 to identify it, then reads one status byte and
+ * returns whether both requests succeeded. */
+int func_0200fa98(u32 type)
+{
+    Unk0200f064State *const p = &data_021543c0;
+
+    func_02000b9c((void *)0x02000bc4);
+    if (type == CARD_BACKUP_TYPE_NOT_USE) {
+        func_02007e94();
+    }
+    func_0200f2d0();
+    {
+        u32 bakPsr = func_02007a58();
+
+        while (p->flags & CARD_BUSY) {
+            func_02006428(p->busyQueue);
+        }
+        p->flags |= CARD_BUSY;
+        p->callback = 0;
+        p->callbackArg = 0;
+        func_02007a6c(bakPsr);
+    }
+    func_0200f400(type);
+    data_021543c0.currentThread = data_02152284.current;
+    (void)func_02010360(p, CARD_REQ_IDENTIFY, 1);
+    p->cmd->src = 0;
+    p->cmd->dest = (u32)p->backupCachePageBuf;
+    p->cmd->len = 1;
+    (void)func_02010360(p, CARD_REQ_READ_BACKUP, 1);
+    cardEndTask(p, 1);
+    return p->cmd->result == CARD_RESULT_SUCCESS;
+}
+
+/* CARDi_IsInTcm from NitroSDK's CARD_rom.h: checks whether the byte range
+ * overlaps either the ITCM window at 0x01ff8000 or the current DTCM block.
+ * The ITCM base keeps its symbol relocation and operand order. See DEC-547. */
+static inline int isInTcm(u32 buf, u32 len)
+{
+    const u32 i = (u32)func_01ff8000;
+    const u32 d = func_020071d8();
+
+    return ((buf + len > i) && (0x02000000 > buf)) ||
+           ((d < buf + len) && (d + 0x4000 > buf));
+}
+
+/* CARDi_TryReadCardDma from NitroSDK's CARD_rom.c: decides whether the
+ * queued ROM read can use card DMA, always updating the cached control word
+ * and flushing caches when DMA is selected. */
+int func_0200fdf8(Unk0200f064RomStat *p)
+{
+    Unk0200f064State *const c = &data_021543c0;
+    const u32 dst = c->dst;
+    u32 len = c->len;
+    const int isAsync = !(dst & 31) &&
+                        (c->dma <= 3) &&
+                        !isInTcm(dst, len) &&
+                        !((c->src | len) & 0x1ff) &&
+                        (len > 0);
+
+    p->ctrl = (data_0213cf8c->gameCmdParam & ~0x07000000) | 0xa1000000;
+    if (isAsync) {
+        u32 bakPsr = func_02007a58();
+
+        if (len < c->cacheStart) {
+            func_02006cd0((void *)dst, len);
+        } else {
+            func_02006cc4();
+        }
+        if (len < c->cacheEnd) {
+            u32 pos = dst;
+            u32 mod = dst & 31;
+
+            if (mod) {
+                pos -= mod;
+                func_02006c78((void *)pos, 32);
+                func_02006c78((void *)(pos + len), 32);
+                len += 32;
+            }
+            func_02006c5c((const void *)pos, len);
+            func_02006cb8();
+        } else {
+            func_02006c28();
+        }
+        func_020057d8(0x80000, func_0200fd28);
+        (void)func_02005a08(0x80000);
+        (void)func_020059a8(0x80000);
+        func_02007a6c(bakPsr);
+        func_0200fcd4();
+    }
+    return isAsync;
+}
+
+/* CARDi_SendPxi from CARD_common.h: retry until the FS FIFO accepts the
+ * request word with interrupts masked. See DEC-547. */
+static inline void cardSendPxi(u32 data)
+{
+    while (func_0200a4a0(FIFO_FS, data, 1) < 0) {
+    }
+}
+
+/* CARDi_Request from NitroSDK's CARD_request.c: lazily initialises the ARM7
+ * FIFO callback handshake, sends a request tag (and command pointer for
+ * INIT), waits for the reply and retries timeouts. */
+int func_02010360(Unk0200f064State *p, s32 reqType, s32 retryCount)
+{
+    if ((p->flags & 2) == 0) {
+        p->flags |= 2;
+        while (!func_0200a47c(FIFO_FS, 1)) {
+            func_02007ac8(100);
+        }
+        (void)func_02010360(p, CARD_REQ_INIT, 1);
+    }
+    func_02006c94(p->cmd, 0x60);
+    func_02006cb8();
+    do {
+        u32 bakPsr;
+
+        p->command = reqType;
+        p->flags |= CARD_REQUEST;
+        cardSendPxi((u32)reqType);
+        switch (reqType) {
+            case CARD_REQ_INIT:
+                cardSendPxi((u32)p->cmd);
+                break;
+        }
+        bakPsr = func_02007a58();
+        while (p->flags & CARD_REQUEST) {
+            func_02006428(0);
+        }
+        func_02007a6c(bakPsr);
+        func_02006c5c(p->cmd, 0x60);
+    } while (p->cmd->result == CARD_RESULT_TIMEOUT && --retryCount > 0);
+    return p->cmd->result == CARD_RESULT_SUCCESS;
+}
