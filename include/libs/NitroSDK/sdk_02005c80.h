@@ -4,7 +4,7 @@
 #include "libs/NitroSDK/sdk_02005a08.h"
 
 struct Unk05c80_Mutex;
-struct Unk05c80_ThreadQueue;
+struct Unk05c80_Thread;
 /** Borrowed OSMutexQueue: head at +0 and tail at +4. The queue storage is
  *  caller-owned; OSi_RemoveMutexLinkFromQueue (func_02005f34) pops its head. */
 typedef struct Unk05c80_MutexQueue {
@@ -13,37 +13,58 @@ typedef struct Unk05c80_MutexQueue {
 } Unk05c80_MutexQueue;
 struct Unk05c80_Cell;
 
+/** Borrowed OSContext register frame and coprocessor save area. The original
+ *  OS_SaveContext (func_020067f0) stores cpsr at +0, r0..r12 at +4..+0x34,
+ *  sp at +0x38, lr at +0x3c, pc_plus4 at +0x40 and the SVC-bank sp at +0x44,
+ *  then saves coprocessor state through CP_SaveContext starting at +0x48. The
+ *  complete context storage requirement is therefore 0x64 bytes: 0x48 bytes
+ *  of core register frame plus 0x1c bytes of opaque coprocessor state, which
+ *  is why every OSThread starts with it and thread state follows at +0x64.
+ *  The thread being resumed owns the complete frame. */
+typedef struct Unk05c80_Context {
+    u32 cpsr;                     /* +0x00 */
+    u32 r[13];                    /* +0x04: r0..r12 */
+    u32 sp;                       /* +0x38 */
+    u32 lr;                       /* +0x3c */
+    u32 pc_plus4;                 /* +0x40 */
+    u32 spSvc;                    /* +0x44: SVC-bank stack pointer */
+    u8 coprocessor[0x1c];         /* +0x48: opaque coprocessor state */
+} Unk05c80_Context;
+
+/** Borrowed OSThreadQueue: head at +0 and tail at +4. The queue storage is
+ *  caller-owned; OSi_RemoveLinkFromQueue (func_02005eac) pops its head. */
+typedef struct Unk05c80_ThreadQueue {
+    struct Unk05c80_Thread *head; /* +0x00 */
+    struct Unk05c80_Thread *tail; /* +0x04 */
+} Unk05c80_ThreadQueue;
+
 /** Borrowed OSThread prefix. The state, next, id, priority, profiler, queue and
  *  link fields follow the public OSThread layout; the observed offsets are
  *  state +0x64, next +0x68, id +0x6c, priority +0x70, profiler +0x74, queue
  *  +0x78 and link prev/next +0x7c/+0x80. The held-mutex queue head and tail are
- *  at +0x88/+0x8c, the sleep alarm at +0xb0 and the optional destructor at
+ *  at +0x88/+0x8c, the join queue at +0x9c (OS_WakeupThread(&thread->joinQueue)
+ *  in func_020063cc), the sleep alarm at +0xb0 and the optional destructor at
  *  +0xb4, as established by the original loads/stores (OS_SetThreadPriority
  *  reads and writes the same +0x70 priority field). The thread storage itself
  *  remains owned by the OS thread subsystem. */
 typedef struct Unk05c80_Thread {
-    u8 pad_0000[0x64];
+    Unk05c80_Context context;     /* +0x00: complete 0x64-byte context */
     u32 state;                    /* +0x64 */
     struct Unk05c80_Thread *next; /* +0x68 */
     u32 id;                       /* +0x6c */
     u32 priority;                 /* +0x70 */
     void *profiler;               /* +0x74 */
-    struct Unk05c80_ThreadQueue *queue; /* +0x78 */
+    Unk05c80_ThreadQueue *queue;  /* +0x78 */
     struct Unk05c80_Thread *linkPrev;   /* +0x7c */
     struct Unk05c80_Thread *linkNext;   /* +0x80 */
     u8 pad_0084[0x4];
     Unk05c80_MutexQueue mutexQueue; /* +0x88 */
-    u8 pad_0090[0x20];
+    u8 pad_0090[0xc];
+    Unk05c80_ThreadQueue joinQueue; /* +0x9c */
+    u8 pad_00a4[0xc];
     void *alarmForSleep;          /* +0xb0 */
     void (*destructor)(void *);   /* +0xb4 */
 } Unk05c80_Thread;
-
-/** Borrowed OSThreadQueue: head at +0 and tail at +4. The queue storage is
- *  caller-owned; OSi_RemoveLinkFromQueue (func_02005eac) pops its head. */
-typedef struct Unk05c80_ThreadQueue {
-    Unk05c80_Thread *head;        /* +0x00 */
-    Unk05c80_Thread *tail;        /* +0x04 */
-} Unk05c80_ThreadQueue;
 
 /** Callback run around a thread switch; both threads are borrowed and remain
  *  owned by the thread subsystem. */
@@ -52,21 +73,37 @@ typedef void (*Unk05c80_SwitchThreadCallback)(Unk05c80_Thread *from, Unk05c80_Th
 /** Borrowed prefix of the OS thread-system block at data_02152260. The word at
  *  +0x20 is the next thread id: func_02005e1c increments and returns it, and
  *  its only caller (OS_CreateThread, func_0200621c) stores the result into the
- *  new thread's id field at +0x6c. The running thread is at +0x28, the
- *  priority-ordered thread list at +0x2c and the switch callback at +0x30, as
- *  read by func_02006318, func_02006508 and func_020066c4. The rest of the
- *  block is owned by the OS thread subsystem. */
+ *  new thread's id field at +0x6c. The destructor stack that
+ *  OSi_ExitThread_ArgSpecified (func_02006338) reads is at +0x1c. The running
+ *  thread is at +0x28, the priority-ordered thread list at +0x2c and the switch
+ *  callback at +0x30, as read by func_02006318, func_02006508 and
+ *  func_020066c4. The rest of the block is owned by the OS thread subsystem. */
 typedef struct Unk05c80_ThreadState {
     u8 pad_0000[4];
     u32 rescheduleCount;          /* +0x04: scheduler disable nesting */
     Unk05c80_Thread **currentSlot; /* +0x08: indirect current thread */
-    u8 pad_000c[0x14];
+    u8 pad_000c[0x10];
+    void *stackForDestructor;     /* +0x1c: stack used to run destructors */
     u32 nextThreadId;             /* +0x20 */
     u8 pad_0024[0x4];
     Unk05c80_Thread *current;     /* +0x28: running thread (OS_ExitThread) */
     Unk05c80_Thread *list;        /* +0x2c: priority-ordered thread list */
     Unk05c80_SwitchThreadCallback switchCallback; /* +0x30 */
 } Unk05c80_ThreadState;
+
+/** Borrowed OSi_ThreadInfo core as the mutex helpers address it: the scheduler
+ *  flag at +0, the interrupt nesting depth at +2 and the running thread at +4.
+ *  The original OS_UnlockMutex (func_02006b10) and OS_LockMutex
+ *  (func_02006a8c) load the running thread with the literal 0x02152284 plus
+ *  offset 4, i.e. through this base rather than data_02152260, and the same
+ *  slots alias data_02152260+0x24..+0x2c. The OS owns the block; callers only
+ *  read the observed fields. */
+typedef struct Unk05c80_ThreadInfoCore {
+    u16 isNeedRescheduling;       /* +0x00: set when a switch was deferred */
+    u16 irqDepth;                 /* +0x02: interrupt nesting depth */
+    Unk05c80_Thread *current;     /* +0x04: running thread */
+} Unk05c80_ThreadInfoCore;
+
 
 /** Borrowed OSMutex: head and tail of the wait queue at +0/+4, the owning
  *  thread at +8 and the recursion count at +0xc, as cleared by func_02006a74
@@ -88,8 +125,14 @@ typedef struct Unk05c80_Cell {
     struct Unk05c80_Cell *next;   /* +0x04 */
 } Unk05c80_Cell;
 
-/** OSThreadState value selected by OS_WakeupThreadDirect and OS_SelectThread. */
+/** OSThreadState values used by the scheduler helpers. */
+#define OS_THREAD_STATE_WAITING 0
 #define OS_THREAD_STATE_READY 1
+#define OS_THREAD_STATE_TERMINATED 2
+
+/** HW_PSR_IRQ_DISABLE: the CPSR I bit, set on a context that must resume with
+ *  interrupts masked (OSi_ExitThread_ArgSpecified ORs it into context.cpsr). */
+#define HW_PSR_IRQ_DISABLE 0x80
 
 /** OSArenaInfo at HW_ARENA_INFO_BUF (0x027ffda0): low then high bounds for the
  *  nine NitroSDK arenas (OS_ARENA_MAX), as addressed by the original loads at
@@ -249,8 +292,41 @@ void func_02006b6c(Unk05c80_Thread *thread);
 /** OS_ReleaseLockID returns an allocated ARM9 ID to the shared bitmap. */
 void func_02005dd4(u16 lockID);
 
-/** Opaque SDK register state owned by the thread being resumed. */
-typedef struct Unk05c80_Context Unk05c80_Context;
+/** OSi_RemoveSpecifiedLinkFromQueue equivalent: unlinks `thread` from the
+ *  caller-owned queue it is on and returns it, or NULL when it is not queued. */
+Unk05c80_Thread *func_02005ee0(Unk05c80_ThreadQueue *queue, Unk05c80_Thread *thread);
+
+/** OSi_InsertThreadToList equivalent: inserts `thread` into the priority-ordered
+ *  scheduler list before the first thread of equal or higher priority; new
+ *  threads precede existing threads with the same priority. */
+void func_02005f64(Unk05c80_Thread *thread);
+
+/** OS_SleepThread equivalent: queues the running thread on `queue` (when not
+ *  NULL), marks it WAITING and reschedules. */
+void func_02006428(Unk05c80_ThreadQueue *queue);
+
+/** OSi_ExitThread_ArgSpecified equivalent: either resumes the thread through
+ *  OSi_ExitThread on the destructor stack with `arg` in r0, or runs
+ *  OSi_ExitThread(arg) directly when no destructor stack is set. */
+void func_02006338(Unk05c80_Thread *thread, void *arg);
+
+/** OSi_ExitThread_Destroy equivalent: tears the running thread down (unlocks
+ *  its mutexes, unlinks it from its queue and the scheduler list), wakes its
+ *  joiners, marks it TERMINATED and reschedules; OS_Terminate follows. */
+void func_020063cc(void);
+
+/** OS_UnlockMutex equivalent: releases one recursion level of a mutex owned by
+ *  the running thread, clearing ownership and waking waiters at count zero. */
+void func_02006b10(Unk05c80_Mutex *mutex);
+
+/** OS_Init equivalent: initializes every OS subsystem in the original order. */
+void func_02006d0c(void);
+
+/** OS_SaveContext saves the current 0x64-byte register and coprocessor frame
+ *  into `context` for a later OS_LoadContext; the caller must provide complete
+ *  Unk05c80_Context storage and owns it. The delinked SDK routine returns
+ *  zero directly and saves one in r0 for the resumed thread. */
+s32 func_020067f0(Unk05c80_Context *context);
 
 /** OS_LoadContext resumes execution from a saved register frame. */
 void func_0200683c(Unk05c80_Context *context);

@@ -1,8 +1,11 @@
 # NitroSDK thread, emulator and spin-lock helpers (0x02005c80)
 
 Thirty-five functions match at 100% in objdiff with mwccarm 2.0/sp1p5.
-Twenty-one remain on the hard list. The unit uses its original symbols and links
-from the delink until a human marks it complete.
+M2-T826 adds seven more (`OS_Init`, `OS_SleepThread`,
+`OSi_RemoveSpecifiedLinkFromQueue`, `OSi_InsertThreadToList`,
+`OSi_ExitThread_ArgSpecified`, `OSi_ExitThread_Destroy` and `OS_UnlockMutex`)
+for forty-two in total. Twenty-two remain on the hard list. The unit uses its
+original symbols and links from the delink until a human marks it complete.
 
 ## Public source evidence
 
@@ -22,6 +25,25 @@ dependency pinned by pret/pokeplatinum:
   `OS_RescheduleThread`, `OS_ExitThread`, `OSi_SleepAlarmCallback` and
   `OSi_IdleThreadProc` (line 1163:
   `(void)OS_EnableInterrupts(); while (1) OS_Halt();`).
+- `libraries/os/src/os_thread.c` also supplies `OSi_RemoveSpecifiedLinkFromQueue`
+  (the queue search that unlinks one thread), `OSi_InsertThreadToList` (the
+  priority-ordered scheduler-list insertion), `OS_SleepThread` (the
+  `SDK_THREAD_INFINITY` branch that links the running thread into the wait
+  queue) and `OSi_ExitThread_Destroy` (mutex release, queue and list removal,
+  join wake-up and reschedule).
+- `libraries/os/src/os_mutex.c`: `OS_UnlockMutex` (release one recursion level
+  of the running thread's mutex) plus `OS_InitMutex` and the static
+  `OSi_EnqueueTail` / `OSi_DequeueItem` helpers for the list of mutexes a
+  thread holds.
+- `libraries/os/src/os_init.c`: `OS_Init`, whose ARM9 branch calls
+  `OS_InitArena`, `PXI_Init`, `OS_InitLock`, `OS_InitArenaEx`,
+  `OS_InitIrqTable`, `OS_SetIrqStackChecker`, `OS_InitException`, `MI_Init`,
+  `OS_InitVAlarm`, `OSi_InitVramExclusive`, `OS_InitThread`, `OS_InitReset`,
+  `CTRDG_Init`, `CARD_Init`, `PM_Init` and `OSi_WaitVCount0` in that order.
+  The delinked call targets are func_02006d54, func_0200a324, func_02005a68,
+  func_02006e58, func_020057c0, func_02005a34, func_02007230, func_02009230,
+  func_020079fc, func_02007d08, func_020060d4, func_02007af0, func_020112b0,
+  func_02010260, func_0200db08 and func_02006cec.
 - `libraries/os/src/os_spinLock.c` also has `OS_UnlockCartridge` and
   `OS_TryLockCartridge`, which pass the cartridge lock word at
   HW_CTRDG_LOCK_BUF (0x027fffe8) and `disableFiq = TRUE` to the `OSi_Do*` lock
@@ -98,6 +120,14 @@ read or write the observed fields.
 | `func_02006508` | `OS_SelectThread` | Walks the thread list (+0x2c) through thread->next (+0x68), returning the first thread whose state (+0x64) is READY. | 100% (40 bytes) |
 | `func_020066c4` | `OS_SetSwitchThreadCallback` | Swaps the switch callback at data_02152260+0x30 with interrupts disabled and returns the previous callback. | 100% (40 bytes) |
 | `func_020070a0` | `DLExtract` | Unlinks a heap cell (prev +0, next +4); returns cell->next when it was the head, otherwise the incoming list pointer. | 100% (40 bytes) |
+| `func_02005ee0` | `OSi_RemoveSpecifiedLinkFromQueue` | Searches a caller-owned queue for `thread`, fixes head (+0), tail (+4) and the neighbours' +0x7c/+0x80 links, and returns the removed thread (NULL if absent). Caller in `OSi_ExitThread_Destroy`. | 100% (84 bytes) |
+| `func_02005f64` | `OSi_InsertThreadToList` | Inserts a thread into the priority-ordered scheduler list at data_02152260+0x2c before the first entry of equal or higher priority; new threads precede existing equal-priority threads. | 100% (96 bytes) |
+| `func_02006338` | `OSi_ExitThread_ArgSpecified` | With the destructor stack (data_02152260+0x1c) set, reinitializes the context to resume at `OSi_ExitThread` on that stack with `arg` in r0, ORs HW_PSR_IRQ_DISABLE, marks the thread READY and loads the context; otherwise calls `OSi_ExitThread(arg)`. | 100% (92 bytes) |
+| `func_020063cc` | `OSi_ExitThread_Destroy` | Disables the scheduler, unlocks all held mutexes, unlinks the running thread from its wait queue and the scheduler list, marks it TERMINATED, wakes its join queue, re-enables the scheduler, reschedules and terminates. | 100% (92 bytes) |
+| `func_02006428` | `OS_SleepThread` | `SDK_THREAD_INFINITY` branch: links the running thread into `queue` when non-NULL (setting thread->queue at +0x78), marks it WAITING, reschedules and restores the interrupt mode. | 100% (80 bytes) |
+| `func_020067f0` | `OS_SaveContext` | Saves the banked SVC stack pointer and live registers. The literal at +0x48 relocates to `func_0200d084` (CP_SaveContext). | hard list (76 bytes) |
+| `func_02006b10` | `OS_UnlockMutex` | Releases one recursion level when the running thread owns the mutex; at count zero it unlinks the mutex from the held list, clears the owner and wakes the wait queue. Reads the running thread through the data_02152284 base (offset 4). | 100% (92 bytes) |
+| `func_02006d0c` | `OS_Init` | ARM9 initialization order: arena, PXI, locks, arena extension, IRQ table/stack checker, exceptions, MI, VAlarm, VRAM exclusivity, thread system, reset, cartridge, card, PM, then waits for VCOUNT 0. | 100% (72 bytes) |
 | `func_02006c94` | `DC_FlushRange` | `asm` body: drains the write buffer and writes CP15 c7,c14,1 per 0x20-byte cache line over the range. | hard list |
 | `func_02006bfc` | `DC_StoreAll` | `asm` body: writes CP15 c7,c10,2 over every cache line for the four 0x40000000 regions. | hard list |
 | `func_02006cd0` | `IC_InvalidateRange` | Aligns the start down to a cache line, then writes CP15 c7,c5,1 per 0x20-byte line until the range end. | hard list |
@@ -167,10 +197,44 @@ The following entries use the same NitroSDK revision under `libraries/os/src`.
 - `func_02006b6c` matches `os_mutex.c` OSi_UnlockAllMutex. For each held
   mutex it clears recursion and ownership before waking the embedded queue.
 
+## M2-T826
+
+The seven new bodies use the same revision and were matched directly from the
+public functions:
+
+- `func_02006d0c` is `os_init.c` OS_Init. The sixteen calls are the ARM9
+  initialization sequence; each target was identified by the subsystem it
+  initializes (for example func_02005a68 is OS_InitLock and func_02009230 is
+  MI_Init) and by the surrounding TUs they live in.
+- `func_02006428` is `os_thread.c` OS_SleepThread. The `SDK_THREAD_INFINITY`
+  branch is visible in the `thread->queue = queue` store at +0x78 and the call
+  to `OSi_InsertLinkToQueue` (func_02005e34), which only that branch makes.
+- `func_02005ee0` is `OSi_RemoveSpecifiedLinkFromQueue`. The loop returns the
+  matching thread and fixes both ends of the caller-owned queue.
+- `func_02005f64` is `OSi_InsertThreadToList`. It reads the scheduler list at
+  data_02152260+0x2c and compares the +0x70 priority. The strict less-than scan
+  stops at the first equal-or-higher priority thread, so new threads precede
+  existing equal-priority threads.
+- `func_02006338` is `OSi_ExitThread_ArgSpecified`. The +0x1c destructor-stack
+  read selects the context-resume branch over the direct `OSi_ExitThread` call.
+- `Unk05c80_Context` in the header models the complete 0x64-byte storage that
+  OS_SaveContext/OS_LoadContext require: the 0x48-byte core register frame plus
+  the 0x1c bytes of opaque coprocessor state starting at +0x48 (written by
+  CP_SaveContext and restored by OS_LoadContext). Thread state follows at
+  +0x64.
+- `func_020063cc` is `OSi_ExitThread_Destroy`, confirmed by the sequence
+  `OS_DisableScheduler` → `OSi_UnlockAllMutex` → queue/list removal →
+  TERMINATED → join wake-up → `OS_EnableScheduler` → `OS_RescheduleThread` →
+  `OS_Terminate`.
+- `func_02006b10` is `os_mutex.c` OS_UnlockMutex. The original loads the running
+  thread with the literal `0x02152284` plus offset 4, so the header exposes the
+  `Unk05c80_ThreadInfoCore` view at that base; the same slot is
+  data_02152260+0x28.
+
 ## Validation
 
 The card sets `tests_required = false`; the original object is the executable
-reference. The match gate verifies the thirty-five compiled bodies, the checksum
+reference. The match gate verifies the forty-two compiled bodies, the checksum
 gate verifies the linked image, and the anticheat and unit-test gates pass.
 
 ## Hard list
@@ -215,6 +279,21 @@ gate verifies the linked image, and the anticheat and unit-test gates pass.
   coprocessor state from +0x48 it writes CPSR and SPSR, loads banked registers
   and returns with `subs pc, lr, #4`. An ordinary C return cannot restore
   the processor mode and register bank.
+- `func_020067f0` is OS_SaveContext from the same file, the only M2-T826 target
+  left on the hard list. The [SDK definition](https://github.com/ntrtwl/NitroSDK/blob/eaae40f/libraries/os/src/os_context.c)
+  uses `asm BOOL`. The target saves one in the r0 slot for resumption and
+  returns zero directly. Objdiff reports 0% for this missing C definition
+  even when the match gate passes for all defined functions. The target
+  is instruction-for-instruction that body: save `{r0, lr}`, call
+  `CP_SaveContext` with context+0x48, `mrs r2, CPSR`, `str r2, [r1], #4`,
+  switch to SVC mode (`mov r0, #211 ; msr CPSR_c, r0`), store the banked sp at
+  context+0x44, restore CPSR, then `mov r0, #1 ; stm r1, {r0-r14}` and store
+  `pc+8` at context+0x40. A C body cannot read CPSR, switch the register bank
+  or store the live r0..r14 frame, and mwccarm exposes no CPSR intrinsic (the
+  same limitation already recorded for OS_LoadContext above). Probes of
+  `__get_CPSR()`, `__mrs(0)` and `__mcr` lowered to external helper calls rather
+  than `mrs`/`msr`/`mcr` instructions, so no C spelling can produce the required
+  sequence; it therefore stays supplied by the delinked object.
 - `func_02006c28` is DC_FlushAll from `os_cache.c`. The four-way loop
   drains the write buffer and cleans and invalidates each indexed cache line.
   Both CP15 transfers require assembly on this compiler (see DEC-547).
