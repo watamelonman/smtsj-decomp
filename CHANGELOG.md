@@ -3,6 +3,8 @@
 ## Unreleased
 - M2-T970: Match texture and palette sizing and pixel extent decoding in `func_0205aa78`. The quad draw routine remains delinked.
 - M2-T969: match the NitroSDK 02058a1c geometry-register writer, the scroll-shifted four-corner writer and the named texture-slot allocator in `libs/NitroSDK/sdk_02058a1c.c`; the draw-state packet submission and corner flip also match. The 4-bit and 2-bit blits into empty texels and the 2-bit overwrite blit also match.
+
+- Matched five more functions in `libs/NitroSDK/sdk_0200a528` (FS next-command, find-path and get-path commands, SHA-1 finalize, HMAC); the assembly SHA-1 block routine stays delinked.
 - M2-T893: matched five more `sdk_0208e1f0` movie player routines (open, playback loop,
   alarm handler, audio start and audio block decode).
 - M2-T956: Verify exact matches for the CRI work-size query, playback start and both fade conversions. Keep slot setup (`func_0208b4fc`) in the delink pending a register match.

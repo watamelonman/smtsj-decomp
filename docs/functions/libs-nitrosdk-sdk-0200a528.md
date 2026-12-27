@@ -26,8 +26,8 @@ wrapper from the NitroSDK DGT Hash2 module, delegating the HMAC rounds to
 
 The translation unit is still linked from the delink (`complete: false`), so the
 functions not defined in `libs/NitroSDK/sdk_0200a528.c` continue to be supplied
-by the original object. The remaining callees (for example `func_0200c570`,
-`func_0200cc38` and `func_02008904`) keep their existing prototypes.
+by the original object. The remaining callees (for example `func_0200c570` and
+`func_02008904`) keep their existing prototypes.
 
 | Function | Contract and instruction evidence |
 | --- | --- |
@@ -95,6 +95,11 @@ by the original object. The remaining callees (for example `func_0200c570`,
 | `func_0200c350` | `FS_LoadOverlayInfo`: if the attached table at `data_02154224`/`data_0215422c` has a nonzero offset, copies the 32-byte header from it; otherwise calls `func_0200c258` against the ROM header OVT at 0x027ffe50 and the ROM archive at `data_02154234`. Evidence: the ARM9/ARM7 table literals, 0x027ffe50 core call and file_pos fill at 0x0200c350, matching `FS_overlay.c`. |
 | `func_0200c664` | `FS_EndOverlay`: walks the C++ global destructor chain at `data_02155d44` and runs every node whose object (or, if the object is null, destructor) lies in `[ram_address, ram_address + ram_size + bss_size)`. Matching nodes are unlinked into a local list, invoked, then the walk repeats until the region contributes no more nodes. Evidence: the region_top/bottom setup, interrupt-locked chain edit and dtor `blx` loop at 0x0200c664, matching `FS_overlay.c`. |
 | `func_0200c570` | `FS_StartOverlay` (left in delink; hard list): hashes/clears on multiboot child failure, optionally decompresses when flag bit 0 is set, flushes ram_address/ram_size and invokes the sinit function-pointer range. The instruction stream and all calls match the public `FS_overlay.c` body, but the literal pool has two separate zero-addend `R_ARM_ABS32 data_02152190` relocations for `SDK_OVERLAY_DIGEST` and `SDK_OVERLAY_DIGEST_END` (both resolved to the same address in this ROM). See the hard list. |
+| `func_0200b278` | `FSi_NextCommand`: releases canceled files (result 3), then marks the archive list head OPERATING and returns it, or wakes a sync waiter and returns null; with nothing runnable calls the idle proc (command 10) and completes a pending suspend. Evidence: the +0x1c flag bits, +0x24 list head and the callers `func_0200b520`/`func_0200b9dc`, matching `FS_archive.c`. |
+| `func_0200ab8c` | `FSi_FindPathCommand`: walks the path one component at a time, handling `.` and `..`, and stores the matching file id or directory position. Returns 0 or 1. Evidence: `/` and `` separator tests, SEEKDIR (2) / READDIR (3) sends and `func_0200a82c` compares, matching `FS_command_default.c`. |
+| `func_0200ad70` | `FSi_GetPathCommand`: builds `arc:/dir/name` into the caller buffer back to front, caching the total length and parent directory id in the file. Returns 0, or 1 on failure or a short buffer. Evidence: the `:/` literal `data_0213ce5c`, parent-directory walk and copies, matching `FS_command_default.c`. |
+| `func_0200c9a8` | DGT SHA-1 finalize (the HMAC digest callback): pads with 0x80 and the big-endian bit count, runs the block processor `data_0213ce70` and writes the 20-byte big-endian digest. Evidence: installed by `func_0200cba4`; matches the NitroSDK DGT Hash2 digest routine. |
+| `func_0200cc38` | `HmacCalc`: HMAC with 0x36/0x5c pads through the reset/update/digest callbacks, hashing over-long keys first; returns without output if any argument is null or zero. Evidence: the pad constants and its caller `func_0200cba4`. |
 
 `func_0200bbf4` (`FSi_ReadFileCore`) is defined above; the `func_0200bef4` and
 `func_0200bf04` forwarders pass it async=1 and async=0 respectively. Its size
@@ -102,6 +107,138 @@ clamp uses the `+44` position and `+40` bottom cursors and it stores
 destination/requested/clamped sizes at `+48/+52/+56`.
 
 ## Hard list
+
+- `func_0200ce04` (SHA-1 block processor, 640 bytes, best C attempt
+  30.04375% in objdiff): `func_0200ce04(state, data, len)` runs the 80 SHA-1
+  rounds over each 64-byte block, using a doubled 16-word schedule on the
+  stack. The reconstruction below follows that structure but is not a match,
+  so it is not in the `.c` file and the function stays delinked. Discrepancies
+  against the original:
+  - Rotates: the original has 16 instructions using `ror` (`add r2, r2, r3, ror #27`,
+    `ror r9, r9, #2`); the C build has none, only `lsl`/`lsr`/`orr` pairs.
+    `__ror`, `_rotr` and `__rotr` all compile to external calls.
+  - Prologue: original `push {r4-fp, ip, lr}`, `sub sp, #132` with `len` kept
+    at `sp+128`; C gives `push {r3-fp, lr}`, `sub sp, #128`.
+  - State load: original `ldm r0, {r3, r9, sl, fp, ip}`; C gives `ldmib`
+    of four words plus a separate `ldr`.
+  - Constants: the original loads them from words before the entry and keeps
+    them in registers; C propagates the `k`/`mask` locals back into literal
+    loads inside the loops, from a pool after the code.
+  The code below was also built on the host with gcc (address and undefined
+  behaviour sanitizers) and agrees with an independent SHA-1 compression on
+  2000 random multi-block inputs. Also tried: inline constants in place of the
+  `k`/`mask` locals (same score); and, with rotates joined by `+` (25.48125%),
+  two other byte-swap expressions, two other declaration orders and state read
+  in statements (no change). These differences suggest the
+  original is hand-written assembly, but that is an inference: the NitroSDK
+  reference copies were not readable from the task sandbox. A human should
+  check the SDK source or open a decomp.me scratch (`tools/decompme.py`).
+
+  Best attempt (`u32`/`s32` from `types.h`):
+
+  ```c
+  #define ROL(x, n) (((x) << (n)) | ((x) >> (32 - (n))))
+  void func_0200ce04(u32 *state, const u32 *data, s32 len)
+  {
+      u32 a = state[0], b = state[1], c = state[2], d = state[3], e = state[4];
+      u32 x[32];
+      u32 w, t, k, mask;
+      u32 *p;
+      int i;
+
+      do {
+          mask = 0x00ff00ff;
+          k = 0x5a827999;
+          p = x;
+          for (i = 0; i < 64; i += 4) {
+              w = *data++;
+              w = ((w >> 24 | w << 8) & mask) | ROL(w & mask, 24);
+              p[16] = w;
+              *p++ = w;
+              t = k + e + ROL(a, 5);
+              t += w;
+              t += (((c ^ d) & b) ^ d);
+              e = d;
+              d = c;
+              c = ROL(b, 30);
+              b = a;
+              a = t;
+          }
+          p = x;
+          for (i = 0; i < 16; i += 4) {
+              w = p[0] ^ p[2] ^ p[8] ^ p[13];
+              w = ROL(w, 1);
+              p[16] = w;
+              *p++ = w;
+              t = k + e + ROL(a, 5);
+              t += w;
+              t += (((c ^ d) & b) ^ d);
+              e = d;
+              d = c;
+              c = ROL(b, 30);
+              b = a;
+              a = t;
+          }
+          k = 0x6ed9eba1;
+          for (i = 0; i < 20; i++) {
+              w = p[0] ^ p[2] ^ p[8] ^ p[13];
+              w = ROL(w, 1);
+              p[16] = w;
+              *p++ = w;
+              t = k + e + ROL(a, 5);
+              t += w;
+              t += (b ^ c ^ d);
+              e = d;
+              d = c;
+              c = ROL(b, 30);
+              b = a;
+              a = t;
+              if (i == 11)
+                  p = x;
+          }
+          k = 0x8f1bbcdc;
+          for (i = 0; i < 20; i++) {
+              w = p[0] ^ p[2] ^ p[8] ^ p[13];
+              w = ROL(w, 1);
+              p[16] = w;
+              *p++ = w;
+              t = k + e + ROL(a, 5);
+              t += w;
+              t += (((b | c) & d) | (b & c));
+              e = d;
+              d = c;
+              c = ROL(b, 30);
+              b = a;
+              a = t;
+              if (i == 7)
+                  p = x;
+          }
+          k = 0xca62c1d6;
+          for (i = 0; i < 20; i++) {
+              w = p[0] ^ p[2] ^ p[8] ^ p[13];
+              w = ROL(w, 1);
+              p[16] = w;
+              *p++ = w;
+              t = k + e + ROL(a, 5);
+              t += w;
+              t += (b ^ c ^ d);
+              e = d;
+              d = c;
+              c = ROL(b, 30);
+              b = a;
+              a = t;
+              if (i == 3)
+                  p = x;
+          }
+          a = state[0] += a;
+          b = state[1] += b;
+          c = state[2] += c;
+          d = state[3] += d;
+          e = state[4] += e;
+          len -= 64;
+      } while (len > 0);
+  }
+  ```
 
 - `func_0200c570` (`FS_StartOverlay`, 244 bytes, best 99.91803%): the
   reconstructed public body matches every instruction, stack offset, branch and
@@ -128,8 +265,8 @@ destination/requested/clamped sizes at `+48/+52/+56`.
 
 The reconstructed functions defined in `libs/NitroSDK/sdk_0200a528.c` compare
 instruction-for-instruction and by relocation against the delinked original and
-report 100% in objdiff. `func_0200c570` is intentionally omitted and remains on
-the hard list above.
+report 100% in objdiff. `func_0200c570` and `func_0200ce04` are intentionally
+omitted and remain on the hard list above.
 
 ## Validation
 

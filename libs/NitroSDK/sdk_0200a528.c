@@ -243,6 +243,12 @@ struct Unk0200a528File {
             u32 skip_string;
         } readdir;
         struct {
+            u8 *buf;
+            u32 buf_len;
+            u16 total_len;
+            u16 dir_id;
+        } getpath;
+        struct {
             Unk0200a528FileId id;
         } openfilefast;
         struct {
@@ -392,6 +398,7 @@ extern void func_02008848(void *destination, int value, u32 size);
 extern void func_02006cd0(void *base, u32 size);
 extern void func_02006c5c(void *base, u32 size);
 extern u32 func_02007a58(void);
+extern void func_020086a0(u32 data, void *destination, u32 size);
 extern void func_02007a6c(u32 state);
 extern void func_02010168(u32 dma, const void *src, void *dst, u32 len,
     void (*callback)(void *), void *arg, int is_async);
@@ -417,6 +424,8 @@ extern Unk0200a528ArchiveGlobals data_02154208;
 extern Unk0200a528DirPos data_0215420c;
 /* Packed "rom" archive name used by FSi_InitRom. */
 extern char data_0213ce60[];
+/* The ":/" separator between archive name and path. */
+extern char data_0213ce5c[];
 /* SHA-1 block processor installed for DGT_Hash2SetSource. */
 extern void (*data_0213ce70)(Unk0200a528Hash2Context *context, const void *data, u32 len);
 /* PXI receive-callback table filled by PXI_SetFifoRecvCallback. */
@@ -930,13 +939,13 @@ u32 func_0200c1d8(Unk0200a528Work *work)
  * Reproduces the public NitroSDK FSi_SeekDirDirect body. Evidence: the
  * `orr #4`, `str +0x30/+0x38/strh +0x36/+0x34` and `mov r1,#2; bx ip` sequence
  * at 0x0200a93c. */
-int func_0200a93c(Unk0200a528File *file, u16 id)
+int func_0200a93c(Unk0200a528File *file, u32 id)
 {
     file->stat |= 4;
     file->arg.seekdir.pos.arc = file->arc;
     file->arg.seekdir.pos.pos = 0;
     file->arg.seekdir.pos.index = 0;
-    file->arg.seekdir.pos.own_id = id;
+    file->arg.seekdir.pos.own_id = (u16)id;
     return func_0200a69c(file, 2);
 }
 
@@ -2076,4 +2085,419 @@ int func_0200c4dc(const u8 *spec_digest, void *src, int len)
             break;
     }
     return i == sizeof(digest);
+}
+
+static inline int Unk0200a528_IsArchiveCanceling(const volatile Unk0200a528Archive *p_arc)
+{
+    return (p_arc->flag & 0x20) ? TRUE : FALSE;
+}
+
+static inline int Unk0200a528_IsArchiveSuspending(const volatile Unk0200a528Archive *p_arc)
+{
+    return (p_arc->flag & 0x40) ? TRUE : FALSE;
+}
+
+static inline int Unk0200a528_IsFileCanceling(const volatile Unk0200a528File *p)
+{
+    return (p->stat & 2) ? TRUE : FALSE;
+}
+
+/* FSi_NextCommand: drop canceled files from the archive list, then mark the
+ * head file OPERATING. Returns it when the caller must run it, or NULL when a
+ * sync waiter was woken or nothing is runnable (then runs the idle proc and
+ * completes a pending suspend). Evidence: flag bits +0x1c, list head +0x24 and
+ * callers func_0200b520/func_0200b9dc; matches public FS_archive.c. */
+Unk0200a528File *func_0200b278(Unk0200a528Archive *arc)
+{
+    u32 state = func_02007a58();
+
+    if (Unk0200a528_IsArchiveCanceling(arc)) {
+        Unk0200a528File *file;
+        Unk0200a528File *next;
+
+        arc->flag &= ~0x20u;
+        for (file = arc->list.next; file != 0; file = next) {
+            next = file->link.prev;
+            if (Unk0200a528_IsFileCanceling(file)) {
+                if (arc->list.next == file)
+                    arc->list.next = next;
+                func_0200a640(file, 3);
+                if (!next)
+                    next = arc->list.next;
+            }
+        }
+    }
+
+    if (!Unk0200a528_IsArchiveSuspending(arc)
+        && !Unk0200a528_IsArchiveSuspended(arc) && arc->list.next) {
+        Unk0200a528File *file = arc->list.next;
+        const int is_start = !Unk0200a528_IsArchiveRunning(arc);
+
+        if (is_start)
+            arc->flag |= 0x10;
+        func_02007a6c(state);
+        if (is_start && (arc->proc_flag & 0x200))
+            arc->proc(file, 9);
+        state = func_02007a58();
+        file->stat |= 0x40;
+        if (Unk0200a528_IsFileSyncMode(file)) {
+            func_02006478(&file->queue);
+            func_02007a6c(state);
+            return 0;
+        }
+        func_02007a6c(state);
+        return file;
+    }
+
+    if (Unk0200a528_IsArchiveRunning(arc)) {
+        arc->flag &= ~0x10u;
+        if (arc->proc_flag & 0x400) {
+            Unk0200a528File tmp;
+
+            func_0200ba88(&tmp);
+            tmp.arc = arc;
+            arc->proc(&tmp, 10);
+        }
+    }
+    if (Unk0200a528_IsArchiveSuspending(arc)) {
+        arc->flag &= ~0x40u;
+        arc->flag |= 8;
+        func_02006478(&arc->stat_q);
+    }
+    func_02007a6c(state);
+    return 0;
+}
+
+/* Stores one bit-count word big-endian, ending at last (low byte first). */
+static inline void Unk0200a528_PutCount(u8 *last, u32 value)
+{
+    last[0] = (u8)value;
+    last[-1] = (u8)(value >> 8);
+    last[-2] = (u8)(value >> 16);
+    last[-3] = (u8)(value >> 24);
+}
+
+/* Stores one digest word big-endian (high byte first). */
+static inline void Unk0200a528_PutWord(u8 *p, u32 value)
+{
+    p[0] = (u8)(value >> 24);
+    p[1] = (u8)(value >> 16);
+    p[2] = (u8)(value >> 8);
+    p[3] = (u8)value;
+}
+
+/* DGT_Hash2GetDigest (SHA-1 final): pad the buffered block with 0x80 and the
+ * big-endian 64-bit bit count, write the 20-byte big-endian digest, reset the
+ * block index and wipe the local context pointer (the SDK clears the pointer
+ * variable, not the context). Installed as the HMAC digest callback by
+ * func_0200cba4. */
+void func_0200c9a8(Unk0200a528Hash2Context *context, void *digest)
+{
+    u32 *block = context->block;
+    u8 *out = (u8 *)digest;
+    u8 *bytes;
+    int index = context->index;
+    int word = index >> 2;
+
+    if (!(index & 3))
+        block[word] = 0;
+    bytes = (u8 *)context->block;
+    bytes[index++] = 0x80;
+    while (index & 3)
+        bytes[index++] = 0;
+    word++;
+
+    if (context->index >= 56) {
+        for (; word < 16; word++)
+            block[word] = 0;
+        data_0213ce70(context, block, 64);
+        word = 0;
+    }
+    for (; word < 14; word++)
+        block[word] = 0;
+
+    Unk0200a528_PutCount(bytes + 63, context->length_low);
+    Unk0200a528_PutCount(bytes + 59, context->length_high);
+    data_0213ce70(context, block, 64);
+
+    Unk0200a528_PutWord(out + 0, context->state[0]);
+    Unk0200a528_PutWord(out + 4, context->state[1]);
+    Unk0200a528_PutWord(out + 8, context->state[2]);
+    Unk0200a528_PutWord(out + 12, context->state[3]);
+    Unk0200a528_PutWord(out + 16, context->state[4]);
+    context->index = 0;
+    func_020086a0(0, &context, sizeof(context));
+}
+
+/* HmacCalc: HMAC over the data with the key using the callbacks in hmac; keys
+ * longer than the block are hashed first. Does nothing if any argument is
+ * null/zero. Called by DGT_Hash2CalcHmac (func_0200cba4). */
+void func_0200cc38(void *digest, void *bin_ptr, s32 bin_len, void *key_ptr, s32 key_len,
+    Unk0200a528HmacContext *hmac)
+{
+    s32 i;
+    const u8 *key = (const u8 *)key_ptr;
+    u8 temp[64];
+    u8 ipad[64];
+    u8 opad[64];
+
+    if (!digest || !bin_ptr || !bin_len || !key_ptr || !key_len || !hmac)
+        return;
+
+    if (key_len > hmac->block_len) {
+        hmac->reset(hmac->context);
+        hmac->update(hmac->context, key, key_len);
+        hmac->digest(hmac->context, temp);
+        key_len = hmac->digest_len;
+        key = temp;
+    }
+
+    for (i = 0; i < key_len; i++)
+        ipad[i] = key[i] ^ 0x36;
+    for (; i < hmac->block_len; i++)
+        ipad[i] = 0x36;
+
+    hmac->reset(hmac->context);
+    hmac->update(hmac->context, ipad, hmac->block_len);
+    hmac->update(hmac->context, bin_ptr, bin_len);
+    hmac->digest(hmac->context, hmac->inner_digest);
+
+    for (i = 0; i < key_len; i++)
+        opad[i] = key[i] ^ 0x5c;
+    for (; i < hmac->block_len; i++)
+        opad[i] = 0x5c;
+
+    hmac->reset(hmac->context);
+    hmac->update(hmac->context, opad, hmac->block_len);
+    hmac->update(hmac->context, hmac->inner_digest, hmac->digest_len);
+    hmac->digest(hmac->context, digest);
+}
+
+static inline int Unk0200a528_IsSlash(u32 c)
+{
+    return c == '/' || c == '\\';
+}
+
+/* FSi_FindPathCommand (command table entry, sends SEEKDIR 2 / READDIR 3):
+ * walks findpath.path one component at a time from the current directory,
+ * handling "." and "..", and stores the matching file id or directory
+ * position in findpath.result. Returns 0 on success, 1 if not found. */
+int func_0200ab8c(Unk0200a528File *file)
+{
+    const char *path = file->arg.findpath.path;
+    const int is_dir = file->arg.findpath.find_directory;
+
+    func_0200a69c(file, 2);
+    for (; *path; path += (*path ? 1 : 0)) {
+        int is_directory;
+        int name_len;
+        u32 c;
+
+        for (name_len = 0; (c = (u32)(u8)path[name_len]), (c && !Unk0200a528_IsSlash(c)); ++name_len) {
+        }
+        is_directory = c;
+        if (is_directory || is_dir)
+            is_directory = 1;
+        if (name_len == 0)
+            return 1;
+        if (*path == '.') {
+            if (name_len == 1) {
+                ++path;
+                continue;
+            }
+            if ((name_len == 2) & (path[1] == '.')) {
+                if (file->prop.dir.pos.own_id != 0)
+                    func_0200a93c(file, file->prop.dir.parent);
+                path += 2;
+                continue;
+            }
+        }
+        if (name_len > 127) {
+            return 1;
+        } else {
+            Unk0200a528DirEntry entry;
+
+            file->arg.readdir.p_entry = &entry;
+            file->arg.readdir.skip_string = 0;
+            for (;;) {
+                if (func_0200a69c(file, 3) != 0)
+                    return 1;
+                if (is_directory != entry.is_directory || name_len != entry.name_len
+                    || func_0200a82c(path, entry.name, name_len))
+                    continue;
+                if (is_directory) {
+                    file->arg.seekdir.pos = entry.dir_id;
+                    path += name_len;
+                    func_0200a69c(file, 2);
+                    break;
+                } else if (is_dir) {
+                    return 1;
+                } else {
+                    *file->arg.findpath.result.file = entry.file_id;
+                    return 0;
+                }
+            }
+        }
+    }
+    if (!is_dir)
+        return 1;
+    *file->arg.findpath.result.dir = file->prop.dir.pos;
+    return 0;
+}
+
+/* Byte count of the archive name, from its packed word. */
+static inline u32 Unk0200a528_ArchiveNameLength(const Unk0200a528Archive *arc)
+{
+    if (arc->name.pack <= 0xff)
+        return 1;
+    else if (arc->name.pack <= 0xff00)
+        return 2;
+    return 3;
+}
+
+static inline int Unk0200a528_IsDir(const volatile Unk0200a528File *p)
+{
+    return (p->stat & 0x20) ? TRUE : FALSE;
+}
+
+/* FSi_GetPathCommand (command table entry): builds "arc:/dir/name" for an
+ * open file or directory into getpath.buf, back to front. The first call
+ * locates the parent directory and caches total_len/dir_id. The ":/" literal
+ * is data_0213ce5c. Returns 0 on success, 1 on failure or a short buffer.
+ * The reuse is deliberate (register allocation depends on it): pos is the
+ * directory scan index and later a directory id; num is the directory count
+ * and later the path length. */
+int func_0200ad70(Unk0200a528File *file)
+{
+    Unk0200a528Archive *const arc = file->arc;
+    Unk0200a528DirEntry entry;
+    Unk0200a528File tmp;
+    u32 total;
+    u32 file_id;
+    u32 pos;
+    u32 num;
+    u8 *buf;
+    u32 dir_id;
+
+    func_0200ba88(&tmp);
+    tmp.arc = file->arc;
+
+    if (Unk0200a528_IsDir(file)) {
+        dir_id = file->prop.dir.pos.own_id;
+        file_id = 0x10000;
+    } else {
+        file_id = file->prop.file.own_id;
+        if (file->arg.getpath.total_len != 0) {
+            dir_id = file->arg.getpath.dir_id;
+        } else {
+            pos = 0;
+            num = 0;
+            dir_id = 0x10000;
+            do {
+                func_0200a93c(&tmp, pos);
+                if (pos == 0)
+                    num = tmp.prop.dir.parent;
+                tmp.arg.readdir.p_entry = &entry;
+                tmp.arg.readdir.skip_string = 1;
+                while (func_0200a69c(&tmp, 3) == 0) {
+                    if (!entry.is_directory && entry.file_id.file_id == file_id) {
+                        dir_id = tmp.prop.dir.pos.own_id;
+                        break;
+                    }
+                }
+            } while (dir_id == 0x10000 && ++pos < num);
+        }
+    }
+
+    if (dir_id == 0x10000) {
+        file->arg.getpath.total_len = 0;
+        return 1;
+    }
+
+    if (file->arg.getpath.total_len == 0) {
+        num = 0;
+
+        if (arc->name.pack <= 0xff)
+            num += 1;
+        else if (arc->name.pack <= 0xff00)
+            num += 2;
+        else
+            num += 3;
+        num += 2;
+        if (file_id != 0x10000)
+            num += entry.name_len;
+        pos = dir_id;
+        if (dir_id != 0) {
+            func_0200a93c(&tmp, dir_id);
+            do {
+                func_0200a93c(&tmp, tmp.prop.dir.parent);
+                tmp.arg.readdir.p_entry = &entry;
+                tmp.arg.readdir.skip_string = 1;
+                while (func_0200a69c(&tmp, 3) == 0) {
+                    if (entry.is_directory && entry.dir_id.own_id == pos) {
+                        num += entry.name_len + 1;
+                        break;
+                    }
+                }
+                pos = tmp.prop.dir.pos.own_id;
+            } while (pos != 0);
+        }
+        file->arg.getpath.total_len = num + 1;
+        file->arg.getpath.dir_id = dir_id;
+    }
+
+    buf = file->arg.getpath.buf;
+    if (!buf)
+        return 0;
+    {
+        total = file->arg.getpath.total_len;
+
+        if (file->arg.getpath.buf_len < total)
+            return 1;
+        {
+            u32 head = 0;
+            u32 size = Unk0200a528_ArchiveNameLength(arc);
+
+            func_02008904(arc, buf + head, size);
+            head += size;
+            func_02008904(data_0213ce5c, buf + head, 2);
+        }
+        func_0200a93c(&tmp, dir_id);
+        if (file_id != 0x10000) {
+            u32 name_len;
+
+            tmp.arg.readdir.p_entry = &entry;
+            tmp.arg.readdir.skip_string = 0;
+            while (func_0200a69c(&tmp, 3) == 0) {
+                if (!entry.is_directory && entry.file_id.file_id == file_id)
+                    break;
+            }
+            name_len = entry.name_len + 1;
+            func_02008904(entry.name, buf + total - name_len, name_len);
+            total -= name_len;
+        } else {
+            (buf + total)[-1] = 0;
+            --total;
+        }
+        if (dir_id != 0) {
+            do {
+                func_0200a93c(&tmp, tmp.prop.dir.parent);
+                tmp.arg.readdir.p_entry = &entry;
+                tmp.arg.readdir.skip_string = 0;
+                (buf + total)[-1] = '/';
+                --total;
+                while (func_0200a69c(&tmp, 3) == 0) {
+                    if (entry.is_directory && entry.dir_id.own_id == dir_id) {
+                        u32 n = entry.name_len;
+
+                        func_02008904(entry.name, buf + total - n, n);
+                        total -= n;
+                        break;
+                    }
+                }
+                dir_id = tmp.prop.dir.pos.own_id;
+            } while (dir_id != 0);
+        }
+    }
+    return 0;
 }
