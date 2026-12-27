@@ -1,5 +1,44 @@
 #include "libs/MSL/msl_02017850.h"
 
+/** Existing MSL errno storage; math domain errors use EDOM = 33. */
+extern int data_02155d30;
+/** Existing MSL zero used to raise domain exceptions through division. */
+extern double data_02155d3c;
+/** Natural logarithm kernel used by the base-ten conversion. */
+extern double func_02017f9c(double value);
+static const double two54 = 1.80143985094819840000e+16;
+static const double ivln10 = 4.34294481903251816668e-01;
+static const double log10_2hi = 3.01029995663611771306e-01;
+static const double log10_2lo = 3.69423907715893078616e-13;
+
+/** ROM symbol _dadd is binary64 subtraction, identified by its archived
+ * MSL _dsub body and the cosine/sine negation paths; preserve its relocation. See DEC-541. */
+extern double _dadd(double left, double right);
+/** Cosine kernel: arguments are the two parts of a reduced radian angle. */
+extern double func_0201a0fc(double high, double low);
+/** Sine kernel: tail_present indicates whether low contributes to the angle. */
+extern double func_0201afd8(double high, double low, int tail_present);
+/** Reduce radians by pi/2 into two caller-owned doubles; return the quadrant. */
+extern int func_02019a34(double value, double *remainder);
+/** ROM binary64 addition routine, identified by archived MSL _d_add. */
+extern double func_0201cff0(double left, double right);
+/** Convert a nonnegative integral double to an unsigned 64-bit integer. */
+extern u64 func_0201d458(double value);
+/** Convert an unsigned integer to numeric decimal digits in borrowed storage. */
+extern void func_0201bb74(MslDecimal *value, u64 integer);
+/** Write the numeric decimal representation of two raised to exponent. */
+extern void func_0201be60(MslDecimal *value, int exponent);
+/** Multiply decimal magnitudes into caller-owned output; inputs remain borrowed. */
+extern void func_0201bc40(MslDecimal *out, const MslDecimal *left,
+                          const MslDecimal *right);
+
+/** Decimal digit strings for the tabulated powers of two, held in rodata. */
+extern const char data_0213d23c[], data_0213d26c[], data_0213d294[], data_0213d2ac[],
+    data_0213d2bc[], data_0213d2c4[], data_0213d2cc[], data_0213d2d4[], data_0213d2dc[],
+    data_0213d2e0[], data_0213d2e4[], data_0213d2e8[], data_0213d2ec[], data_0213d2f0[],
+    data_0213d2f4[], data_0213d2f8[], data_0213d2fc[], data_0213d300[], data_0213d304[],
+    data_0213d308[], data_0213d30c[];
+
 /** MSL double-precision routine; the thunks only forward to it. */
 extern double func_02017058(double value);
 /** MSL double-precision routine; the thunks only forward to it. */
@@ -341,6 +380,222 @@ int func_0201c2c4(const MslDecimal *left, const MslDecimal *right)
     return left->exponent < right->exponent;
 }
 
+/** Subtract decimal magnitude `right` from `left` into caller-owned `result`,
+ * where left >= right; rounds half-to-even on discarded right digits and trims
+ * leading/trailing zeros. Inputs contain numeric digits (0..9); `result` may
+ * alias neither input. Evidence: public MSL __minus_dec in zeldaret/tp
+ * ansi_fp.c matches the borrow, rounding and normalization loops byte for byte. */
+void func_0201c3a4(MslDecimal *z, const MslDecimal *x, const MslDecimal *y)
+{
+    int zlen, dexp;
+    u8 *ib, *i, *ie;
+    const u8 *jb, *j, *jn;
+
+    *z = *x;
+
+    if (y->digits[0] == 0)
+        return;
+
+    zlen = z->length;
+    if (zlen < y->length)
+        zlen = y->length;
+
+    dexp = z->exponent - y->exponent;
+    zlen += dexp;
+
+    if (zlen > 32)
+        zlen = 32;
+
+    while (z->length < zlen) {
+        z->digits[z->length++] = 0;
+    }
+
+    ib = z->digits;
+    i = ib + zlen;
+
+    if (y->length + dexp < zlen) {
+        i = ib + (y->length + dexp);
+    }
+
+    jb = y->digits;
+    j = jb + (i - ib - dexp);
+    jn = j;
+
+    while (i > ib && j > jb) {
+        i--;
+        j--;
+        if (*i < *j) {
+            u8 *k = i - 1;
+            while (*k == 0)
+                k--;
+            while (k != i) {
+                --*k;
+                *++k += 10;
+            }
+        }
+        *i -= *j;
+    }
+
+    if (jn - jb < y->length) {
+        int round_down = 0;
+        if (*jn < 5)
+            round_down = 1;
+        else if (*jn == 5) {
+            const u8 *ibPtr = y->digits + y->length;
+
+            for (j = jn + 1; j < ibPtr; j++) {
+                if (*j != 0)
+                    goto done;
+            }
+            i = ib + (jn - jb) + dexp - 1;
+            if (*i & 1)
+                round_down = 1;
+        }
+        if (round_down) {
+            if (*i < 1) {
+                u8 *k = i - 1;
+                while (*k == 0)
+                    k--;
+                while (k != i) {
+                    --*k;
+                    *++k += 10;
+                }
+            }
+            *i -= 1;
+        }
+    }
+done:
+    for (i = ib; *i == 0; ++i) {
+    }
+
+    if (i > ib) {
+        u8 dl = (u8)(i - ib);
+        z->exponent -= dl;
+        ie = ib + z->length;
+        for (; i < ie; ++i, ++ib)
+            *ib = *i;
+        z->length -= dl;
+    }
+
+    ib = z->digits;
+    for (i = ib + z->length; i > ib;) {
+        i--;
+        if (*i != 0)
+            break;
+    }
+    z->length = (u8)(i - ib + 1);
+}
+
+/** Multiply decimal magnitudes, retaining at most 32 digits with ties-to-even
+ * rounding. Inputs contain numeric digits (0..9), rather than ASCII; the
+ * caller supplies output storage distinct from both inputs.
+ * Evidence: public MSL __timesdec in zeldaret/tp ansi_fp.c matches
+ * the original column products, carry propagation and rounding helper. */
+void func_0201bc40(MslDecimal *result, const MslDecimal *x, const MslDecimal *y)
+{
+    unsigned int accumulator = 0;
+    unsigned char mantissa[32 * 2];
+    int i = x->length + y->length - 1;
+    unsigned char *pDigit;
+    unsigned char *ip = mantissa + i + 1;
+    unsigned char *ep = ip;
+
+    result->sign = 0;
+
+    for (; i > 0; i--) {
+        int k = y->length - 1;
+        int j = i - k - 1;
+        int l;
+        int t;
+        const unsigned char *jp;
+        const unsigned char *kp;
+
+        if (j < 0) {
+            j = 0;
+            k = i - 1;
+        }
+
+        jp = x->digits + j;
+        kp = y->digits + k;
+        l = k + 1;
+        t = x->length - j;
+
+        if (l > t)
+            l = t;
+
+        for (; l > 0; l--, jp++, kp--) {
+            accumulator += *jp * *kp;
+        }
+
+        *--ip = (unsigned char)(accumulator % 10);
+        accumulator /= 10;
+    }
+
+    result->exponent = (short)(x->exponent + y->exponent);
+
+    if (accumulator) {
+        *--ip = (unsigned char)(accumulator);
+        result->exponent++;
+    }
+
+    for (i = 0; i < 32 && ip < ep; i++, ip++) {
+        result->digits[i] = *ip;
+    }
+    result->length = (unsigned char)(i);
+
+    if (ip < ep && *ip >= 5) {
+        if (*ip == 5) {
+            unsigned char *jp = ip + 1;
+            for (; jp < ep; jp++) {
+                if (*jp != 0)
+                    goto round;
+            }
+            if ((ip[-1] & 1) == 0)
+                return;
+        }
+    round:
+        func_0201bae4(result, result->length);
+    }
+}
+
+/** Convert binary64 to a decimal magnitude, then restore its sign.
+ * Output is caller-owned; digits are numeric, with 'N' and 'I' reserved for
+ * NaN and infinity. The sign is retained even for zero.
+ * Evidence: archived MSL __num2dec_internal has identical classification,
+ * frexp, trailing-bit count, power-of-two and decimal multiplication calls.
+ * A separate bit copy keeps the fraction available across the count helper. */
+void func_0201c648(MslDecimal *value, double number)
+{
+    int exponent, bits;
+    double fraction, bitcopy;
+    MslDecimal integer, power;
+    u64 mantissa;
+    s8 sign = func_0201cf28(number) != 0;
+    if (number == 0.0) {
+        value->sign = sign;
+        value->exponent = 0;
+        value->length = 1;
+        value->digits[0] = 0;
+        return;
+    }
+    if (func_0201cf3c(number) <= 2) {
+        value->sign = sign;
+        value->exponent = 0;
+        value->length = 1;
+        value->digits[0] = func_0201cf3c(number) == 1 ? 'N' : 'I';
+        return;
+    }
+    if (sign)
+        number = _dadd(0.0, number);
+    fraction = func_0201b5cc(number, &exponent);
+    bitcopy = fraction;
+    mantissa = *(u64 *)&bitcopy | 0x0010000000000000ULL;
+    bits = 53 - func_0201ce94((mantissa & -mantissa) - 1);
+    func_0201be60(&power, exponent - bits);
+    func_0201bb74(&integer, func_0201d458(func_0201b688(fraction, bits)));
+    func_0201bc40(value, &integer, &power);
+    value->sign = sign;
+}
 /** Produce ASCII digits at the requested precision (capped at 32).
  * Evidence: converter call, decimal rounding helper, zero padding, exponent
  * adjustment, and addition of '0'; special markers above nine pass through.
@@ -360,4 +615,285 @@ void func_0201c7c8(const MslDecimalFormat *format, double number, MslDecimal *va
     value->exponent -= value->length - 1;
     for (i = 0; i < value->length; i++)
         value->digits[i] += '0';
+}
+
+/** Cosine in radians. Evidence: fdlibm s_cos.c and the MSL quadrant/kernel
+ * calls in the original body; nonfinite inputs propagate through subtraction. */
+double func_0201b27c(double x)
+{
+    double y[2], zero = 0.0;
+    int n, ix;
+    ix = ((int *)&x)[1] & 0x7fffffff;
+    if (ix <= 0x3fe921fb)
+        return func_0201a0fc(x, zero);
+    else if (ix >= 0x7ff00000)
+        return _dadd(x, x);
+    else {
+        n = func_02019a34(x, y);
+        switch (n & 3) {
+        case 0:
+            return func_0201a0fc(y[0], y[1]);
+        case 1:
+            return _dadd(0.0, func_0201afd8(y[0], y[1], 1));
+        case 2:
+            return _dadd(0.0, func_0201a0fc(y[0], y[1]));
+        default:
+            return func_0201afd8(y[0], y[1], 1);
+        }
+    }
+}
+/** Sine in radians. Evidence: fdlibm s_sin.c and the original MSL kernel
+ * dispatch with the same pi/4 threshold and quadrant signs. */
+double func_0201b8d4(double x)
+{
+    double y[2], zero = 0.0;
+    int n, ix;
+    ix = ((int *)&x)[1] & 0x7fffffff;
+    if (ix <= 0x3fe921fb)
+        return func_0201afd8(x, zero, 0);
+    else if (ix >= 0x7ff00000)
+        return _dadd(x, x);
+    else {
+        n = func_02019a34(x, y);
+        switch (n & 3) {
+        case 0:
+            return func_0201afd8(y[0], y[1], 1);
+        case 1:
+            return func_0201a0fc(y[0], y[1]);
+        case 2:
+            return _dadd(0.0, func_0201afd8(y[0], y[1], 1));
+        default:
+            return _dadd(0.0, func_0201a0fc(y[0], y[1]));
+        }
+    }
+}
+
+/* Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+ * Developed at SunSoft, a Sun Microsystems, Inc. business.
+ * Permission to use, copy, modify, and distribute this software is freely
+ * granted, provided that this notice is preserved. */
+/** Round toward negative infinity. Evidence: fdlibm s_floor.c matches the
+ * original exponent masks, inexact-triggering addition and carry handling. */
+double func_0201b40c(double x)
+{
+    int i0, i1, j0;
+    unsigned i, j;
+    i0 = ((int *)&x)[1];
+    i1 = ((int *)&x)[0];
+    j0 = ((i0 >> 20) & 0x7ff) - 0x3ff;
+    if (j0 < 20) {
+        if (j0 < 0) {                              /* raise inexact if x != 0 */
+            if (func_0201cff0(1.0e300, x) > 0.0) { /* return 0*sign(x) if |x|<1 */
+                if (i0 >= 0) {
+                    i0 = i1 = 0;
+                } else if (((i0 & 0x7fffffff) | i1) != 0) {
+                    i0 = 0xbff00000;
+                    i1 = 0;
+                }
+            }
+        } else {
+            i = (0x000fffff) >> j0;
+            if (((i0 & i) | i1) == 0)
+                return x;                          /* x is integral */
+            if (func_0201cff0(1.0e300, x) > 0.0) { /* raise inexact flag */
+                if (i0 < 0)
+                    i0 += (0x00100000) >> j0;
+                i0 &= (~i);
+                i1 = 0;
+            }
+        }
+    } else if (j0 > 51) {
+        if (j0 == 0x400)
+            return func_0201cff0(x, x); /* inf or NaN */
+        else
+            return x; /* x is integral */
+    } else {
+        i = ((unsigned)(0xffffffff)) >> (j0 - 20);
+        if ((i1 & i) == 0)
+            return x;                          /* x is integral */
+        if (func_0201cff0(1.0e300, x) > 0.0) { /* raise inexact flag */
+            if (i0 < 0) {
+                if (j0 == 20)
+                    i0 += 1;
+                else {
+                    j = i1 + (1 << (52 - j0));
+                    if (j < i1)
+                        i0 += 1; /* got a carry */
+                    i1 = j;
+                }
+            }
+            i1 &= (~i);
+        }
+    }
+    ((int *)&x)[1] = i0;
+    ((int *)&x)[0] = i1;
+    return x;
+}
+
+/* Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+ * Developed at SunSoft, a Sun Microsystems, Inc. business.
+ * Permission to use, copy, modify, and distribute this software is freely
+ * granted, provided that this notice is preserved. */
+/** Base-ten logarithm. Evidence: public MSL e_log10.c identifies the scaling,
+ * split log10(2) constants and domain-error paths. Zero and negative arguments
+ * set the existing MSL errno storage to EDOM (33). */
+double func_020186d4(double x)
+{
+    double y, z;
+    int i, k, hx;
+    unsigned lx;
+
+    hx = ((int *)&x)[1]; /* high word of x */
+    lx = ((int *)&x)[0]; /* low word of x */
+
+    k = 0;
+    if (hx < 0x00100000) { /* x < 2**-1022  */
+        if (((hx & 0x7fffffff) | lx) == 0) {
+            data_02155d30 = 33;
+            return -two54 / data_02155d3c;
+        } /* log(+-0)=-inf */
+        if (hx < 0) {
+            data_02155d30 = 33;
+            return _dadd(x, x) / data_02155d3c;
+        } /* log(-#) = NaN */
+        k -= 54;
+        x *= two54;          /* subnormal number, scale up x */
+        hx = ((int *)&x)[1]; /* high word of x */
+    }
+    if (hx >= 0x7ff00000)
+        return func_0201cff0(x, x);
+    k += (hx >> 20) - 1023;
+    i = ((unsigned)k & 0x80000000) >> 31;
+    hx = (hx & 0x000fffff) | ((0x3ff - i) << 20);
+    y = (double)(k + i);
+    ((int *)&x)[1] = hx;
+    z = func_0201cff0(y * log10_2lo, ivln10 * func_02017f9c(x));
+    return func_0201cff0(z, y * log10_2hi);
+}
+
+/** Words of a binary64 lvalue: the low word comes first on this little-endian
+ * ABI. Raw int access is required for matching: going through MslDoubleBits
+ * changes the code of both users (796 of 800 and 576 of 588 bytes). */
+#define HI(x) (*(1 + (int *)&(x)))
+#define LO(x) (*(int *)&(x))
+
+/** Cosine of the reduced angle x + y in radians, |x| <= pi/4; y is the tail of x.
+ * Evidence: the coefficients, thresholds and branches are those of fdlibm
+ * k_cos.c (__kernel_cos). Additions and subtractions call the runtime symbols
+ * explicitly (see DEC-541); the hz temporary preserves evaluation order. */
+double func_0201a0fc(double x, double y)
+{
+    double a, hz, z, r, qx;
+    int ix;
+    ix = HI(x) & 0x7fffffff;
+    if (ix < 0x3e400000) {
+        if ((int)x == 0)
+            return 1.0;
+    }
+    z = x * x;
+    r = z * func_0201cff0(4.16666666666666019037e-02, z * func_0201cff0(-1.38888888888741095749e-03, z * func_0201cff0(2.48015872894767294178e-05, z * func_0201cff0(-2.75573143513906633035e-07, z * func_0201cff0(2.08757232129817482790e-09, z * -1.13596475577881948265e-11)))));
+    if (ix < 0x3FD33333)
+    {
+        hz = 0.5 * z;
+        return _dadd(1.0, _dadd(hz, _dadd(z * r, x * y)));
+    }
+    if (ix > 0x3fe90000) {
+        qx = 0.28125;
+    } else {
+        HI(qx) = ix - 0x00200000;
+        LO(qx) = 0;
+    }
+    hz = _dadd(0.5 * z, qx);
+    a = _dadd(1.0, qx);
+    return _dadd(a, _dadd(hz, _dadd(z * r, x * y)));
+}
+
+/** Return x * 2^n, saturating to signed huge values on overflow and to signed
+ * tiny values on underflow; zero, infinity and NaN pass through.
+ * Evidence: fdlibm s_scalbn.c constants and branches, and func_0201cfac
+ * rebuilds a double with it after splitting the exponent. */
+double func_0201b688(double x, int n)
+{
+    int k, hx, lx;
+    if (func_0201cf3c(x) <= 2 || x == 0.0)
+        return x;
+    hx = HI(x);
+    lx = LO(x);
+    k = (hx & 0x7ff00000) >> 20;
+    if (k == 0) {
+        if ((lx | (hx & 0x7fffffff)) == 0)
+            return x;
+        x *= 1.80143985094819840000e+16;
+        hx = HI(x);
+        k = ((hx & 0x7ff00000) >> 20) - 54;
+        if (n < -50000)
+            return 1.0e-300 * x;
+    }
+    if (k == 0x7ff)
+        return func_0201cff0(x, x);
+    k = k + n;
+    if (k > 0x7fe)
+        return 1.0e300 * func_0201b254(1.0e300, x);
+    if (k > 0) {
+        HI(x) = (hx & 0x800fffff) | (k << 20);
+        return x;
+    }
+    if (k <= -54) {
+        if (n > 50000)
+            return 1.0e300 * func_0201b254(1.0e300, x);
+        else
+            return 1.0e-300 * func_0201b254(1.0e-300, x);
+    }
+    k += 54;
+    HI(x) = (hx & 0x800fffff) | (k << 20);
+    return x * 5.55111512312578270212e-17;
+}
+
+#undef HI
+#undef LO
+
+/** Write the numeric decimal representation of 2^exponent into value: small
+ * and common exponents come from strings, others are built by squaring the
+ * half power. Evidence: func_0201c648 scales its integral mantissa by this
+ * result, and the recursion matches public MSL ansi_fp.c __two_exp. The
+ * explicit sign-bit addition reproduces the original signed halving. */
+void func_0201be60(MslDecimal *result, int exponent)
+{
+    switch (exponent) {
+    case -64: func_0201bdc4(result, (const s8 *)data_0213d23c, -20); break;
+    case -53: func_0201bdc4(result, (const s8 *)data_0213d26c, -16); break;
+    case -32: func_0201bdc4(result, (const s8 *)data_0213d294, -10); break;
+    case -16: func_0201bdc4(result, (const s8 *)data_0213d2ac, -5); break;
+    case -8: func_0201bdc4(result, (const s8 *)data_0213d2bc, -3); break;
+    case -7: func_0201bdc4(result, (const s8 *)data_0213d2c4, -3); break;
+    case -6: func_0201bdc4(result, (const s8 *)data_0213d2cc, -2); break;
+    case -5: func_0201bdc4(result, (const s8 *)data_0213d2d4, -2); break;
+    case -4: func_0201bdc4(result, (const s8 *)data_0213d2dc, -2); break;
+    case -3: func_0201bdc4(result, (const s8 *)data_0213d2e0, -1); break;
+    case -2: func_0201bdc4(result, (const s8 *)data_0213d2e4, -1); break;
+    case -1: func_0201bdc4(result, (const s8 *)data_0213d2e8, -1); break;
+    case 0: func_0201bdc4(result, (const s8 *)data_0213d2ec, 0); break;
+    case 1: func_0201bdc4(result, (const s8 *)data_0213d2f0, 0); break;
+    case 2: func_0201bdc4(result, (const s8 *)data_0213d2f4, 0); break;
+    case 3: func_0201bdc4(result, (const s8 *)data_0213d2f8, 0); break;
+    case 4: func_0201bdc4(result, (const s8 *)data_0213d2fc, 1); break;
+    case 5: func_0201bdc4(result, (const s8 *)data_0213d300, 1); break;
+    case 6: func_0201bdc4(result, (const s8 *)data_0213d304, 1); break;
+    case 7: func_0201bdc4(result, (const s8 *)data_0213d308, 2); break;
+    case 8: func_0201bdc4(result, (const s8 *)data_0213d30c, 2); break;
+    default: {
+        MslDecimal temp;
+        func_0201be60(&temp, (s32)(exponent + ((u32)(exponent & 0x80000000) >> 31)) >> 1);
+        func_0201bc40(result, &temp, &temp);
+        if (exponent & 1) {
+            MslDecimal copy = *result;
+            if (exponent > 0)
+                func_0201bdc4(&temp, (const s8 *)data_0213d2f0, 0);
+            else
+                func_0201bdc4(&temp, (const s8 *)data_0213d2e8, -1);
+            func_0201bc40(result, &copy, &temp);
+        }
+        break;
+    }
+    }
 }
