@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T892: Match six Mobiclip playback routines covering display reset, fade and buffer switching, PCM refill, frame decode, output and cleanup.
 - M2-T891: Match playback timer shutdown, the VCOUNT hand-off, newly pressed input and held L+R+SELECT+START checks, player initialization, slot advance and source binding in `sdk_0208e1f0.c`. `func_0208e574` remains delinked.
 - M2-T829: Match NitroSDK thread reschedule, init and create, the arena initialization helpers and the heap `DLInsert` (seven functions) in `libs/NitroSDK/sdk_02005c80.c`.
 - M2-T742: match NitroSDK alarm insertion and dispatch, low-entropy sampling, asynchronous DMA fill and chunked GX submission. OS_ResetSystem remains delinked for its stack switch.

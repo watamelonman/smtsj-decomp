@@ -22,7 +22,12 @@ typedef struct Sdk0208e1f0Work {
     u8 unk_32;
     u8 unk_33;
     u32 unk_34;
-    u8 pad_38[0x1c];
+    u32 startTick;
+    u32 pad_3c;
+    s16 *samples[2];
+    u32 offset;
+    u32 blocks;
+    u32 pad_50;
     u32 unk_54;
     u32 unk_58;
     u32 unk_5c;
@@ -33,7 +38,7 @@ typedef struct Sdk0208e1f0Work {
     u32 unk_70;
     u32 unk_74;
     u32 unk_78;
-    u8 pad_7c[4];
+    float volume;
 } Sdk0208e1f0Work;
 
 extern Sdk0208e1f0Work data_02175ce8;
@@ -116,12 +121,12 @@ void func_0208f168(Sdk0208e1f0Work *work);
 u32 func_0208f1e8(Sdk0208e1f0Work *work);
 /** Return 1 only when func_0208fbb0 reports exactly one, otherwise 0. */
 u32 func_0208f20c(Sdk0208e1f0Work *work);
-/** Return 1 only when func_0208fc94 reports exactly one, otherwise 0. */
-u32 func_0208f230(Sdk0208e1f0Work *work);
+/** Forward the destination, halfword pitch and filter mode. Return 1 on conversion success. */
+u32 func_0208f230(Sdk0208e1f0Work *work, void *dst, u32 pitch, u32 mode);
 /** Return 1 only when func_0208fe18 reports exactly one, otherwise 0. */
 u32 func_0208f254(Sdk0208e1f0Work *work);
-/** Return 1 only when func_0208fe68 reports exactly one, otherwise 0. */
-u32 func_0208f290(Sdk0208e1f0Work *work);
+/** Decode into the caller's PCM buffer and report whether func_0208fe68 returned one. */
+u32 func_0208f290(Sdk0208e1f0Work *work, s16 *dst);
 /** Select a 0/0x80/0x100 value from the +0x20 and +0x28 work words. */
 u32 func_0208fa54(Sdk0208e1f0Work *work);
 /** Log the module version string, then build one object from source and context. */

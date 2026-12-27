@@ -1,6 +1,6 @@
-# sdk_0208e1f0 (M2-T887 through M2-T891)
+# sdk_0208e1f0 (M2-T887 through M2-T892)
 
-These cards reconstruct thirty-nine small functions of the delinked
+These cards reconstruct forty-five functions of the delinked
 `libs/NitroSDK/sdk_0208e1f0.c` range (`0x0208e1f0..0x02090068`). A search of
 this repository and the known public reconstructs (pret/pokeplatinum, zeldaret
 NitroSDK) found no matching source for this unit, so the bodies are written
@@ -48,9 +48,9 @@ allocation and its source record; they are not part of the public header.
 | `func_0208f168` | For a non-null work area, run cleanup `func_0208f314` and release `func_0208f2d8`; a null pointer returns immediately. Evidence: `movs r4, r0` and the conditional `cmpne r4, #0` at `0208f17c..0208f184`, followed by the two calls. The original tests the pointer twice, so the C keeps both tests (See DEC-545). |
 | `func_0208f1e8` | Return `func_0208fa78(work) == 1`, or 0 for a null work area. Evidence: null guard at `0208f1e8..0208f1f4`, then `cmp r0, #1` with `moveq`/`movne` at `0208f1fc..0208f204`. |
 | `func_0208f20c` | Return `func_0208fbb0(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fbb0` at `0208f20c..0208f22c`. |
-| `func_0208f230` | Return `func_0208fc94(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fc94` at `0208f230..0208f250`. |
+| `func_0208f230` | Return `func_0208fc94(work, dst, pitch, mode) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fc94` at `0208f230..0208f250`. |
 | `func_0208f254` | Return `func_0208fe18(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fe18` at `0208f254..0208f274`. |
-| `func_0208f290` | Return `func_0208fe68(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fe68` at `0208f290..0208f2b0`. |
+| `func_0208f290` | Return `func_0208fe68(work, dst) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fe68` at `0208f290..0208f2b0`. |
 | `func_0208fa54` | Return 0 when the `+0x20` word is zero; otherwise return 0x80 when the `+0x28` word is non-zero and 0x100 when it is zero. Evidence: `ldr r1, [r0, #0x20]` and the early return at `0208fa54..0208fa60`, then `ldr r0, [r0, #0x28]` with `movne`/`moveq` at `0208fa64..0208fa74`. |
 | `func_0208f050` | Pass the module version string to the empty provider `func_02000b9c`, then forward the three saved arguments to `func_0208f328` and return its result. Evidence: the literal `0x02000bdc` loaded at `0208f058` (BuildInfo + 0x3c, the Mobiclip identifier) before the first call, and the `r6`/`r5`/`r4` restores before the second. The literal has no relocation in the original object, so it stays a plain address (See DEC-028, DEC-545). The file declares `func_02000b9c` locally with the version-string pointer observed at the call site, because the provider's own header declares it with no parameters; the provider stays untouched. |
 | `func_0208e3a8` | Stop timers for channels 0 and 1 plus alarm 0 when work +0x32 is nonzero, or for channel 0 alone when zero. Send sound command 27 with the same channel mask, then flush. Evidence: `ldrb r0, [r0, #0x32]` at `0208e3c0` selects `func_02009350(3, 0, 1, 0)` / `func_02009414(3, 0)` when non-zero and `func_02009350(1, 0, 0, 0)` / `func_02009414(1, 0)` when zero, followed by `func_020098c0(1)`. |
@@ -59,11 +59,35 @@ allocation and its source record; they are not part of the public header.
 | `func_0208e964` | Report whether L, R, SELECT and START are all held on input device 0. Always return zero while work +0x33 is set. See sdk_020535cc.h. The four calls to `func_020537b8` test masks 0x200, 0x100, 4 and 8 respectively. |
 | `func_0208f2e4` | Initialize the 0xd8-byte player allocation. Evidence: `0208f2e4` clears the words at `+0x00`, `+0x58..+0x74` and `+0x94` in the order `+0x5c`, `+0x60`, `+0x68`, `+0x6c`, `+0x70`, `+0x74`, `+0x64`, `+0x58`, `+0x94`; it leaves `r0` untouched so the caller at `0208f104` keeps using the allocation address as the return. |
 | `func_0208fe18` | Advance the player's two counters. Evidence: `0208fe18` returns zero when the cursor at `+0x9c` has reached the limit at `+0xa0`; otherwise it increments `+0x9c` and the wrapping counter at `+0xc4`, resets `+0xc4` to zero when it reaches the period at `+0xa8`, and returns one. The caller passes the player allocation through the shared work prefix, so the body casts to the full player view for the fields above `+0x7c`. |
-| `func_02090030` | Bind a source record to the player and compute its two size deltas. Evidence: `02090030` stores the source at `+0x0c`, writes the source `+0x28..+0x24` span to `+0x04` and the `+0x2c..+0x24` span to `+0x08` (read back through the stored `+0x0c` pointer), clears the byte at `+0x10` and returns one. |
+| `func_02090030` | Bind a source record to the stream and compute its two size deltas. Evidence: `02090030` stores the source at `+0x0c`, writes the source `+0x28..+0x24` span to `+0x04` and the `+0x2c..+0x24` span to `+0x08` (read back through the stored `+0x0c` pointer), clears the byte at `+0x10` and returns one. |
+| `func_0208e408` | Scale elapsed ticks by 64/33514, fade master brightness and sound channels 0 and 1 when +0x34 is set, then alternate display modes 6 and 2 using +0x54. |
+| `func_0208e7f8` | Decode the packet and refill one or two PCM buffers. Each block flushes twice the sample count in bytes and wraps at the block count times the sample count. |
+| `func_0208ef28` | Install the VBlank handler, reset LCDC VRAM and fill both engines' OAM and palettes. The destinations are 0x06800000, 0x07000000 and 0x05000000 plus the sub-engine offsets. |
+| `func_0208f8d4` | Close and destroy the stream, free decoder and plane arrays, then clear the owned buffer pointers. The outer allocation remains with the caller. |
+| `func_0208fbb0` | Dispatch the decoder at +0x38, skip four extra bytes for flagged N3 packets, save decoder +0x3b4 and rotate six references modulo +0xa8. |
+| `func_0208fc94` | Select raw planes or allocate and filter two temporary planes. Convert with twice the supplied pitch and advance the output counters only on success. |
+
+The ROM build identifier names Actimagine Mobiclip SDK V1.1.0. No matching
+implementation was found in the local SDK, pret or zeldaret references.
+
+## M2-T892 hard list
+
+- `func_0208f080` (96.23%) allocates a 20-byte stream and a 216-byte player.
+  On failed source binding, MWCC loads the method table through r4 before
+  moving the stream to r0. The original moves first and loads through r0.
+  Separate stream aliases and an inline release helper produced the same order.
+- `func_0208fa78` (99.74%) swaps packet buffers and splits a header at bit 14.
+  At the indirect read, MWCC uses ip for the size and r2 for the method table
+  where the original uses r2 and r3. Reordering buffer, size and method locals
+  and introducing an inline read helper did not resolve allocation.
+
+Both remain delinked. Use `python3 tools/decompme.py scratch <function>` to
+inspect the original call sequences.
+
 
 ## Validation
 
-All thirty-nine functions report 100% in objdiff against
+All forty-five functions report 100% in objdiff against
 `build/delinks/libs/NitroSDK/sdk_0208e1f0.o`. The full checksum gate still
 reports every artifact byte-identical to the original, all repository unit
 tests pass, and no assembly, `INCLUDE_ASM`, pragma instruction selection or

@@ -139,6 +139,11 @@ a signed slot index at +0x90. The provider owns the record and maintains the ind
 `libs/NitroSDK/sdk_0208e1f0.c` additionally defines private borrowed views of the
 0xd8-byte player allocation and its source record; they add no ownership and are
 not part of the header.
+The singleton also supplies the fade tick at +0x38, PCM pointers at +0x40/+0x44,
+sample offset and block count at +0x48/+0x4c and floating volume at +0x7c.
+The player owns its 20-byte stream and decoder buffers. The source, output
+destination and PCM destinations are borrowed. The output wrapper forwards
+a halfword pitch and filter mode to the converter.
 `include/libs/NitroSDK/sdk_02005c80.h` adds a borrowed OSThread prefix whose
 register context occupies +0x00..+0x47, state/next/id fields are at
 +0x64/+0x68/+0x6c, priority at +0x70, queue at +0x78, thread links at
