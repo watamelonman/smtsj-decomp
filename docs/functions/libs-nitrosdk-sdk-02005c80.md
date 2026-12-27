@@ -1,8 +1,17 @@
 # NitroSDK thread, emulator and spin-lock helpers (0x02005c80)
 
 Thirty-five functions match at 100% in objdiff with mwccarm 2.0/sp1p5.
-Twenty-one remain on the hard list. The unit uses its original symbols and links
-from the delink until a human marks it complete.
+M2-T826 adds seven more (`OS_Init`, `OS_SleepThread`,
+`OSi_RemoveSpecifiedLinkFromQueue`, `OSi_InsertThreadToList`,
+`OSi_ExitThread_ArgSpecified`, `OSi_ExitThread_Destroy` and `OS_UnlockMutex`)
+for forty-two in total. M2-T827 adds five more (`OS_WakeupThread`,
+`OS_FreeToHeap`, `OS_InitArenaEx`, `OS_InitException` and
+`OSi_InsertLinkToQueue`) for forty-seven in total; its three remaining targets
+join the hard list. M2-T828 adds six more (`OS_SetThreadPriority`, `OS_Sleep`,
+`OS_SendMessage`, `OS_ReceiveMessage`, `OS_JamMessage` and `OS_LockMutex`) for
+fifty-three in total; its two remaining targets join the hard list. The unit
+uses its original symbols and links from the delink until a human marks it
+complete.
 
 ## Public source evidence
 
@@ -22,6 +31,25 @@ dependency pinned by pret/pokeplatinum:
   `OS_RescheduleThread`, `OS_ExitThread`, `OSi_SleepAlarmCallback` and
   `OSi_IdleThreadProc` (line 1163:
   `(void)OS_EnableInterrupts(); while (1) OS_Halt();`).
+- `libraries/os/src/os_thread.c` also supplies `OSi_RemoveSpecifiedLinkFromQueue`
+  (the queue search that unlinks one thread), `OSi_InsertThreadToList` (the
+  priority-ordered scheduler-list insertion), `OS_SleepThread` (the
+  `SDK_THREAD_INFINITY` branch that links the running thread into the wait
+  queue) and `OSi_ExitThread_Destroy` (mutex release, queue and list removal,
+  join wake-up and reschedule).
+- `libraries/os/src/os_mutex.c`: `OS_UnlockMutex` (release one recursion level
+  of the running thread's mutex) plus `OS_InitMutex` and the static
+  `OSi_EnqueueTail` / `OSi_DequeueItem` helpers for the list of mutexes a
+  thread holds.
+- `libraries/os/src/os_init.c`: `OS_Init`, whose ARM9 branch calls
+  `OS_InitArena`, `PXI_Init`, `OS_InitLock`, `OS_InitArenaEx`,
+  `OS_InitIrqTable`, `OS_SetIrqStackChecker`, `OS_InitException`, `MI_Init`,
+  `OS_InitVAlarm`, `OSi_InitVramExclusive`, `OS_InitThread`, `OS_InitReset`,
+  `CTRDG_Init`, `CARD_Init`, `PM_Init` and `OSi_WaitVCount0` in that order.
+  The delinked call targets are func_02006d54, func_0200a324, func_02005a68,
+  func_02006e58, func_020057c0, func_02005a34, func_02007230, func_02009230,
+  func_020079fc, func_02007d08, func_020060d4, func_02007af0, func_020112b0,
+  func_02010260, func_0200db08 and func_02006cec.
 - `libraries/os/src/os_spinLock.c` also has `OS_UnlockCartridge` and
   `OS_TryLockCartridge`, which pass the cartridge lock word at
   HW_CTRDG_LOCK_BUF (0x027fffe8) and `disableFiq = TRUE` to the `OSi_Do*` lock
@@ -46,6 +74,16 @@ dependency pinned by pret/pokeplatinum:
 - `libraries/os/src/os_cache.c`: `DC_InvalidateAll`.
 - `libraries/os/src/os_protectionRegion.c`: `OS_SetProtectionRegion1` and
   `OS_SetProtectionRegion2`.
+- `libraries/os/src/os_thread.c`: `OS_SetThreadPriority` (refuses
+  `OSi_IdleThread` at data_02152294) and `OS_Sleep` (stack alarm armed through
+  `OS_CreateAlarm`/`OS_SetAlarm` with `OS_MilliSecondsToTicks`).
+- `libraries/os/src/os_message.c`: `OS_SendMessage`, `OS_ReceiveMessage` and
+  `OS_JamMessage`. The observed message-queue offsets are send wait +0, receive
+  wait +8, array +0x10, count +0x14, first index +0x18 and used count +0x1c.
+- `libraries/os/src/os_mutex.c`: `OS_LockMutex` (volatile owner load, waiting
+  mutex at thread +0x84).
+- `libraries/os/src/os_exception.c`: `OSi_ExceptionHandler` and
+  `OSi_SetExContext` (hard list; both are `asm` bodies).
 
 The matching bodies also agree with their neighbours: the `OS_SetThreadPriority`
 body immediately before `func_020065f4` reads and writes the same +0x70 priority
@@ -98,6 +136,14 @@ read or write the observed fields.
 | `func_02006508` | `OS_SelectThread` | Walks the thread list (+0x2c) through thread->next (+0x68), returning the first thread whose state (+0x64) is READY. | 100% (40 bytes) |
 | `func_020066c4` | `OS_SetSwitchThreadCallback` | Swaps the switch callback at data_02152260+0x30 with interrupts disabled and returns the previous callback. | 100% (40 bytes) |
 | `func_020070a0` | `DLExtract` | Unlinks a heap cell (prev +0, next +4); returns cell->next when it was the head, otherwise the incoming list pointer. | 100% (40 bytes) |
+| `func_02005ee0` | `OSi_RemoveSpecifiedLinkFromQueue` | Searches a caller-owned queue for `thread`, fixes head (+0), tail (+4) and the neighbours' +0x7c/+0x80 links, and returns the removed thread (NULL if absent). Caller in `OSi_ExitThread_Destroy`. | 100% (84 bytes) |
+| `func_02005f64` | `OSi_InsertThreadToList` | Inserts a thread into the priority-ordered scheduler list at data_02152260+0x2c before the first entry of equal or higher priority; new threads precede existing equal-priority threads. | 100% (96 bytes) |
+| `func_02006338` | `OSi_ExitThread_ArgSpecified` | With the destructor stack (data_02152260+0x1c) set, reinitializes the context to resume at `OSi_ExitThread` on that stack with `arg` in r0, ORs HW_PSR_IRQ_DISABLE, marks the thread READY and loads the context; otherwise calls `OSi_ExitThread(arg)`. | 100% (92 bytes) |
+| `func_020063cc` | `OSi_ExitThread_Destroy` | Disables the scheduler, unlocks all held mutexes, unlinks the running thread from its wait queue and the scheduler list, marks it TERMINATED, wakes its join queue, re-enables the scheduler, reschedules and terminates. | 100% (92 bytes) |
+| `func_02006428` | `OS_SleepThread` | `SDK_THREAD_INFINITY` branch: links the running thread into `queue` when non-NULL (setting thread->queue at +0x78), marks it WAITING, reschedules and restores the interrupt mode. | 100% (80 bytes) |
+| `func_020067f0` | `OS_SaveContext` | Saves the banked SVC stack pointer and live registers. The literal at +0x48 relocates to `func_0200d084` (CP_SaveContext). | hard list (76 bytes) |
+| `func_02006b10` | `OS_UnlockMutex` | Releases one recursion level when the running thread owns the mutex; at count zero it unlinks the mutex from the held list, clears the owner and wakes the wait queue. Reads the running thread through the data_02152284 base (offset 4). | 100% (92 bytes) |
+| `func_02006d0c` | `OS_Init` | ARM9 initialization order: arena, PXI, locks, arena extension, IRQ table/stack checker, exceptions, MI, VAlarm, VRAM exclusivity, thread system, reset, cartridge, card, PM, then waits for VCOUNT 0. | 100% (72 bytes) |
 | `func_02006c94` | `DC_FlushRange` | `asm` body: drains the write buffer and writes CP15 c7,c14,1 per 0x20-byte cache line over the range. | hard list |
 | `func_02006bfc` | `DC_StoreAll` | `asm` body: writes CP15 c7,c10,2 over every cache line for the four 0x40000000 regions. | hard list |
 | `func_02006cd0` | `IC_InvalidateRange` | Aligns the start down to a cache line, then writes CP15 c7,c5,1 per 0x20-byte line until the range end. | hard list |
@@ -115,6 +161,22 @@ read or write the observed fields.
 | `func_02006c78` | `DC_StoreRange` | Aligns the start down to a cache line, then writes CP15 c7,c10,1 per 0x20-byte line until the range end. | hard list |
 | `func_02007220` | `OS_SetProtectionRegion1` | Writes the argument to CP15 c6,c1,0. | hard list |
 | `func_02007228` | `OS_SetProtectionRegion2` | Writes the argument to CP15 c6,c2,0. | hard list |
+| `func_02005d6c` | `OS_GetLockID` | Scans the two lock-id bitmap words at 0x027fffb0/0x027fffb4 (CLZ), claims the first free bit (ids 0x40..0x7f) and returns it, or 0xfffffffd when both words are full. | hard list (104 bytes) |
+| `func_02006478` | `OS_WakeupThread` | With interrupts disabled, drains a caller-owned thread queue via `func_02005eac`, marks each thread READY, clears its queue pointer and links, empties the queue and reschedules. | 100% (104 bytes) |
+| `func_02007170` | `OS_FreeToHeap` | With interrupts disabled, selects the arena heap (heap < 0 uses the current heap), unlinks the cell at ptr-0x20 from the allocated list (`func_020070a0`) and inserts it into the free list (`func_020070c8`). | 100% (104 bytes) |
+| `func_02006e58` | `OS_InitArenaEx` | Initializes the MAINEX arena hi/lo through `func_02006eec`/`func_02006fd0` and, when MAINEX is disabled or the console is 4MB, programs protection regions 1 and 2. | 100% (108 bytes) |
+| `func_02007230` | `OS_InitException` | Saves a debugger hook from 0x027ffd9c when it points into main RAM; otherwise clears it and installs `func_020072a0` in the debugger and exception vectors, then clears the user exception handler. | 100% (112 bytes) |
+| `func_02005e34` | `OSi_InsertLinkToQueue` | Inserts a thread into a caller-owned queue by descending priority (equal priority stays ahead), ignoring a thread already present, and updates both neighbours' links. | 100% (120 bytes) |
+| `func_020073c8` | `OSi_DisplayExContext` final-ROM body | Calls the installed user exception handler with the saved exception context after switching to system mode and enabling the protection unit, then restores the original state. | hard list (124 bytes) |
+| `func_0200654c` | `OS_SetThreadPriority` | Unlinks a scheduler-list thread, stores the new +0x70 priority, reinserts and reschedules. Returns FALSE when the thread is missing or is `OSi_IdleThread` (data_02152294). | 100% (168 bytes) |
+| `func_020065fc` | `OS_Sleep` | Creates a 44-byte stack alarm, arms it for `msec` ms via `OS_MilliSecondsToTicks` and `OSi_SleepAlarmCallback`, then sleeps until the callback clears the volatile current-thread slot. | 100% (168 bytes) |
+| `func_020068a0` | `OS_SendMessage` | Enqueues at (firstIndex+usedCount)%msgCount, blocking on queueSend when flags bit 0 is set and the queue is full, then wakes queueReceive. | 100% (148 bytes) |
+| `func_02006934` | `OS_ReceiveMessage` | Dequeues the head message, blocking on queueReceive when flags bit 0 is set and the queue is empty, then wakes queueSend. | 100% (164 bytes) |
+| `func_020069d8` | `OS_JamMessage` | Inserts at the new head (firstIndex+msgCount-1)%msgCount, blocking on queueSend when flags bit 0 is set and the queue is full, then wakes queueReceive. | 100% (156 bytes) |
+| `func_02006a8c` | `OS_LockMutex` | Takes an unowned mutex, increments the recursion count when the running thread already owns it, or sleeps on the wait queue (recording the mutex at thread +0x84) until it is released. | 100% (132 bytes) |
+| `func_020072a0` | `OSi_ExceptionHandler` | `asm` body: optional debugger `bx ip`, `stmdb ip!` of the live frame, CPSR mode test, then `OSi_GetAndDisplayContext`. | hard list (132 bytes) |
+| `func_02007338` | `OSi_SetExContext` | `asm` body: copies the exception dump through incoming `ip` into `OSi_ExContext` (data_02152534) and switches CPSR to save sp/lr/SPSR. | hard list (144 bytes) |
+| `func_0200676c` | `OS_InitContext` | Initializes a thread context for newpc/newsp: pc_plus4, SVC stack pointer, aligned sp (SVC stack helper), ARM/Thumb CPSR mode bits, and zeroed r0..r12/lr. | hard list (132 bytes) |
 
 ## M2-T824 attempt 2: the two CP15 bodies
 
@@ -167,11 +229,95 @@ The following entries use the same NitroSDK revision under `libraries/os/src`.
 - `func_02006b6c` matches `os_mutex.c` OSi_UnlockAllMutex. For each held
   mutex it clears recursion and ownership before waking the embedded queue.
 
+## M2-T826
+
+The seven new bodies use the same revision and were matched directly from the
+public functions:
+
+- `func_02006d0c` is `os_init.c` OS_Init. The sixteen calls are the ARM9
+  initialization sequence; each target was identified by the subsystem it
+  initializes (for example func_02005a68 is OS_InitLock and func_02009230 is
+  MI_Init) and by the surrounding TUs they live in.
+- `func_02006428` is `os_thread.c` OS_SleepThread. The `SDK_THREAD_INFINITY`
+  branch is visible in the `thread->queue = queue` store at +0x78 and the call
+  to `OSi_InsertLinkToQueue` (func_02005e34), which only that branch makes.
+- `func_02005ee0` is `OSi_RemoveSpecifiedLinkFromQueue`. The loop returns the
+  matching thread and fixes both ends of the caller-owned queue.
+- `func_02005f64` is `OSi_InsertThreadToList`. It reads the scheduler list at
+  data_02152260+0x2c and compares the +0x70 priority. The strict less-than scan
+  stops at the first equal-or-higher priority thread, so new threads precede
+  existing equal-priority threads.
+- `func_02006338` is `OSi_ExitThread_ArgSpecified`. The +0x1c destructor-stack
+  read selects the context-resume branch over the direct `OSi_ExitThread` call.
+- `Unk05c80_Context` in the header models the complete 0x64-byte storage that
+  OS_SaveContext/OS_LoadContext require: the 0x48-byte core register frame plus
+  the 0x1c bytes of opaque coprocessor state starting at +0x48 (written by
+  CP_SaveContext and restored by OS_LoadContext). Thread state follows at
+  +0x64.
+- `func_020063cc` is `OSi_ExitThread_Destroy`, confirmed by the sequence
+  `OS_DisableScheduler` → `OSi_UnlockAllMutex` → queue/list removal →
+  TERMINATED → join wake-up → `OS_EnableScheduler` → `OS_RescheduleThread` →
+  `OS_Terminate`.
+- `func_02006b10` is `os_mutex.c` OS_UnlockMutex. The original loads the running
+  thread with the literal `0x02152284` plus offset 4, so the header exposes the
+  `Unk05c80_ThreadInfoCore` view at that base; the same slot is
+  data_02152260+0x28.
+
+## M2-T827
+
+The five new matching bodies use the same NitroSDK revision under
+`libraries/os/src`:
+
+- `func_02006478` is `os_thread.c` OS_WakeupThread (`SDK_THREAD_INFINITY`
+  branch). The loop pops through `OSi_RemoveLinkFromQueue` (`func_02005eac`),
+  marks each thread READY, clears +0x78/+0x7c/+0x80, empties the queue and
+  calls OSi_RescheduleThread.
+- `func_02005e34` is `os_thread.c` OSi_InsertLinkToQueue. The priority scan
+  returns early when it finds the thread itself; the tail and front insertion
+  paths match the public source exactly.
+- `func_02007170` is `os_alloc.c` OS_FreeToHeap. The header exposes borrowed
+  `Unk05c80_HeapInfo` / `Unk05c80_HeapDesc` views over data_021524e4 and the
+  heap descriptor array; the cell header size is 0x20 from HEADERSIZE.
+- `func_02006e58` is `os_arena.c` OS_InitArenaEx. It reads
+  `data_021524dc.mainExArenaEnabled` at +4 and calls OS_GetConsoleType; the
+  protection-region arguments are the public 0x0200002b / 0x023e0021 values.
+  The arena state view is in the header.
+- `func_02007230` is `os_exception.c` OS_InitException. The debugger-vector
+  store at 0x027e3fdc compiles to base 0x027e3000 plus displacement 0xfdc when
+  written through a local volatile word pointer indexed by 0x3f7; the header
+  documents the borrowed `Unk05c80_ExceptionState` view at data_02152508.
+
+The three remaining targets are on the M2-T827 hard list below (See DEC-556).
+
+## M2-T828
+
+The six new matching bodies use the same NitroSDK revision under
+`libraries/os/src`:
+
+- `func_0200654c` is `os_thread.c` OS_SetThreadPriority. The scheduler list is
+  loaded from data_02152260+0x2c before interrupts are masked; the idle-thread
+  comparison uses the BSS object at data_02152294.
+- `func_020065fc` is `os_thread.c` OS_Sleep. The 64-bit tick is
+  `(OS_SYSTEM_CLOCK/1000)*(u64)msec/64` with OS_SYSTEM_CLOCK 33514000; the
+  current thread is `*data_02152260.currentSlot`, stored in a volatile slot the
+  alarm callback (func_020066a4) clears. OS_CreateAlarm is func_020076cc and
+  OS_SetAlarm is func_02007808.
+- `func_020068a0` / `func_02006934` / `func_020069d8` are `os_message.c`
+  OS_SendMessage, OS_ReceiveMessage and OS_JamMessage. Signed `%` lowers to
+  `_s32_div_f`; queueSend is at +0 and queueReceive at +8.
+- `func_02006a8c` is `os_mutex.c` OS_LockMutex. The original loads the running
+  thread through data_02152284+4 (same base as OS_UnlockMutex) and records the
+  waited-on mutex at thread +0x84. The owner load uses a volatile mutex view as
+  in the public source.
+
+The two remaining targets are on the M2-T828 hard list below (See DEC-557).
+
 ## Validation
 
 The card sets `tests_required = false`; the original object is the executable
-reference. The match gate verifies the thirty-five compiled bodies, the checksum
-gate verifies the linked image, and the anticheat and unit-test gates pass.
+reference. The match gate verifies the fifty-three compiled bodies, the
+checksum gate verifies the linked image, and the anticheat and unit-test gates
+pass.
 
 ## Hard list
 
@@ -209,12 +355,80 @@ gate verifies the linked image, and the anticheat and unit-test gates pass.
   scratch with `python3 tools/decompme.py --dry-run scratch func_02005dd4 --check --write build/scratch825`.
   Public upload requires maintainer opt-in.
 
+### M2-T827 hard list
+
+- `func_02005d6c` is `os_spinLock.c` OS_GetLockID. The target is the public
+  `asm s32` body: `clz` twice on the bitmap words at 0x027fffb0/0x027fffb4,
+  SP1P3 `bne/b` around `mov r0, #0x40` and `beq/b` around `bx lr`, then
+  `add r0, r0, r2` / `lsr r1, #0x80000000, r2` / `bic` to claim the bit.
+  Size is 104 bytes, which is exactly the non-workaround ARM9 sequence plus
+  those two branch pairs. mwccarm 2.0/sp1p5 has no CLZ intrinsic:
+  `__has_intrinsic` is false for `__builtin_clz`, `__builtin___count_leading_zero32`,
+  `__clz`, `__CLZ`, `__cntlzw` and `__cntlz` (true for the control
+  `__builtin_constant_p`). `__builtin_clz` and `__clz` compile to `bl`/`bx`
+  external calls. A software leading-zero loop compiled to 168 bytes of
+  `tst`/`lsr` and never emitted `clz`. See DEC-556.
+- `func_0200676c` is `os_context.c` OS_InitContext, an `asm void` body. The
+  target is 132 bytes: `add`/`str` pc_plus4 and spSvc, `sub #0x40`, then
+  SP1P3 `bne/b` around `sub #4`, `ands r1, r1, #1`, `bne/b`/`mov #0x3f` and
+  `beq/b`/`mov #0x1f`, then 14 zero stores. Unrolled C matching those
+  operations compiled to 112 bytes of predicated `subne`/`movne`/`moveq`
+  and `tst` rather than `ands`; a tighter form was 108 bytes and scored
+  71.030304%. The compiler never emits the `bne; b` workaround pairs, so
+  this stays linked from the delink. See DEC-556.
+- `func_020073c8` is the final-ROM body of `os_exception.c`
+  OSi_DisplayExContext (the debug-print block is compiled out, leaving the
+  `OSi_UserExceptionHandler` inline-asm block). The target is 124 bytes:
+  `push {r3, lr}`, load user handler at data_02152508+8, `popeq {r3, pc}`
+  when NULL, then `mrs r2, cpsr`, switch to system mode 0x9f (`msr cpsr_fsxc`),
+  swap stacks, `bl OS_EnableProtectionUnit` (`func_020071ec`), `bx` the
+  handler with lr = 0x02007418, then `bl OS_DisableProtectionUnit`
+  (`func_020071fc`) and restore CPSR/stack. mwccarm exposes no CPSR
+  intrinsic (probes of `__mrs`/`__get_CPSR` lower to external calls), and
+  inline assembly is forbidden, so it stays linked from the delink. See
+  DEC-556.
+
+### M2-T828 hard list
+
+- `func_020072a0` is `os_exception.c` OSi_ExceptionHandler, an `asm void` body.
+  The target is 132 bytes: load `OSi_DebuggerHandler` (data_02152508) into **ip**,
+  SP1P3 `bne/b` around `mov lr, pc` and `bx ip`, `ldr ip, =HW_ITCM_END`
+  (0x02000000), `stmdb ip!, {r0-r3, sp, lr}`, `and r0, sp, #1`, `mrs`/`and`/`teq`
+  for abort (0x17) and undefined (0x1b) modes, `bl OSi_GetAndDisplayContext`
+  (func_02007324), then an infinite `beq`/`nop; b` spin if a debugger hook is
+  installed. mwccarm never emits the workaround pairs, has no CPSR intrinsic,
+  and a C function cannot `stmdb` through **ip** or `bx` an optional hook.
+  Inline assembly is forbidden, so this stays linked from the delink. See
+  DEC-557.
+- `func_02007338` is `os_exception.c` OSi_SetExContext, an `asm void` body. The
+  target is 144 bytes: `ldr r1, =OSi_ExContext` (data_02152534), `mrs` CPSR into
+  debug[1] at +0x74, store the incoming exinfo at +0x6c, copy r0..r3 from the
+  **ip** dump, `stmia` r4..r11, then `mrs`/`msr` to the exception CPSR to save
+  sp/lr and SPSR. The dump pointer arrives in **ip**, which is not a C argument.
+  mwccarm has no CPSR/SPSR intrinsic, and inline assembly is forbidden, so this
+  stays linked from the delink. See DEC-557.
+
 ### Assembly-only routines
 
 - `func_0200683c` is OS_LoadContext from `os_context.c`. After restoring
   coprocessor state from +0x48 it writes CPSR and SPSR, loads banked registers
   and returns with `subs pc, lr, #4`. An ordinary C return cannot restore
   the processor mode and register bank.
+- `func_020067f0` is OS_SaveContext from the same file, the only M2-T826 target
+  left on the hard list. The [SDK definition](https://github.com/ntrtwl/NitroSDK/blob/eaae40f/libraries/os/src/os_context.c)
+  uses `asm BOOL`. The target saves one in the r0 slot for resumption and
+  returns zero directly. Objdiff reports 0% for this missing C definition
+  even when the match gate passes for all defined functions. The target
+  is instruction-for-instruction that body: save `{r0, lr}`, call
+  `CP_SaveContext` with context+0x48, `mrs r2, CPSR`, `str r2, [r1], #4`,
+  switch to SVC mode (`mov r0, #211 ; msr CPSR_c, r0`), store the banked sp at
+  context+0x44, restore CPSR, then `mov r0, #1 ; stm r1, {r0-r14}` and store
+  `pc+8` at context+0x40. A C body cannot read CPSR, switch the register bank
+  or store the live r0..r14 frame, and mwccarm exposes no CPSR intrinsic (the
+  same limitation already recorded for OS_LoadContext above). Probes of
+  `__get_CPSR()`, `__mrs(0)` and `__mcr` lowered to external helper calls rather
+  than `mrs`/`msr`/`mcr` instructions, so no C spelling can produce the required
+  sequence; it therefore stays supplied by the delinked object.
 - `func_02006c28` is DC_FlushAll from `os_cache.c`. The four-way loop
   drains the write buffer and cleans and invalidates each indexed cache line.
   Both CP15 transfers require assembly on this compiler (see DEC-547).

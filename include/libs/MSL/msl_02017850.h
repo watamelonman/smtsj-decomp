@@ -104,6 +104,10 @@ int func_0201c1e4(const MslDecimal *left, const MslDecimal *right);
  * are ignored, and both inputs must have a valid leading digit. */
 int func_0201c2c4(const MslDecimal *left, const MslDecimal *right);
 
+/** Subtract decimal magnitudes (`left - right`, left >= right) into
+ * caller-owned output, rounding half to even and trimming leading zeros. */
+void func_0201c3a4(MslDecimal *result, const MslDecimal *left, const MslDecimal *right);
+
 /** Format a double to ASCII decimal digits at at most 32 digits of precision.
  * Request and output are borrowed; special markers pass through unchanged. */
 void func_0201c7c8(const MslDecimalFormat *format, double number, MslDecimal *value);
@@ -139,5 +143,23 @@ double func_0201d8c4(double value);
  * without a relocation, so it stays in the delink pending human configuration
  * resolution. See DEC-552 and `docs/functions/libs-msl-msl-02017850.md`. */
 float _fadd(float left, float right);
+
+/** Add two binary64 values. The body is the precompiled MSL runtime assembly
+ * archived as RUNTIME_d_add.s; it enters the subtract routine at +0x10 for
+ * opposite signs and uses carry-rotate rounding not selectable from C, so it
+ * stays delinked. See the shared hard list in `docs/functions/libs-msl-msl-02017850.md`. */
+double func_0201cff0(double left, double right);
+
+/** Multiply two binary64 values. The body is the precompiled MSL runtime
+ * assembly archived as RUNTIME_d_mul.s; it needs inline UMULL carry chains and
+ * CLZ normalization unavailable from C in this compiler, so it stays delinked.
+ * See the shared hard list in `docs/functions/libs-msl-msl-02017850.md`. */
+double _dmul(double left, double right);
+
+/** Subtract two binary64 values (`left - right`). The current ROM symbol map
+ * names this 0x0201da78 entry `_dadd`, but archived MSL names the identical
+ * body `_dsub` (DEC-541). It enters the add routine at +0x10 for opposite signs
+ * and uses CLZ normalization, so it stays delinked. */
+double _dadd(double left, double right);
 
 #endif

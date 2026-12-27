@@ -234,3 +234,39 @@ Local verify/cmp now use `-z`. The project gates (objdump-free objdiff) were nev
   into `_fsub + 12` in `libs/NitroSDK/sdk_0201ed5c` without a relocation, and C
   cannot branch into another function's interior. Closest integer C rewrite was
   400 B with different register use and rounding.
+
+## M2-T1102 (libs/MSL/msl_02017850)
+
+- `func_0201afd8` (sine kernel, 636 B): left out. The exact public fdlibm
+  `k_sin.c` source compiles to the target's 636 bytes and register allocation,
+  but its `+` calls relocate to `_dadd` instead of `func_0201cff0` and its `-`
+  calls to `_dsub` instead of `_dadd`; explicit provider calls fix the
+  relocations but shift the callee-saved registers. 1620 source shapes and a
+  10-minute local `decomp-permuter` run (base score 670, no improvement) did
+  not close the gap. Needs a human runtime-symbol/compiler decision or
+  decomp.me scratch. `func_0201c3a4` (`__minus_dec`, 676 B) is now matched 100%
+  from the exact public MSL `ansi_fp.c` body.
+- `func_0201cff0` (binary64 add, 792 B), `_dmul` (868 B), `_dadd` (948 B):
+  hand-written runtime assembly; no C attempt.
+
+## M2-T827 (libs/NitroSDK/sdk_02005c80)
+
+- `func_02005d6c` (`OS_GetLockID`, 104 B): left out; public `asm s32` with two
+  `clz` instructions and SP1P3 branch pairs. No C CLZ intrinsic; software
+  loops emit `tst`/`lsr`.
+- `func_0200676c` (`OS_InitContext`, 132 B): left out; public `asm void` with
+  SP1P3 `bne/b` pairs. C emits predicated `subne`/`movne`/`moveq` (108–112 B,
+  71%).
+- `func_020073c8` (`OSi_DisplayExContext` final-ROM, 124 B): left out; inline
+  `mrs`/`msr` CPSR switch and `bx` into the user handler. No CPSR intrinsic.
+
+## M2-T1105 (libs/NitroSDK/sdk_02007444)
+
+- `func_02007a58` (`OS_DisableInterrupts`, 20 B): left out; public `asm OSIntrMode`
+  `mrs`/`orr #0x80`/`msr`/`and`/`bx lr`. No CPSR intrinsic (See DEC-559).
+- `func_02007a6c` (`OS_RestoreInterrupts`, 24 B): left out; public `asm OSIntrMode`
+  `mrs`/`bic`/`orr`/`msr`/`and`/`bx lr`. Same CPSR gap.
+- `func_02007a84` (`OS_DisableInterrupts_IrqAndFiq`, 20 B): left out; same disable
+  sequence with mask `0xc0`.
+- `func_02007a98` (`OS_RestoreInterrupts_IrqAndFiq`, 24 B): left out; same restore
+  sequence with mask `0xc0`.

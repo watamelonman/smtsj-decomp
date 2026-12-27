@@ -3,6 +3,28 @@
 
 #include "types.h"
 
+/** Borrowed sample chunk exchanged with a voice; size is in bytes. */
+typedef struct Unk02084384Chunk {
+    s16 *data;
+    s32 size;
+} Unk02084384Chunk;
+
+typedef struct Unk02084384Voice Unk02084384Voice;
+
+/** Voice method slots called by 02084a10; earlier slots are not used here. */
+typedef struct Unk02084384VoiceVtable {
+    u8 pad_000[0x18];
+    void (*unk_018)(Unk02084384Voice *voice, s32 id, s32 bytes, Unk02084384Chunk *chunk);
+    void (*unk_01c)(Unk02084384Voice *voice, s32 id, Unk02084384Chunk *chunk);
+    void (*unk_020)(Unk02084384Voice *voice, s32 id, Unk02084384Chunk *chunk);
+    s32 (*unk_024)(Unk02084384Voice *voice, s32 id);
+} Unk02084384VoiceVtable;
+
+/** Borrowed voice object; only its vtable pointer is exposed. */
+struct Unk02084384Voice {
+    const Unk02084384VoiceVtable *vtable;
+};
+
 /** Borrowed 72-byte player slot; only instruction-established
  * offsets are exposed. All storage remains owned by the caller/provider. */
 typedef struct Unk02084384Player {
@@ -17,16 +39,16 @@ typedef struct Unk02084384Player {
     u8 pad_008[4];
     u16 unk_00c;
     u16 unk_00e;
-    u32 entries[2];
+    Unk02084384Voice *voices[2];
     s16 unk_018;
     s16 pan[2];
     u8 pad_01e[2];
     struct Cri02086b70Object *unk_020[2];
-    u8 pad_028[4];
+    s16 *stage;
     u16 unk_02c;
     u16 unk_02e;
     u16 unk_030;
-    u16 pad_032;
+    u16 unk_032;
     u16 length;
     u16 pad_036;
     s16 *buffer;
@@ -58,7 +80,7 @@ typedef struct Unk02084384Callback {
  * The optional selector writes an ID through a temporary caller-owned byte. */
 typedef struct Unk02084384Table {
     Unk02084384Player players[4];
-    u32 pad_120;
+    s16 *work;
     u32 unk_124;
     u32 pad_128;
     s32 unk_12c;

@@ -477,3 +477,184 @@ diff, the default match gate checks nothing and exits 1. Running against
 `FORGE_BASE=00fc9ac0^` includes the earlier C changes and passes for existing
 definitions. Direct `tools/hand/cmp.py` checks confirm six exact matches and
 report sizes 0/412 for `func_0201d8c4` and 0/540 for `_fadd`.
+
+## M2-T1102 results
+
+Four of the eight functions match. `func_0201afd8` and the three binary64
+runtime routines stay in the delink. For the three runtime routines, typed C
+implementations were built and measured before applying the hard-list fallback;
+the public runtime sources and the concrete compiler results are recorded under
+each function below.
+
+### func_0201a0fc — cosine kernel, 800 bytes
+
+`double func_0201a0fc(double x, double y)`: cosine of x + y radians for a
+reduced angle. Evidence: fdlibm `k_cos.c` coefficients, thresholds and branch
+structure. **100% objdiff.** A `hz = 0.5 * z` temporary in the small-angle
+branch reproduces the evaluation order.
+
+### func_0201b688 — ldexp/scalbn, 588 bytes
+
+`double func_0201b688(double x, int n)`: x times 2^n with saturation.
+Evidence: fdlibm `s_scalbn.c`; `func_0201cfac` calls it with a split exponent.
+**100% objdiff.**
+
+### func_0201be60 — __two_exp, 900 bytes
+
+`void func_0201be60(MslDecimal *value, int exponent)`: decimal form of
+2^exponent, from a string table or by recursive squaring. Evidence: the
+converter `func_0201c648` and the structure of public MSL `ansi_fp.c`.
+**100% objdiff.** The halving is written as the explicit sign-bit addition and
+shift, because `exponent / 2` emits one instruction less than the original.
+
+### func_0201c3a4 — decimal subtraction (__minus_dec), 676 bytes
+
+`void func_0201c3a4(MslDecimal *result, const MslDecimal *left,
+const MslDecimal *right)`: subtract magnitudes (left >= right), round half to
+even on digits of right that fall beyond the result, and trim zeros. Evidence:
+public MSL `ansi_fp.c` `__minus_dec`. **100% objdiff.** Earlier hand-written
+variants differed in register allocation and were 672 bytes; the exact public
+body (named `ib`/`i`/`ie`, `jb`/`j`/`jn` pointers, reset `ib` before the
+trailing-zero trim, and the combined copy loop) reproduces the original. A
+bounded 10-minute `decomp-permuter` run on the earlier 672-byte variant found
+lower-scoring 684-byte candidates but no match; the public-body translation
+then matched byte for byte.
+
+### func_0201afd8 — sine kernel, 636 bytes; hard
+
+`double func_0201afd8(double x, double y, int iy)`: fdlibm `k_sin.c`. **Not
+matched** (hard). Two source forms were exercised:
+
+- The exact public fdlibm `k_sin.c` source compiled with mwccarm 2.0/sp1p5 has
+  the target's exact 636-byte instruction layout and register allocation, but
+  its ten double-arithmetic calls use compiler runtime names: six `+` calls
+  relocate to `_dadd` where the original calls `func_0201cff0`, and four `-`
+  calls relocate to `_dsub` where the original calls `_dadd` at 0x0201da78
+  (the same symbol-map mismatch recorded for `func_02017058`/`func_0201cff0`).
+  No C operator can select different runtime helper names.
+- Replacing additions/subtractions with explicit typed calls to the observed
+  providers fixes every relocation and keeps the 636-byte size, but changes
+  register allocation: the high word of `z` is kept in r7 instead of r6, and
+  `v`/`r` shift from r7/r8/r6 to r8/r6/r7. A 1620-shape search over literals vs
+  `static const`, high-word access form, stepwise polynomial, branch shape,
+  integer types, operand and declaration order did not converge. Local
+  `decomp-permuter import` + `timeout 600 decomp-permuter
+  nonmatchings/func_0201afd8 -j 4 --stop-on-zero` was then run per AGENTS.md;
+  it spent 10 minutes at base score 670 with no better candidate, confirming
+  the gap is the explicit-call AST shape rather than a tunable declaration.
+  Making `r` `volatile` changed the high-register choice to r6/r7 but forced
+  stack spills, and a `static` `r` shrunk the function to 624 bytes; neither is
+  a match. This joins the same runtime-symbol-name issue as `func_02017058`
+  and needs a human compiler/symbol-map decision or a decomp.me scratch.
+
+### Binary64 runtime source evidence (func_0201cff0, _dmul, _dadd)
+
+The checked public NitroSDK/MSL reconstructions do not contain C bodies for
+these routines. The matching source is hand-written runtime assembly in
+pret/pokediamond (`b623abef`) under `arm9/asm/`:
+
+- `RUNTIME_d_add.s` `_dadd`: 198 instructions (792 bytes), exactly
+  `func_0201cff0`.
+- `RUNTIME_d_mul.s` `_dmul`: 217 instructions (868 bytes), exactly `_dmul` at
+  0x0201d560.
+- `RUNTIME_d_sub.s` `_dsub`: 237 instructions (948 bytes), exactly the ROM symbol
+  `_dadd` at 0x0201da78 (the symbol-map name mismatch is DEC-541).
+
+Normalising only objdump alias syntax (`mov rd, rm, lsl #n` vs `lsl rd, rm, #n`,
+`bhs` vs `bcs`, `blo` vs `bcc`, and local branch labels) makes each archived body
+instruction-for-instruction identical to its 0x0201cff0/0x0201d560/0x0201da78
+target. The archived sources also contain the paired interior entry labels
+`__dadd_start` and `__dsub_start`: `func_0201cff0` branches to
+`0x0201da88` (`_dadd + 0x10`) when the operand signs differ, and `_dadd`
+branches to `0x0201d000` (`func_0201cff0 + 0x10`) when they differ. Those two
+entry points are interior offsets of the opposite constructor symbol.
+
+### func_0201cff0 — binary64 addition, 792 bytes; hard
+
+`double func_0201cff0(double left, double right)` adds two IEEE binary64
+values, with the sign-dispatched magnitude compare/swap, mantissa alignment,
+carry/rounding and overflow/NaN/subnormal paths seen in `RUNTIME_d_add.s`.
+
+C attempt (mwccarm 2.0/sp1p5, exact project flags): a typed standalone
+implementation unpacked the two doubles through a `union { double; struct {
+u32 lo, hi; } }`, extracted sign/exponent/53-bit significands, shifted the
+smaller operand with sticky bits, added or subtracted magnitudes, normalised,
+and rounded half-to-even. Representative core:
+
+```c
+double func_0201cff0(double left, double right) {
+    MslAttemptDouble a, b, out;
+    u32 ahi, alo, bhi, blo, asign, bsign, aexp, bexp, sign;
+    u64 am, bm, mantissa;
+    a.value = left; b.value = right;
+    /* unpack sign, exponent and mantissa, handle inf/NaN/zero/subnormal */
+    if (asign == bsign) mantissa = am + bm;
+    else { /* compare/swap magnitudes, mantissa = am - bm */ }
+    /* normalise, round half-to-even, pack into out.word.{lo,hi} */
+}
+```
+
+Compiled result: **1312 bytes, 328 instructions, no relocations** vs target
+792 bytes (198 instructions). `tools/hand/cmp.py` reports
+`size 1312 vs 792`. The candidate has an 8-register frame with `sub sp`/spills
+where the target has `push {r4, lr}`, and none of the target's three `adcs`,
+one `adc` or three `rrx`/`rrxs` carry-rotation instructions; in particular C
+cannot emit the conditional `bmi` into `_dadd + 0x10`. A second trivial probe
+`return left + right;` compiles to a 12-byte `ldr ip; bx ip; .word _dadd`
+tail rather than a body. Neither form can be retained. Original stays delinked.
+
+### func_0201d560 (_dmul) — binary64 multiplication, 868 bytes; hard
+
+`double _dmul(double left, double right)` multiplies two IEEE binary64 values.
+Its body is `RUNTIME_d_mul.s`: `umull` partial products, an `adds`/`adcs`/`adc`
+carry chain, exponent addition, and normalisation with two `clz` instructions.
+
+C attempt (same compiler and flags): a typed standalone implementation unpacked
+both words, added exponent fields, formed the 56-bit significand product,
+normalised in a C loop, and rounded half-to-even. Result: **1116 bytes, 279
+instructions, no relocations** vs target 868 bytes (217 instructions);
+`tools/hand/cmp.py` reports `size 1116 vs 868`. The candidate has an
+8-register frame with stack spills and loop normalisation, 0 `clz` against the
+target's 2, and only 1 `umull` against the target's 4; it also lacks the
+target's `adcs`/`movs` carry chains. A trivial `return left * right;` probe is
+a 12-byte `ldr ip; bx ip; .word _dmul` tail. No earlier intrinsic probe emitted
+`clz` from C, so the target's normalisation sequence is not reachable either.
+Original stays delinked.
+
+### func_0201da78 (_dadd) — binary64 subtraction, 948 bytes; hard
+
+`double _dadd(double left, double right)` subtracts `right` from `left`
+(DEC-541); its body is `RUNTIME_d_sub.s`: sign dispatch, magnitude compare and
+subtraction, alignment with sticky bit, normalisation using `clz`, round/halfway
+handling and the exponent-overflow paths.
+
+C attempt (same compiler and flags): a typed standalone implementation unpacked
+the words, toggled the right operand sign, aligned exponents with a sticky bit,
+computed the signed magnitude difference, normalised in a C loop, and rounded
+half-to-even. Result: **1316 bytes, 329 instructions, no relocations** vs target
+948 bytes (237 instructions); `tools/hand/cmp.py` reports `size 1316 vs 948`.
+The candidate has an 8-register frame with `sub sp`/spills, 0 `clz` against the
+target's 2, 0 `sbcs` against 3, and no `adcs`; its first opposing-sign path also
+enters through a normal branch inside the function rather than the target's
+`bmi` to `func_0201cff0 + 0x10` (0x0201d000). A trivial `return left - right;`
+probe is a 12-byte tail relocating to `_dsub`. Original stays delinked.
+
+### M2-T1102 hard list
+
+- `func_0201afd8` (sine kernel): exact fdlibm C matches instructions/registers
+  but needs the `+` helper to relocate to `func_0201cff0` instead of `_dadd`
+  and `-` to `_dadd` instead of `_dsub`; explicit calls preserve relocations
+  but change register allocation, and a 10-minute local permuter run (score
+  670) did not resolve it. Candidate for a human symbol-map/compiler decision
+  or decomp.me scratch.
+- `func_0201cff0`: hand-written `RUNTIME_d_add.s` assembly; typed C attempt
+  1312 vs 792 bytes with no `adcs`/`rrx` carry rotates, and it conditionally
+  branches to the interior entry `_dadd + 0x10` (0x0201da88), which C cannot
+  express without inline assembly or a new symbol-map entry. Candidate for a
+  per-function assembly exception or decomp.me scratch.
+- `_dmul` (`func_0201d560`): hand-written `RUNTIME_d_mul.s`; typed C attempt
+  1116 vs 868 bytes, lacking `clz` normalization, the four `umull` partial
+  products and the `adds`/`adcs` chain. Needs compiler intrinsic/assembly support.
+- `_dadd` (`func_0201da78`): hand-written `RUNTIME_d_sub.s`; typed C attempt
+  1316 vs 948 bytes, lacking `clz`/`sbcs`/`adcs` sequences and branching to
+  `func_0201cff0 + 0x10` (0x0201d000). Needs compiler intrinsic/assembly support.
