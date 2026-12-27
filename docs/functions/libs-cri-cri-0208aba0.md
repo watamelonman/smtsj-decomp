@@ -376,6 +376,16 @@ support descriptive names for `func_0208ae80`/`func_0208afe8`, but renaming
 needs a `config/arm9/symbols.txt` change, which is outside this card, so the
 names are cited in the comments only.
 
+## M2-T956: sound work-size query
+
+| Function | Size | Notes |
+| --- | --- | --- |
+| `func_0208b10c` | 528 | Work-buffer size for `func_0208afe8` from the new 40-byte `Cri0208aba0Config` (header): 0xe0 entry + per-slot (16/12 header, rounded block area via `Cri0208aba0_BlockArea`, 68-byte record, optional 0x1800 AHX buffer), doubled for two slots, + 0x100 name buffer + 4 bytes per AHX sub-block. Match notes: `size`/`total` both start at 0 and `total += sizeof(entry)` (keeps `add r0,r3,#224`); the `+ 36U` inside the helper and `* sizeof(s16)` stop mwcc folding `36 + 10432` and `b*2500*2`; `total += size; total += 0x100;` as two statements. The state argument is unused. |
+
+`func_0208afe8`'s second parameter and `func_0208b4fc`'s config parameter are
+now typed `Cri0208aba0Config *` (was `s32`); method +0x00 of
+`Cri0208aba0ObjectVtable` is now typed (the setup call in `func_0208b4fc`).
+
 ## Validation
 
 Every function defined in this unit matches the delinked object byte for byte
@@ -396,4 +406,20 @@ changed file at 100%.
 
 ## Hard list
 
-None of the requested functions remain unmatched.
+M2-T956 left four functions unmatched (still supplied by the delink):
+
+- `func_0208b4fc` (876, sound setup). A full draft matched the control flow,
+  literal order and the config struct copy (`ldm/stm` of ten words), but the
+  three-word setup argument block at sp+12 is zeroed in the original through
+  a separate pointer register (`add sl,sp,#12; str r6,[sl]; [sl,#4]; [sl,#8]`)
+  after the copy. An array initializer, explicit stores, an inline helper
+  taking `s32 *` or a 3-word struct pointer, and an inline pointer loop all
+  folded to direct `[sp,#12..20]` stores and moved the zero into a different
+  register, which shifts every later register (205 differing lines). The
+  size formulas reuse `Cri0208aba0_BlockArea`. Candidate for decomp.me.
+- `func_0208cd30` (524), `func_0208cb00` (560), `func_0208bf54` (424): not
+  attempted within the budget. `func_0208cd30` is a five-way switch on the
+  record mode byte (+0x18) that evaluates soft-float curves through the math
+  helpers `func_0201ba6c`, `func_0201ba54`, `func_0201ba48` and
+  `func_0201ba60` (double precision) and clamps the result before `_ffix`;
+  those helpers need identifying first.

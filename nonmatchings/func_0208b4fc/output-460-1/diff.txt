@@ -1,0 +1,18 @@
+--- before
++++ after
+@@ -192,7 +192,6 @@
+     if (config->unk_01c == 0)
+     {
+       object = func_0208cf94(buffer + used, 12);
+-      entry->unk_000[i] = object;
+       if (!object)
+       {
+         func_0208b494(data_02148f98);
+@@ -213,6 +212,7 @@
+         func_0208b494(data_02148fd0);
+         func_0208b868(entry);
+         return 0;
++        entry->unk_000[i] = object;
+       }
+       used += bytes;
+       entry->unk_018[i].unk_000 = entry->unk_000[i];

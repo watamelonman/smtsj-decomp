@@ -1,0 +1,12 @@
+--- before
++++ after
+@@ -215,8 +215,8 @@
+         return 0;
+       }
+       used += bytes;
++    }
+       entry->unk_018[i].unk_000 = entry->unk_000[i];
+-    }
+     entry->unk_018[i].unk_008 = func_0208c7cc((Cri0208aba0Record *) (buffer + used), 68);
+     if (!entry->unk_018[i].unk_008)
+     {
