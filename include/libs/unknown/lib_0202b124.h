@@ -62,7 +62,12 @@ typedef struct Unk02b124SeqArcSeqInfo {
     Unk02b124SeqParam param;
 } Unk02b124SeqArcSeqInfo;
 
-typedef struct Unk02b124BankInfo Unk02b124BankInfo;
+/* Borrowed bank entry (nnsys/snd_arc_internal.h SndArcBankInfo): the bank
+ * file and its four wave-archive numbers, 0xffff marking an unused slot. */
+typedef struct Unk02b124BankInfo {
+    u32 fileId;
+    u16 waveArcNo[4];
+} Unk02b124BankInfo;
 
 /* The wave-archive entry packs its 24-bit file id below the 8-bit flags
  * (nnsys/snd_arc_internal.h SndArcWaveArcInfo). */
@@ -79,7 +84,20 @@ typedef struct Unk02b124PlayerInfo {
     u32 heapSize;
 } Unk02b124PlayerInfo;
 
-typedef struct Unk02b124GroupInfo Unk02b124GroupInfo;
+/* Borrowed group entry (nnsys/snd_arc_internal.h SndArcGroupInfo): count
+ * items, each naming an item type (0 sequence, 1 bank, 2 wave archive,
+ * 3 sequence archive), its load flags and the item number. */
+typedef struct Unk02b124GroupItem {
+    u8 type;
+    u8 loadFlag;
+    u16 padding;
+    u32 index;
+} Unk02b124GroupItem;
+
+typedef struct Unk02b124GroupInfo {
+    u32 count;
+    Unk02b124GroupItem items[];
+} Unk02b124GroupInfo;
 
 /* Opaque borrowed sequence player handle (NNSSndHandle); the player subsystem
  * owns the record and this unit only forwards it. */
@@ -201,19 +219,27 @@ typedef struct Unk02b124ArcStrmHandle {
 } Unk02b124ArcStrmHandle;
 
 typedef struct Unk02b124ArcStrmPlayer {
-    u8 pad_0000[0x110];    /* +0x00: embedded SndStrm, fader and padding */
+    u8 pad_0000[0xe8];     /* +0x00: embedded SndStrm and padding */
+    Unk02b124Fader fader;  /* +0xe8: volume fader */
+    u8 pad_00f8[0x18];     /* +0xf8: remaining stream state */
     s32 isActive : 1;      /* +0x110: bit 0 */
     s32 isStarted : 1;     /* +0x110: bit 1 */
     s32 isPrepared : 1;    /* +0x110: bit 2 */
     s32 isFadeOut : 1;     /* +0x110: bit 3 */
     s32 unused : 28;
-    u8 pad_0114[0x0c];
+    s32 isValid;           /* +0x114: false means force-stop this frame */
+    s32 isReady;           /* +0x118: prepared stream may start */
+    u8 pad_011c[4];
     u32 chRefCount;        /* +0x120: outstanding channel users */
     u8 pad_0124[0x28];
     Unk02b124ArcStrmHandle *handle; /* +0x14c: optional handle */
-    u8 pad_0150[0x18];
+    u32 unk_0150;
+    int initVolume;        /* +0x154: base decibel table index */
+    int extVolume;         /* +0x158: extra decibel table index */
+    int volume;            /* +0x15c: last submitted decibels */
+    u8 pad_0160[8];
     void (*disposeFunc)(struct Unk02b124ArcStrmPlayer *player); /* +0x168 */
-    u8 pad_016c[4];
+    u32 unk_016c;
     void (*stopFunc)(struct Unk02b124ArcStrmPlayer *player); /* +0x170 */
 } Unk02b124ArcStrmPlayer;
 
@@ -232,9 +258,39 @@ typedef struct Unk02b124ArcStrmWork {
     Unk02b124ArcStrmThreadWork *threadWork; /* +0x04 */
 } Unk02b124ArcStrmWork;
 
+/* Borrowed SNDBinaryFileHeader prefix; only fileSize (+0x08), the end of the
+ * last wave in a single-load archive, is read here. */
+typedef struct Unk02b124BinaryFileHeader {
+    u8 magic[4];
+    u16 byteOrder;
+    u16 version;
+    u32 fileSize;          /* +0x08: total archive byte size */
+} Unk02b124BinaryFileHeader;
+
+/* The first 0x3c bytes of a wave archive (file header, block header and wave
+ * count); single-wave loading retains them in the cached wave archive table. */
+typedef struct Unk02b124WaveArcHeader {
+    u8 header[0x38];
+    u32 waveCount;         /* +0x38: number of wave offsets in the archive */
+} Unk02b124WaveArcHeader;
+
+/* A single-wave-loaded archive table: its 0x3c-byte header followed by the
+ * wave offset/cache-address slots owned by the sound heap. */
+typedef struct Unk02b124WaveArcTable {
+    u8 header[0x38];
+    u32 waveCount;         /* +0x38: number of wave offsets */
+    u32 offsets[];         /* +0x3c: offsets then cached addresses */
+} Unk02b124WaveArcTable;
+
 /* Current sound archive singleton. The original stores a single pointer here;
  * every helper in this unit reads or writes that pointer. */
 extern Unk02b124SndArc *data_0215d070;
+
+/* Scratch header used when reading a single-load wave archive's fixed prefix. */
+extern Unk02b124WaveArcHeader data_0215d074;
+
+/* Four archive-stream players updated once per frame. */
+extern Unk02b124ArcStrmPlayer data_0215d74c[4];
 
 /* Archive-stream command list, mutex and global thread-work selector. */
 extern Unk02b124FndList data_0215d740;

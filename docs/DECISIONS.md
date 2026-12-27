@@ -1474,3 +1474,17 @@ external calls) and C for OS_InitContext emits predicated `subne`/`movne`/
 assembly is forbidden, so all three stay linked from the delinked object
 with typed prototypes in `include/libs/NitroSDK/sdk_02005c80.h`. See
 `docs/functions/libs-nitrosdk-sdk-02005c80.md`.
+
+## DEC-557 — Leave the two sdk_02005c80 exception asm bodies on the hard list
+
+`func_020072a0` (`OSi_ExceptionHandler`) and `func_02007338` (`OSi_SetExContext`)
+are `asm` bodies in the pinned NitroSDK `os_exception.c`. The delinked
+originals contain SP1P3 `bne/b` pairs, `mrs`/`msr` of CPSR and SPSR, `stmdb ip!`
+of the live exception frame, and a `bx ip` into an optional debugger hook.
+`OSi_SetExContext` also reads that frame through incoming `ip`, which is not a
+C argument. mwccarm 2.0/sp1p5 has no CPSR intrinsic (the same `__mrs`/`__get_CPSR`
+probes recorded in DEC-556 lower to external calls) and never emits the
+workaround branch pairs. Inline assembly is forbidden, so both stay linked from
+the delinked object with typed prototypes in
+`include/libs/NitroSDK/sdk_02005c80.h`. See
+`docs/functions/libs-nitrosdk-sdk-02005c80.md`.
