@@ -952,18 +952,32 @@ Unk058a1cAC68 *func_0205adb4(Unk058a1cBindSource *source, void *data)
  */
 
 /*
- * Draw state read by func_020598ac. It exposes the texture format block at
- * +0x18 and the three data words at +0x00/+0x04/+0x08; the provider owns it.
+ * Draw state read by func_020598ac: the texture address, two palette addresses
+ * and the format/size block at +0x18. The provider owns it.
  */
 typedef struct Unk058a1cDraw {
-    u32 unk_00; /* +0x00 */
-    u32 unk_04; /* +0x04 */
-    u32 unk_08; /* +0x08 */
+    u32 unk_00; /* +0x00: texture address */
+    u32 unk_04; /* +0x04: palette address used by default */
+    u32 unk_08; /* +0x08: palette address used with flag bit 22 */
     u8 pad_0c[0x0c];
     u32 unk_18; /* +0x18: texel format */
-    u32 unk_1c; /* +0x1c */
-    u32 unk_20; /* +0x20 */
+    u32 unk_1c; /* +0x1c: S size field */
+    u32 unk_20; /* +0x20: T size field */
 } Unk058a1cDraw;
+
+/** Display state returned by func_02057dc0; its provider owns it. */
+typedef struct Unk058a1cDisplay {
+    u32 unk_00; /* +0x00: ORed into POLYGON_ATTR */
+    u8 pad_04[0x50];
+    u8 unk_54; /* +0x54: polygon ID */
+    u8 unk_55; /* +0x55: polygon alpha */
+} Unk058a1cDisplay;
+
+/** Borrowed view of data_0215f05c; only the scroll value is read here. */
+typedef struct Unk058a1cTicker {
+    u8 pad_00[0x1c];
+    s32 unk_1c; /* +0x1c: scroll value */
+} Unk058a1cTicker;
 
 /** One 20-byte corner of the four-corner output written by func_020599c4. */
 typedef struct Unk058a1cCorner {
@@ -973,48 +987,54 @@ typedef struct Unk058a1cCorner {
     u8 pad_10[0x04];
 } Unk058a1cCorner;
 
-extern u8 data_0215f05c[];
+extern Unk058a1cTicker data_0215f05c;
 extern char data_02143bbc[]; /* "CreateTex %dx%d" */
-extern u8 *func_02057dc0(void);
+extern Unk058a1cDisplay *func_02057dc0(void);
 extern s32 func_02013c3c(char *buffer, const char *format, ...);
 extern Unk058a1cAC68 *Unk05b82c_CreateNamedEntry(void *desc, void *unused, const char *name);
 
 /*
- * Programs the two geometry registers 0x040004a8/0x040004ac and 0x040004a4 from
- * the draw state at `target` and the per-frame display state returned by
- * func_02057dc0. Flags select the texture format (bits 19/20/21), the origin
- * (bit 16), a direct 0x60030000 command (bit 18) and which data halfword feeds
- * the size register (bit 22). The final word mixes the display state's +0x00
- * word and its +0x54/+0x55 bytes. `target` is passed as void* because
- * func_02059f70 hands it the copy state's +0x14 buffer.
+ * Programs three geometry registers from the draw state at `target` and the
+ * display state returned by func_02057dc0:
+ * - 0x040004a8 TEXIMAGE_PARAM: texture address, format and sizes. Flag bit 16
+ *   sets repeat S/T, bit 19 clears colour-0 transparency, and bit 18 writes the
+ *   fixed value 0x60030000 instead.
+ * - 0x040004ac PLTT_BASE: unk_04, or unk_08 with flag bit 22; written only when
+ *   bit 18 is clear.
+ * - 0x040004a4 POLYGON_ATTR: cull field 3, or 2 with flag bit 20; polygon mode
+ *   1 with bit 21; plus the display word +0x00, polygon ID (+0x54) and alpha
+ *   (+0x55).
+ * `target` is void* because func_02059f70 hands it the copy state's +0x14
+ * buffer.
  */
 void func_020598ac(void *target, u32 flags)
 {
     Unk058a1cDraw *draw = target;
-    s32 c = 1;
-    s32 d = 3;
-    s32 a = 0;
-    s32 b = 0;
-    u8 *display = func_02057dc0();
+    s32 color0Transparent = 1;
+    s32 cullMode = 3;
+    s32 polygonMode = 0;
+    s32 repeat = 0;
+    Unk058a1cDisplay *display = func_02057dc0();
 
-    if (flags & 0x80000) c = 0;
-    if (flags & 0x100000) d = 2;
-    if (flags & 0x200000) a = 1;
-    if (flags & 0x10000) b = 3;
+    if (flags & 0x80000) color0Transparent = 0;
+    if (flags & 0x100000) cullMode = 2;
+    if (flags & 0x200000) polygonMode = 1;
+    if (flags & 0x10000) repeat = 3;
     if (flags & 0x40000) {
         *(volatile u32 *)0x040004a8 = 0x60030000;
     } else {
         *(volatile u32 *)0x040004a8 = (draw->unk_00 >> 3) | (draw->unk_18 << 26) |
                                       0x40000000 | (draw->unk_1c << 20) |
-                                      (draw->unk_20 << 23) | (b << 16) | (c << 29);
+                                      (draw->unk_20 << 23) | (repeat << 16) |
+                                      (color0Transparent << 29);
         if (flags & 0x400000) {
             *(volatile u32 *)0x040004ac = draw->unk_08 >> (4 - (draw->unk_18 == 2));
         } else {
             *(volatile u32 *)0x040004ac = draw->unk_04 >> (4 - (draw->unk_18 == 2));
         }
     }
-    *(volatile u32 *)0x040004a4 = ((d << 6) | (a << 4)) | *(u32 *)display |
-                                  ((u32)display[0x54] << 24) | ((u32)display[0x55] << 16);
+    *(volatile u32 *)0x040004a4 = ((cullMode << 6) | (polygonMode << 4)) | display->unk_00 |
+                                  ((u32)display->unk_54 << 24) | ((u32)display->unk_55 << 16);
 }
 
 /*
@@ -1031,10 +1051,10 @@ void func_020599c4(u32 flags, Unk058a1cCorner *dest, Unk058a1cRect *rect)
     s32 width = rect->unk_0c - rect->unk_08;
     s32 height = rect->unk_04 - rect->unk_00;
 
-    if (flags & 0x100) dx = *(s32 *)(data_0215f05c + 0x1c) % width;
-    if (flags & 0x200) dx = -*(s32 *)(data_0215f05c + 0x1c) % width;
-    if (flags & 0x400) dy = *(s32 *)(data_0215f05c + 0x1c) % height;
-    if (flags & 0x800) dy = -*(s32 *)(data_0215f05c + 0x1c) % height;
+    if (flags & 0x100) dx = data_0215f05c.unk_1c % width;
+    if (flags & 0x200) dx = -data_0215f05c.unk_1c % width;
+    if (flags & 0x400) dy = data_0215f05c.unk_1c % height;
+    if (flags & 0x800) dy = -data_0215f05c.unk_1c % height;
     dest[0].unk_08 = (rect->unk_08 + dx) << 12;
     dest[0].unk_0c = (rect->unk_00 + dy) << 12;
     dest[1].unk_08 = (rect->unk_08 + dx) << 12;
@@ -1101,9 +1121,10 @@ static inline void setBounds(Unk058a1cB78 *p, u32 bottom, u32 y, u32 right, u32 
 
 /** Submit the indexed region or the whole texture when the table is absent.
  * The caller owns the record and must supply an in-range index for a populated
- * table. */
-void func_02058d04(Unk058a1cAC68 *record, u32 index, s32 x, s32 y, float scale, s32 a, s32 b,
-                   u8 mode)
+ * table. A nonzero unk14 sets descriptor flag 0x10. Modes pass these
+ * func_020598ac flags: 1 = 0x80000, 2 = 0x400000, 3 = 0x480000, others = 0. */
+void func_02058d04(Unk058a1cAC68 *record, u32 index, s32 x, s32 y, float scale, s32 unk14,
+                   s32 unk18, u8 mode)
 {
     Unk058a1cB78 object;
     object.unk_00 = 0x400a8001;
@@ -1111,13 +1132,13 @@ void func_02058d04(Unk058a1cAC68 *record, u32 index, s32 x, s32 y, float scale, 
     object.unk_08 = y;
     object.unk_0c = scale;
     object.unk_10 = scale;
-    object.unk_14 = a;
-    object.unk_18 = b;
+    object.unk_14 = unk14;
+    object.unk_18 = unk18;
     object.unk_34 = 1;
     object.unk_36 = 1;
     if (1.0f != scale)
         object.unk_00 |= 0x80;
-    if (a)
+    if (unk14)
         object.unk_00 |= 0x10;
     if (record->regions) {
         Unk058a1cRegion *r;

@@ -54,7 +54,7 @@ human-owned; contracts below come from the original ARM instructions.
 | `func_02059ff0` | Builds a descriptor from a four-word bounds block (size then bounds), with scale 2.0f when flag bit 7 is set and 1.0f otherwise, and submits it as slot 0 with no work. `state` and the third argument are not read. The original ORs `flags` into word 0 a second time, as in the C. | 100% |
 | `func_0205a21c` | Fills the whole canvas buffer with `value` replicated for its texel format (2-bit, 4-bit or byte; other formats call `func_02007e94`); the byte count comes from `func_0205aa78` on the canvas parameter block at +0x18. `value` is a `u8` (no masking in the original). | 100% |
 | `func_0205adb4` | Takes a free pool record (`func_0205aa08`), parses the data's two halfwords into +0x28/+0x2a, copies 16 bytes to +0x18, copies an optional source's +0x08/+0x0c/+0x00 to +0x0c/+0x10/+0x54, sets +0x58 and clears +0x59; null when no record is free. | 100% |
-| `func_020598ac` | Programs the geometry registers 0x040004a8/0x040004ac/0x040004a4 from the draw state's +0x18 format and +0x00/+0x04/+0x08 words plus the display state returned by `func_02057dc0`; flags bits 16/18/19/20/21/22 select the origin, the direct 0x60030000 command, the format bits and the size source. | 100% |
+| `func_020598ac` | Writes TEXIMAGE_PARAM (0x040004a8: draw state +0x00/+0x18/+0x1c/+0x20; flag bit 16 sets repeat S/T, bit 19 clears colour-0 transparency, bit 18 writes the fixed 0x60030000 instead), PLTT_BASE (0x040004ac: +0x04, or +0x08 with bit 22; only when bit 18 is clear) and POLYGON_ATTR (0x040004a4: cull field 3, or 2 with bit 20; polygon mode 1 with bit 21; display word +0x00, polygon ID +0x54 and alpha +0x55 from `func_02057dc0`). | 100% |
 | `func_020599c4` | Writes four 20-byte corners (x0,y0),(x0,y1),(x1,y1),(x1,y0) in 4096ths, each shifted by the display scroll value at data_0215f05c+0x1c modulo the rectangle width/height; flags bits 8/9 pick the positive/negative horizontal remainder and bits 10/11 the vertical one. | 100% |
 | `func_02059d5c` | Allocates a texture into the first free data_02169974 slot: stores format and size shifts at +0x18/+0x1c/+0x20, names it with `func_02013c3c` and "CreateTex %dx%d" (data_02143bbc), creates the entry, parses the +0x18 parameter block, allocates and clears the two data halves and links them at entry +0x0c/+0x10/+0x58; returns the slot or null after `func_02007e94`. | 100% |
 | `func_02059ae8` | Flips four 20-byte corners by swapping pairs with a -0x1000 offset; flags 0x1000/0x2000/0x4000 select the horizontal, vertical or combined swap sequence. | 100% |
@@ -77,11 +77,8 @@ and extends the 60-byte slot view with the +0x18 parameter block, the +0x28 allo
 
 ## Hard list
 
-Seven functions remain delinked. For the three M2-T969 blits, additional trials used
-inline packed-pixel readers and writers, all six orders of the width and coordinate
-arguments, and all 120 setup orders for the two buffers, stride and extents. Separating
-declarations from initialization and nesting the write under a zero check still left
-register and scheduling differences.
+Seven functions remain delinked because register allocation or instruction scheduling still
+differs.
 
 - `func_0205a0d8` (plot one texel; formats 2/3/1-4-6): every case matches except the 2-bit
   case, where the original puts the index in r2 and the shift in ip (ours swap them). Tried:
@@ -98,6 +95,12 @@ register and scheduling differences.
   register colouring (original: out r4, w r5, texel r6, i r7, j r8, src width fp, src lr) and in
   where `movgt` (colour override) is scheduled. Tried: inline 8-bit get/set helpers and several
   declaration orders.
+
+For the three M2-T969 blits below, additional trials used inline packed-pixel readers and
+writers, all six orders of the width and coordinate arguments, and all 120 setup orders for the
+two buffers, stride and extents. Separating declarations from initialization and nesting the
+write under a zero check still left register and scheduling differences.
+
 - `func_0205a3d8` (4-bit blit, write only zero destination texels): format check, source and
   destination index arithmetic, nibble parity and the colour override match (62.67%). The inline helpers
   produce the original 12-byte frame but spill the source pointer instead of the override.
