@@ -31,6 +31,11 @@ typedef void (*Cri020881d0WindowFunc)(s16 *src, s16 *coef, s16 *dst);
 /* 16 window functions, one per ring phase (index = pos >> 6). */
 extern Cri020881d0WindowFunc data_021488ec[16];
 
+/* 32x64 matrixing kernel: builds one 64-sample vector in `dst` from the 32
+ * subband samples in `source` and the 64x32 cosine table in `work` (both
+ * 32-byte aligned). Still linked from the delink: the original uses packed
+ * ARMv5TE smlatt products that mwccarm 2.0/sp1p5 C cannot emit; see the unit
+ * doc's hard-list entry for the probes. */
 void func_020881d0(void *source, void *work, s16 *dst);
 
 /** Window phase 0: the ring position is 0, so all 16 taps lie inside the

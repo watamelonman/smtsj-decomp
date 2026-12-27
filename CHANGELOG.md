@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T1118: re-verified that the CRI 32x64 matrixing kernel `func_020881d0` in `libs/CRI/cri_020881d0.c` cannot be emitted by mwccarm C (no `smlatt`/`smlatb`/`smlabt` in ~70 probes); it stays delinked on the unit's hard list.
 - M2-T1110: matched the caption and choice-row draw routine `func_02065078` in `libs/unknown/lib_02061798.c` at 100% objdiff.
 - M1-T1145: matched `func_020c8ce0` in `game/unit_020c855c` (record/effect handle setup, resource attachment and display initialization).
 - M2-T1115: Match the CRI ADX AINF header reader `func_0207b510` in `libs/CRI/cri_0207adc4.c`.

@@ -1,4 +1,4 @@
-# CRI unit 020881d0 — M2-T816, M2-T817, M2-T818
+# CRI unit 020881d0 — M2-T816, M2-T817, M2-T818, M2-T1118
 
 Every function written in C here matches the delinked ARM originals at 100%
 (objdiff report) with the configured mwccarm 2.0/sp1p5 compiler. The exception
@@ -92,3 +92,16 @@ it could not reach 100%, and a partial one would only fail the `match` gate.
 "Hand-written or inline assembly" above is an inference from this, not proven.
 The acceptance criterion for `func_020881d0` is therefore **unmet** and needs a
 human decision.
+
+M2-T1118 re-check: another batch of C-only probes on mwccarm 2.0/sp1p5 with
+the exact build flags covered natural adjacent `s16` pair sums (`a[0]*b[0] +
+a[1]*b[1]`, with and without `aligned(4)`), mixed low/high products
+(`a[0]*b[1] + a[1]*b[0]`), `s32` word loads with every signed/unsigned shift or
+mask extraction, packed structs/unions and signed/unsigned bit-field pairs
+(by value and through pointers), mixed `s16`/`int` temporaries, and full loop
+forms. Across those ~70 bodies the compiler emitted 0 `smlatt`, 0 `smlatb` and
+0 `smlabt`; every 16x16 multiply became `smulbb`/`smlabb` (or `mul` after
+`ldrsh`/`asr`). The compiler binary has a generic `smlatt%s` assembler
+descriptor in its `PCodeInfo` table, but no intrinsic or C construct selects
+it. No C body is added because any faithful translation stays below 100% and
+would fail `match`; `func_020881d0` remains the hard-list item above.
