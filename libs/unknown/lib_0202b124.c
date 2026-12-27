@@ -1190,6 +1190,13 @@ int func_0202b960(Unk02b124SndHeap *heap, int level)
     return func_0202ba9c(heap);
 }
 
+/** Independent load bits used by NNSi_SndArcLoadBank and StartSeqArc.
+ * A clear bit requests reuse of the corresponding cached archive data. */
+enum {
+    LOAD_BANK = 2,
+    LOAD_WAVE_ARC = 4
+};
+
 /** snd_arc_loader.c NNSi_SndArcLoadBank: load (flag 2) or fetch the bank,
  * then its wave archives; single-load archives with flag 4 load only the
  * waves the bank uses; every loaded archive is linked to the bank. Returns 4
@@ -1208,7 +1215,7 @@ int func_0202bcf8(int bankNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAddre
     if (!bankInfo) {
         return 4;
     }
-    if (loadFlag & 2) {
+    if (loadFlag & LOAD_BANK) {
         bank = func_0202c03c(bankInfo->fileId, heap, setAddress);
         if (!bank) {
             return 8;
@@ -1230,7 +1237,7 @@ int func_0202bcf8(int bankNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAddre
         }
         /* A successful single-wave load still falls through to the link
          * below, as in the original instructions. */
-        if ((waveArcInfo->flags & 1) && (loadFlag & 4)) {
+        if ((waveArcInfo->flags & 1) && (loadFlag & LOAD_WAVE_ARC)) {
             if (!func_0202c42c(waveArc, bank, i, waveArcInfo->fileId, heap)) {
                 return 9;
             }
@@ -1303,7 +1310,8 @@ int func_0202c634(Unk02b124SndHandle *handle, int playerNo, int bankNo, int play
     if (!player) {
         return 0;
     }
-    if (func_0202bcf8(bankNo, 6, func_0202a57c(playerNo, player), 0, &bank)) {
+    if (func_0202bcf8(bankNo, LOAD_BANK | LOAD_WAVE_ARC,
+            func_0202a57c(playerNo, player), 0, &bank)) {
         func_0202a4ac(player);
         return 0;
     }

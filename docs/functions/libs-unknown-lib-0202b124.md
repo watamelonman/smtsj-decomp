@@ -167,8 +167,14 @@ the "0 reads the whole file at once" contract.
 | `func_0202c634` | 196 | `StartSeqArc` allocates a sequence player, loads its bank without caching (flags 6) and, on failure, frees the player; otherwise starts the archive entry and sets volume, channel priority and archive id/index. |
 | `func_0202c364` | 200 | `LoadSingleWave` returns the cached wave or reads one wave with the table's start/end offsets into a `size + 32` heap block using `func_0202c31c`, flushes it and records its address in the wait table. |
 | `func_0202c6f8` | 272 | `NNSi_SndArcStrmMain` updates four archive stream players: force-stops invalid players, starts prepared ready streams, combines decibel values for a changed volume and force-stops finished fade-outs. |
+| `func_0202c114` | 264 | `LoadWaveArcTable` reads the 60-byte header, copies file offsets to the second half of the table and clears the first half for cached addresses. See the hard list below. |
 
-Two more functions are matched above (sixty-three in total). One remains unmatched and is the hard list for a human decomp.me scratch (tools/decompme.py): `func_0202c114` (`LoadWaveArcTable`). Its body matches instruction-for-instruction at 63 instructions, including the `(s32)sizeof + (s32)offsetsSize` comparison that yields the original register allocation, but the ROM object has three literal words: two separate `R_ARM_ABS32` relocations to `data_0215d074` plus the callback relocation. mwccarm 2.0/sp1p5 (and every 2.0 and 1.2 release tried) merges the two identical `data_0215d074` literals into one, producing 260 bytes instead of 264. Any C reference to the same global reuses that pool entry; a second symbol alias (or a linker-level alias) would be needed, which cannot be created in this unit because the authoritative symbol list is human-owned. Implementing it as-is does not reach 100%, so it is left out rather than faked.
+### Hard list
+
+`func_0202c114` remains delinked. In the [NitroSystem loader reconstruction](https://github.com/ctrl-cheeb-del/pokeheartgold/blob/master/lib/NitroSystem/src/snd_arc_loader.c), the header read and the wave count lookup use the same scratch object. The original loads its address at +0x1c and +0x3c from separate words at +0xfc and +0x100. Both words relocate to `data_0215d074`. MWCC 2.0/sp1p5 shares the first word, moving the disposal callback from +0x104 to +0x100 and reducing the function to 260 bytes. Separate block-scope extern declarations and a scratch BSS definition also yielded one header literal.
+
+For a decomp.me scratch, declare the doubled table size, table pointer and offset byte count in that order to recover r4, r5 and r6. Compare the second read against the sum of the signed header and offset sizes. Keep the cache hit on the common return path.
+
 The borrowed views in the header (`Unk02b124ArcInfo`, `Unk02b124SeqInfo`,
 `Unk02b124SeqArcSeqInfo`, `Unk02b124WaveArcInfo`, `Unk02b124PlayerInfo`,
 `Unk02b124ArcStrmPlayer`, `Unk02b124ArcStrmWork`, `Unk02b124ArcStrmCommand`,
