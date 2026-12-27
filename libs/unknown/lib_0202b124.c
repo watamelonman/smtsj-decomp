@@ -1322,3 +1322,72 @@ int func_0202c634(Unk02b124SndHandle *handle, int playerNo, int bankNo, int play
     func_0202a1d0(handle, seqArcNo, index);
     return 1;
 }
+
+/** MI_CpuCopy8 / MI_CpuFill8 used while splitting the wave-offset table. */
+extern void func_02008904(const void *src, void *dst, u32 size);
+extern void func_02008848(void *dst, int value, u32 size);
+
+/* The original LoadWaveArcTable reloads data_0215d074 from two adjacent
+ * literal-pool words (header buffer, then waveCount). MWCC's C frontend
+ * merges those relocations. Two extern "C" declarations in distinct C++
+ * namespaces keep both words, as in DEC-545 / func_02049fb4. */
+#pragma cplusplus on
+namespace Unk02b124WaveHdrA {
+extern "C" {
+extern Unk02b124WaveArcHeader data_0215d074;
+}
+}
+namespace Unk02b124WaveHdrB {
+extern "C" {
+extern Unk02b124WaveArcHeader data_0215d074;
+}
+}
+
+/** snd_arc_loader.c LoadWaveArcTable: return the cached single-load wave
+ * archive table, or read the 0x3c-byte header, allocate room for two offset
+ * arrays, copy file offsets into the second half and clear the first half
+ * for cached wave addresses. Evidence: pokeheartgold snd_arc_loader.c. */
+Unk02b124WaveArcTable *func_0202c114(u32 fileId, Unk02b124SndHeap *heap, int setAddress)
+{
+    u32 tableSize;
+    Unk02b124WaveArcTable *table;
+    u32 offsetsSize;
+    Unk02b124SndArc *arc;
+
+    table = (Unk02b124WaveArcTable *)func_0202b6ec(fileId);
+    if (table == 0) {
+        if (func_0202b624(fileId, Unk02b124WaveHdrA::data_0215d074.header,
+                sizeof(Unk02b124WaveArcHeader), 0) != sizeof(Unk02b124WaveArcHeader)) {
+            return 0;
+        }
+        offsetsSize = Unk02b124WaveHdrB::data_0215d074.waveCount * sizeof(u32);
+        tableSize = offsetsSize * 2;
+        if (heap == 0) {
+            return 0;
+        }
+        arc = setAddress ? func_0202b394() : 0;
+        table = (Unk02b124WaveArcTable *)func_0202b8ac(heap,
+            tableSize + sizeof(Unk02b124WaveArcHeader) + 32,
+            (Unk02b124DisposeFunc)func_0202c2fc, (u32)arc, fileId);
+        if (table == 0) {
+            return 0;
+        }
+        {
+            s32 readSize = func_0202b624(fileId, table,
+                sizeof(Unk02b124WaveArcHeader) + offsetsSize, 0);
+
+            if (readSize != (s32)sizeof(Unk02b124WaveArcHeader) + (s32)offsetsSize) {
+                return 0;
+            }
+        }
+        func_02008904(&table->offsets[0], &table->offsets[table->waveCount], offsetsSize);
+        func_02008848(&table->offsets[0], 0, offsetsSize);
+        func_02006c78(table, tableSize + sizeof(Unk02b124WaveArcHeader));
+        if (setAddress) {
+            func_0202b714(fileId, table);
+        }
+    }
+    return table;
+}
+#pragma cplusplus off
+
