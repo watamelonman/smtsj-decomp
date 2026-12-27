@@ -6,13 +6,15 @@ names from `config/arm9/symbols.txt` are retained because the symbol table does
 not identify the library for this region. Most wrappers were reconstructed from
 the delinked ARM instructions and the existing callers; the FS command,
 file-lifecycle, archive and card-read bodies (`func_0200a640`,
-`func_0200a82c`, `func_0200a93c`, `func_0200a970`, `func_0200a99c`,
-`func_0200b11c`, `func_0200b1cc`, `func_0200b48c`, `func_0200b520`,
-`func_0200b708`, `func_0200b734`, `func_0200b828`, `func_0200b9dc`,
-`func_0200ba88`, `func_0200bbf4`, `func_0200bc70`, `func_0200bcb0`,
-`func_0200bcf8`, `func_0200bd68`, `func_0200bdb0`, `func_0200beac`,
-`func_0200bf14`, `func_0200bfa4`, `func_0200bff4`, `func_0200c44c`,
-`func_0200c4dc`, `func_0200c764` and `func_0200c7b8`) also match the public
+`func_0200a82c`, `func_0200a87c`, `func_0200a93c`, `func_0200a970`,
+`func_0200a99c`, `func_0200a9c8`, `func_0200b11c`, `func_0200b1cc`,
+`func_0200b48c`, `func_0200b520`, `func_0200b708`, `func_0200b734`,
+`func_0200b774`, `func_0200b828`, `func_0200b9dc`, `func_0200ba88`,
+`func_0200bbf4`, `func_0200bc70`, `func_0200bcb0`, `func_0200bcf8`,
+`func_0200bd68`, `func_0200bdb0`, `func_0200bdec`, `func_0200beac`,
+`func_0200bf14`, `func_0200bfa4`, `func_0200bff4`, `func_0200c258`,
+`func_0200c350`, `func_0200c44c`, `func_0200c4dc`, `func_0200c664`,
+`func_0200c764` and `func_0200c7b8`) also match the public
 NitroSDK FS sources in
 [pret/pokediamond](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
 (`FS_command.c`, `FS_command_default.c`, `FS_archive.c`, `FS_file.c`,
@@ -25,7 +27,7 @@ wrapper from the NitroSDK DGT Hash2 module, delegating the HMAC rounds to
 The translation unit is still linked from the delink (`complete: false`), so the
 functions not defined in `libs/NitroSDK/sdk_0200a528.c` continue to be supplied
 by the original object. The remaining callees (for example `func_0200b898`,
-`func_0200c070`, `func_0200c664`, `func_0200cc38` and `func_02008904`) keep
+`func_0200c070`, `func_0200c570`, `func_0200cc38` and `func_02008904`) keep
 their existing prototypes.
 
 | Function | Contract and instruction evidence |
@@ -45,7 +47,7 @@ their existing prototypes.
 | `func_0200c068` | Returns 4 (`mov r0, #4; bx lr`). Loaded as a dispatch-table entry from `0x0200c1a0`. |
 | `func_0200c1b8` | Forwards the shared state `data_02154234` and the caller's `buffer`/`size` to `func_0200b898`, returning its result. Evidence: the tail call at 0x0200c1b8 loads `data_02154234` into r0 and moves the original r0/r1 into r1/r2; `func_02051378` uses the result as the required buffer size. |
 | `func_0200c1d8` | When bit 24 of the +0x1c word is set, returns its low 24 bits; otherwise returns the word at +0x08. Evidence: `ldr r1,[r0,#0x1c]; lsr r2,r1,#24; tst r2,#1; lslne/lsrne #8; ldreq r0,[r0,#8]` at 0x0200c1d8. |
-| `func_0200c754` | Releases a block through `func_0200c664` (the free-list merge rooted at `data_02155d44`) and always returns 1. `func_0200c7b8` tests the result as a success flag. |
+| `func_0200c754` | `FS_UnloadOverlayImage`: runs `func_0200c664` (`FS_EndOverlay`) on the overlay info and always returns 1. `func_0200c7b8` tests the result as a success flag. Evidence: the single call and `mov r0,#1` at 0x0200c754, matching `FS_overlay.c`. |
 | `func_0200a93c` | Sets file status bit 2, fills the seek argument (`+0x30` archive, `+0x34` 16-bit id, `+0x36` zero index, `+0x38` zero position) and dispatches command 2. Matches the public NitroSDK `FSi_SeekDirDirect`; evidence: the `orr #4`, `strh +0x34/+0x36` and `mov r1,#2; bx ip` at 0x0200a93c. |
 | `func_0200a970` | Runs a queued read: snapshots `prop.file.pos` (+0x2c), `arg.readfile.len` (+0x38) and `arg.readfile.dst` (+0x30), advances the position, then calls the archive `read_func` (+0x48) with `(archive, dst, old pos, len)`. Matches public `FSi_ReadFileCommand`; evidence: the four loads, `add ip,r2,r3; str ip,[r0,#44]` and `ldr ip,[lr,#72]` at 0x0200a970. |
 | `func_0200a99c` | The write counterpart of `func_0200a970`: snapshots `prop.file.pos`, `arg.writefile.len` and `arg.writefile.src`, advances the position, then calls archive `write_func` (+0x4c) with `(archive, src, old pos, len)`. Matches public `FSi_WriteFileCommand`; evidence: `ldr ip,[lr,#76]` at 0x0200a99c. |
@@ -78,6 +80,13 @@ their existing prototypes.
 | `func_0200c44c` | `FS_LoadOverlayImage`: initializes a local `FSFile`, builds its two-word id with `func_0200c230` (`FS_GetOverlayFileID`), opens it with `func_0200bcf8`, computes the image size with `func_0200c1d8`, clears the image with `func_0200c1f4`, reads it into `ram_address` through `func_0200bf04` and closes the file; open or short-read failure returns 0. Evidence: the 0x48-byte file local, id build/open, size/clear/read helpers and close paths at 0x0200c44c, matching `FS_overlay.c`. |
 | `func_0200c4dc` | `FSi_CompareDigest`: clears a 20-byte digest, copies the 64-byte SDK HMAC key from the pointer/length pair at `data_0213ce64` with `func_02008904`, computes the HMAC through `func_0200cba4` and compares the 20 bytes word-by-word with the expected digest, returning 1 only when every word matches. Evidence: the 20-byte clear, `data_0213ce64` load/copy, `func_0200cba4` call and 4-byte compare loop at 0x0200c4dc, matching `FS_overlay.c`. |
 | `func_0200cba4` | `DGT_Hash2CalcHmac`: initializes a local HMAC descriptor with the 20-byte digest and 64-byte block sizes (the original 28-byte constant template is copied on the stack), points it at a local 104-byte `DGT_Hash2Context` and 20-byte inner-digest buffer, installs `func_0200c804`/`func_0200c854`/`func_0200c9a8` as reset/update/digest callbacks and calls `func_0200cc38` (`HmacCalc`) with the caller's digest, data, key and lengths. Evidence: the 28-byte template copy, callback relocations and `func_0200cc38` call at 0x0200cba4, matching the NitroSDK Hash2 HMAC wrapper. |
+| `func_0200a87c` | `FSi_ReadTable`: sets archive IS_SYNC (bit 9 of +0x1c), calls `table_func` (+0x50), then either clears the flag (result 0/1), waits on `sync_q` (+0x0c) for PROC_ASYNC (6), or leaves other results unchanged, and always advances the table cursor by `len`. Evidence: the `orr #512` / `blx` / 0/1/6 switch, sleep on +12 and `list.next->error` reload at 0x0200a87c, matching `FS_command_default.c`. |
+| `func_0200a9c8` | `FSi_SeekDirCommand`: reads the 8-byte FNT entry at `fnt + own_id*8`, copies the 12-byte seek `FSDirPos` into `prop.dir.pos`, fills index/pos from the FNT when both are zero, and stores the 12-bit parent. Evidence: the table-read of 8 bytes, `ldm`/`stm` DirPos copy, `strh` at +0x26 and `and #0xfff` parent at 0x0200a9c8, matching `FS_command_default.c`. |
+| `func_0200b774` | `FS_RegisterArchiveName`: if `FS_FindArchive` reports the packed name free, appends the archive to `data_02154208` (or becomes the head and current directory at +0/+4/+12/+10/+8), stores the packed name and sets REGISTER. Evidence: the FindArchive guard, first-archive stores, next/prev link and `orr #1` at 0x0200b774, matching `FS_archive.c`. |
+| `func_0200bdec` | `FS_WaitAsync`: if the file is busy, either takes ownership (set SYNC, sleep on +0x18 until OPERATING, then `FSi_ExecuteSyncCommand`) or sleeps until idle; a non-owner returns whether `error` is SUCCESS. Evidence: the busy `tst #1` 0/1 flag, `tst #68` owner test and success compare at 0x0200bdec, matching `FS_file.c`. |
+| `func_0200c258` | `FSi_LoadOverlayInfoCore`: selects the ARM9 or ARM7 overlay-table range from the stack arguments, rejects an id whose 32-byte slot is past the table, opens that slot directly (index ~0), copies the header and fills `file_pos` from the overlay ROM file. Evidence: the `movs` target select, `id << 5` bound, OpenFileDirect and 32-byte read at 0x0200c258, matching `FS_overlay.c`. |
+| `func_0200c350` | `FS_LoadOverlayInfo`: if the attached table at `data_02154224`/`data_0215422c` has a nonzero offset, copies the 32-byte header from it; otherwise calls `func_0200c258` against the ROM header OVT at 0x027ffe50 and the ROM archive at `data_02154234`. Evidence: the ARM9/ARM7 table literals, 0x027ffe50 core call and file_pos fill at 0x0200c350, matching `FS_overlay.c`. |
+| `func_0200c664` | `FS_EndOverlay`: walks the C++ global destructor chain at `data_02155d44` and runs every node whose object (or, if the object is null, destructor) lies in `[ram_address, ram_address + ram_size + bss_size)`. Matching nodes are unlinked into a local list, invoked, then the walk repeats until the region contributes no more nodes. Evidence: the region_top/bottom setup, interrupt-locked chain edit and dtor `blx` loop at 0x0200c664, matching `FS_overlay.c`. |
 | `func_0200c570` | `FS_StartOverlay` (left in delink; hard list): hashes/clears on multiboot child failure, optionally decompresses when flag bit 0 is set, flushes ram_address/ram_size and invokes the sinit function-pointer range. The instruction stream and all calls match the public `FS_overlay.c` body, but the literal pool has two separate zero-addend `R_ARM_ABS32 data_02152190` relocations for `SDK_OVERLAY_DIGEST` and `SDK_OVERLAY_DIGEST_END` (both resolved to the same address in this ROM). See the hard list. |
 
 `func_0200bbf4` (`FSi_ReadFileCore`) is defined above; the `func_0200bef4` and
@@ -101,11 +110,16 @@ destination/requested/clamped sizes at `+48/+52/+56`.
   rejects at 99.91803%. Tried two local pointer variables, casts through
   `u8 *`/`void *`/`u32`/`s32`, const/volatile and integer address forms,
   inline accessors, a second compatible block-scope declaration, an alias
-  declaration and the public source spelling. None emits two relocations to
-  the same symbol without an assembly label, so the function remains supplied
-  by the delinked object rather than freezing a fake match.
+  declaration and the public source spelling. This attempt also tried two
+  `volatile` pointers (272 bytes from extra stack traffic), two ordinary
+  locals (CSE back to 140 bytes) and `data_02152180 + 0x10` as END (size 244,
+  operand registers of the END-START subtract swapped unless START is
+  `data_02152190`, in which case the END reloc names `data_02152180`). None
+  emits two relocations to the same symbol without an assembly label, so the
+  function remains supplied by the delinked object rather than freezing a
+  fake match.
 
-The 47 reconstructed functions defined in `libs/NitroSDK/sdk_0200a528.c` compare
+The 55 reconstructed functions defined in `libs/NitroSDK/sdk_0200a528.c` compare
 instruction-for-instruction and by relocation against the delinked original and
 report 100% in objdiff. `func_0200c570` is intentionally omitted and remains on
 the hard list above.

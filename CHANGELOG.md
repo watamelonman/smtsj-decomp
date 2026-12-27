@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- M2-T1005: match the NitroSDK `sdk_0200a528.c` table-read, seek-dir, archive-register, wait-async, overlay-info and overlay-end helpers; `func_0200c570` (`FS_StartOverlay`) stays on the hard list for its duplicate same-symbol digest literal.
+
 - M1-T1144: document the kind-3 select input callback `func_020c25d0` on the hard list in `game/unit_020bd5f0` (best compiled draft 11228/10948 bytes, frame 0x270 vs 0x278); it stays linked from the delink.
 
 - M1-T993: match all eight ScanVisor drawing, refresh and interaction functions in `src/ScanVisor.c`, including `func_020a4a70` at 100% via typed integer-to-float conversion helpers.
