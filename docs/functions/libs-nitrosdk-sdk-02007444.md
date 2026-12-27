@@ -1,15 +1,24 @@
 # NitroSDK OS helpers at 02007444
 
-Names below refer to [pret/pokediamond's NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src).
+Names below refer to [pret/pokediamond's NitroSDK sources](https://github.com/pret/pokediamond/tree/master/arm9/lib/NitroSDK/src)
+and the NitroSDK 4.2 sources pinned by pret/pokeplatinum
+(`~/sj-refs/pokeplatinum/subprojects/NitroSDK-4.2.30001/libraries/`).
 The C definitions retain the original delink symbols.
 
 ## Matched at 100%
 
+- `void func_02007444(int timerNum)` — OSi_SetTimerReserved in OS_timer.c. ORs `(1 << timerNum)` into the reserved-timer halfword at `data_021525b4`. Evidence: `ldrh`/`orr r0, r3, r2, lsl r0`/`strh` with `#1` in r2.
 - `s32 func_020074d8(void)` — OS_IsTickAvailable in OS_tick.c. The timer-zero initializer at 02007460 sets the halfword at data_021525b8. The getter widens it without normalization.
 - `u16 func_020075f0(void)` — OS_GetTickLo in OS_tick.c. Reads TM0CNT_L once at 0x04000100, without sampling the software overflow count.
 - `void func_020076cc(AlarmPrefix *alarm)` — OS_CreateAlarm in OS_alarm.c. Clears the handler at +0 and tag at +8, preserving the callback argument and remaining caller storage.
+- `void func_02007ad4(void)` — OS_WaitVBlankIntr in OS_system.c. Calls Thumb `WaitByLoop(1)` then `OS_WaitIrq(TRUE, OS_IE_V_BLANK)` (`func_02005640`); both constants are 1.
+- `void func_02007b44(u32 tag, u32 data, s32 err)` — OSi_CommonCallback in OS_reset.c. Extracts PXI command bits 8-14 (`OS_PXI_COMMAND_MASK`); command 0x10 (`OS_PXI_COMMAND_RESET`) stores 1 to the reset-occurred halfword at `data_021525e8`, otherwise FINALROM `OS_Panic` is `OS_Terminate` (`func_02007e94`).
+- `void func_02007b78(u32 data)` — OSi_SendToPxi in OS_reset.c. Sends `data << 8` on PXI OS tag 12 (`PXI_FIFO_TAG_OS`) via `PXI_SendWordByFifo` (`func_0200a4a0`) until the FIFO returns 0.
+- `void func_02007c60(u8 *macAddress)` — OS_GetMacAddress in OS_ownerInfo.c. Tail-calls `MI_CpuCopy8` (`func_02008904`) from the folded NVRAM MAC slot `0x027FFCF4` (HW_NVRAM_USER_INFO + 0x74) for 6 bytes.
 - `void func_02007e94(void)` — OS_Terminate in os_terminate_proc.c. Loops `OS_DisableInterrupts` (`func_02007a58`) then `OS_Halt` (`func_02007ea4`). Callers treat it as non-returning.
 - `void func_02007eb0(u32 cnt)` — MI_SetWramBank in mi_wram.c. Stores the low byte of `cnt` at VRAMCNT_WRAM `0x04000247`. The MI_Init caller at 02009230 writes 3 (`MI_WRAM_ARM7_ALL`).
+- `void func_0200825c(void)` — four `MI_StopDma(0..3)` calls (`func_020081e0`). `PM_ForceToPowerOff` (`func_0200e03c`) stops DMA this way; the same sequence appears in public `OS_ResetSystem` and `CARD_TerminateForPulledOut`.
+- `void func_02008618(void *unused)` — MIi_DMAFastCallback in mi_dma_gxcommand.c. Clears `MIi_GXDmaParams.isBusy` at `data_02152604` and invokes callback +0x10 with arg +0x14. The DMA IRQ argument is unused.
 
 ## Hard list for decomp.me
 
@@ -26,3 +35,4 @@ These remain in the delink. Probes used mwccarm 2.0/sp1p5 targeting ARM946E.
 - `void func_02007ac8(u32 cycles)` — OS_SpinWait subtracts four repeatedly until unsigned borrow. At O4 the compiler removed the empty countdown. Comparing old and new values kept a separate CMP. At optimization level 1 the wraparound test also needed CMP instead of branching directly on SUBS carry.
 - `u32 func_02007d00(u32 value)` — Counts leading zero bits, returning 32 for zero. The compiler emitted an external tail call for `__clz` instead of CLZ.
 - `void func_02007ea4(void)` — OS_Halt waits for an interrupt via CP15 c7,c0,4 in the loop at 02007e94. The `__mcr` probe passed the operands to an external function rather than issuing MCR.
+- `void func_02008644(u16 data, void *dest, u32 size)` — MIi_CpuClear16 in mi_memory.c. The original is the `SP1P3_BUG_FOR_CONDITIONAL_ASM_INSTRUCTIONS` expansion (`cmp` then `blt`/`b` around `strh` and `add #2`). mwccarm 2.0/sp1p5 C emits a plain conditional loop, never those split branches. Inline asm is forbidden. Scratch: `python3 tools/decompme.py scratch func_02008644`
