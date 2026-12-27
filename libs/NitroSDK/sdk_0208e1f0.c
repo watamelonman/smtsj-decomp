@@ -1,4 +1,7 @@
 #include "libs/NitroSDK/sdk_0208e1f0.h"
+#include "libs/NitroSDK/sdk_02007444.h"
+#include "libs/NitroSDK/sdk_020090c4.h"
+#include "libs/NitroSDK/sdk_020535cc.h"
 
 extern void *func_02052fe0(u32 size);
 extern void func_02053000(void *allocation);
@@ -21,12 +24,7 @@ extern u32 func_0208f328(void *object, void *source, u32 context);
  * DEC-545). The provider's own header and empty body are unchanged. */
 extern void func_02000b9c(const char *version);
 
-extern u64 func_02007550(void);
-extern u32 func_020537b8(u32 index, u32 mask);
-extern u32 func_02053800(u32 index, u32 mask);
-extern void func_02009350(u32 arg0, u32 arg1, u32 arg2, u32 arg3);
-extern void func_02009414(u32 arg0, u32 arg1);
-extern void func_020098c0(u32 arg0);
+extern s32 func_020098c0(u32 flags);
 extern void func_0208e408(void);
 /* DTCM linker base; the SDK IRQ-check word is fixed at base +0x3ff8. */
 extern u8 data_027e0000[];
@@ -88,10 +86,10 @@ Sdk0208e1f0Work *func_0208e1f0(void)
     return &data_02175ce8;
 }
 
-/** Configure the sound engine for the current mode. Evidence: 0208e3a8 reads
- *  the +0x32 flag from the work singleton and then programs channel 3 (true)
- *  or channel 1 (false) through func_02009350/func_02009414 before flushing
- *  with func_020098c0(1). */
+/** Stop timers for channels 0 and 1 plus alarm 0 when work +0x32 is
+ *  nonzero, or for channel 0 alone when zero. Send sound command 27 with
+ *  the same channel mask, then flush. Evidence comes from the masks passed to
+ *  func_02009350 and func_02009414 before func_020098c0(1). */
 void func_0208e3a8(void)
 {
     Sdk0208e1f0Work *work = func_0208e1f0();
@@ -272,7 +270,8 @@ void *func_0208e554(void)
 
 /** Return one when the three guards pass, otherwise zero. Evidence:
  *  0208e8f0 returns zero while work->unk_34 is one or work->unk_33 is set, and
- *  while func_02053800(0, mask) returns zero. It then takes the low 32 bits of
+ *  when func_02053800(0, mask) finds no newly pressed input bits on device 0.
+ *  It then takes the low 32 bits of
  *  the tick delta from work->unk_74, scales it by 64 and divides by 33514
  *  (literal-pool magic 0x7d269b01, shift 14). The final `lsrs`/`movpl`/`movmi`
  *  tests the sign of value >> 4. A logical shift right by four always clears
@@ -298,10 +297,8 @@ u32 func_0208e8f0(u32 mask)
     return (s32)(value >> 4) >= 0;
 }
 
-/** Report whether channel 0 is fully started. Evidence: 0208e964 returns zero
- *  when work->unk_33 is set and otherwise requires the four func_020537b8(0,
- *  mask) status bits 0x200, 0x100, 4 and 8; func_020537b8 reads the halfword
- *  status word for channel index zero from data_021605e4. */
+/** Report whether L, R, SELECT and START are all held on input device 0.
+ *  Always return zero while work +0x33 is set. See sdk_020535cc.h. */
 u32 func_0208e964(Sdk0208e1f0Work *work)
 {
     if (work->unk_33 != 0) {

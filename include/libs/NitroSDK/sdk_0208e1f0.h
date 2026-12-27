@@ -7,7 +7,8 @@
  *  Only the members read by this unit are represented; the +0x1e member is a
  *  halfword count, +0x18 and +0x20 are words. The provider owns the storage;
  *  these helpers add no lifetime guarantee. The +0x32/+0x33 bytes are mode
- *  flags, +0x34 is a channel index and +0x58..+0x78 are the sequencer words
+ *  flags, the word at +0x34 blocks func_0208e8f0 when equal to one, and
+ *  +0x58..+0x78 are the sequencer words
  *  read by the playback helpers. */
 typedef struct Sdk0208e1f0Work {
     u8 pad_00[0x18];
@@ -81,15 +82,18 @@ u32 func_0208fe58(const Sdk0208e1f0Slots *record);
 
 /** Select VRAM bank B only when the singleton word at +0x54 equals one, otherwise bank A. */
 void *func_0208e554(void);
-/** Configure the sound engine for the work area's +0x32 mode flag. */
+/** Stop timers for channels 0 and 1 plus alarm 0 when work +0x32 is
+ *  nonzero, or for channel 0 alone when zero. Send sound command 27 with
+ *  the same channel mask, then flush. */
 void func_0208e3a8(void);
 /** Start the deferred playback hand-off once VCOUNT reaches the blank window. */
 void func_0208e500(void);
-/** Return zero if work +0x34 is one, func_02053800(0, mask) returns zero, or
+/** Return zero if work +0x34 is one, func_02053800(0, mask) finds no newly pressed bits, or
  *  work +0x33 is set; otherwise one. The scaled tick quotient it computes
  *  cannot change the result. */
 u32 func_0208e8f0(u32 mask);
-/** Report whether channel 0 has all four required start-status bits. */
+/** Report whether L, R, SELECT and START are all held on input device 0.
+ *  Always return zero while work +0x33 is set. See sdk_020535cc.h. */
 u32 func_0208e964(Sdk0208e1f0Work *work);
 /** Set mode zero before CRI teardown and the final call to func_0208ef28. */
 void func_0208f020(void);

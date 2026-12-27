@@ -129,8 +129,8 @@ OwnerInfo copy; the DMA and alarm wrappers call existing SDK providers only.
 
 `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
 module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
-+0x1e, the words at +0x20 and +0x28, the mode flags at +0x32/+0x33, the channel
-index at +0x34, the sequencer words at +0x58..+0x78 and the VRAM selector at
++0x1e, the words at +0x20 and +0x28, the mode flags at +0x32/+0x33, the word
+at +0x34 (func_0208e8f0 returns zero when it equals one), the sequencer words at +0x58..+0x78 and the VRAM selector at
 +0x54, plus accessor and heap/teardown thunk prototypes.
 The provider owns the work storage; the helpers depend only on base types and
 existing NitroSDK/CRI providers.

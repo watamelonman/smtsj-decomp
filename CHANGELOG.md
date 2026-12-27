@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T891: Match the sound-mode selector, VCOUNT hand-off, three-guard status predicate, channel-start check, player initializer, slot advance and source binding helpers in `sdk_0208e1f0.c`; remove the unmatched timing draft and correct its documented 64-bit scale.
+- M2-T891: Match playback timer shutdown, the VCOUNT hand-off, newly pressed input and held L+R+SELECT+START checks, player initialization, slot advance and source binding in `sdk_0208e1f0.c`. `func_0208e574` remains delinked.
 - M2-T829: Match NitroSDK thread reschedule, init and create, the arena initialization helpers and the heap `DLInsert` (seven functions) in `libs/NitroSDK/sdk_02005c80.c`.
 - M2-T742: match NitroSDK alarm insertion and dispatch, low-entropy sampling, asynchronous DMA fill and chunked GX submission. OS_ResetSystem remains delinked for its stack switch.
 - M2-T741: match NitroSDK `OS_GetTick`, `OSi_SetTimer`, `OS_CancelAlarm`, `OSi_UnlockVram`, `MI_DmaCopy32Async`, `MIi_CheckAnotherAutoDMA`, `MIi_FIFOCallback` and `MI_SendGXCommandAsyncFast` in `sdk_02007444.c`.

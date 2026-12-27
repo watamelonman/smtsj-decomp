@@ -11,7 +11,7 @@ The unit operates on the BSS singleton `data_02175ce8`, returned by
 `func_0208e1f0`. `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed
 prefix view with only the members read by the singleton accessors: the word at `+0x18`, the
 halfword count at `+0x1e`, the words at `+0x20` and `+0x28`, the mode flags at
-`+0x32`/`+0x33`, the channel index at `+0x34`, the sequencer words at
+`+0x32`/`+0x33`, the word at `+0x34`, the sequencer words at
 `+0x58..+0x78`, and the VRAM selector at `+0x54`. The provider owns the
 storage; the accessors add no lifetime guarantee. This delink owns only
 `.text`; the 0x80-byte BSS object is gap-filled by `_dsd_gap@main_3.o`, so the
@@ -53,10 +53,10 @@ allocation and its source record; they are not part of the public header.
 | `func_0208f290` | Return `func_0208fe68(work) == 1`, or 0 for null. Evidence: identical shape calling `func_0208fe68` at `0208f290..0208f2b0`. |
 | `func_0208fa54` | Return 0 when the `+0x20` word is zero; otherwise return 0x80 when the `+0x28` word is non-zero and 0x100 when it is zero. Evidence: `ldr r1, [r0, #0x20]` and the early return at `0208fa54..0208fa60`, then `ldr r0, [r0, #0x28]` with `movne`/`moveq` at `0208fa64..0208fa74`. |
 | `func_0208f050` | Pass the module version string to the empty provider `func_02000b9c`, then forward the three saved arguments to `func_0208f328` and return its result. Evidence: the literal `0x02000bdc` loaded at `0208f058` (BuildInfo + 0x3c, the Mobiclip identifier) before the first call, and the `r6`/`r5`/`r4` restores before the second. The literal has no relocation in the original object, so it stays a plain address (See DEC-028, DEC-545). The file declares `func_02000b9c` locally with the version-string pointer observed at the call site, because the provider's own header declares it with no parameters; the provider stays untouched. |
-| `func_0208e3a8` | Configure the sound engine for the work area's `+0x32` mode flag. Evidence: `ldrb r0, [r0, #0x32]` at `0208e3c0` selects `func_02009350(3, 0, 1, 0)` / `func_02009414(3, 0)` when non-zero and `func_02009350(1, 0, 0, 0)` / `func_02009414(1, 0)` when zero, followed by `func_020098c0(1)`. |
+| `func_0208e3a8` | Stop timers for channels 0 and 1 plus alarm 0 when work +0x32 is nonzero, or for channel 0 alone when zero. Send sound command 27 with the same channel mask, then flush. Evidence: `ldrb r0, [r0, #0x32]` at `0208e3c0` selects `func_02009350(3, 0, 1, 0)` / `func_02009414(3, 0)` when non-zero and `func_02009350(1, 0, 0, 0)` / `func_02009414(1, 0)` when zero, followed by `func_020098c0(1)`. |
 | `func_0208e500` | Start the deferred playback hand-off once VCOUNT reaches the blank window. Evidence: `0208e500` reads VCOUNT (`0x04000006`), tests work `+0x58 == 1` and VCOUNT >= 192, then calls `func_0208e408`, clears `+0x58`, and ORs bit zero into the DTCM IRQ-check word at `data_027e0000 + 0x3ff8`. The work pointer is volatile so the original VCOUNT-before-flag load order is preserved. |
-| `func_0208e8f0` | Return one when three guards pass, otherwise zero. Evidence: `0208e8f0` returns zero when work `+0x34 == 1`, when `func_02053800(0, mask)` returns zero, or when work `+0x33` is set. It then takes the low tick delta from `+0x74`, scales it by 64 and divides by 33514 (literal-pool magic `0x7d269b01`, shift 14). The final `lsrs r0, r1, #4`/`movpl`/`movmi` tests the sign of `value >> 4`. A logical shift by four always leaves the sign clear, so this path always returns one. The `(s32)(value >> 4) >= 0` source form keeps the original instructions; it does not test an elapsed-time threshold. |
-| `func_0208e964` | Report whether channel 0 has all four required start-status bits. Evidence: `0208e964` returns zero when work `+0x33` is set and otherwise requires `func_020537b8(0, 0x200)`, `(0, 0x100)`, `(0, 4)` and `(0, 8)` to be non-zero; `func_020537b8` reads the halfword status word for channel index zero from `data_021605e4`. |
+| `func_0208e8f0` | Return one when three guards pass, otherwise zero. Evidence: `0208e8f0` returns zero when work `+0x34 == 1`, when `func_02053800(0, mask)` finds no newly pressed input bits on device 0, or when work `+0x33` is set. It then takes the low tick delta from `+0x74`, scales it by 64 and divides by 33514 (literal-pool magic `0x7d269b01`, shift 14). The final `lsrs r0, r1, #4`/`movpl`/`movmi` tests the sign of `value >> 4`. A logical shift by four always leaves the sign clear, so this path always returns one. The `(s32)(value >> 4) >= 0` source form keeps the original instructions; it does not test an elapsed-time threshold. |
+| `func_0208e964` | Report whether L, R, SELECT and START are all held on input device 0. Always return zero while work +0x33 is set. See sdk_020535cc.h. The four calls to `func_020537b8` test masks 0x200, 0x100, 4 and 8 respectively. |
 | `func_0208f2e4` | Initialize the 0xd8-byte player allocation. Evidence: `0208f2e4` clears the words at `+0x00`, `+0x58..+0x74` and `+0x94` in the order `+0x5c`, `+0x60`, `+0x68`, `+0x6c`, `+0x70`, `+0x74`, `+0x64`, `+0x58`, `+0x94`; it leaves `r0` untouched so the caller at `0208f104` keeps using the allocation address as the return. |
 | `func_0208fe18` | Advance the player's two counters. Evidence: `0208fe18` returns zero when the cursor at `+0x9c` has reached the limit at `+0xa0`; otherwise it increments `+0x9c` and the wrapping counter at `+0xc4`, resets `+0xc4` to zero when it reaches the period at `+0xa8`, and returns one. The caller passes the player allocation through the shared work prefix, so the body casts to the full player view for the fields above `+0x7c`. |
 | `func_02090030` | Bind a source record to the player and compute its two size deltas. Evidence: `02090030` stores the source at `+0x0c`, writes the source `+0x28..+0x24` span to `+0x04` and the `+0x2c..+0x24` span to `+0x08` (read back through the stored `+0x0c` pointer), clears the byte at `+0x10` and returns one. |
@@ -69,7 +69,7 @@ reports every artifact byte-identical to the original, all repository unit
 tests pass, and no assembly, `INCLUDE_ASM`, pragma instruction selection or
 byte blob was used. `func_0208e500` carries a normal `volatile` qualifier on
 its borrowed work pointer so the original VCOUNT-before-flag access order is
-preserved; no volatile is used to bypass the compiler.
+preserved.
 
 ## Hard list
 
