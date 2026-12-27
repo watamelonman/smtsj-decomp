@@ -81,12 +81,12 @@ does not establish a higher-level purpose.
 
 ## M1-T932
 
-Seven card functions report 100% in `build/report.json` from
-`python3 tools/match_gate.py`. The retained callback candidate matches exactly;
-the initializer remains original-only after the experiments below. The match
-gate checks retained C definitions, so passing it does not establish all eight.
-Names remain neutral because the field accesses alone do not establish gameplay
-semantics. Evidence addresses refer to the original delinked ARM object.
+All eight card functions now report 100% in `build/report.json` from
+`python3 tools/match_gate.py`; `func_020c8ce0` was completed by M1-T1145 (see
+below), so the earlier hard-list entry is resolved. The attempt notes below are
+kept as history. Names remain neutral because the field accesses alone do not
+establish gameplay semantics. Evidence addresses refer to the original
+delinked ARM object.
 
 - `func_020c9cbc` (020c9cbc, 208 bytes): **100%**. Scans four borrowed
   0x60-byte records, dispatches value 2 for state 3, then value 8 for each
@@ -119,11 +119,11 @@ semantics. Evidence addresses refer to the original delinked ARM object.
   Index must be in 0..3; active modes require a nonzero remaining duration for
   the velocity division. Its definition follows `func_020c8b18` so the report
   resolves the local call direction like the original (See DEC-005).
-- `func_020c8ce0` (020c8ce0, 552 bytes): original-only. Instruction analysis
-  establishes allocation of the record handle/effect pairs, twelve formatted
-  resource paths, and the display. Battle entries use stride 0x2e0, type byte
-  1, and resource halfword +0x1d8; area slots use signed bytes at +0x348.
-  The best candidate reached **99.60%**; see the hard list.
+- `func_020c8ce0` (020c8ce0, 552 bytes): **100%** (completed by M1-T1145).
+  Allocates the record handle/effect pairs, twelve formatted resource paths,
+  and the display. Battle entries use stride 0x2e0, type byte 1, and resource
+  halfword +0x1d8; area slots use signed bytes at +0x348. See the M1-T1145
+  result below for the matching source shape.
 - `func_020ca2e4` (020ca2e4, 620 bytes): **100%**. Moves the index with
   input masks 0x20/0x10, wrapping through four slots until occupied. Emits
   selection transitions, or confirms/cancels via mask 1/2. For states 1..3,
@@ -132,18 +132,11 @@ semantics. Evidence addresses refer to the original delinked ARM object.
   Evidence: original input calls, wrap bounds, flag stores and relocations.
   The borrowed selector must contain an occupied slot when movement is enabled.
 
-### Hard list
+### Resolved hard-list entry
 
-- `func_020c8ce0`: best candidate **99.60%**, not retained. Reordering the
-  battle/area branches reproduced original control flow (83.62% to 99.53%);
-  initializing the index before the byte offset reached 99.60%. Remaining
-  differences exchange slot register r7 and byte-offset register r9. Tried
-  signed/unsigned offsets, derived induction offsets, reusing prior counters,
-  scoped/function-level slot declarations, register qualifiers, integer versus
-  pointer address forms, and equivalent ID mapping expressions. These did not
-  resolve allocation without changing other instructions. A human can use
-  `tools/decompme.py` to open a scratch. This function remains in the delink;
-  the all-eight acceptance criterion is unmet for this function only.
+- `func_020c8ce0`: **resolved in M1-T1145** (100% objdiff, 552 bytes). The
+  former best candidate reached 99.60% with r7/r9 exchanged; the matching
+  combination is summarized in the M1-T1145 result below.
 
 ### Attempt 2 review follow-up
 
@@ -241,29 +234,17 @@ the r7/r9 exchange, and several made other registers worse:
 The permuter could not run in this sandbox. The function stays on the hard list
 and in the delink. The eighth 100% match is still missing.
 
-### M1-T1145 follow-up
+### M1-T1145 result
 
-Not matched; no body is retained. Several thousand generated source variants
-(standalone compile with the `tools/hand/hl.py` flags, compared word by word
-with the ROM) all stopped at the same 10 differing words as earlier attempts:
-the original keeps the resource slot in `r7` and the battle byte offset in `r9`,
-the candidate swaps them.
-
-One shape that reaches those 10 words, for a future scratch:
-
-- `static inline` helper for the handle loop (`Rec *record = work->records;
-  int j = 0, i = 0;`), taking `work, arg`;
-- a second such helper for the effect loop, taking `work`;
-- in the main body, the resource loop with an explicit offset:
-  `for (i = 0, off = 0; i < 12; i++, off += 0x2e0)`, with `int off = 0;` or
-  `int off;`;
-- `func_0205c2c4` takes only the path (`r1` is not reloaded before the call).
-
-Also tried without getting past it: other helper groupings and parameter orders,
-a helper for one iteration of each loop, sharing `i`/`j`/`mode` as the slot or
-offset, `register` and integer types, struct and bitfield views of the battle
-entry, and `records[i]` indexing. The permuter needed a command approval this
-session did not have; it is the next thing to try.
+`func_020c8ce0` now reports **100%** objdiff, resolving the eighth function of
+M1-T932. The matching source keeps the manual battle/area branch with
+`i * 0x2e0` byte offsets (mwcc strength-reduces the offset into r9) and maps
+the resource slot through a `static inline` void helper writing to a `s32 *`
+out parameter (`Unk0c855cSetSlot`). Passing `(u16)((word << 16) >> 16)` to
+that helper produces the signed `subge`/`sublt` comparison while keeping the
+slot in r7, the loop index in r8 and the offset in r9 (See DEC-561). The
+compiled function matches all 138 instructions and 30 relocations; evidence is
+the original 020c8ce0–020c8f04 disassembly and provider relocations.
 
 ## M1-T933
 

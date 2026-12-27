@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M1-T1145: `func_020c8ce0` in `game/unit_020c855c` is still unmatched; added notes on the latest attempt to its function doc.
+- M1-T1145: matched `func_020c8ce0` in `game/unit_020c855c` (record/effect handle setup, resource attachment and display initialization).
 - M2-T1114: Match the CRI mono 4-bit ADX decoder `func_0207b784` in `libs/CRI/cri_0207adc4.c`.
 - M1-T933: matched `func_020c98ec`, `func_020c9ee0` and `func_020c85c8` in `game/unit_020c855c`; `func_020c92f0` remains original (hard list).
 - M2-T1073: matched the text command expander `func_02062a88` in `libs/unknown/lib_02061798.c`.

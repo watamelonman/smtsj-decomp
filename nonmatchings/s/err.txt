@@ -1,7 +1,0 @@
-t.c:64: undefined identifier 'i'
-t.c:69: undefined identifier 'i'
-t.c:70: undefined identifier 'i'
-t.c:71: undefined identifier 'i'
-t.c:74: undefined identifier 'i'
-
-Errors caused tool to abort.

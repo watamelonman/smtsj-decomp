@@ -1188,3 +1188,111 @@ void func_020c85c8(u8 *arg, int index, int mode)
         }
     }
 }
+
+u32 func_0205dcd4(const void *path, int mode);
+u32 func_0205c2c4(const void *path);
+void func_020614b0(void *p);
+u32 func_0205c3c0(void);
+void func_0205c3fc(u32 handle, u32 a, u32 b);
+void func_0205c408(u32 handle, int index);
+void func_02013c3c(char *dst, const void *fmt, int value);
+u32 func_02051610(const char *path);
+u32 *func_020629ac(int a, int b, int c, int d);
+void func_02061e98(u32 *display, int a, int b);
+extern u8 data_021505ac[], data_021505c0[], data_021505d4[], data_021505e8[];
+extern u8 data_021505fc[];
+
+/* Slot mapping as an out-parameter helper: writing through out keeps the
+ * signed comparison while separating the two 16-bit extractions, which makes
+ * mwcc allocate the slot to r7 and the resource loop state to r8/r9 as in the
+ * original. See DEC-561. */
+static inline void Unk0c855cSetSlot(s32 *out, int id)
+{
+    id = (u16)id;
+    if (id >= 100) *out = id - 100;
+    else *out = id - 1;
+}
+
+/* Original 020c8ce0 allocates two provider handle pairs per record, refreshes
+ * each record with transition mode 1, then allocates two effect pairs per
+ * record and attaches the twelve formatted battle/area resources. work owns
+ * every created handle; mode is forwarded to both provider pair loads. */
+static inline void Unk0c855cInitRecordHandles(Unk0c855cResources *work,
+                                               Unk0c855cRecord *record)
+{
+    int j;
+    func_020614b0(&record->unk_005c);
+    for (j = 0; j < 2; j++) {
+        record->handles[j] = func_0205c3c0();
+        func_0205c3fc(record->handles[j], work->unk_0180, work->unk_0184);
+        func_0205c408(record->handles[j], j);
+        func_0205c6e0(record->handles[j]);
+    }
+}
+
+/* Same allocation sequence for the effect handles of all four records. The
+ * unused parameters are retained so the inlined shape keeps the original
+ * register assignments. */
+static inline void Unk0c855cInitEffectHandles(Unk0c855cResources *work, u8 *arg,
+                                               int mode)
+{
+    int j = 0, i = 0;
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 2; j++) {
+            work->records[i].effects[j] = func_0205c3c0();
+            func_0205c3fc(work->records[i].effects[j], work->unk_0188,
+                          work->unk_018c);
+            func_0205c408(work->records[i].effects[j], j + 2);
+        }
+    }
+}
+
+/* Attach twelve resources: battle entries use stride 0x2e0 with type byte 1
+ * and the halfword at +0x1d8 as resource ID; area entries use signed slot
+ * bytes at work-area offset 0x348. Skips absent entries; slot mapping comes
+ * from Unk0c855cSetSlot. */
+static inline void Unk0c855cAttachResources(Unk0c855cResources *work)
+{
+    s32 i;
+    char path[0x40];
+    s32 j;
+    u8 *entry;
+    for (i = 0; i < 12; i++) {
+        if (BattleTask_Unk_0481d4()) {
+            u32 word;
+            entry = (u8 *)Unk044904_Get_data_0215ee98() + 0x36c + i * 0x2e0;
+            word = *(u32 *)entry;
+            if (((word >> 16) & 0xff) != 1) continue;
+            Unk0c855cSetSlot(&j, (u16)((word << 16) >> 16));
+            entry = func_020a1428(*(u16 *)(entry + 0x1d8));
+        } else {
+            j = ((Unk0c855cArea *)Unk02e000_GetWorkArea())->resources[i];
+            if ((int)j < 0) continue;
+            entry = func_020a1428(Unk02e000_GetAreaRecord(j)[0x1b]);
+        }
+        func_02013c3c(path, data_021505fc, *(u16 *)(entry + 0x60));
+        *(work->resources + j) = func_02051610(path);
+    }
+}
+
+/* Original 020c8ce0 initializes record/effect providers, formatted resources,
+ * display and initial record view. Work must provide room for four records,
+ * twelve resources and the display pointer; data_02176bbc borrows work. */
+void func_020c8ce0(Unk0c855cResources *work, int mode)
+{
+    int i;
+    data_02176bbc = work;
+    work->unk_0180 = func_0205dcd4(data_021505ac, mode);
+    work->unk_0184 = func_0205c2c4(data_021505c0);
+    for (i = 0; i < 4; i++) {
+        Unk0c855cInitRecordHandles(work, &work->records[i]);
+        func_020c85c8((u8 *)work, i, 1);
+    }
+    work->unk_0188 = func_0205dcd4(data_021505d4, mode);
+    work->unk_018c = func_0205c2c4(data_021505e8);
+    Unk0c855cInitEffectHandles(work, (u8 *)work, mode);
+    Unk0c855cAttachResources(work);
+    work->display = func_020629ac(3, 3, 0, 0);
+    func_02061e98(work->display, 0x10, 1);
+    func_020c8b18((u8 *)work);
+}

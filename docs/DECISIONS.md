@@ -1551,3 +1551,15 @@ declaration keeps the unmangled symbol. Other routines keep the C method table.
 Also required for matching: `unk_58`, `unk_5c` and `unk_60` in the work area are
 volatile (spin waits and re-reads), `func_0208e9cc` sets +0x31 with a `switch`,
 and `func_0208e1fc` holds 127.0f in a local so it is loaded before the call.
+
+## DEC-561 — Use a void out-parameter slot helper in func_020c8ce0
+
+`func_020c8ce0` maps a 16-bit battle slot ID with the signed rules
+`id >= 100 ? id - 100 : id - 1` while keeping the slot in r7, the resource
+index in r8 and the battle byte offset in r9. A value-returning inline helper
+rotates those three registers, and a plain `(u16)` comparison against 100 is
+unsigned. `static inline void Unk0c855cSetSlot(s32 *out, int id)` assigns
+`id = (u16)id` and writes the result through `out`; calling it with
+`(u16)((word << 16) >> 16)` emits the two 16-bit extractions, the signed
+`subge`/`sublt` pair and the original register allocation. See
+`docs/functions/game-unit-020c855c.md`.
