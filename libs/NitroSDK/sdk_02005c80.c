@@ -23,10 +23,14 @@
  *   OS_EnableScheduler in libraries/os/src/os_thread.c
  * - OSi_UnlockAllMutex in libraries/os/src/os_mutex.c
  * - OS_ReleaseLockID in libraries/os/src/os_spinLock.c
- * - OS_LoadContext in libraries/os/src/os_context.c
+ * - OS_LoadContext and OS_SaveContext in libraries/os/src/os_context.c
  * - DC_FlushAll in libraries/os/src/os_cache.c
- * OS_DisableScheduler and OS_ReleaseLockID remain delinked, as do
- * OS_LoadContext and the CP15 cache bodies (See DEC-547 for DC_FlushRange
+ * - OS_Init in libraries/os/src/os_init.c
+ * - OSi_RemoveSpecifiedLinkFromQueue, OSi_InsertThreadToList, OS_SleepThread
+ *   and OSi_ExitThread_Destroy in libraries/os/src/os_thread.c
+ * - OS_UnlockMutex in libraries/os/src/os_mutex.c
+ * OS_DisableScheduler, OS_ReleaseLockID and OS_SaveContext remain delinked, as
+ * do OS_LoadContext and the CP15 cache bodies (See DEC-547 for DC_FlushRange
  * and DC_StoreAll). See docs/functions/libs-nitrosdk-sdk-02005c80.md. */
 
 /* Defined in the following unit (0x02007444): OS_EnableInterrupts (clears the
@@ -41,15 +45,41 @@ extern u32 func_02007a58(void);
 extern void func_0200600c(void);
 extern void func_02007a6c(u32 state);
 
-/** OSi_ExitThread_ArgSpecified lives in this unit but is not part of this card;
- * it still links from the delink. */
-extern void func_02006338(Unk05c80_Thread *thread, void *arg);
+/* OSi_InsertLinkToQueue (func_02005e34), OS_InitContext (func_0200676c) and
+ * OS_WakeupThread (func_02006478) are thread-system helpers in this unit that
+ * are still supplied by the delink. OS_Terminate (func_02007e94) lives in the
+ * following unit. */
+extern void func_02005e34(Unk05c80_ThreadQueue *queue, Unk05c80_Thread *thread);
+extern void func_0200676c(Unk05c80_Context *context, u32 newpc, u32 newsp);
+extern void func_02006478(Unk05c80_ThreadQueue *queue);
+extern void func_02007e94(void);
+
+/* OS_Init (func_02006d0c) calls each subsystem initializer in the public
+ * NitroSDK order. All of them are still supplied by their own delink units. */
+extern void func_02006d54(void);
+extern void func_0200a324(void);
+extern void func_02006e58(void);
+extern void func_020057c0(void);
+extern void func_02007230(void);
+extern void func_02009230(void);
+extern void func_020079fc(void);
+extern void func_02007d08(void);
+extern void func_020060d4(void);
+extern void func_02007af0(void);
+extern void func_020112b0(void);
+extern void func_02010260(void);
+extern void func_0200db08(void);
+extern void func_02006cec(void);
 
 /** OSi_ConsoleTypeCache in the public NitroSDK emulator source. */
 extern u32 data_0213ce58;
 
 /** Shared OS thread-system block (see Unk05c80_ThreadState). */
 extern Unk05c80_ThreadState data_02152260;
+
+/** OSi_ThreadInfo core view used by the mutex helpers (see
+ * Unk05c80_ThreadInfoCore); the original loads use this base plus offset 4. */
+extern Unk05c80_ThreadInfoCore data_02152284;
 
 /** OS_UnlockCartridge in the public NitroSDK spin-lock source: releases the
  * cartridge lock word at HW_CTRDG_LOCK_BUF through OSi_DoUnlockByWord
@@ -151,6 +181,60 @@ Unk05c80_Thread *func_02005eac(Unk05c80_ThreadQueue *queue)
     return thread;
 }
 
+/** OSi_RemoveSpecifiedLinkFromQueue in the public NitroSDK thread source:
+ * unlinks `thread` from a caller-owned queue, fixing the head, tail and the
+ * neighbour links, and returns the removed thread (NULL if it was not queued).
+ * The thread's link prev/next fields are +0x7c/+0x80. */
+Unk05c80_Thread *func_02005ee0(Unk05c80_ThreadQueue *queue, Unk05c80_Thread *thread)
+{
+    Unk05c80_Thread *t = queue->head;
+    Unk05c80_Thread *next;
+    Unk05c80_Thread *prev;
+
+    while (t != 0) {
+        next = t->linkNext;
+        if (t == thread) {
+            prev = t->linkPrev;
+            if (queue->head == t) {
+                queue->head = next;
+            } else {
+                prev->linkNext = next;
+            }
+            if (queue->tail == t) {
+                queue->tail = prev;
+            } else {
+                next->linkPrev = prev;
+            }
+            break;
+        }
+        t = next;
+    }
+    return t;
+}
+
+/** OSi_InsertThreadToList in the public NitroSDK thread source: walks the
+ * priority-ordered scheduler list (head at data_02152260+0x2c) while entries
+ * have strictly lower priority, so `thread` is linked before the first entry
+ * of equal or higher priority; new threads precede existing equal-priority
+ * threads. The thread's next field is +0x68. */
+void func_02005f64(Unk05c80_Thread *thread)
+{
+    Unk05c80_Thread *t = data_02152260.list;
+    Unk05c80_Thread *prev = 0;
+
+    while (t != 0 && t->priority < thread->priority) {
+        prev = t;
+        t = t->next;
+    }
+    if (prev == 0) {
+        thread->next = data_02152260.list;
+        data_02152260.list = thread;
+    } else {
+        thread->next = prev->next;
+        prev->next = thread;
+    }
+}
+
 /** OSi_RemoveMutexLinkFromQueue in the public NitroSDK thread source: pops the
  * head mutex of a caller-owned OSMutexQueue (head +0, tail +4). The mutex link
  * next/prev fields are +0x10/+0x14, matching Unk05c80_Mutex. */
@@ -178,6 +262,66 @@ void func_02006318(void)
 {
     (void)func_02007a58();
     func_02006338(data_02152260.current, 0);
+}
+
+/** OSi_ExitThread_ArgSpecified in the public NitroSDK thread source: when the
+ * shared destructor stack (data_02152260+0x1c) is set, it reinitializes the
+ * thread's context to resume at OSi_ExitThread (func_02006394) on that stack
+ * with `arg` in r0, forces IRQs masked and makes the thread READY, then loads
+ * the context; otherwise it calls OSi_ExitThread(arg) directly. */
+void func_02006338(Unk05c80_Thread *thread, void *arg)
+{
+    void *stack = data_02152260.stackForDestructor;
+
+    if (stack != 0) {
+        func_0200676c(&thread->context, (u32)func_02006394, (u32)stack);
+        thread->context.r[0] = (u32)arg;
+        thread->context.cpsr |= HW_PSR_IRQ_DISABLE;
+        thread->state = OS_THREAD_STATE_READY;
+        func_0200683c(&thread->context);
+    } else {
+        func_02006394(arg);
+    }
+}
+
+/** OSi_ExitThread_Destroy in the public NitroSDK thread source: disables the
+ * scheduler, releases every held mutex, unlinks the running thread from its
+ * wait queue (when it has one) and from the scheduler list, marks it
+ * TERMINATED, wakes its joiners, re-enables the scheduler, reschedules and
+ * terminates. The join queue is at thread+0x9c. */
+void func_020063cc(void)
+{
+    Unk05c80_Thread *currentThread = *data_02152260.currentSlot;
+
+    (void)func_020066fc();
+    func_02006b6c(currentThread);
+    if (currentThread->queue != 0) {
+        (void)func_02005ee0(currentThread->queue, currentThread);
+    }
+    func_02005fc4(currentThread);
+    currentThread->state = OS_THREAD_STATE_TERMINATED;
+    func_02006478(&currentThread->joinQueue);
+    (void)func_02006730();
+    func_02006530();
+    func_02007e94();
+}
+
+/** OS_SleepThread in the public NitroSDK thread source (SDK_THREAD_INFINITY
+ * branch): with interrupts disabled, queues the running thread on `queue` when
+ * it is not NULL, marks it WAITING (0), reschedules and restores the incoming
+ * interrupt mode. */
+void func_02006428(Unk05c80_ThreadQueue *queue)
+{
+    u32 state = func_02007a58();
+    Unk05c80_Thread *currentThread = *data_02152260.currentSlot;
+
+    if (queue != 0) {
+        currentThread->queue = queue;
+        func_02005e34(queue, currentThread);
+    }
+    currentThread->state = OS_THREAD_STATE_WAITING;
+    func_0200600c();
+    func_02007a6c(state);
 }
 
 /** OS_WakeupThreadDirect in the public NitroSDK thread source: disables
@@ -297,6 +441,24 @@ void func_02006a74(Unk05c80_Mutex *mutex)
     mutex->count = 0;
 }
 
+/** OS_UnlockMutex in the public NitroSDK mutex source: with interrupts
+ * disabled, releases one recursion level when the running thread owns the
+ * mutex; at zero it unlinks the mutex from the thread's held list, clears the
+ * owner and wakes the wait queue. The running thread is read through the
+ * data_02152284 base (offset 4), as the original load does. */
+void func_02006b10(Unk05c80_Mutex *mutex)
+{
+    u32 state = func_02007a58();
+    Unk05c80_Thread *currentThread = data_02152284.current;
+
+    if (mutex->thread == currentThread && --mutex->count == 0) {
+        func_02006bcc(currentThread, mutex);
+        mutex->thread = 0;
+        func_02006478(&mutex->queue);
+    }
+    func_02007a6c(state);
+}
+
 /** OSi_EnqueueTail in the public NitroSDK mutex source: appends `mutex` to the
  * list of mutexes `thread` holds (head +0x88, tail +0x8c), linked through the
  * mutex's next/prev fields. Both objects stay owned by their callers. */
@@ -331,6 +493,31 @@ void func_02006bcc(Unk05c80_Thread *thread, Unk05c80_Mutex *mutex)
     } else {
         prev->next = next;
     }
+}
+
+/** OS_Init in the public NitroSDK init source (SDK_ARM9 branch): initializes
+ * the arena, PXI, spin locks, arena extension, IRQ table and stack checker,
+ * exceptions, MI, VAlarm, VRAM exclusivity, the thread system, reset support,
+ * cartridge access, card access and PM, then waits for VCOUNT 0. Each callee is
+ * a separate NitroSDK subsystem; the order is observable and must not change. */
+void func_02006d0c(void)
+{
+    func_02006d54();  /* OS_InitArena */
+    func_0200a324();  /* PXI_Init */
+    func_02005a68();  /* OS_InitLock */
+    func_02006e58();  /* OS_InitArenaEx */
+    func_020057c0();  /* OS_InitIrqTable */
+    func_02005a34();  /* OS_SetIrqStackChecker */
+    func_02007230();  /* OS_InitException */
+    func_02009230();  /* MI_Init */
+    func_020079fc();  /* OS_InitVAlarm */
+    func_02007d08();  /* OSi_InitVramExclusive */
+    func_020060d4();  /* OS_InitThread */
+    func_02007af0();  /* OS_InitReset */
+    func_020112b0();  /* CTRDG_Init */
+    func_02010260();  /* CARD_Init */
+    func_0200db08();  /* PM_Init */
+    func_02006cec();  /* OSi_WaitVCount0 */
 }
 
 /** OS_GetArenaHi in the public NitroSDK arena source: reads the high bound of
@@ -377,9 +564,6 @@ Unk05c80_Cell *func_020070a0(Unk05c80_Cell *list, Unk05c80_Cell *cell)
         return list;
     }
 }
-
-extern void func_020063cc(void);
-extern void func_02006478(Unk05c80_ThreadQueue *queue);
 
 /** os_thread.c OSi_RemoveThreadFromList requires a member of the OS list.
  * The predecessor's +0x68 link or the global head bypasses that member. */
