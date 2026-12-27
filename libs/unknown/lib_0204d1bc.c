@@ -33,6 +33,7 @@ extern s32 _s32_div_f(s32 numerator, s32 denominator);
 extern u32 _u32_div_f(u32 numerator, u32 denominator);
 extern s32 data_02143470;
 
+
 /* ARM 0204d1bc: forwards the value to Unk09e72c_Unk_09e920, sets context
  * +0x08 to 2, passes 6 to Unk04bb9c_SetCtxUnka14 and stores the two halfwords
  * at +0x0c/+0x0e. Evidence: `str r2(=2),[r1,#8]`, `mov r0,#6; bl`, and the
@@ -370,6 +371,31 @@ s32 func_0204d708(s32 group, s32 value,
             return 0;
         } else {
             if (predicate(entry, value) != 0) return 1;
+        }
+    }
+    return invert != 0;
+}
+
+/* ARM 0204d7d8: the func_0204d708 scan with a two-argument predicate; the
+ * fifth (stacked) argument selects the inverted arm (`ldr r6,[sp,#40]`,
+ * `mov r2,r8; blx r7`). */
+s32 func_0204d7d8(s32 group, s32 first, s32 second,
+                  Unk04d1bcPredicate2 predicate, s32 invert)
+{
+    Unk04d1bcWork *work = Unk044904_Get_data_0215ee98();
+    s32 i;
+    if (work == 0) return 0;
+    for (i = 0; i < 10; i++) {
+        Unk04d1bcObject *entry = work->slots[i];
+        if (entry == 0) continue;
+        if (group != (s32)((entry->id >> 16) & 0xff)) continue;
+        if (func_0204a9ec(entry) != 0) continue;
+        if (data_02143470 >= 0 && entry->field_1d8 != data_02143470) continue;
+        if (invert != 0) {
+            if (predicate(entry, first, second) != 0) continue;
+            return 0;
+        } else {
+            if (predicate(entry, first, second) != 0) return 1;
         }
     }
     return invert != 0;

@@ -1,5 +1,37 @@
 #include "libs/MSL/msl_02012aa4.h"
 
+typedef char* MslVaList;
+/** va_arg for the MSL argument cursor: arguments are packed with no alignment. */
+#define va_arg_int(a) (*(int *)((a) += 4, (a) - 4))
+#define va_arg_uint(a) (*(unsigned int *)((a) += 4, (a) - 4))
+#define va_arg_ptr(a) (*(void **)((a) += 4, (a) - 4))
+#define va_arg_ll(a) (*(s64 *)((a) += 8, (a) - 8))
+#define va_arg_dbl(a) (*(double *)((a) += 8, (a) - 8))
+#define va_arg_ldbl(a) (*(long double *)((a) += 8, (a) - 8))
+typedef unsigned int size_t;
+typedef unsigned short wchar_t;
+typedef long long intmax_t;
+typedef int ptrdiff_t;
+
+#define MslGetAChar 0
+#define MslUngetAChar 1
+#define MslTestForError 2
+#define MslEOF (-1)
+#define bad_conversion 0xFF
+
+extern const u16 data_0212b01c[];
+extern const u8 data_0212af9c[];
+extern const float data_0213cf94;
+extern const char data_0213d1c4[], data_0213d1cc[], data_0213d1d4[], data_0213d1d8[];
+extern const char data_0213d1dc[], data_0213d1e4[], data_0213d1ec[], data_0213d1f0[];
+
+/* MSL ctype map bits: 0x0001 alpha, 0x0008 digit, 0x0100 space, 0x0200 upper,
+ * 0x0400 xdigit. Only 7-bit characters are classified. */
+static inline int isspace(int c) { return (c < 0 || c >= 0x80) ? 0 : data_0212b01c[c] & 0x0100; }
+static inline int isdigit(int c) { return (c < 0 || c >= 0x80) ? 0 : data_0212b01c[c] & 0x0008; }
+static inline int isupper(int c) { return (c < 0 || c >= 0x80) ? 0 : data_0212b01c[c] & 0x0200; }
+static inline int toupper(int c) { return (c < 0 || c >= 0x80) ? c : data_0212af9c[c]; }
+
 /** Shared output state for the MSL formatted-output engine.
  * `position` counts the bytes emitted so far and never exceeds `size`, because
  * the write callback clips each request to the remaining capacity. */
@@ -23,7 +55,7 @@ extern void *func_020119a0(void *destination, const void *source, u32 length);
  * The callback receives this module's output state, a byte range and returns
  * nonzero on success. */
 extern s32 func_0201332c(s32 (*write)(MslOutBuffer *, const void *, u32),
-                         MslOutBuffer *state, const char *format, void *args);
+                         MslOutBuffer *state, const char *format_str, MslVaList arg);
 
 /** Character source callback shared by the formatted-input engine and the
  * integer converters. `operation` 0 reads the next byte, 1 pushes `character`
@@ -32,8 +64,8 @@ typedef s32 (*MslReadFn)(void *context, s32 character, s32 operation);
 
 /** The MSL formatted-input engine; args points at the first variadic word.
  * The trailing mode argument selects the scanner variant; vsscanf passes 0. */
-extern s32 func_020142c4(MslReadFn read, MslInBuffer *state, const char *format,
-                         void *args, s32 mode);
+extern s32 func_020142c4(MslReadFn read, void *state, const s8 *format,
+                         s8 *args, s32 mode);
 
 /** Character/seek callback used by the MSL scanner and integer converters. */
 s32 func_02015018(void *context, s32 character, s32 operation);
@@ -101,6 +133,763 @@ s32 func_02013c3c(char *buffer, const char *format, ...)
     return func_02013b94(buffer, -1, format, args);
 }
 
+
+
+/** Parses a scanf conversion into scan_format. */
+typedef unsigned char char_map[32];
+typedef struct {
+    unsigned char suppress_assignment;
+    unsigned char field_width_specified;
+    unsigned char argument_options;
+    unsigned char conversion_char;
+    int field_width;
+    char_map char_set;
+} scan_format;
+enum scan_argument_options {
+    sf_normal_argument,
+    sf_char_argument,
+    sf_short_argument,
+    sf_long_argument,
+    sf_intmax_argument,
+    sf_size_t_argument,
+    sf_ptrdiff_argument,
+    sf_long_long_argument,
+    sf_double_argument,
+    sf_long_double_argument,
+    sf_wchar_argument
+};
+#define set_char_map(map, ch) map[(unsigned char)ch >> 3] |= (1 << (ch & 7))
+#define tst_char_map(map, ch) (map[(unsigned char)ch >> 3] & (1 << (ch & 7)))
+
+extern const scan_format data_0212b11c;
+extern long double func_02015504(int max_width, s32 (*ReadProc)(void *, s32, s32), void *ReadProcArg, s32 *chars_scanned, s32 *overflow);
+extern u32 func_02016750(s32 base, s32 limit, MslReadFn read, void *context, s32 *scanned, s32 *negative, s32 *overflow);
+extern u64 func_02016b38(s32 base, s32 limit, MslReadFn read, void *context, s32 *scanned, s32 *negative, s32 *overflow);
+extern s32 func_020118a4(wchar_t *dest, const char *src, u32 num);
+
+/** scanf conversion-spec parser (MSL parse_format): reads flags, width, size
+ * modifier and conversion (including %[...] sets) after a '%' into `format`;
+ * returns the cursor past the spec. Caller: func_020142c4. */
+const s8 *func_02013dcc(const s8 *format_string, scan_format *format) {
+    const s8 *s = format_string;
+    int c;
+    int flag_found, invert;
+    scan_format f = data_0212b11c;
+
+    if (((c = (signed char)*++s) == '%')) {
+        f.conversion_char = c;
+        *format = f;
+        return (s + 1);
+    }
+    if (c == '*') {
+        f.suppress_assignment = 1;
+        c = *++s;
+    }
+
+    if (isdigit(c)) {
+        f.field_width = 0;
+
+        do {
+            f.field_width = (f.field_width * 10) + (c - '0');
+            c = *++s;
+        } while (isdigit(c));
+
+        if (f.field_width == 0) {
+            f.conversion_char = 0xFF;
+            *format = f;
+            return (s + 1);
+        }
+
+        f.field_width_specified = 1;
+    }
+
+    flag_found = 1;
+
+    switch (c) {
+    case 'h':
+        f.argument_options = sf_short_argument;
+
+        if (s[1] == 'h') {
+            f.argument_options = sf_char_argument;
+            c = *++s;
+        }
+
+        break;
+    case 'l':
+        f.argument_options = sf_long_argument;
+
+        if (s[1] == 'l') {
+            f.argument_options = sf_long_long_argument;
+            c = *++s;
+        }
+
+        break;
+    case 'L':
+        f.argument_options = sf_long_double_argument;
+        break;
+
+    case 'j':
+        f.argument_options = sf_intmax_argument;
+        break;
+    case 'z':
+        f.argument_options = sf_size_t_argument;
+        break;
+    case 't':
+        f.argument_options = sf_ptrdiff_argument;
+        break;
+    default:
+        flag_found = 0;
+    }
+
+    if (flag_found) {
+        c = *++s;
+    }
+
+    f.conversion_char = c;
+
+    switch (c) {
+    case 'd':
+    case 'i':
+    case 'u':
+    case 'o':
+    case 'x':
+    case 'X':
+        if (f.argument_options == sf_long_double_argument) {
+            f.conversion_char = 0xFF;
+            break;
+        }
+
+        break;
+
+    case 'a':
+    case 'A':
+    case 'f':
+    case 'F':
+    case 'e':
+    case 'E':
+    case 'g':
+    case 'G':
+        if (f.argument_options == sf_char_argument || f.argument_options == sf_short_argument || f.argument_options == sf_intmax_argument ||
+            f.argument_options == sf_size_t_argument || f.argument_options == sf_ptrdiff_argument || f.argument_options == sf_long_long_argument) {
+            f.conversion_char = 0xFF;
+            break;
+        }
+
+        if (f.argument_options == sf_long_argument) {
+            f.argument_options = sf_double_argument;
+        }
+
+        break;
+
+    case 'p':
+        f.argument_options = sf_long_argument;
+        f.conversion_char = 'x';
+        break;
+
+    case 'c':
+        if (f.argument_options == sf_long_argument) {
+            f.argument_options = sf_wchar_argument;
+        } else {
+            if (f.argument_options != sf_normal_argument) {
+                f.conversion_char = 0xFF;
+            }
+        }
+
+        break;
+
+    case 's':
+        if (f.argument_options == sf_long_argument) {
+            f.argument_options = sf_wchar_argument;
+        } else {
+            if (f.argument_options != sf_normal_argument) {
+                f.conversion_char = 0xFF;
+            }
+        }
+
+        {
+            int i;
+            unsigned char* p;
+
+            for (i = sizeof(f.char_set), p = f.char_set; i; --i) {
+                *p++ = 0xFF;
+            }
+
+            f.char_set[1] = 0xC1;
+            f.char_set[4] = 0xFE;
+        }
+
+        break;
+
+    case 'n':
+        break;
+
+    case '[':
+        if (f.argument_options == sf_long_argument) {
+            f.argument_options = sf_wchar_argument;
+        } else {
+            if (f.argument_options != sf_normal_argument) {
+                f.conversion_char = 0xFF;
+            }
+        }
+
+        c = *++s;
+        invert = 0;
+
+        if (c == '^') {
+            invert = 1;
+            c = *++s;
+        }
+
+        if (c == ']') {
+            set_char_map(f.char_set, ']');
+            c = *++s;
+        }
+
+        while (c && c != ']') {
+            int d;
+            set_char_map(f.char_set, c);
+
+            if (*(s + 1) == '-' && (d = *(s + 2)) != 0 && d != ']') {
+                while (++c <= d) {
+                    set_char_map(f.char_set, c);
+                }
+
+                c = *(s += 3);
+            } else {
+                c = *++s;
+            }
+        }
+
+        if (!c) {
+            f.conversion_char = 0xFF;
+            break;
+        }
+
+        if (invert) {
+            int i;
+            unsigned char* p;
+
+            for (i = sizeof(f.char_set), p = f.char_set; i; --i, ++p) {
+                *p = ~*p;
+            }
+
+            break;
+        }
+
+        break;
+
+    default:
+        f.conversion_char = 0xFF;
+        break;
+    }
+
+    *format = f;
+    return (s + 1);
+}
+
+
+/** MSL formatted-input engine (__sformatter): walks `format_str`, reads chars
+ * through ReadProc and stores conversions via the va_list `arg`; returns the
+ * item count or -1 at EOF. Caller: vsscanf func_0201509c. */
+s32 func_020142c4(s32 (*ReadProc)(void *, s32, s32), void *ReadProcArg, const s8 *format_str, s8 *arg, s32 is_secure) {
+    int num_chars, chars_read, items_assigned, conversions;
+    int base, negative, overflow;
+    int rval;
+    const s8 *format_ptr;
+    s8 format_char;
+    s8 c;
+    scan_format format;
+    long long_num;
+    unsigned long u_long_num;
+    long long long_long_num = 0;
+    unsigned long long u_long_long_num;
+    long double long_double_num;
+    s8* arg_ptr;
+    int elem_valid;
+    size_t elem_maxsize;
+    int match_failure = 0;
+    int terminate = 0;
+
+    format_ptr = format_str;
+    chars_read = 0;
+    items_assigned = 0;
+    conversions = 0;
+
+    while (!terminate && (format_char = *format_ptr) != 0) {
+        if (isspace(format_char)) {
+            do {
+                format_char = *++format_ptr;
+            } while (isspace(format_char));
+
+            if (!match_failure) {
+                while (isspace(c = (*ReadProc)(ReadProcArg, 0, MslGetAChar))) {
+                    ++chars_read;
+                }
+
+                (*ReadProc)(ReadProcArg, c, MslUngetAChar);
+            }
+            continue;
+        }
+
+        if ((format_char != '%') && (!match_failure)) {
+            if ((c = (*ReadProc)(ReadProcArg, 0, MslGetAChar)) != (unsigned char)format_char) {
+                (*ReadProc)(ReadProcArg, c, MslUngetAChar);
+                if (!is_secure) {
+                    goto exit;
+                } else {
+                    match_failure = 1;
+                    ++format_ptr;
+                    continue;
+                }
+            }
+
+            ++chars_read;
+            ++format_ptr;
+
+            continue;
+        }
+
+        format_ptr = func_02013dcc(format_ptr, &format);
+        if (!format.suppress_assignment && format.conversion_char != '%') {
+            arg_ptr = va_arg_ptr(arg);
+        } else {
+            arg_ptr = 0;
+        }
+
+        if ((format.conversion_char != 'n') && (!match_failure) && (*ReadProc)(ReadProcArg, 0, MslTestForError)) {
+            if (!is_secure) {
+                goto exit;
+            } else {
+                match_failure = 1;
+            }
+        }
+
+        switch (format.conversion_char) {
+        case 'd':
+            base = 10;
+            goto signed_int;
+
+        case 'i':
+            base = 0;
+
+        signed_int:
+            if (match_failure) {
+                long_num = 0;
+                long_long_num = 0;
+            } else {
+                if ((format.argument_options == sf_long_long_argument) || (format.argument_options == sf_intmax_argument)) {
+                    u_long_long_num = func_02016b38(base, format.field_width, ReadProc, ReadProcArg, &num_chars, &negative, &overflow);
+                } else {
+                    u_long_num = func_02016750(base, format.field_width, ReadProc, ReadProcArg, &num_chars, &negative, &overflow);
+                }
+
+                if (!num_chars) {
+                    if (!is_secure) {
+                        goto exit;
+                    } else {
+                        match_failure = 1;
+                        long_num = 0;
+                        long_long_num = 0;
+                        goto signed_int_assign;
+                    }
+                }
+
+                chars_read += num_chars;
+
+                if ((format.argument_options == sf_long_long_argument) || (format.argument_options == sf_intmax_argument)) {
+                    long_long_num = (negative ? -u_long_long_num : u_long_long_num);
+                } else {
+                    long_num = (negative ? -u_long_num : u_long_num);
+                }
+            }
+
+        signed_int_assign:
+            if (arg_ptr) {
+                switch (format.argument_options) {
+                case sf_normal_argument:
+                    *(int*)arg_ptr = long_num;
+                    break;
+                case sf_char_argument:
+                    *(signed char*)arg_ptr = long_num;
+                    break;
+                case sf_short_argument:
+                    *(short*)arg_ptr = long_num;
+                    break;
+                case sf_long_argument:
+                    *(long*)arg_ptr = long_num;
+                    break;
+                case sf_intmax_argument:
+                    *(intmax_t*)arg_ptr = long_long_num;
+                    break;
+                case sf_size_t_argument:
+                    *(size_t*)arg_ptr = long_num;
+                    break;
+                case sf_ptrdiff_argument:
+                    *(ptrdiff_t*)arg_ptr = long_num;
+                    break;
+                case sf_long_long_argument:
+                    *(long long*)arg_ptr = long_long_num;
+                    break;
+                }
+                if (!match_failure) {
+                    ++items_assigned;
+                }
+            }
+
+            ++conversions;
+            break;
+
+        case 'o':
+            base = 8;
+            goto unsigned_int;
+
+        case 'u':
+            base = 10;
+            goto unsigned_int;
+
+        case 'x':
+        case 'X':
+            base = 16;
+
+        unsigned_int:
+
+            if (match_failure) {
+                u_long_num = 0;
+                u_long_long_num = 0;
+            } else {
+                if ((format.argument_options == sf_long_long_argument) || (format.argument_options == sf_intmax_argument)) {
+                    u_long_long_num = func_02016b38(base, format.field_width, ReadProc, ReadProcArg, &num_chars, &negative, &overflow);
+                } else {
+                    u_long_num = func_02016750(base, format.field_width, ReadProc, ReadProcArg, &num_chars, &negative, &overflow);
+                }
+
+                if (!num_chars) {
+                    if (!is_secure) {
+                        goto exit;
+                    } else {
+                        match_failure = 1;
+                        u_long_num = 0;
+                        u_long_long_num = 0;
+                        goto unsigned_int_assign;
+                    }
+                }
+
+                chars_read += num_chars;
+
+                if (negative)
+                    if (format.argument_options == sf_long_long_argument)
+                        u_long_long_num = -u_long_long_num;
+                    else
+
+                        u_long_num = -u_long_num;
+            }
+
+        unsigned_int_assign:
+            if (arg_ptr) {
+                switch (format.argument_options) {
+                case sf_normal_argument:
+                    *(unsigned int*)arg_ptr = u_long_num;
+                    break;
+                case sf_char_argument:
+                    *(unsigned char*)arg_ptr = u_long_num;
+                    break;
+                case sf_short_argument:
+                    *(unsigned short*)arg_ptr = u_long_num;
+                    break;
+                case sf_long_argument:
+                    *(unsigned long*)arg_ptr = u_long_num;
+                    break;
+                case sf_intmax_argument:
+                    *(intmax_t*)arg_ptr = u_long_long_num;
+                    break;
+                case sf_size_t_argument:
+                    *(size_t*)arg_ptr = u_long_num;
+                    break;
+                case sf_ptrdiff_argument:
+                    *(ptrdiff_t*)arg_ptr = u_long_num;
+                    break;
+                case sf_long_long_argument:
+                    *(unsigned long long*)arg_ptr = u_long_long_num;
+                    break;
+                }
+
+                if (!match_failure) {
+                    ++items_assigned;
+                }
+            }
+
+            ++conversions;
+
+            break;
+
+        case 'a':
+        case 'A':
+        case 'f':
+        case 'F':
+        case 'e':
+        case 'E':
+        case 'g':
+        case 'G':
+        flt:
+            if (match_failure) {
+                long_double_num = data_0213cf94;
+            } else {
+                long_double_num = func_02015504(format.field_width, ReadProc, ReadProcArg, &num_chars, &overflow);
+
+                if (!num_chars) {
+                    if (!is_secure) {
+                        goto exit;
+                    } else {
+                        match_failure = 1;
+                        long_double_num = data_0213cf94;
+                        goto assign_float;
+                    }
+                }
+
+                chars_read += num_chars;
+            }
+
+        assign_float:
+            if (arg_ptr) {
+                switch (format.argument_options) {
+                case sf_normal_argument:
+                    *(float*)arg_ptr = long_double_num;
+                    break;
+                case sf_double_argument:
+                    *(double*)arg_ptr = long_double_num;
+                    break;
+                case sf_long_double_argument:
+                    *(long double*)arg_ptr = long_double_num;
+                    break;
+                }
+
+                if (!match_failure) {
+                    ++items_assigned;
+                }
+            }
+
+            ++conversions;
+
+            break;
+        case 'c':
+            if (!format.field_width_specified) {
+                format.field_width = 1;
+            }
+
+            if (arg_ptr) {
+                if (is_secure) {
+                    elem_valid = 1;
+                    elem_maxsize = va_arg_uint(arg);
+                }
+
+                num_chars = 0;
+
+                if (match_failure) {
+                    if (elem_maxsize > 0) {
+                        *arg_ptr = 0;
+                    }
+                    continue;
+                } else {
+                    s8* arg_start = arg_ptr;
+                    while (format.field_width-- && (!is_secure || ((elem_valid = (elem_maxsize > num_chars)) != 0)) &&
+                           ((rval = ((*ReadProc)(ReadProcArg, 0, MslGetAChar))) != MslEOF)) {
+                        c = rval;
+                        if (format.argument_options == sf_wchar_argument) {
+                            func_020118a4(((wchar_t*)arg_ptr), (char*)(&c), 1);
+                            arg_ptr++;
+                        } else {
+                            *arg_ptr++ = c;
+                        }
+                        ++num_chars;
+                    }
+
+                    c = rval;
+                    if (!num_chars || (is_secure && !elem_valid)) {
+                        if (!is_secure) {
+                            goto exit;
+                        } else {
+                            match_failure = 1;
+                            if (elem_maxsize > 0) {
+                                *arg_start = 0;
+                            }
+                            continue;
+                        }
+                    }
+
+                    chars_read += num_chars;
+                    ++items_assigned;
+                }
+            } else {
+                num_chars = 0;
+
+                while (format.field_width-- && ((rval = ((*ReadProc)(ReadProcArg, 0, MslGetAChar))) != MslEOF)) {
+                    c = rval;
+                    ++num_chars;
+                }
+                c = rval;
+                if (!num_chars) {
+                    goto exit;
+                }
+            }
+
+            ++conversions;
+            break;
+
+        case '%':
+            if (match_failure) {
+                continue;
+            } else {
+                while (isspace(c = (*ReadProc)(ReadProcArg, 0, MslGetAChar)))
+                    ++chars_read;
+
+                if (c != '%') {
+                    (*ReadProc)(ReadProcArg, c, MslUngetAChar);
+                    if (!is_secure) {
+                        goto exit;
+                    } else {
+                        match_failure = 1;
+                        continue;
+                    }
+                }
+
+                ++chars_read;
+            }
+            break;
+
+        case 's':
+            if (!match_failure) {
+                c = (*ReadProc)(ReadProcArg, 0, MslGetAChar);
+                while (isspace(c)) {
+                    ++chars_read;
+                    c = (*ReadProc)(ReadProcArg, 0, MslGetAChar);
+                }
+
+                (*ReadProc)(ReadProcArg, c, MslUngetAChar);
+            }
+        case '[':
+            if (arg_ptr) {
+                if (is_secure) {
+                    elem_valid = 1;
+                    elem_maxsize = va_arg_uint(arg) - 1;
+                }
+
+                num_chars = 0;
+
+                if (match_failure) {
+                    if (elem_maxsize > 0) {
+                        *arg_ptr = 0;
+                    }
+                    continue;
+                } else {
+                    s8* arg_start = arg_ptr;
+
+                    while (format.field_width-- && (!is_secure || ((elem_valid = (elem_maxsize >= num_chars)) != 0)) &&
+                           ((rval = ((*ReadProc)(ReadProcArg, 0, MslGetAChar))) != MslEOF)) {
+                        c = rval;
+
+                        if (!tst_char_map(format.char_set, c)) {
+                            break;
+                        }
+
+                        if (format.argument_options == sf_wchar_argument) {
+                            func_020118a4(((wchar_t*)arg_ptr), (char*)&c, 1);
+                            arg_ptr = (s8*)((wchar_t*)arg_ptr + 1);
+                        } else {
+                            *arg_ptr++ = c;
+                        }
+                        ++num_chars;
+                    }
+                    c = rval;
+
+                    if (!num_chars || (is_secure && !elem_valid)) {
+                        (*ReadProc)(ReadProcArg, c, MslUngetAChar);
+                        if (!is_secure) {
+                            goto exit;
+                        } else {
+                            match_failure = 1;
+                            if (elem_maxsize > 0) {
+                                *arg_start = 0;
+                            }
+                            continue;
+                        }
+                    }
+
+                    chars_read += num_chars;
+
+                    if (format.argument_options == sf_wchar_argument) {
+                        *(wchar_t*)arg_ptr = L'\0';
+                    } else {
+                        *arg_ptr = 0;
+                    }
+
+                    ++items_assigned;
+                }
+            } else {
+                num_chars = 0;
+
+                while (format.field_width-- && ((rval = ((*ReadProc)(ReadProcArg, 0, MslGetAChar))) != MslEOF)) {
+                    c = rval;
+                    if (!tst_char_map(format.char_set, c)) {
+                        break;
+                    }
+
+                    ++num_chars;
+                }
+                c = rval;
+
+                if (!num_chars) {
+                    (*ReadProc)(ReadProcArg, c, MslUngetAChar);
+                    break;
+                }
+                chars_read += num_chars;
+            }
+
+            if (format.field_width >= 0) {
+                (*ReadProc)(ReadProcArg, c, MslUngetAChar);
+            }
+
+            ++conversions;
+            break;
+
+        case 'n':
+            if (arg_ptr) {
+                switch (format.argument_options) {
+                case sf_normal_argument:
+                    *(int*)arg_ptr = chars_read;
+                    break;
+                case sf_short_argument:
+                    *(short*)arg_ptr = chars_read;
+                    break;
+                case sf_long_argument:
+                    *(long*)arg_ptr = chars_read;
+                    break;
+                case sf_char_argument:
+                    *(s8*)arg_ptr = chars_read;
+                    break;
+                case sf_long_long_argument:
+                    *(long long*)arg_ptr = chars_read;
+                    break;
+                }
+            }
+
+            continue;
+
+        case bad_conversion:
+        default:
+            goto exit;
+        }
+    }
+
+exit:
+
+    if ((*ReadProc)(ReadProcArg, 0, MslTestForError) && conversions == 0) {
+        return MslEOF;
+    }
+
+    return items_assigned;
+}
+
+
 /** vsscanf core: scan `input` according to `format` and store the converted
  * values through `args`. Returns -1 for a null or empty input, like MSL.
  * Evidence: func_020150f0 forwards its varargs here, and every caller passes a
@@ -113,7 +902,7 @@ s32 func_0201509c(const s8 *input, const char *format, void *args)
     if (input == 0 || *input == 0)
         return -1;
     state.atEnd = 0;
-    return func_020142c4(func_02015018, &state, format, args, 0);
+    return func_020142c4(func_02015018, &state, (const s8 *)format, (s8 *)args, 0);
 }
 
 /** sscanf: formatted input from a string.
@@ -407,6 +1196,253 @@ finish:
     if (index == 0)
         goto zero;
     decimal->length = index;
+}
+
+/* The formatter's conversion buffer is 512 bytes; a precision above 509
+ * leaves no room for the sign, radix point and terminator. */
+#define MSL_MAX_PRECISION 509
+/* Significant digits requested from func_0201c7c8: the capacity of
+ * MslFloatDecimal.digits. */
+#define MSL_DECIMAL_DIGITS 32
+
+/** Formats a double for %e/%f/%g conversions. */
+enum justification_options { left_justification, right_justification, zero_fill };
+enum sign_options { only_minus, sign_always, space_holder };
+enum argument_options {
+    normal_argument,
+    char_argument,
+    short_argument,
+    long_argument,
+    long_long_argument,
+    wchar_argument,
+    intmax_argument,
+    size_argument,
+    ptrdiff_argument,
+    long_double_argument
+};
+typedef struct {
+    unsigned char justification_options;
+    unsigned char sign_options;
+    unsigned char precision_specified;
+    unsigned char alternate_form;
+    unsigned char argument_options;
+    unsigned char conversion_char;
+    int field_width;
+    int precision;
+} print_format;
+
+typedef struct MslFloatDecimal {
+    s8 negative;
+    s8 pad;
+    s16 exponent;
+    u8 length;
+    u8 digits[32];
+} MslFloatDecimal;
+
+typedef struct MslDecForm {
+    char style;
+    char pad;
+    short digits;
+} MslDecForm;
+
+
+extern void func_0201c7c8(const MslDecForm *format, double number, MslFloatDecimal *value);
+extern s8 *func_02012080(s32 num, char *buff, print_format format);
+
+s8 *func_02012bc8(double num, char *buff, print_format format)
+{
+    MslFloatDecimal dec;
+    MslDecForm form;
+    s8 *p;
+    s8 *q;
+    int n, digits, sign;
+    int int_digits, frac_digits;
+    int radix_marker;
+    int c;
+
+    radix_marker = '.';
+
+    if (format.precision > MSL_MAX_PRECISION) {
+        return 0;
+    }
+
+    form.style = 0;
+    form.digits = MSL_DECIMAL_DIGITS;
+    func_0201c7c8(&form, num, &dec);
+    p = (s8 *)dec.digits + dec.length;
+
+    while (dec.length > 1 && *--p == '0') {
+        --dec.length;
+        ++dec.exponent;
+    }
+
+    switch (*dec.digits) {
+    case '0':
+        dec.exponent = 0;
+        break;
+    case 'I':
+        if (num < 0) {
+            p = (s8 *)buff - 5;
+            c = format.conversion_char;
+            if (isupper(c)) {
+                __memcpy(p, data_0213d1c4, 5);
+            } else {
+                __memcpy(p, data_0213d1cc, 5);
+            }
+        } else {
+            p = (s8 *)buff - 4;
+            c = format.conversion_char;
+            if (isupper(c)) {
+                __memcpy(p, data_0213d1d4, 4);
+            } else {
+                __memcpy(p, data_0213d1d8, 4);
+            }
+        }
+        return p;
+    case 'N':
+        if (dec.negative) {
+            p = (s8 *)buff - 5;
+            c = format.conversion_char;
+            if (isupper(c)) {
+                __memcpy(p, data_0213d1dc, 5);
+            } else {
+                __memcpy(p, data_0213d1e4, 5);
+            }
+        } else {
+            p = (s8 *)buff - 4;
+            c = format.conversion_char;
+            if (isupper(c)) {
+                __memcpy(p, data_0213d1ec, 4);
+            } else {
+                __memcpy(p, data_0213d1f0, 4);
+            }
+        }
+        return p;
+    }
+
+    dec.exponent += dec.length - 1;
+    p = (s8 *)buff;
+    *--p = 0;
+
+    switch (format.conversion_char) {
+    case 'g':
+    case 'G':
+        if (dec.length > format.precision) {
+            func_02012aa4((MslDecimal *)&dec, format.precision);
+        }
+        if (dec.exponent < -4 || dec.exponent >= format.precision) {
+            if (format.alternate_form) {
+                --format.precision;
+            } else {
+                format.precision = dec.length - 1;
+            }
+            if (format.conversion_char == 'g') {
+                format.conversion_char = 'e';
+            } else {
+                format.conversion_char = 'E';
+            }
+            goto e_format;
+        }
+        if (format.alternate_form) {
+            format.precision -= dec.exponent + 1;
+        } else {
+            if ((format.precision = dec.length - (dec.exponent + 1)) < 0) {
+                format.precision = 0;
+            }
+        }
+        goto f_format;
+    case 'e':
+    case 'E':
+    e_format:
+        if (dec.length > format.precision + 1) {
+            func_02012aa4((MslDecimal *)&dec, format.precision + 1);
+        }
+        n = dec.exponent;
+        sign = '+';
+        if (n < 0) {
+            n = -n;
+            sign = '-';
+        }
+        for (digits = 0; n || digits < 2; ++digits) {
+            *--p = n % 10 + '0';
+            n /= 10;
+        }
+        *--p = sign;
+        *--p = format.conversion_char;
+        if ((s8 *)buff - p + format.precision > MSL_MAX_PRECISION) {
+            return 0;
+        }
+        if (dec.length < format.precision + 1) {
+            for (n = format.precision + 1 - dec.length + 1; --n;) {
+                *--p = '0';
+            }
+        }
+        for (n = dec.length, q = (s8 *)dec.digits + dec.length; --n;) {
+            *--p = *--q;
+        }
+        if (format.precision || format.alternate_form) {
+            *--p = radix_marker;
+        }
+        *--p = *dec.digits;
+        if (dec.negative)
+            *--p = '-';
+        else if (format.sign_options == sign_always)
+            *--p = '+';
+        else if (format.sign_options == space_holder)
+            *--p = ' ';
+        break;
+    case 'f':
+    case 'F':
+    f_format:
+        if ((frac_digits = -dec.exponent + dec.length - 1) < 0) {
+            frac_digits = 0;
+        }
+        if (frac_digits > format.precision) {
+            func_02012aa4((MslDecimal *)&dec, dec.length - (frac_digits - format.precision));
+            if ((frac_digits = -dec.exponent + dec.length - 1) < 0) {
+                frac_digits = 0;
+            }
+        }
+        if ((int_digits = dec.exponent + 1) < 0) {
+            int_digits = 0;
+        }
+        if (int_digits + frac_digits > MSL_MAX_PRECISION) {
+            return 0;
+        }
+        q = (s8 *)dec.digits + dec.length;
+        for (digits = 0; digits < (format.precision - frac_digits); ++digits) {
+            *--p = '0';
+        }
+        for (digits = 0; digits < frac_digits && digits < dec.length; ++digits) {
+            *--p = *--q;
+        }
+        for (; digits < frac_digits; ++digits) {
+            *--p = '0';
+        }
+        if (format.precision || format.alternate_form) {
+            *--p = radix_marker;
+        }
+        if (int_digits) {
+            for (digits = 0; digits < int_digits - dec.length; ++digits) {
+                *--p = '0';
+            }
+            for (; digits < int_digits; ++digits) {
+                *--p = *--q;
+            }
+        } else {
+            *--p = '0';
+        }
+        if (dec.negative) {
+            *--p = '-';
+        } else if (format.sign_options == sign_always) {
+            *--p = '+';
+        } else if (format.sign_options == space_holder) {
+            *--p = ' ';
+        }
+        break;
+    }
+
+    return p;
 }
 
 /** strcmp: compare two NUL-terminated strings and return the signed
