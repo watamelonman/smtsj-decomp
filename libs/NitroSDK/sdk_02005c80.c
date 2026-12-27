@@ -29,9 +29,15 @@
  * - OSi_RemoveSpecifiedLinkFromQueue, OSi_InsertThreadToList, OS_SleepThread
  *   and OSi_ExitThread_Destroy in libraries/os/src/os_thread.c
  * - OS_UnlockMutex in libraries/os/src/os_mutex.c
+ * - OS_WakeupThread and OSi_InsertLinkToQueue in libraries/os/src/os_thread.c
+ * - OS_FreeToHeap in libraries/os/src/os_alloc.c
+ * - OS_InitArenaEx in libraries/os/src/os_arena.c
+ * - OS_InitException in libraries/os/src/os_exception.c
  * OS_DisableScheduler, OS_ReleaseLockID and OS_SaveContext remain delinked, as
- * do OS_LoadContext and the CP15 cache bodies (See DEC-547 for DC_FlushRange
- * and DC_StoreAll). See docs/functions/libs-nitrosdk-sdk-02005c80.md. */
+ * do OS_LoadContext, OS_GetLockID, OS_InitContext, the OSi_DisplayExContext
+ * final-ROM body (See DEC-556) and the CP15 cache bodies (See DEC-547 for
+ * DC_FlushRange and DC_StoreAll). See
+ * docs/functions/libs-nitrosdk-sdk-02005c80.md. */
 
 /* Defined in the following unit (0x02007444): OS_EnableInterrupts (clears the
  * CPSR I bit, returns the previous bit) and OS_Halt (CP15 wait-for-interrupt),

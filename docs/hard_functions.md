@@ -248,3 +248,14 @@ Local verify/cmp now use `-z`. The project gates (objdump-free objdiff) were nev
   from the exact public MSL `ansi_fp.c` body.
 - `func_0201cff0` (binary64 add, 792 B), `_dmul` (868 B), `_dadd` (948 B):
   hand-written runtime assembly; no C attempt.
+
+## M2-T827 (libs/NitroSDK/sdk_02005c80)
+
+- `func_02005d6c` (`OS_GetLockID`, 104 B): left out; public `asm s32` with two
+  `clz` instructions and SP1P3 branch pairs. No C CLZ intrinsic; software
+  loops emit `tst`/`lsr`.
+- `func_0200676c` (`OS_InitContext`, 132 B): left out; public `asm void` with
+  SP1P3 `bne/b` pairs. C emits predicated `subne`/`movne`/`moveq` (108–112 B,
+  71%).
+- `func_020073c8` (`OSi_DisplayExContext` final-ROM, 124 B): left out; inline
+  `mrs`/`msr` CPSR switch and `bx` into the user handler. No CPSR intrinsic.

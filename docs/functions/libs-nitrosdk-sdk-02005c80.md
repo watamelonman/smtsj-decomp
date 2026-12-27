@@ -266,7 +266,7 @@ The five new matching bodies use the same NitroSDK revision under
   written through a local volatile word pointer indexed by 0x3f7; the header
   documents the borrowed `Unk05c80_ExceptionState` view at data_02152508.
 
-The three remaining targets are on the M2-T827 hard list below.
+The three remaining targets are on the M2-T827 hard list below (See DEC-556).
 
 ## Validation
 
@@ -313,29 +313,36 @@ pass.
 
 ### M2-T827 hard list
 
-- `func_02005d6c` is `os_spinLock.c` OS_GetLockID. The target uses the ARM
-  `clz` instruction twice on the two 0x027fffb0 bitmap words and has the
-  SP1P3 branch-pair workaround. mwccarm 2.0/sp1p5 has no C-level clz intrinsic:
-  probes of `__builtin_clz`, `__builtin___count_leading_zero32`, `__CLZ` and
-  `__cntlz` all lower to external calls, as already recorded for
-  `func_02007d00`. The public source is an `asm s32` body, so it stays linked
-  from the delink.
-- `func_0200676c` is `os_context.c` OS_InitContext, an `asm void` body in the
-  public source. The target contains the SP1P3 conditional-asm workaround branch
-  pairs (`bne/b` around the 4-byte stack adjustment and `bne/b` plus `beq/b`
-  around the two CPSR moves, preserving the flags from `ands` across a move).
-  A C translation produced the same operations but predicated `subne` /
-  `movne` / `moveq` without the branch pairs, scoring 71.030304% (108 bytes vs
-  the target's 132 bytes). The target sequence cannot be expressed in C
-  without inline assembly, so it stays linked from the delink.
+- `func_02005d6c` is `os_spinLock.c` OS_GetLockID. The target is the public
+  `asm s32` body: `clz` twice on the bitmap words at 0x027fffb0/0x027fffb4,
+  SP1P3 `bne/b` around `mov r0, #0x40` and `beq/b` around `bx lr`, then
+  `add r0, r0, r2` / `lsr r1, #0x80000000, r2` / `bic` to claim the bit.
+  Size is 104 bytes, which is exactly the non-workaround ARM9 sequence plus
+  those two branch pairs. mwccarm 2.0/sp1p5 has no CLZ intrinsic:
+  `__has_intrinsic` is false for `__builtin_clz`, `__builtin___count_leading_zero32`,
+  `__clz`, `__CLZ`, `__cntlzw` and `__cntlz` (true for the control
+  `__builtin_constant_p`). `__builtin_clz` and `__clz` compile to `bl`/`bx`
+  external calls. A software leading-zero loop compiled to 168 bytes of
+  `tst`/`lsr` and never emitted `clz`. See DEC-556.
+- `func_0200676c` is `os_context.c` OS_InitContext, an `asm void` body. The
+  target is 132 bytes: `add`/`str` pc_plus4 and spSvc, `sub #0x40`, then
+  SP1P3 `bne/b` around `sub #4`, `ands r1, r1, #1`, `bne/b`/`mov #0x3f` and
+  `beq/b`/`mov #0x1f`, then 14 zero stores. Unrolled C matching those
+  operations compiled to 112 bytes of predicated `subne`/`movne`/`moveq`
+  and `tst` rather than `ands`; a tighter form was 108 bytes and scored
+  71.030304%. The compiler never emits the `bne; b` workaround pairs, so
+  this stays linked from the delink. See DEC-556.
 - `func_020073c8` is the final-ROM body of `os_exception.c`
   OSi_DisplayExContext (the debug-print block is compiled out, leaving the
-  `OSi_UserExceptionHandler` inline-asm block). The target executes
-  `mrs r2, cpsr`, switches to system mode 0x9f, pushes the switch state, calls
-  `OS_EnableProtectionUnit`, tail-branches through the user handler at
-  data_02152510, then restores the CPSR and stack. mwccarm exposes no CPSR
-  intrinsic (probes of `__mrs`/`__get_CPSR` lower to external calls), and inline
-  assembly is forbidden, so it stays linked from the delink.
+  `OSi_UserExceptionHandler` inline-asm block). The target is 124 bytes:
+  `push {r3, lr}`, load user handler at data_02152508+8, `popeq {r3, pc}`
+  when NULL, then `mrs r2, cpsr`, switch to system mode 0x9f (`msr cpsr_fsxc`),
+  swap stacks, `bl OS_EnableProtectionUnit` (`func_020071ec`), `bx` the
+  handler with lr = 0x02007418, then `bl OS_DisableProtectionUnit`
+  (`func_020071fc`) and restore CPSR/stack. mwccarm exposes no CPSR
+  intrinsic (probes of `__mrs`/`__get_CPSR` lower to external calls), and
+  inline assembly is forbidden, so it stays linked from the delink. See
+  DEC-556.
 
 ### Assembly-only routines
 

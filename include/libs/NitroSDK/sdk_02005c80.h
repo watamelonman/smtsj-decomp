@@ -304,7 +304,9 @@ Unk05c80_SwitchThreadCallback func_020066c4(Unk05c80_SwitchThreadCallback callba
 Unk05c80_Cell *func_020070a0(Unk05c80_Cell *list, Unk05c80_Cell *cell);
 
 /** OS_GetLockID equivalent: allocates the next ARM9 lock id from the shared
- *  lock-id bitmap at 0x027fffb0 and returns it, or OS_LOCK_ID_ERROR. */
+ *  lock-id bitmap at 0x027fffb0 and returns it, or OS_LOCK_ID_ERROR. The
+ *  original is an `asm s32` body with CLZ and SP1P3 branch pairs; it stays
+ *  delinked (See DEC-556). */
 s32 func_02005d6c(void);
 
 /** OSi_InsertLinkToQueue equivalent: inserts `thread` into `queue` ordered by
@@ -317,7 +319,9 @@ void func_02006478(Unk05c80_ThreadQueue *queue);
 
 /** OS_InitContext equivalent: initializes a fresh ARM/Thumb context for
  *  `newpc` with stack pointer derived from `newsp` (reserving the SVC stack),
- *  mode/state bits from the PC low bit, and zeroed general registers. */
+ *  mode/state bits from the PC low bit, and zeroed general registers. The
+ *  original is an `asm void` body with SP1P3 branch pairs; it stays delinked
+ *  (See DEC-556). */
 void func_0200676c(Unk05c80_Context *context, u32 newpc, u32 newsp);
 
 /** OS_InitArenaEx equivalent: initializes the MAINEX arena bounds and, for the
@@ -334,7 +338,8 @@ void func_02007170(s32 id, s32 heap, void *ptr);
 void func_02007230(void);
 
 /** OSi_DisplayExContext final-ROM body equivalent: invokes the user exception
- *  handler with the saved exception context if one is installed. */
+ *  handler with the saved exception context if one is installed. The original
+ *  is an inline-asm CPSR/stack switch; it stays delinked (See DEC-556). */
 void func_020073c8(void);
 
 /** DC_FlushRange equivalent: cleans and invalidates each 0x20-byte cache line
