@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- M2-T891: Match the sound-mode selector, VCOUNT hand-off, three-guard status predicate, channel-start check, player initializer, slot advance and source binding helpers in `sdk_0208e1f0.c`; the 64-bit timing helper stays on the hard list.
+- M2-T891: Match the sound-mode selector, VCOUNT hand-off, three-guard status predicate, channel-start check, player initializer, slot advance and source binding helpers in `sdk_0208e1f0.c`; remove the unmatched timing draft and correct its documented 64-bit scale.
 - M2-T847: Match five CRI work-record and slot routines (record creation/teardown, slot update/opening and channel value setter) in `cri_0207dc1c.c`.
 - M2-T834: match `func_0204d7d8` in `libs/unknown/lib_0204d1bc.c` (the two-argument-predicate slot scan); the 4256-byte condition evaluator `func_0204d938` is documented on the hard list (literal-pool placement differs).
 - Document the ARM9 context-save relocation and clarify that unlocking a mutex wakes waiters without assigning a new owner.

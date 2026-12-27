@@ -73,31 +73,24 @@ preserved; no volatile is used to bypass the compiler.
 
 ## Hard list
 
-`func_0208e574` (208 bytes) is left in the delink. Its two 64-bit division
-calls pass `(u64)b * 0x00ffb0ff` and `t * a`; the original object emits only
-`umull` plus one `mla` for each product. mwcc 2.0/sp1p5 (the project compiler)
-adds zero `mla` terms for the high words of the constant and 32-bit operands,
-producing 228 bytes; sp2p2/sp2p3/sp2p4 still produce 212 bytes. The remaining
-difference is the compiler's 64x32/constant multiply codegen, not the C
-arithmetic. The function is reconstructed in this card's scratch work but is
-not committed below 100%. A decomp.me scratch (`tools/decompme.py`, platform
-`nds_arm9`) should focus on the two multiplies at `0208e5b4`/`0208e5d0` and the
-elapsed-tick subtraction at `0208e610..0208e640`.
+`func_0208e574` (208 bytes) computes the next playback deadline minus elapsed
+ticks. The original remains linked from the delink. The literal words at
+`0208e63c` and `0208e640` are 0x7fd and 0x88400000. The correct combined
+scale is **0x7fd88400000**. The load pair at work +0x74/+0x78 supplies the
+start tick. Compute elapsed time before the final division to reproduce the
+subtract-with-borrow sequence at `0208e608..0208e614`.
 
-Additional variants tried on sp1p5 (all 228-232 bytes, none closer):
-- the constants as `u32`/`s64` locals and as file-static `const` objects: they
-  are propagated and lowered exactly like literals;
-- `(u64)count * (u64)(u32)0x00ffb0ff` and a `static inline` 32x32 helper: the
-  constant operand still gets both zero `mla` terms;
-- splitting `q * rate` into `(u64)(u32)q * rate + ((u64)((u32)(q >> 32) * rate) << 32)`:
-  this gives `mul` + `umlal` instead of the ROM's `umull` + `mla`.
-sp1p5 emits a bare `umull` only when both operands are non-constant zero-extended
-`u32` values. It always materialises the high word of the 64-bit scale with
-`mov r3, #253`, but the ROM loads it from the literal pool (word `0x000000fd` at
-+0xc8). That suggests this object came from a different compiler build.
-Full reconstruction for the scratch (call order and register flow match the ROM;
-only the multiply lowering differs). `func_0201f194` is the unnamed u64/u64
-division helper: the ROM calls it directly and symbols.txt has no `_ll_udiv`.
+The initial C scored 58.81%. On mwccarm 2.0/sp1p5 the direct products below
+emit redundant multiply-adds for zero high words. Splitting the denominator
+into low and high words reproduced the ROM's UMULL and MLA. A scratch
+experiment casting the scale through a pointer also eliminated the extra
+multiply-adds on the numerator, but produced 196 bytes with different moves
+around the first division. That cast has no basis in the playback data.
+For a future scratch, focus on the zero held in r5 across the count call
+and the quotient moved to r5/ip at `0208e5b8..0208e5c0`.
+
+Reconstruction for `tools/decompme.py` with `func_0201f194` as unsigned
+64-bit division and a 64-bit start tick at work +0x74:
 
 ```c
 s64 func_0208e574(Sdk0208e1f0Work *arg)
@@ -105,15 +98,16 @@ s64 func_0208e574(Sdk0208e1f0Work *arg)
     Sdk0208e1f0Work *work = func_0208e1f0();
     u32 rate = func_0208f188(arg);
     u64 total;
-    s64 now;
+    u64 elapsed;
+
     if (rate != 0) {
         u32 count = func_0208f1b8(arg);
-        total = func_0201f194((u64)count * 0x00ffb0ff, func_0201f194(0x00ffb0ff, rate) * rate);
+        u64 quotient = func_0201f194(0xffb0ff, rate);
+        total = func_0201f194((u64)count * 0xffb0ff, quotient * rate);
     } else {
         total = func_0208f1b8(arg);
     }
-    now = func_02007550();
-    return func_0201f194((s64)(work->unk_60 + 1) * 0xfd88400000LL, total)
-         - (now - ((s64)work->unk_78 << 32 | work->unk_74));
+    elapsed = func_02007550() - (((u64)work->unk_78 << 32) | work->unk_74);
+    return func_0201f194((s64)(work->unk_60 + 1) * 0x7fd88400000LL, total) - elapsed;
 }
 ```
