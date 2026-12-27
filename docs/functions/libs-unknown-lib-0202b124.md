@@ -1,6 +1,6 @@
 # libs/unknown/lib_0202b124
 
-The sixty-three matched functions below reach 100% with the configured mwccarm
+The sixty-four matched functions below reach 100% with the configured mwccarm
 2.0/sp1p5. They are NitroSystem sound archive, heap, stream-player, loader and
 fade helpers from `snd_arc.c`, `snd_heap.c`, `snd_arc_loader.c`,
 `snd_arc_loader_wave.c`, `snd_arc_player.c`, `snd_fader.c` and
@@ -45,7 +45,14 @@ define the layouts:
   `NNSi_SndArcLoadWaveArc` (`func_0202be38`) indexes the waveArcOffset table;
   the entry packs its 24-bit file id under the 8-bit flags, so flag bit 0
   selects `LoadWaveArcTable` (`func_0202c114`) instead of `LoadWaveArc`
-  (`func_0202c0a8`). `NNSi_SndArcLoadFile` (`func_0202bec4`) allocates
+  (`func_0202c0a8`). `LoadWaveArcTable` reads the 0x3c-byte header into
+  `data_0215d074`, allocates two offset arrays, copies file offsets into the
+  second half and clears the first half; two `extern "C"` namespace
+  declarations keep the original pair of header literals (See DEC-545).
+  `NNSi_SndArcLoadBank` (`func_0202bcf8`) loads or fetches the bank and each
+  of its four wave archives, then links them with `SND_AssignWaveArc`
+  (`func_02009f30` in `sdk_020090c4.h`). `NNSi_SndArcLoadGroup`
+  (`func_0202bb10`) walks group items by type. `NNSi_SndArcLoadFile` (`func_0202bec4`) allocates
   `size + 32` payload bytes, reads the whole file, stores the
   range and returns it.
 - `snd_arc_loader_wave.c` — `LoadSingleWave` (`func_0202c364`) returns true
@@ -167,13 +174,11 @@ the "0 reads the whole file at once" contract.
 | `func_0202c634` | 196 | `StartSeqArc` allocates a sequence player, loads its bank without caching (flags 6) and, on failure, frees the player; otherwise starts the archive entry and sets volume, channel priority and archive id/index. |
 | `func_0202c364` | 200 | `LoadSingleWave` returns the cached wave or reads one wave with the table's start/end offsets into a `size + 32` heap block using `func_0202c31c`, flushes it and records its address in the wait table. |
 | `func_0202c6f8` | 272 | `NNSi_SndArcStrmMain` updates four archive stream players: force-stops invalid players, starts prepared ready streams, combines decibel values for a changed volume and force-stops finished fade-outs. |
-| `func_0202c114` | 264 | `LoadWaveArcTable` reads the 60-byte header, copies file offsets to the second half of the table and clears the first half for cached addresses. See the hard list below. |
+| `func_0202c114` | 264 | `LoadWaveArcTable` reads the 60-byte header from `data_0215d074`, allocates room for two offset arrays, copies file offsets into the second half and clears the first half for cached addresses. The original reloads that scratch from two adjacent literal-pool words; two `extern "C"` declarations in distinct C++ namespaces keep both words (See DEC-545). |
 
 ### Hard list
 
-`func_0202c114` remains delinked. In the [NitroSystem loader reconstruction](https://github.com/ctrl-cheeb-del/pokeheartgold/blob/master/lib/NitroSystem/src/snd_arc_loader.c), the header read and the wave count lookup use the same scratch object. The original loads its address at +0x1c and +0x3c from separate words at +0xfc and +0x100. Both words relocate to `data_0215d074`. MWCC 2.0/sp1p5 shares the first word, moving the disposal callback from +0x104 to +0x100 and reducing the function to 260 bytes. Separate block-scope extern declarations and a scratch BSS definition also yielded one header literal.
-
-For a decomp.me scratch, declare the doubled table size, table pointer and offset byte count in that order to recover r4, r5 and r6. Compare the second read against the sum of the signed header and offset sizes. Keep the cache hit on the common return path.
+None.
 
 The borrowed views in the header (`Unk02b124ArcInfo`, `Unk02b124SeqInfo`,
 `Unk02b124SeqArcSeqInfo`, `Unk02b124WaveArcInfo`, `Unk02b124PlayerInfo`,

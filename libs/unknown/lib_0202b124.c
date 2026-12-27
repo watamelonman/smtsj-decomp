@@ -1095,8 +1095,6 @@ void func_0202c6f8(void)
 /** FS_SeekFile and FS_ReadFile on the archive's open FSFile. */
 extern int func_0200bf14(void *file, s32 offset, int origin);
 extern s32 func_0200bf04(void *file, void *buffer, s32 length);
-/** SND_AssignWaveArc: link a bank's wave-archive slot to a loaded archive. */
-extern void func_02009f30(void *bank, int index, void *waveArc);
 /** Sequence player helpers from snd_player.c (lib_02029de4): allocate a
  * player, get its heap, free it, prepare a sequence, set volume, channel
  * priority and the sequence-archive id. */
@@ -1243,6 +1241,7 @@ int func_0202bcf8(int bankNo, u32 loadFlag, Unk02b124SndHeap *heap, int setAddre
             }
         }
         if (bank && waveArc) {
+            /* SND_AssignWaveArc: typed declaration lives in sdk_020090c4.h. */
             func_02009f30(bank, i, waveArc);
         }
     }
