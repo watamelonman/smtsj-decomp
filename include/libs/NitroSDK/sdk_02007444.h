@@ -4,13 +4,13 @@
 #include "types.h"
 
 /** Caller-owned OSAlarm prefix. The argument survives alarm creation. */
-typedef struct {
+typedef struct AlarmPrefix {
     void (*handler)(void *);
     void *argument;
     u32 tag;
     u64 fire;
-    void *prev;
-    void *next;
+    struct AlarmPrefix *prev;
+    struct AlarmPrefix *next;
     u64 period;
 } AlarmPrefix;
 
@@ -50,7 +50,7 @@ typedef struct {
     u16 useTick;
     u16 pad_02;
     s32 needResetTimer;
-    u64 tickCounter;
+    volatile u64 tickCounter;
 } TickPrefix;
 
 /** Borrowed OS alarm-system statics at data_021525c8. useAlarm is the enable
@@ -84,7 +84,7 @@ typedef struct {
  *  callback at +0x10, arg at +0x14, fifoCond at +0x18 and fifoFunc at +0x1c.
  *  The GX DMA sender owns the rest. */
 typedef struct {
-    s32 isBusy;
+    volatile s32 isBusy;
     u32 dmaNo;
     u32 src;
     u32 length;
@@ -203,5 +203,31 @@ void func_02008178(u32 dmaNo);
 
 /** MI_StopDma: aborts DMA channel dmaNo (0-3). */
 void func_020081e0(u32 dmaNo);
+
+/** OS_CancelAlarm: unlinks an armed alarm; idle alarms are ignored. */
+void func_02007874(AlarmPrefix *alarm);
+
+/** OSi_SetTimer: programs timer 1 for the alarm's fire tick. */
+void func_02007600(AlarmPrefix *alarm);
+
+/** OS_GetTick: 64-bit tick count. */
+u64 func_02007550(void);
+
+/** OSi_UnlockVram: releases the banks in bank that lockId owns. */
+void func_02007d3c(u32 bank, u16 lockId);
+
+/** MI_DmaCopy32Async: size is in bytes (multiple of 4). */
+void func_020080e0(u32 dmaNo, const void *src, void *dst, u32 size, void (*callback)(void *),
+                   void *argument);
+
+/** MI_SendGXCommandAsyncFast: length is in bytes (multiple of 4). */
+void func_02008560(u32 dmaNo, const void *src, u32 length, void (*callback)(void *),
+                   void *argument);
+
+/** MIi_FIFOCallback: GX FIFO interrupt handler for chunked display-list DMA. */
+void func_02008454(void);
+
+/** MIi_CheckAnotherAutoDMA: terminates on a conflicting DMA0-2 start timing. */
+void func_02008284(u32 dmaNo, u32 dmaType);
 
 #endif

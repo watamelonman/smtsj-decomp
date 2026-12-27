@@ -20,11 +20,15 @@ extern void func_0200a430(u32 tag, void (*callback)(u32, u32, s32));
 extern s32 func_0200a4a0(u32 tag, u32 data, s32 error);
 extern void func_02008904(const void *src, void *dst, u32 size);
 extern void func_020059a8(u32 mask);
-extern u64 func_02007550(void);
 extern void func_020076dc(AlarmPrefix *alarm, u64 fire);
 extern void func_01ff84c0(u32 dmaNo, const void *src, void *dst, u32 control);
 extern void func_01ff8554(u32 dmaNo, const void *src, void *dst, u32 control);
 extern void func_0200866c(const void *src, void *dst, u32 size);
+extern void func_01ff8480(u32 dmaNo, const void *src, void *dst, u32 control);
+extern void func_020058ec(u32 dmaNo, void (*callback)(void *), void *argument);
+extern void func_02005a08(u32 mask);
+extern u32 func_02007d00(u32 value);
+extern void func_020078fc(void);
 
 /* DMA register block at 0x040000b0: source, destination, control per channel. */
 static inline void WaitDma(volatile u32 *control)
@@ -438,4 +442,196 @@ void func_020081e0(u32 dmaNo)
         SetDmaRegisters(dmaNo, 0, 0, 0x81400001);
     }
     (void)func_02007a6c(enabled);
+}
+
+/** OSi_SetTimer in OS_alarm.c. Programs timer 1 to overflow at the alarm's
+ *  fire tick, clamping overdue and far-future deadlines. */
+void func_02007600(AlarmPrefix *alarm)
+{
+    u16 count;
+    s64 delta;
+    u64 tick = func_02007550();
+
+    *(volatile u16 *)0x04000106 = 0;
+    delta = (s64)(alarm->fire - tick);
+    func_02005934(1, (void (*)(void *))func_020078fc, 0);
+    if (delta < 0) {
+        count = 0xfffe;
+    } else if (delta < 0x10000) {
+        count = (u16)~delta;
+    } else {
+        count = 0;
+    }
+    *(volatile u16 *)0x04000104 = count;
+    *(volatile u16 *)0x04000106 = 0xc1;
+    func_020059a8(16);
+}
+
+/** OS_CancelAlarm in OS_alarm.c. Unlinks an armed alarm from the queue and
+ *  reprograms timer 1 when the head changes. Idle alarms are left alone. */
+void func_02007874(AlarmPrefix *alarm)
+{
+    u32 enabled = func_02007a58();
+    AlarmPrefix *next;
+
+    if (!alarm->handler) {
+        (void)func_02007a6c(enabled);
+        return;
+    }
+    next = alarm->next;
+    if (!next) {
+        data_021525c8.tail = alarm->prev;
+    } else {
+        next->prev = alarm->prev;
+    }
+    if (alarm->prev) {
+        alarm->prev->next = next;
+    } else {
+        data_021525c8.head = next;
+        if (next) {
+            func_02007600(next);
+        }
+    }
+    alarm->handler = 0;
+    alarm->period = 0;
+    (void)func_02007a6c(enabled);
+}
+
+/** OS_GetTick in OS_tick.c. Joins the 48-bit overflow count with timer 0,
+ *  counting an overflow whose interrupt is still pending. */
+u64 func_02007550(void)
+{
+    volatile u16 low;
+    volatile u64 high;
+    u32 enabled = func_02007a58();
+
+    low = *(volatile u16 *)0x04000100;
+    high = data_021525b8.tickCounter & 0x0000ffffffffffffULL;
+    if ((*(volatile u32 *)0x04000214 & 8) && !(low & 0x8000)) {
+        high++;
+    }
+    (void)func_02007a6c(enabled);
+    return (high << 16) | low;
+}
+
+/** OSi_UnlockVram in OS_vramExclusive.c. Releases every requested bank that
+ *  lockId owns, walking the bank bits from the highest down. */
+void func_02007d3c(u32 bank, u16 lockId)
+{
+    u32 work;
+    u32 enabled = func_02007a58();
+
+    work = bank & data_021525ec & 0x1ff;
+    while (1) {
+        s32 index = 31 - func_02007d00(work);
+
+        if (index < 0) {
+            break;
+        }
+        work &= ~(1 << index);
+        if (data_021525f0[index] == lockId) {
+            data_021525f0[index] = 0;
+            data_021525ec &= ~(1 << index);
+        }
+    }
+    (void)func_02007a6c(enabled);
+}
+
+/** MI_DmaCopy32Async in mi_dma.c. Starts a 32-bit copy and arranges for
+ *  callback to run on completion; an empty copy calls it immediately. */
+void func_020080e0(u32 dmaNo, const void *src, void *dst, u32 size, void (*callback)(void *),
+                   void *argument)
+{
+    func_02008308(dmaNo, (u32)src, size, 0);
+    if (size == 0) {
+        if (callback) {
+            callback(argument);
+        }
+        return;
+    }
+    func_02008178(dmaNo);
+    if (callback) {
+        func_020058ec(dmaNo, callback, argument);
+        func_01ff8480(dmaNo, src, dst, 0xc4000000 | (size / 4));
+    } else {
+        func_01ff8480(dmaNo, src, dst, 0x84000000 | (size / 4));
+    }
+}
+
+/** MI_SendGXCommandAsyncFast in mi_dma_gxcommand.c. Streams a display list to
+ *  the geometry FIFO with FIFO-timed DMA once any earlier send has finished. */
+void func_02008560(u32 dmaNo, const void *src, u32 length, void (*callback)(void *), void *argument)
+{
+    if (length == 0) {
+        if (callback) {
+            callback(argument);
+        }
+        return;
+    }
+    while (data_02152604.isBusy) {
+    }
+    data_02152604.isBusy = 1;
+    data_02152604.dmaNo = dmaNo;
+    data_02152604.callback = callback;
+    data_02152604.arg = argument;
+    func_02008284(dmaNo, 0x38000000);
+    func_02008308(dmaNo, (u32)src, length, 0);
+    func_02008178(dmaNo);
+    func_020058ec(dmaNo, func_02008618, 0);
+    func_01ff8480(dmaNo, src, (void *)0x04000400, 0xfc400000 | (length / 4));
+}
+
+/** MIi_FIFOCallback in mi_dma_gxcommand.c. Sends the next chunk (at most 0x1d8
+ *  bytes) of the pending display list; the last chunk installs func_02008500. */
+void func_02008454(void)
+{
+    u32 length;
+    u32 src;
+
+    if (data_02152604.length == 0) {
+        return;
+    }
+    length = data_02152604.length >= 0x1d8 ? 0x1d8 : data_02152604.length;
+    src = data_02152604.src;
+    data_02152604.length -= length;
+    data_02152604.src += length;
+    if (data_02152604.length == 0) {
+        func_020058ec(data_02152604.dmaNo, func_02008500, 0);
+        func_01ff8480(data_02152604.dmaNo, (const void *)src, (void *)0x04000400,
+                      0xc4400000 | (length / 4));
+        func_02005a08(0x200000);
+    } else {
+        func_01ff8480(data_02152604.dmaNo, (const void *)src, (void *)0x04000400,
+                      0x84400000 | (length / 4));
+        func_02005a08(0x200000);
+    }
+}
+
+/** MIi_CheckAnotherAutoDMA in mi_dma.c. Terminates if another of DMA0-2 is
+ *  armed with an automatic start timing that conflicts with dmaType. */
+void func_02008284(u32 dmaNo, u32 dmaType)
+{
+    s32 i;
+
+    for (i = 0; i < 3; i++) {
+        u32 control;
+
+        if (i == dmaNo) {
+            continue;
+        }
+        control = *(volatile u32 *)(0x040000b8 + i * 12);
+        if (!(control & 0x80000000)) {
+            continue;
+        }
+        control &= 0x38000000;
+        if (control == dmaType || (control == 0x08000000 && dmaType == 0x10000000) ||
+            (control == 0x10000000 && dmaType == 0x08000000)) {
+            continue;
+        }
+        if (control == 0x18000000 || control == 0x20000000 || control == 0x28000000 ||
+            control == 0x30000000 || control == 0x38000000 || control == 0x08000000 ||
+            control == 0x10000000) {
+            func_02007e94();
+        }
+    }
 }

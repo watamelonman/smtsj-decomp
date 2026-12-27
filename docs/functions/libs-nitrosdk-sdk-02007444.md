@@ -35,6 +35,14 @@ The C definitions retain the original delink symbols.
 - `void func_02007fb0(u32 dmaNo, const void *src, void *dst, u32 size)` — MI_DmaCopy16 in mi_dma.c. Control `0x80000000 | size/2`; the zero-size test precedes the DMA0 source check.
 - `void func_02008178(u32 dmaNo)` — MI_WaitDma in mi_dma.c. Polls the enable bit; on DMA0 writes the dummy transfer `0x81400001`.
 - `void func_020081e0(u32 dmaNo)` — MI_StopDma in mi_dma.c. Clears bits `0x3a00` then `0x8000` of the high control halfword, reads it twice, and applies the DMA0 dummy transfer. Evidence: called four times by `func_0200825c`.
+- `u64 func_02007550(void)` — OS_GetTick in OS_tick.c. Combines the low 48 bits of the overflow count with TM0 and adds one if the timer-0 interrupt (`0x04000214` bit 3) is pending. Evidence: `func_02007808` adds its `tick` argument to the result.
+- `void func_02007600(AlarmPrefix *alarm)` — OSi_SetTimer in OS_alarm.c. Programs TM1 (`0x04000104`/`0x04000106`) from `fire - now`, installs `func_020078fc` and enables `OS_IE_TIMER1`. Defined before `func_02007874` in the source: with the caller first, both scored 99.85/99.86%.
+- `void func_02007874(AlarmPrefix *alarm)` — OS_CancelAlarm in OS_alarm.c. Unlinks an armed alarm (prev +0x14, next +0x18) from the queue at `data_021525c8` and reprograms the timer if the head changes.
+- `void func_02007d3c(u32 bank, u16 lockId)` — OSi_UnlockVram in OS_vramExclusive.c. For each requested bank (mask `0x1ff`) whose lock id matches, clears the id and the exclusive bit. Uses `func_02007d00` (count leading zeros).
+- `void func_020080e0(u32 dmaNo, const void *src, void *dst, u32 size, void (*callback)(void *), void *argument)` — MI_DmaCopy32Async in mi_dma.c. Control `0xc4000000 | size/4` with a callback, `0x84000000 | size/4` without.
+- `void func_02008284(u32 dmaNo, u32 dmaType)` — MIi_CheckAnotherAutoDMA in mi_dma.c. Calls `OS_Terminate` if another of DMA0-2 is enabled with a conflicting start timing (bits 27-29).
+- `void func_02008454(void)` — MIi_FIFOCallback in mi_dma_gxcommand.c. Sends the next chunk (at most `0x1d8` bytes) to the geometry FIFO at `0x04000400`; the last chunk also installs `func_02008500`.
+- `void func_02008560(u32 dmaNo, const void *src, u32 length, void (*callback)(void *), void *argument)` — MI_SendGXCommandAsyncFast in mi_dma_gxcommand.c. Waits for `isBusy`, then starts one FIFO-timed DMA (`0xfc400000 | length/4`) that finishes in `func_02008618`.
 
 ## Hard list for decomp.me
 

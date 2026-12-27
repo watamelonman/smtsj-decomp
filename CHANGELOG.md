@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T741: match NitroSDK `OS_GetTick`, `OSi_SetTimer`, `OS_CancelAlarm`, `OSi_UnlockVram`, `MI_DmaCopy32Async`, `MIi_CheckAnotherAutoDMA`, `MIi_FIFOCallback` and `MI_SendGXCommandAsyncFast` in `sdk_02007444.c`.
 - M2-T740: match NitroSDK `OS_InitTick`, `OS_SetAlarm`, `OS_GetOwnerInfo`, `MI_DmaFill32`, `MI_DmaCopy32`, `MI_DmaCopy16`, `MI_WaitDma` and `MI_StopDma` in `sdk_02007444.c`.
 - M2-T739: match NitroSDK `OSi_CountUpTick`, `OS_InitAlarm`, `OS_InitVAlarm`, `OS_InitReset`, `OSi_InitVramExclusive`, `MIi_CheckDma0SourceAddress` and `MIi_DMACallback` in `sdk_02007444.c`; `MIi_CpuCopy16` stays on the hard list as handwritten SP1P3 conditional-asm.
 - M2-T1006: match the NitroSDK `sdk_0200a528.c` PXI receive-FIFO handler, command translator, read-dir/find-path/send-command helpers, archive-table loader, ROM initializer and SHA-1 source update (`func_0200a528`, `func_0200a69c`, `func_0200aa60`, `func_0200b564`, `func_0200b898`, `func_0200bab0`, `func_0200c070`, `func_0200c854`).
