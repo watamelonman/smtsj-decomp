@@ -11,7 +11,9 @@ join the hard list. M2-T828 adds six more (`OS_SetThreadPriority`, `OS_Sleep`,
 `OS_SendMessage`, `OS_ReceiveMessage`, `OS_JamMessage` and `OS_LockMutex`) for
 fifty-three in total; its two remaining targets join the hard list. The unit
 uses its original symbols and links from the delink until a human marks it
-complete.
+complete. M2-T829 adds seven more (`OSi_RescheduleThread`, `OS_InitThread`,
+`OS_CreateThread`, `OS_InitArena`, `OS_GetInitArenaHi`, `OS_GetInitArenaLo`
+and `DLInsert`) for sixty in total.
 
 ## Public source evidence
 
@@ -84,6 +86,13 @@ dependency pinned by pret/pokeplatinum:
   mutex at thread +0x84).
 - `libraries/os/src/os_exception.c`: `OSi_ExceptionHandler` and
   `OSi_SetExContext` (hard list; both are `asm` bodies).
+
+The M2-T829 bodies follow `libraries/os/src/os_thread.c`
+(`OSi_RescheduleThread`, `OS_InitThread`, `OS_CreateThread`),
+`libraries/os/src/os_arena.c` (`OS_InitArena`, `OS_GetInitArenaHi`,
+`OS_GetInitArenaLo`) and `libraries/os/src/os_alloc.c` (`DLInsert`). Their
+definitions sit at the end of the unit, with `OS_InitArena` after the two bound
+getters it calls (See DEC-005).
 
 The matching bodies also agree with their neighbours: the `OS_SetThreadPriority`
 body immediately before `func_020065f4` reads and writes the same +0x70 priority
@@ -177,6 +186,13 @@ read or write the observed fields.
 | `func_020072a0` | `OSi_ExceptionHandler` | `asm` body: optional debugger `bx ip`, `stmdb ip!` of the live frame, CPSR mode test, then `OSi_GetAndDisplayContext`. | hard list (132 bytes) |
 | `func_02007338` | `OSi_SetExContext` | `asm` body: copies the exception dump through incoming `ip` into `OSi_ExContext` (data_02152534) and switches CPSR to save sp/lr/SPSR. | hard list (144 bytes) |
 | `func_0200676c` | `OS_InitContext` | Initializes a thread context for newpc/newsp: pc_plus4, SVC stack pointer, aligned sp (SVC stack helper), ARM/Thumb CPSR mode bits, and zeroed r0..r12/lr. | hard list (132 bytes) |
+| `func_0200600c` | `OSi_RescheduleThread` | Does nothing while the scheduler is disabled. In IRQ context it sets the deferred-switch flag; otherwise it saves the current context, runs the system and user switch callbacks and loads the next READY thread. | 100% (200 bytes) |
+| `func_020060d4` | `OS_InitThread` | One-time setup of the launcher thread (priority 16, DTCM system stack), the idle thread at data_02152294 (below priority 31) and the shared thread-info pointer at 0x027fffa0. | 100% (328 bytes) |
+| `func_0200621c` | `OS_CreateThread` | Initializes a caller-owned thread for `func(arg)` on the stack `[stack - stackSize, stack)` with check words and `OS_ExitThread` as return address, and inserts it as WAITING at `prio`. | 100% (252 bytes) |
+| `func_02006d54` | `OS_InitArena` | One-time setup of the MAIN, ITCM, DTCM, SHARED and WRAM arena bounds; MAINEX is cleared. | 100% (260 bytes) |
+| `func_02006eec` | `OS_GetInitArenaHi` | Returns the default high bound of arena `id`, 0 for an unknown id or for MAINEX when disabled or on a 4MB console. | 100% (228 bytes) |
+| `func_02006fd0` | `OS_GetInitArenaLo` | Returns the default low bound of arena `id`, with the same zero cases as `OS_GetInitArenaHi`. | 100% (168 bytes) |
+| `func_020070c8` | `DLInsert` | Inserts a heap cell into the address-ordered free list, merges it with adjacent neighbours by size (+8) and returns the list head. | 100% (168 bytes) |
 
 ## M2-T824 attempt 2: the two CP15 bodies
 

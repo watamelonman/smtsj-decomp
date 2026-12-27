@@ -137,8 +137,13 @@ view exposes the doubly linked
 prev/next at +0/+4, and the thread-state view carries the scheduler disable depth at +4, a pointer to the
 current thread slot at +8, the destructor stack at +0x1c, the next id at +0x20, the
 running thread at +0x28, the priority-ordered thread list at +0x2c and the
-switch callback at +0x30. A second thread-info view at data_02152284 exposes the
-scheduler flag at +0, interrupt depth at +2 and running thread at +4, the base
+switch callback at +0x30. It also covers the system switch callback at +0,
+the initialized flag at +0xc, the deferred-switch flag and IRQ depth at
++0x24/+0x26 and the embedded idle and launcher threads at +0x34/+0xf4; the
+thread view adds the stack bounds at +0x90..+0x98 and the heap-cell view the
+size at +8. A second thread-info view at data_02152284 exposes the
+scheduler flag at +0, interrupt depth at +2 and running thread at +4, plus the
+thread list at +8 and switch callback at +0xc, the base
 the original mutex helpers address. The idle thread at data_02152294 is the
 member OS_SetThreadPriority refuses to retarget. The thread, mutex, queue, heap-cell and lock storage
 remain owned by the OS subsystem; the views expose only the fields the queue,
