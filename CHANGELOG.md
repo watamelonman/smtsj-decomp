@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T1114: Match the CRI mono 4-bit ADX decoder `func_0207b784` in `libs/CRI/cri_0207adc4.c`.
 - M1-T005: matched the tail-branch function `func_0212ee24` in `src/game/unit_0212ee24.c`. Its target has no symbol yet, so the TU cannot be marked complete (see `docs/functions/game-unit-0212ee24.md`).
 - M2-T970: Match texture and palette sizing and pixel extent decoding in `func_0205aa78`. The quad draw routine remains delinked.
 - M2-T969: match the NitroSDK 02058a1c geometry-register writer, the scroll-shifted four-corner writer and the named texture-slot allocator in `libs/NitroSDK/sdk_02058a1c.c`; the draw-state packet submission and corner flip also match. The 4-bit and 2-bit blits into empty texels and the 2-bit overwrite blit also match.

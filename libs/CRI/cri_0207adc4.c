@@ -456,6 +456,70 @@ s32 func_0207b318(const u8 *data, s32 size, s32 *field_00, s16 *field_02,
     return 0;
 }
 
+/* Signed value added to every decoded sample (bss). */
+extern s32 data_0217291c;
+/* Sixteen words mapping a low nibble to its value. The ROM loads the address
+ * 0x0212ebd0 from the literal pool; symbols.txt has no symbol there yet. */
+extern const s32 data_0212ebd0[];
+
+/* Saturate a decoded sample to the signed 16-bit range. A macro because the
+ * sample stays in its 32-bit history variable. */
+#define UNK0207ADC4_CLAMP16(x)        \
+    if (x > 0x7fff || x < -0x8000)    \
+        x = x < -0x8000 ? -0x8000 : x > 0x7fff ? 0x7fff : x
+
+/** Decode count 4-bit ADX blocks of one channel into 32 samples each (parallels
+ * ADX_DecodeMono4): a big-endian scale header XORed with a running key, then 16
+ * data bytes, predicted from the two previous samples with the 4.12
+ * coefficients k0/k1. history holds those two samples, newest first, and *key
+ * advances once per block as (key * key_mul + key_add) & 0x7fff. Return count,
+ * or the number of blocks decoded when a header with bit 15 set stops the
+ * stream early; history is not written back in that case. Called by 020809b8. */
+s32 func_0207b784(const s16 *src, s32 count, s16 *dst, s16 *history, s16 k0,
+                  s16 k1, s16 *key, s16 key_mul, s16 key_add)
+{
+    /* The declaration order is what reproduces the ROM's register allocation. */
+    s32 i;
+    const s8 *data;
+    s32 newest;
+    s32 byte;
+    s16 header;
+    s16 scale;
+    s32 j;
+    s32 older;
+
+    newest = history[0];
+    older = history[1];
+    for (i = 0; i < count; i++) {
+        header = swapHeaderWord(*src);
+        if (header & 0x8000)
+            return i;
+        scale = ((header ^ *key) & 0x1fff) + 1;
+        *key = *key * key_mul + key_add;
+        *key &= 0x7fff;
+        src++;
+        data = (const s8 *)src;
+        for (j = 0; j < 32; j += 2) {
+            byte = *data++;
+            /* The high nibble is signed by the arithmetic shift. */
+            older = (byte >> 4) * scale + ((k0 * newest + k1 * older) >> 12);
+            older += data_0217291c;
+            UNK0207ADC4_CLAMP16(older);
+            *dst++ = older;
+            /* byte is reused for the table value to match the ROM. */
+            byte = data_0212ebd0[byte & 0xf];
+            newest = byte * scale + ((k0 * older + k1 * newest) >> 12);
+            newest += data_0217291c;
+            UNK0207ADC4_CLAMP16(newest);
+            *dst++ = newest;
+        }
+        src = (const s16 *)data;
+    }
+    history[0] = newest;
+    history[1] = older;
+    return count;
+}
+
 /* Called with 2.0 and with a non-negative product below, so 0201d8c4 behaves
  * as sqrt; 0201b27c receives 2*pi*cutoff/rate, i.e. cos. Names stay neutral. */
 extern double func_0201d8c4(double x);
