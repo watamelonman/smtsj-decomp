@@ -14,6 +14,8 @@ typedef struct Unk04d1bcObject {
     u16 field_1b8[6];
     u8 pad_01c4[0x1d8 - 0x1c4];
     u16 field_1d8;
+    u8 pad_01da[0x1e0 - 0x1da];
+    u16 field_1e0; /* compared with the condition argument by func_0204d938 */
 } Unk04d1bcObject;
 
 /** Ten slot pointers begin at +0x64 in the work returned by
@@ -151,6 +153,9 @@ u32 func_0204d678(s32 group);
 s32 func_0204d708(s32 group, s32 value,
                   s32 (*predicate)(Unk04d1bcObject *, s32), s32 invert);
 
+/** One-argument slot predicate accepted by func_0204d708. */
+typedef s32 (*Unk04d1bcPredicate)(Unk04d1bcObject *object, s32 value);
+
 /** Two-argument slot predicate used by func_0204d7d8. */
 typedef s32 (*Unk04d1bcPredicate2)(Unk04d1bcObject *object, s32 first, s32 second);
 
@@ -160,5 +165,18 @@ s32 func_0204d7d8(s32 group, s32 first, s32 second,
 
 /** Reports whether a matching slot has another id and the given group/field. */
 s32 func_0204d8b4(s32 group, s32 value, u32 id);
+
+/** Borrowed 16-byte condition record evaluated by func_0204d938: kind selects
+ *  the handler, arg_a/arg_b/arg_c are the handler operands. The record is
+ *  caller-owned and read once on entry. */
+typedef struct Unk04d1bcCondition {
+    s32 kind;
+    s32 arg_a;
+    s32 arg_b;
+    s32 arg_c;
+} Unk04d1bcCondition;
+
+/** Evaluates one condition record against the object resolved from id. */
+s32 func_0204d938(const Unk04d1bcCondition *condition, u32 id);
 
 #endif
