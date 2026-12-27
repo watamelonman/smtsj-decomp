@@ -5,8 +5,8 @@ The [3s-decomp ADX error routines](https://github.com/crowded-street/3s-decomp/b
 and [ADXT init](https://github.com/crowded-street/3s-decomp/blob/be9b9bc69dc19822a8eca9ce3e72ba560d5a3835/src/anniversary/cri/libadxe/adx_inis.c)
 provide a parallel for the header readers, the decimal formatter and the
 library init/finish pair. The DS reporters also check for null inputs and pass
-explicit buffer capacities. Linker names are retained. 35 functions match
-at 100% in objdiff; three decoder-side functions are on the hard list below. The unit still links from the delink.
+explicit buffer capacities. Linker names are retained. 36 functions match
+at 100% in objdiff; two decoder functions are on the hard list below. The unit still links from the delink.
 
 | Function | Evidence and contract |
 | --- | --- |
@@ -31,6 +31,7 @@ at 100% in objdiff; three decoder-side functions are on the hard list below. The
 | `func_0207b0d0` | Parallels `ADX_DecodeInfoExADPCM2`. Requires 18 bytes, the 0x8000 marker and a signed header length of at least 14; stores the byte-swapped halfword at offset 16. |
 | `func_0207b160` | Requires 20 bytes, big-endian marker 0x8000 and signed length at least 16. Copies bytes 18 and 19 for the caller in cri_02079ea0. |
 | `func_0207b1e4` | Parallels `ADX_DecodeInfoExIdly`. Takes version/flags from 0207b160; version 4 needs 32 bytes and stores the four byte-swapped halfwords at 24, 26, 28 and 30, older versions clear all four outputs. |
+| `func_0207b510` | Parallels `ADX_DecodeInfoAinf`. Clears the length output, forwards a nonzero 0207b160 result, then needs 60 bytes (72 for version 4), the 0x8000 marker and a header length of at least `need - 4`. Skips the 20-byte loop record when the loop count is nonzero and checks the `AINF` tag (0x41494e46). Then it reads the swapped length at +4, copies the 16-byte id at +8 and reads the swapped halfwords at +24/+28/+30 (through an `s8` view, which reproduces the ROM's recomputed address). |
 | `func_0207b70c` | Requires 16 bytes and big-endian marker 0x8001. Stores the swapped signed length and adds four for the prefix. Both readers return -2 for a wrong marker and -1 for short input. |
 | `func_0207b318` | Parallels `ADX_DecodeInfoExLoop`. Clears the +0x02 output, forwards a nonzero 0207b160 result, then needs 48 bytes (60 for version 4), the 0x8000 marker and a header length of at least `need - 4`. Reads the record at byte 20 (32 for version 4): swapped halfwords at +0x00/+0x02/+0x06 and swapped words at +0x08..+0x14. A +0x02 value other than 1 returns -2. Outputs are named by record offset. |
 | `func_0207b784` | Mono 4-bit decoder (parallels `ADX_DecodeMono4`), chosen by the +0x14 selector in 020809b8. Each block is a big-endian scale header and 16 data bytes giving 32 samples; the scale is `((header ^ *key) & 0x1fff) + 1` and the key advances as `(key * mul + add) & 0x7fff`. Returns `count`, or the blocks decoded at a header with bit 15 set (history not written back). The low nibble indexes a word table at 0x0212ebd0 that has no symbol: the C names it `data_0212ebd0`, so that symbol must be added to symbols.txt before the unit is marked complete. |
@@ -53,13 +54,6 @@ layouts in the C file cover only the offsets these instructions touch.
 
 ## Hard list
 
-- `func_0207b510` (AINF reader; parallels `ADX_DecodeInfoAinf`): requires 60 bytes (72 for version 4), skips the
-  loop record when its count is nonzero, checks the `AINF` tag (0x41494e46), then copies the 16-byte id and
-  reads the swapped halfwords at +24/+28/+30. Everything through the 16-byte copy matches with
-  `ainf = data + offset` and a 16-byte struct copy from `data + (offset + 8)`. The ROM then recomputes
-  `data + offset` for the tail, but mwcc reuses the earlier pointer (504 vs 508 bytes). Tried indexing,
-  `&data[...]`, a fresh pointer variable, inline readers, and (in attempt 2) five explicit copy-loop forms
-  instead of the struct copy. The loops are not unrolled the way the ROM's copy is (492 bytes).
 - `func_0207bd48` (916 bytes, stereo 4-bit decoder; 0207c0dc's default when data_02175c38 is 0): takes the
   same 11 arguments as 0207c0dc, here `(src, size, dst_l, delay_l, dst_r, delay_r, k0, k1, key_state,
   key_mul, key_add)`. Decodes `size / 2` block pairs. The right block follows the left one 18 bytes later and each
