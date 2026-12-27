@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T1110: matched the caption and choice-row draw routine `func_02065078` in `libs/unknown/lib_02061798.c` at 100% objdiff.
 - M2-T1073: matched the text command expander `func_02062a88` in `libs/unknown/lib_02061798.c`.
 - M1-T005: matched the tail-branch function `func_0212ee24` in `src/game/unit_0212ee24.c`. Its target has no symbol yet, so the TU cannot be marked complete (see `docs/functions/game-unit-0212ee24.md`).
 - M2-T970: Match texture and palette sizing and pixel extent decoding in `func_0205aa78`. The quad draw routine remains delinked.

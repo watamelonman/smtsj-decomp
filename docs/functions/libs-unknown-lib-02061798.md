@@ -1,6 +1,6 @@
 # libs/unknown/lib_02061798
 
-`func_02062a88` (M2-T1073) is also matched.
+`func_02062a88` (M2-T1073) and `func_02065078` (M2-T1110) are also matched.
 
 Fifty-five functions of this TU are reconstructed from the original ARM
 instructions and match at 100%: seven from M2-T1057, eight from M2-T1058,
@@ -1150,16 +1150,26 @@ dispatcher or sprite tables. The names retain the original linker symbols.
 - `func_02064e14` (612 bytes) uses the state timer for alpha and selects
   portrait, text and sprite passes from the dialog mode.
 
-## Hard list (M2-T1072)
+## func_02065078 — 764 bytes (M2-T1110)
 
-- `func_02065078` (764 bytes) draws a caption in mode 1 and a cursor
-  and choice rows in mode 2. The candidate reached 99.82% in objdiff.
-  Starting at 0x020652ec, MWCC put the signed x coordinate from +0x10
-  in r10 and the row counter in r5. The original uses r5 and r10
-  respectively. Changing declaration scopes, extracting an inline row
-  helper, varying the loop and cursor branches, and a bounded permuter
-  run left the swap unresolved. Keep the delinked implementation.
-  Open a scratch with `python3 tools/decompme.py scratch func_02065078 --write /tmp/sj_02065078`.
+No matching public NitroSystem/NitroSDK text-canvas source was identified for
+this routine (the M2-T1072 search is recorded above). The definition in
+`libs/unknown/lib_02061798.c` draws the shared singleton's caption in mode 1
+and, in mode 2, the caption lines, the cursor frame at the row returned by
+`func_020babdc` when `func_02064268` accepts, and the `+0x90` choice rows.
+
+The draw routine uses the borrowed `Unk061798Layout` view over the render
+object's +0x50 region: the cursor/caption mode at `layout+0x3c` (object +0x8c),
+the row count at `layout+0x40` (object +0x90), the first choice line at
+`layout+0x41` (object +0x91), and the ten per-row cursor widths at
+`layout+0x43` (object +0x93). The cursor mode-2 path computes the two column
+offsets (`dx`/`dy`) in the order that reproduces the original `mul` schedule,
+and the row loop reloads its own `lineX` origin so the loop's signed x and
+row counter occupy the original r5/r10 callee-saved registers; the local
+declaration order in the function is also load-bearing. Earlier M2-T1072
+attempts reached only the r5/r10 swap described in the prior hard-list note;
+the split `lineX` variable and matching declaration order complete the match.
+Objdiff: 100%.
 
 ## func_02062a88 — 1656 bytes (M2-T1073)
 
