@@ -240,3 +240,43 @@ the r7/r9 exchange, and several made other registers worse:
 
 The permuter could not run in this sandbox. The function stays on the hard list
 and in the delink. The eighth 100% match is still missing.
+
+## M1-T933
+
+Three of four card functions report 100% objdiff; `func_020c92f0` stays in the
+delinked original (hard list below). Names stay neutral.
+
+- `func_020c98ec` (020c98ec, 676 bytes): **100%**. Starts a transition on one
+  0x60-byte record for commands 0..9 (velocity, duration, mode, state) and
+  returns a 10-tick delay for command 2 when the battle value changed. The
+  two-step `delta = position; delta = 0x38000 - delta;` is needed for register
+  choice around the /50 and /25 divisions.
+- `func_020c9ee0` (020c9ee0, 1028 bytes): **100%**. Callback installed by
+  `Unk0c855c_InitCallbacks`. Receives a kind word plus the 68-byte flagged-word
+  descriptor that `func_020ca2e4` sends; kinds 0/3 apply a reply or rebuild the
+  four selectable slots, kind 1 posts the current selection.
+- `func_020c85c8` (020c85c8, 1116 bytes): **100%**. Refreshes one record from
+  the battle entity, the hero block or the ally area record, and starts
+  transition 2, 0 or 9 when the occupant changes.
+
+### Hard list
+
+- `func_020c92f0` (020c92f0, 1440 bytes): draws one record (panel, two gauges
+  scaled by the words at 0x3c/0x40 >> 10, status colour chosen from 0x44 and
+  0x3a, icon, name, effect sprites). Best candidate: same size, only registers
+  in the final two-iteration effect loop differ (14 instructions): the original
+  loads the sixth argument into r4 ahead of the other loop values, the
+  candidate into r9. Not retained. Recipe to rebuild it for a `tools/decompme.py`
+  scratch or the permuter:
+  - `(u32 work, u32 depth, int index, u32 a, u8 b, u8 c)`; x/y are s32 locals
+    passed by address to `func_02061698`, `CampStatus_Unk_0d35c0` (returns
+    int here) and `func_020614b0`.
+  - fetch the record through a `static inline` `&work->records[index]` accessor
+    (a direct initializer swaps the record and index registers).
+  - write the repeated priorities as `(int)depth + 1`, `(int)depth + 2` and
+    `(long)depth + 2` at alternate sites, otherwise mwcc shares the additions.
+  - index `data_0213c514[index][0/1]` separately for each of the four box
+    words (top = [1], bottom = [1] + 14, left = [0], right = [0] + 12).
+  - tried on the loop: counter and colour types, declaration orders, inline
+    helpers, alternative priority expressions, K&R and struct parameters.
+  The permuter needed a command approval this session did not have.

@@ -36,7 +36,7 @@ void Unk0c855c_Unk_0ca58c(u32 *arg0)
   arg0[7] = 0;
 }
 
-int func_020c98ec(int record, u32 value, u32 mode);
+int func_020c98ec(int record, u32 value, int mode);
 /* Forward value with mode zero for the selected 0x60-byte record. */
 int Unk0c855c_Unk_0c9b90(int arg0,int arg1,u32 arg2)
 {
@@ -167,7 +167,8 @@ u32 Unk0c855c_Unk_0c92dc(Unk0c855cWork *arg0)
 u32 CampStatus_Unk_0d353c();
 void func_020616c0();
 void func_020ca2e4(u8 *arg);
-void func_020c9ee0();
+struct Unk0c855cPacket;
+void func_020c9ee0(u8 *arg, struct Unk0c855cPacket *packet);
 void func_0205bb68(void);
 /* Original 020ca550 initializes a nine-word callback descriptor; word 2
  * is preserved. Callback identities follow its two address relocations. */
@@ -320,12 +321,11 @@ void func_020c9cbc(int base, int first, int second, int third)
 /* Borrowed 0x60-byte record view; providers own the referenced handles. */
 typedef struct Unk0c855cRecord {
     s32 unk_0000, state, mode, unk_000c;
-    u8 pad_0010[8];
+    s32 unk_0010, unk_0014;
     s32 unk_0018, unk_001c, position, velocity, tick, duration, done;
     s16 unk_0034, unk_0036, unk_0038;
     u16 unk_003a;
-    s32 unk_003c;
-    u8 pad_0040[8];
+    s32 unk_003c, unk_0040, unk_0044;
     u32 handles[2];
     u32 effects[2];
     u32 unk_0058, unk_005c;
@@ -461,7 +461,7 @@ u32 func_020c9db4(u32 unused, u32 selector, int index, u32 handle)
 }
 
 void func_020c8b18(u8 *work);
-void func_020c85c8(u8 *work, int index, int mode);
+void func_020c85c8(u8 *arg, int index, int mode);
 int func_0205c704(u32 handle);
 int BattleTask_Unk_0481d4(void);
 /* Provider prefix with observed flags and four borrowed entity pointers. */
@@ -631,12 +631,14 @@ typedef struct Unk0c855cMessage {
     u32 words[16];
 } Unk0c855cMessage;
 
-/* Selector state consumed by func_020ca2e4: index word, state at +0x14, latch +0x18. */
+/* Selector work shared by the two callbacks: chosen index, enabled slots,
+ * selection state (0..5), confirm latch and a provider-supplied word. */
 typedef struct Unk0c855cSelector {
     s32 index;
-    u8 pad_0004[0x10];
+    s32 slots[4];
     s32 state;
     s32 active;
+    u32 unk_001c;
 } Unk0c855cSelector;
 
 int func_02053824(u32 player, u32 mask);
@@ -678,7 +680,7 @@ void func_020ca2e4(u8 *arg)
                 if (selector->index >= 4) {
                     selector->index = 0;
                 }
-            } while (*(s32 *)(arg + 4 + selector->index * 4) == 0);
+            } while (selector->slots[selector->index] == 0);
         }
     }
     if (moved == 1) {
@@ -728,5 +730,461 @@ void func_020ca2e4(u8 *arg)
         selector->active = 0;
         Unk0bc1a8_Unk_0bc9b4(Unk0bc1a8_GetHeaderWord(arg), 0);
         return;
+    }
+}
+
+/* Entity keys combine the low half of the slot word with the battle tag. */
+static inline u32 battleKey(u16 slot)
+{
+    return (slot & 0xffff) | 0x10000;
+}
+
+u32 *func_02044ec4(u32 id);
+int func_0205c390(u32 handle, int index);
+void func_0205c41c(u32 handle, int index);
+void func_0205c6e0(u32 handle);
+
+/* Start a transition on one borrowed 0x60-byte record (address in record).
+ * Returns 10 when command 2 has to delay for a changed battle value, else 0.
+ * The two-step delta assignment is what makes mwcc pick the original registers. */
+int func_020c98ec(int record, u32 command, int delayed)
+{
+    Unk0c855cRecord *r = (Unk0c855cRecord *)record;
+    int delta; int wait, i, current;
+    wait = 0;
+    r->tick = 0;
+    r->duration = 0;
+    r->done = 0;
+    r->unk_001c = 1;
+    r->velocity = 0;
+    switch (command) {
+    default:
+        break;
+    case 8:
+        r->duration = func_0205c390(data_02176bbc->unk_018c, 0);
+        r->unk_0018 = 1;
+        r->mode = 5;
+        r->state = 3;
+        i = 0;
+        do {
+            func_0205c41c(r->effects[i], 0);
+            func_0205c6e0(r->effects[i]);
+            i += 1;
+        } while (i < 2);
+        break;
+    case 1:
+        r->velocity = (-0x5000 - r->position) / 4;
+        r->duration = 4;
+        r->state = 2;
+        r->mode = 1;
+        if (delayed != 0) {
+            r->unk_001c = 0;
+            r->duration += 10;
+        }
+        break;
+    case 0:
+        r->unk_000c = 1;
+        delta = r->position;
+        delta = 0x38000 - delta;
+        r->velocity = delta / 50;
+        r->duration = 0x4B;
+        r->mode = 3;
+        break;
+    case 2:
+        switch (r->state) {
+        case 3:
+            r->state = 0;
+            r->done = 1;
+            break;
+        case 1:
+            r->unk_000c = 1;
+            delta = r->position;
+            delta = 0x38000 - delta;
+            r->velocity = delta / 25;
+            r->duration = 0x4B;
+            r->mode = 4;
+            break;
+        case 2:
+            r->state = 0;
+            r->velocity = (0 - r->position) / 4;
+            r->duration = 4;
+            r->mode = 2;
+            if (BattleTask_Unk_0481d4() != 0) {
+                current = func_0204ace4(func_02044ec4(battleKey(r->unk_0000)));
+                if ((r->unk_0034 != current) && (current != 0x12)) {
+                    r->unk_001c = 0;
+                    wait = 0xA;
+                    r->duration += 10;
+                }
+            }
+            break;
+        }
+        break;
+    case 3:
+        r->state = 3;
+        r->unk_0010 = 0;
+        r->done = 1;
+        break;
+    case 4:
+        r->unk_0010 = 1;
+        r->done = 1;
+        break;
+    case 5:
+        r->unk_0010 = 0;
+        r->done = 1;
+        break;
+    case 6:
+        r->unk_0014 = 1;
+        r->unk_0010 = 0;
+        r->done = 1;
+        break;
+    case 7:
+        r->unk_0014 = 0;
+        r->unk_0010 = 0;
+        r->done = 1;
+        break;
+    case 9:
+        r->unk_000c = 1;
+        delta = r->position;
+        delta = 0x38000 - delta;
+        r->velocity = delta / 50;
+        r->duration = 0x4B;
+        r->mode = 6;
+        break;
+    }
+    return wait;
+}
+
+/* Received request: a kind word followed by the same 68-byte descriptor that
+ * func_020ca2e4 sends; bit n of flags[0] marks words[n] as present. */
+typedef struct Unk0c855cPacket {
+    s32 kind;
+    Unk0c855cMessage message;
+} Unk0c855cPacket;
+
+/* Generic presence-checked word accessor; out is untyped so one helper serves
+ * every message word. The word is loaded before the flag test, as in the ROM. */
+static inline int Unk0c855cGet(Unk0c855cMessage *m, int n, void *out)
+{
+    u32 word;
+    if (m == 0) return 0;
+    word = m->words[n];
+    if (m->flags[n / 8] & (1 << (n % 8))) { *(u32 *)out = word; return 1; }
+    return 0;
+}
+
+static inline int Unk0c855cReadExtra(Unk0c855cMessage *m, u32 *out)
+{
+    if (out == 0) return 0;
+    return Unk0c855cGet(m, 4, out);
+}
+
+static inline void Unk0c855cClear(Unk0c855cMessage *m)
+{
+    int i;
+    for (i = 0; i < 2; i++) m->flags[i] = 0;
+    for (i = 0; i < 16; i++) m->words[i] = 0;
+}
+
+static inline int Unk0c855cReadState(Unk0c855cMessage *m, s32 *out)
+{
+    s32 value;
+    if (out == 0) return 0;
+    if (m == 0) return 0;
+    if (Unk0c855cGet(m, 3, &value)) { *out = value; return 1; }
+    return 0;
+}
+
+static inline int Unk0c855cReadIndex(Unk0c855cMessage *m, s32 *out)
+{
+    s32 value;
+    if (m == 0) return 0;
+    if (Unk0c855cGet(m, 4, &value)) { *out = value; return 1; }
+    return 0;
+}
+
+static inline void Unk0c855cPut(Unk0c855cMessage *m, int n, const void *value)
+{
+    m->words[n] = *(const u32 *)value;
+    m->flags[n / 8] |= 1 << (n % 8);
+}
+
+static inline void Unk0c855cPutIndex(Unk0c855cMessage *m, s32 value)
+{
+    Unk0c855cPut(m, 4, &value);
+}
+
+void Unk0bc1a8_Unk_0bc514(u8 *p, int kind, Unk0c855cMessage *message);
+
+/* Callback installed by Unk0c855c_InitCallbacks: reacts to a received request.
+ * Kinds 0/3 either apply a command-13 reply or rebuild the selectable slots;
+ * kind 1 sends the current selection back. */
+void func_020c9ee0(u8 *arg, Unk0c855cPacket *packet)
+{
+    Unk0c855cSelector *selector = (Unk0c855cSelector *)arg;
+    Unk0c855cMessage *received = &packet->message;
+    Unk0c855cMessage reply;
+    u32 command;
+    s32 selected;
+    int i;
+
+    if (received != 0) {
+        u32 word = received->words[0];
+        if (received->flags[0] & 1) command = word;
+    }
+    switch (packet->kind) {
+    case 0:
+    case 3:
+        if (command == 13) {
+            if (Unk0c855cReadExtra(received, &selector->unk_001c)) {
+                selector->active = 1;
+                Unk0bc1a8_Unk_0bc9b4(Unk0bc1a8_GetHeaderWord(arg), 0);
+                return;
+            }
+            selector->active = 0;
+            for (i = 0; i < 4; i++) {
+                Unk0c855c_Unk_0c9b90((int)data_02176bbc, i, 5);
+                Unk0c855c_Unk_0c9b90((int)data_02176bbc, i, 7);
+            }
+            Unk0c855c_Unk_0c9b90((int)data_02176bbc, selector->index, 4);
+            return;
+        }
+        if (!Unk0c855cReadState(received, &selector->state)) {
+            selector->state = 0;
+        }
+        selected = -1;
+        if (!Unk0c855cReadIndex(received, &selected)) {
+            selected = -1;
+        }
+        for (i = 0; i < 4; i++) {
+            selector->slots[i] = 1;
+            switch (selector->state) {
+            case 1:
+            case 2:
+            case 3:
+                if (i == 0) {
+                    selector->slots[i] = 0;
+                } else if (data_02176bbc->records[i].unk_003a == 7) {
+                    selector->slots[i] = 0;
+                }
+                break;
+            case 5:
+                if (selected != i) selector->slots[i] = 0;
+                break;
+            default:
+                if (data_02176bbc->records[i].unk_0000 < 0) selector->slots[i] = 0;
+                break;
+            }
+        }
+        if (selector->state == 4) {
+            for (i = 0; i < 4; i++) {
+                if (selector->slots[i] != 0) {
+                    Unk0c855c_Unk_0c9b90((int)data_02176bbc, i, 4);
+                }
+            }
+            return;
+        }
+        if (selected >= 0) {
+            selector->index = selected;
+        } else {
+            selector->index = 0;
+        }
+        if (selector->slots[selector->index] == 0) {
+            for (i = 0; i < 4; i++) {
+                if (selector->slots[i] != 0) {
+                    selector->index = i;
+                    break;
+                }
+            }
+        }
+        Unk0c855c_Unk_0c9b90((int)data_02176bbc, selector->index, 4);
+        break;
+    case 1:
+        for (i = 0; i < 4; i++) {
+            Unk0c855c_Unk_0c9b90((int)data_02176bbc, i, 5);
+            Unk0c855c_Unk_0c9b90((int)data_02176bbc, i, 7);
+        }
+        Unk0c855cClear(&reply);
+        reply.words[0] = Unk0bc1a8_GetHeaderWord(arg);
+        reply.flags[0] |= 1;
+        if (selector->active != 0) {
+            if (selector->state == 4) {
+                Unk0c855cPutIndex(&reply, 0);
+            } else {
+                Unk0c855cPutIndex(&reply, selector->index);
+                Unk0c855cPut(&reply, 3, &selector->unk_001c);
+            }
+        }
+        Unk0bc1a8_Unk_0bc514(arg, 1, &reply);
+        break;
+    case 2:
+    case 4:
+        break;
+    }
+}
+
+/* Work-area prefix: signed slot bytes of the party members, negative if empty. */
+typedef struct Unk0c855cParty {
+    u8 pad_0000[0x353];
+    s8 slots[4];
+} Unk0c855cParty;
+
+/* By-value vector taken by the entity setters below. */
+typedef struct Unk0c855cVec { s32 x, y, z; } Unk0c855cVec;
+/* Prefix of the hero/ally status blocks; only observed halfwords are named. */
+typedef struct Unk0c855cHero {
+    u8 pad_0000[0x12];
+    s16 unk_0012, unk_0014;
+    u8 pad_0016[6];
+    s16 unk_001c, unk_001e;
+    u8 pad_0020[0x4c];
+    u16 unk_006c;
+} Unk0c855cHero;
+typedef struct Unk0c855cAlly {
+    u8 pad_0000[0xa];
+    s16 unk_000a, unk_000c;
+    u8 pad_000e[0x10];
+    s16 unk_001e, unk_0020;
+    u8 pad_0022[0x12];
+    u16 unk_0034, unk_0036;
+} Unk0c855cAlly;
+
+int func_02049d80(u32 *entity, int which);
+int func_02049ce8(u32 *entity, int which);
+int func_0204a244(u32 *entity);
+void func_02049c0c(u32 *entity, Unk0c855cPoint point);
+void func_02049c88(u32 *entity, Unk0c855cVec vec);
+void func_02049cb8(u32 *entity, Unk0c855cVec vec);
+void func_02049c3c(u32 *entity, Unk0c855cPoint point);
+void func_02049c6c(u32 *entity, Unk0c855cPoint point);
+void CampStatus_Unk_0d35c0(u32 *handle, s32 *x, s32 *y);
+int func_02049d58(int value, int max);
+int Unk02ee5c_GetTierFromField70(u16 value);
+u8 *func_020a1428(int id);
+
+/* Refresh record index of work from the battle entity or party data. With
+ * mode 0 it first detects an occupant change and starts the matching
+ * transition (command 2, 0 or 9), returning early for the latter two. */
+void func_020c85c8(u8 *arg, int index, int mode)
+{
+    Unk0c855cResources *work = (Unk0c855cResources *)arg;
+    Unk0c855cRecord *record = &work->records[index];
+
+    if (mode != 0) {
+        record->state = 0;
+        record->done = 1;
+    } else {
+        int unchanged = 1;
+        int key = -1;
+        if (BattleTask_Unk_0481d4()) {
+            u32 *entity = Unk044904_Get_data_0215ee98()->entities[index];
+            if (entity != 0) key = (u16)*entity;
+        } else {
+            if (index == 0) {
+                key = 0;
+            } else {
+                int slot = ((Unk0c855cParty *)Unk02e000_GetWorkArea())->slots[index];
+                if (slot >= 0) key = slot + 1;
+            }
+        }
+        if (record->unk_0000 != key) {
+            if (record->unk_0000 < 0) {
+                Unk0c855c_Unk_0c9b90((int)arg, index, 2);
+            } else {
+                if (key < 0) {
+                    Unk0c855c_Unk_0c9b90((int)arg, index, 0);
+                    record->unk_0034 = 18;
+                    unchanged = 0;
+                } else {
+                    Unk0c855c_Unk_0c9b90((int)arg, index, 9);
+                    record->unk_0034 = 18;
+                    unchanged = 0;
+                }
+            }
+        }
+        record->unk_0000 = key;
+        if (!unchanged) return;
+    }
+    if (BattleTask_Unk_0481d4()) {
+        u32 *entity;
+        record->unk_0034 = 18;
+        entity = Unk044904_Get_data_0215ee98()->entities[index];
+        if (entity != 0) {
+            Unk0c855cPoint point;
+            Unk0c855cVec vec;
+            s32 x, y;
+            if (record->unk_0036 != func_02049d80(entity, 0)) {
+                record->unk_0036 = func_02049d80(entity, 0);
+                work->redraw = 1;
+            }
+            if (record->unk_0038 != (s16)func_02049d80(entity, 1)) {
+                record->unk_0038 = func_02049d80(entity, 1);
+                work->redraw = 1;
+            }
+            record->unk_003c = func_02049ce8(entity, 0);
+            record->unk_0040 = func_02049ce8(entity, 1);
+            record->unk_003a = func_0204a244(entity);
+            record->unk_0034 = func_0204ace4(entity);
+            point.x = index * 64 + 32;
+            record->unk_0044 = ((u8 *)entity)[0x1dd];
+            point.y = data_0213c50c[1];
+            func_02049c0c(entity, point);
+            vec.x = (((s16)point.x - 128) << 12) / 32;
+            vec.y = (-((s16)point.y - 96) << 12) / 32;
+            vec.z = 0;
+            func_02049c88(entity, vec);
+            func_02049cb8(entity, vec);
+            point.y = 148;
+            func_02049c3c(entity, point);
+            x = 0;
+            y = 0;
+            CampStatus_Unk_0d35c0(&record->unk_005c, &x, &y);
+            point.x = x;
+            point.y = y;
+            func_02049c6c(entity, point);
+            record->unk_0000 = (u16)*entity;
+        } else {
+            record->unk_0000 = -1;
+            if (record->state != 1 && mode != 0) record->state = 1;
+        }
+    } else {
+        record->unk_0034 = -1;
+        if (index == 0) {
+            Unk0c855cHero *hero = (Unk0c855cHero *)Unk02e000_Thunk_0202e788();
+            if (record->unk_0036 != hero->unk_001c) {
+                record->unk_0036 = hero->unk_001c;
+                work->redraw = 1;
+            }
+            if (record->unk_0038 != hero->unk_001e) {
+                record->unk_0038 = hero->unk_001e;
+                work->redraw = 1;
+            }
+            record->unk_003c = func_02049d58(hero->unk_001c, hero->unk_0012);
+            record->unk_0040 = func_02049d58(hero->unk_001e, hero->unk_0014);
+            record->unk_003a = hero->unk_006c;
+            record->unk_0044 = Unk02ee5c_GetTierFromField70(record->unk_003a);
+            record->unk_0000 = 0;
+        } else {
+            int slot = ((Unk0c855cParty *)Unk02e000_GetWorkArea())->slots[index];
+            if (slot >= 0) {
+                Unk0c855cAlly *ally = (Unk0c855cAlly *)Unk02e000_GetAreaRecord(slot);
+                if (record->unk_0036 != ally->unk_001e) {
+                    record->unk_0036 = ally->unk_001e;
+                    work->redraw = 1;
+                }
+                if (record->unk_0038 != ally->unk_0020) {
+                    record->unk_0038 = ally->unk_0020;
+                    work->redraw = 1;
+                }
+                record->unk_003c = func_02049d58(ally->unk_001e, ally->unk_000a);
+                record->unk_0040 = func_02049d58(ally->unk_0020, ally->unk_000c);
+                record->unk_003a = ally->unk_0034;
+                record->unk_0044 = func_020a1428(ally->unk_0036)[5];
+                record->unk_0000 = slot + 1;
+            } else {
+                record->unk_0000 = -1;
+                if (record->state != 1 && mode != 0) record->state = 1;
+            }
+        }
     }
 }

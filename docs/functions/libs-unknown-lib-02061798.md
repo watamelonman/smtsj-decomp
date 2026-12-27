@@ -1,5 +1,7 @@
 # libs/unknown/lib_02061798
 
+`func_02062a88` (M2-T1073) is also matched.
+
 Fifty-five functions of this TU are reconstructed from the original ARM
 instructions and match at 100%: seven from M2-T1057, eight from M2-T1058,
 eight from M2-T1059, the eight covered by M2-T1060, the eight covered by
@@ -1158,3 +1160,14 @@ dispatcher or sprite tables. The names retain the original linker symbols.
   helper, varying the loop and cursor branches, and a bounded permuter
   run left the swap unresolved. Keep the delinked implementation.
   Open a scratch with `python3 tools/decompme.py scratch func_02065078 --write /tmp/sj_02065078`.
+
+## func_02062a88 — 1656 bytes (M2-T1073)
+
+`s32 func_02062a88(s32 code, void *vec, Unk061798Stream *cursor)` expands a
+text command code (0x8065..0x8098) by appending the substituted text to `vec`
+through `func_020634a0`. When `func_0204f8c0(code)` is nonzero the operand is
+the halfword after the cursor. It returns `func_0204f8d8(code)`, or 0 outside
+the range. The caller `func_02063100` passes a nonzero result to
+`func_02063364` as the skip count. The name stays neutral: the callees do not
+establish what every code means.
+

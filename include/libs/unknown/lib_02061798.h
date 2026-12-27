@@ -87,6 +87,21 @@ typedef struct Unk061798Font {
     s32 unk_0034;
 } Unk061798Font;
 
+/* Borrowed 8-byte entry read by func_02062a88: two halfwords forwarded to
+ * Unk0d297c_Unk_0d3034 and a word printed through a format string. */
+typedef struct Unk061798IdEntry {
+    u16 unk_0000;
+    u16 unk_0002;
+    u32 unk_0004;
+} Unk061798IdEntry;
+
+/* Borrowed prefix of the func_020cb1a0 record; only the byte at +0x22 is
+ * read by func_02062a88. */
+typedef struct Unk061798NameRecord {
+    u8 pad_0000[0x22];
+    u8 unk_0022;
+} Unk061798NameRecord;
+
 /* Descriptor at data_0216b5a0: data_0216b5a8 follows it immediately in bss,
  * matching the +0 pointer and the 1024-byte extent cleared by func_02063920. */
 typedef struct Unk061798Buffer {
