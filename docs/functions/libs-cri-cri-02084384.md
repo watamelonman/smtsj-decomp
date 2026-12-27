@@ -105,10 +105,10 @@ None.
 
 A public-source search for CRI/ADX source again found no matching DS runtime
 implementation (the CRI C# ADX LE and 3s-decomp pages do not contain this
-decoder). The function was reconstructed from the delinked ARM instructions and
-reaches 99.23% in objdiff, but is not defined in C: the TU keeps linking
-`func_02084a10` from the delink so the match gate still sees all other C
-definitions at 100% and the checksum gate keeps the original image.
+decoder). The reconstruction follows the delinked ARM instructions. The
+definition is not in C: the TU keeps linking `func_02084a10` from the delink
+so the match gate still sees all other C definitions at 100% and the checksum
+gate keeps the original image.
 
 | Function | Evidence and contract |
 | --- | --- |
@@ -116,27 +116,32 @@ definitions at 100% and the checksum gate keeps the original image.
 
 ### M2-T717 hard list
 
-`func_02084a10` is implemented and validated at 99.23% but left out of the C
-definition until a human can fix the final callee-saved register choice.
+`func_02084a10` (1344 bytes) stays on the delink. A C reconstruction of the
+same size (340 instructions) reaches 96.80% in objdiff. mwccarm 2.0/sp1p5
+colours the first call result (`unk_024` / later `02086184`) in `r4` and the
+decode length in `r6`/`r5`; the original keeps length in `r4` and that call
+result in `r6`. The same swap shows up at every use, and it also shifts the
+scratch register for `unk_032` (`r1` vs `r7`) and the store/load interleave
+after resample.
 
-The best source form keeps the full instruction order and size (1344 bytes) and
-differs only in one register pair: the target keeps the decode length in `r4`
-and the consumed count in `r6`, while mwccarm 2.0/sp1p5 swaps them (`r6`/`r4`).
-The same swap appears at every use in the function, and all other registers,
-stack offsets, literals, branches and calls match.
+Tried without reaching 100%:
 
-Tried without reaching 100%: all 5040 declaration orders of the seven scalar
-locals; signed and unsigned variants of every integer local; `s16`/`u16`/`u32`
-length and source-length views; pointer-type variants for the staging buffer;
-all 127 combinations of the scoped `opt_{lifetimes,propagation,deadcode,
-deadstore,cse,strength,loop_invariants}` pragmas (`opt_propagation off` gives
-the best 99.23%); splitting/aliasing the length, consumed and child-return
-locals; reusing the loop counter; source/statement reordering in the fast,
-failure, resample and submit paths; and absolute-address-free layouts. Every
-variant preserves the same body and size or regresses, so this is a register
-tie-break rather than a missing behaviour.
+- Declaration order of `length` / `source` / `used` / `consumed` / `half`
+  only rotates `r5`/`r6`; the first `blx` return stays in `r4`.
+- Reusing `length`/`source` for the two-voice `unk_024` results (so those
+  paths share the original `r4`/`r5` homes) and a nested `other` for the
+  stereo `02086184` compare.
+- `u16` length/consumed/half (352 instructions, extra narrowing).
+- Splitting `avail` from `used`; `register` locals; dummy early stores.
+- Writing the two-voice arm first (`unk_003 != 1`) does give `length` in
+  `r4` there, but flips `bne`/`beq` and still colours the one-entry `unk_024`
+  result in `r4`.
+- Scoped `opt_propagation off`, `opt_common_subs off`, `opt_lifetimes off`,
+  `opt_strength_reduction off` and `opt_rotateloops off` as already used
+  elsewhere in this repo. `opt_propagation off` is the best at 96.80%.
+- m2c of the delinked body; its `u16 var_r4` length guess does not match the
+  original `ldr r4, [sp, #0x24]` 32-bit chunk-size load.
 
-A human can use `tools/decompme.py` (platform `nds_arm9`) to try a scratch. The
-starting source is the 99.23% variant; no assembly replacement or byte blob was
-added. The unmatched definition was removed so the gate and image remain
-correct.
+A human can use `tools/decompme.py` (platform `nds_arm9`) to open a scratch.
+No assembly replacement or byte blob was added. The unmatched definition was
+removed so the gate and image remain correct.

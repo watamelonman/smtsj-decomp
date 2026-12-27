@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T717: leave CRI `func_02084a10` on the delink (r4/r6 length vs call-result colouring); keep the player voice/stage views used by the matched slot helpers.
 - MSL: matched the cosine kernel, ldexp, decimal power-of-two and decimal
   subtraction (`__minus_dec`) routines in `libs/MSL/msl_02017850.c` (M2-T1102);
   the sine kernel and three hand-written runtime routines stay delinked.
@@ -146,7 +147,6 @@
 - M2-T733 matched eight CRI 0207f504 path, format, state-dispatch and completion routines in `cri_0207f504.c`.
 - M2-T732 matched eight CRI player routines covering queries, state changes and source setup in `cri_0207f504.c`.
 
-- M2-T717: document the CRI 02084384 decode entry `func_02084a10` as a hard register-allocation case; the TU continues linking it from the delink.
 - Match eight sdk_020519e8 display, frame update, fade, OAM and file-load helpers.
 - M2-T711: Match eight more CRI 02085b80 helpers for record allocation, playback and circular-buffer accounting.
 - Match eight CRI player routines for setup, slot allocation, release, flags, rate and pan.
