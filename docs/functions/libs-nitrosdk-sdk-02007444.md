@@ -44,10 +44,17 @@ The C definitions retain the original delink symbols.
 - `void func_02008454(void)` — MIi_FIFOCallback in mi_dma_gxcommand.c. Sends the next chunk (at most `0x1d8` bytes) to the geometry FIFO at `0x04000400`; the last chunk also installs `func_02008500`.
 - `void func_02008560(u32 dmaNo, const void *src, u32 length, void (*callback)(void *), void *argument)` — MI_SendGXCommandAsyncFast in mi_dma_gxcommand.c. Waits for `isBusy`, then starts one FIFO-timed DMA (`0xfc400000 | length/4`) that finishes in `func_02008618`.
 
+- `void func_020076dc(AlarmPrefix *alarm, u64 fire)` — OSi_InsertAlarm (os_alarm.c). The start tick at +0x24 and period at +0x1c determine the next periodic deadline. Equal deadlines retain queue order.
+- `void func_0200790c(void)` — OSi_ArrangeTimer (os_alarm.c). Stops timer 1, sets the IRQ check bit at DTCM +0x3ff8 and dispatches the head if due. A periodic callback can cancel rearming by clearing its period.
+- `void func_02007dc4(u32 buffer[8])` — OS_GetLowEntropyData (os_entropy.c). Combines VCOUNT, tick, firmware MAC, GX status, RTC, microphone, touch, RSSI and key samples. The two volatile tick reads at data_021525c0 are separate.
+- `void func_0200801c(u32 dmaNo, void *dst, u32 data, u32 size, void (*callback)(void *), void *argument)` — MI_DmaFill32Async (mi_dma.c). Uses the per-channel fill register at 0x040000e0 + 4 × dmaNo and enables completion IRQs only for a callback.
+- `void func_0200835c(u32 dmaNo, const void *src, u32 length, void (*callback)(void *), void *argument)` — MI_SendGXCommandAsync (mi_dma_gxcommand.c). Waits for FIFO under-half, saves the GX interrupt condition and handler, then starts the first chunk via func_02008454.
+
 ## Hard list for decomp.me
 
 These remain in the delink. Probes used mwccarm 2.0/sp1p5 targeting ARM946E.
 
+- `void func_02007ba4(u32 parameter)` — OS_ResetSystem (os_reset.c). SJ masks IRQs before stopping DMA, writes the parameter to 0x027ffc20 and sends PXI command 16. The SDK uses assembly to replace SP before reset. SJ loads 0x027e3f80 and 0x400 separately, subtracts, executes `mov sp, r0` and calls func_01ff81e4. C probes with `__set_SP` and `__setsp` folded the address to 0x027e3b80 and emitted external calls. Neither switched stacks. Retained the delink.
 - `void func_020078fc(void *arg)` — OSi_AlarmHandler in OS_alarm.c, a hand-written `asm void` wrapper: `stmfd sp!, {r0, lr} ; bl OSi_ArrangeTimer (func_0200790c) ; ldmfd sp!, {r0, lr} ; bx lr`. A void call compiles to a 12-byte interworking tail (`ldr ip, [pc] ; bx ip`). Returning `arg` is 20 bytes (`push {r4, lr} ; mov r4, r0 ; bl ; mov r0, r4 ; pop {r4, pc}`). mwccarm never preserves incoming r0 across the call or splits the return into `ldmfd` plus `bx lr` (same gap as `func_02007324` in sdk_02005c80). See DEC-558.
 - `u32 func_02007a44(void)` — OS_EnableInterrupts in OS_system.c: `mrs r0, cpsr ; bic r1, r0, #0x80 ; msr cpsr_c, r1 ; and r0, r0, #0x80 ; bx lr`. mwccarm has no CPSR intrinsic; the `__get_CPSR`/`__mrs` probes recorded in DEC-556 emit external calls. See DEC-558.
 - `u32 func_02007a58(void)` — OS_DisableInterrupts in OS_system.c: `mrs r0, cpsr ; orr r1, r0, #0x80 ; msr cpsr_c, r1 ; and r0, r0, #0x80 ; bx lr` (20 bytes). Sibling of `func_02007a44`; same CPSR-intrinsic gap. See DEC-559.

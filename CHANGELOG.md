@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T742: match NitroSDK alarm insertion and dispatch, low-entropy sampling, asynchronous DMA fill and chunked GX submission. OS_ResetSystem remains delinked for its stack switch.
 - M2-T741: match NitroSDK `OS_GetTick`, `OSi_SetTimer`, `OS_CancelAlarm`, `OSi_UnlockVram`, `MI_DmaCopy32Async`, `MIi_CheckAnotherAutoDMA`, `MIi_FIFOCallback` and `MI_SendGXCommandAsyncFast` in `sdk_02007444.c`.
 - M2-T740: match NitroSDK `OS_InitTick`, `OS_SetAlarm`, `OS_GetOwnerInfo`, `MI_DmaFill32`, `MI_DmaCopy32`, `MI_DmaCopy16`, `MI_WaitDma` and `MI_StopDma` in `sdk_02007444.c`.
 - M2-T739: match NitroSDK `OSi_CountUpTick`, `OS_InitAlarm`, `OS_InitVAlarm`, `OS_InitReset`, `OSi_InitVramExclusive`, `MIi_CheckDma0SourceAddress` and `MIi_DMACallback` in `sdk_02007444.c`; `MIi_CpuCopy16` stays on the hard list as handwritten SP1P3 conditional-asm.

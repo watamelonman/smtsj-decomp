@@ -12,6 +12,7 @@ typedef struct AlarmPrefix {
     struct AlarmPrefix *prev;
     struct AlarmPrefix *next;
     u64 period;
+    u64 start;
 } AlarmPrefix;
 
 /** Borrowed prefix of the firmware user settings at 0x027FFC80. */
@@ -229,5 +230,20 @@ void func_02008454(void);
 
 /** MIi_CheckAnotherAutoDMA: terminates on a conflicting DMA0-2 start timing. */
 void func_02008284(u32 dmaNo, u32 dmaType);
+
+/** Insert with IRQs disabled. Periodic alarms derive fire from start in ticks. */
+void func_020076dc(AlarmPrefix *alarm, u64 fire);
+
+/** Timer 1 dispatch for the SDK alarm interrupt wrapper. */
+void func_0200790c(void);
+
+/** Fill eight words with low-entropy system samples. */
+void func_02007dc4(u32 buffer[8]);
+
+/** Fill size bytes (multiple of four). Keep dst valid through completion. */
+void func_0200801c(u32 dmaNo, void *dst, u32 data, u32 size, void (*callback)(void *), void *argument);
+
+/** Send length bytes of GX commands. Keep src valid through completion. */
+void func_0200835c(u32 dmaNo, const void *src, u32 length, void (*callback)(void *), void *argument);
 
 #endif

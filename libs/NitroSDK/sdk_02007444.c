@@ -20,7 +20,10 @@ extern void func_0200a430(u32 tag, void (*callback)(u32, u32, s32));
 extern s32 func_0200a4a0(u32 tag, u32 data, s32 error);
 extern void func_02008904(const void *src, void *dst, u32 size);
 extern void func_020059a8(u32 mask);
-extern void func_020076dc(AlarmPrefix *alarm, u64 fire);
+extern u8 data_027e0000[];
+extern volatile u64 data_021525c0;
+extern void (*func_02005860(u32 mask))(void);
+extern void func_01ff8530(u32 dmaNo, const void *src, void *dst, u32 control);
 extern void func_01ff84c0(u32 dmaNo, const void *src, void *dst, u32 control);
 extern void func_01ff8554(u32 dmaNo, const void *src, void *dst, u32 control);
 extern void func_0200866c(const void *src, void *dst, u32 size);
@@ -634,4 +637,175 @@ void func_02008284(u32 dmaNo, u32 dmaType)
             func_02007e94();
         }
     }
+}
+
+/** OSi_InsertAlarm in os_alarm.c. Keep equal deadlines in insertion order
+ * and advance periodic alarms from their original start tick. */
+void func_020076dc(AlarmPrefix *alarm, u64 fire)
+{
+    AlarmPrefix *prev;
+    AlarmPrefix *next;
+
+    if (alarm->period) {
+        u64 tick = func_02007550();
+        fire = alarm->start;
+        if (fire < tick) {
+            fire += alarm->period * ((tick - fire) / alarm->period + 1);
+        }
+    }
+    alarm->fire = fire;
+    for (next = data_021525c8.head; next; next = next->next) {
+        if ((s64)(fire - next->fire) >= 0) {
+            continue;
+        }
+        alarm->prev = next->prev;
+        next->prev = alarm;
+        alarm->next = next;
+        prev = alarm->prev;
+        if (prev) {
+            prev->next = alarm;
+        } else {
+            data_021525c8.head = alarm;
+            func_02007600(alarm);
+        }
+        return;
+    }
+    alarm->next = 0;
+    prev = data_021525c8.tail;
+    data_021525c8.tail = alarm;
+    alarm->prev = prev;
+    if (prev) {
+        prev->next = alarm;
+    } else {
+        data_021525c8.head = data_021525c8.tail = alarm;
+        func_02007600(alarm);
+    }
+}
+
+/** OSi_ArrangeTimer in os_alarm.c. Acknowledge timer 1, dispatch the due
+ * callback and recheck its period in case it cancelled itself. */
+void func_0200790c(void)
+{
+    u64 tick;
+    AlarmPrefix *alarm;
+    AlarmPrefix *next;
+    void (*handler)(void *);
+
+    *(volatile u16 *)0x04000106 = 0;
+    func_020059d8(16);
+    *(volatile u32 *)((u32)data_027e0000 + 0x3ff8) |= 16;
+    tick = func_02007550();
+    alarm = data_021525c8.head;
+    if (!alarm) {
+        return;
+    }
+    if (tick < alarm->fire) {
+        func_02007600(alarm);
+        return;
+    }
+    next = alarm->next;
+    data_021525c8.head = next;
+    if (!next) {
+        data_021525c8.tail = 0;
+    } else {
+        next->prev = 0;
+    }
+    handler = alarm->handler;
+    if (!alarm->period) {
+        alarm->handler = 0;
+    }
+    if (handler) {
+        handler(alarm->argument);
+    }
+    if (alarm->period) {
+        alarm->handler = handler;
+        func_020076dc(alarm, 0);
+    }
+    if (data_021525c8.head) {
+        func_02007600(data_021525c8.head);
+    }
+}
+
+/** OS_GetLowEntropyData in os_entropy.c. Sample timing, MAC, RTC, mic
+ * and input state into eight caller-owned words. */
+void func_02007dc4(u32 buffer[8])
+{
+    const u8 *work = (const u8 *)0x027ffc00;
+    const u8 *mac = work + 0xf4;
+
+    u32 vcount = *(volatile u16 *)0x04000006;
+    buffer[0] = (vcount << 16) | func_020075f0();
+    buffer[1] = ((u32)*(const u16 *)(mac + 4) << 16) ^ (u32)data_021525c0;
+    buffer[2] = (u32)(data_021525c0 >> 32) ^ *(const u32 *)mac ^ *(const u32 *)(work + 0x3c);
+    buffer[2] ^= *(volatile u32 *)0x04000600;
+    buffer[3] = *(const u32 *)(work + 0x1e8);
+    buffer[4] = *(const u32 *)(work + 0x1ec);
+    buffer[5] = ((u32)*(const u16 *)(work + 0x394) << 16) ^ *(const u32 *)(work + 0x390);
+    buffer[6] = ((u32)*(const u16 *)(work + 0x3aa) << 16) | *(const u16 *)(work + 0x3ac);
+    buffer[7] = ((u32)*(const u16 *)(work + 0x398) << 16) |
+                (*(volatile u16 *)0x04000130 | *(volatile u16 *)0x027fffa8);
+}
+
+/** Keep the channel fill register stable until DMA has been programmed. */
+static inline void StartFill(u32 dmaNo, u32 data, void *dst, u32 control)
+{
+    u32 enabled = func_02007a58();
+    volatile u32 *fill = &((volatile u32 *)0x040000e0)[dmaNo];
+
+    *fill = data;
+    func_01ff8530(dmaNo, (const void *)fill, dst, control);
+    (void)func_02007a6c(enabled);
+}
+
+/** MI_DmaFill32Async in mi_dma.c. Empty fills complete synchronously. */
+void func_0200801c(u32 dmaNo, void *dst, u32 data, u32 size, void (*callback)(void *), void *argument)
+{
+    if (!size) {
+        if (callback) {
+            callback(argument);
+        }
+        return;
+    }
+    func_02008178(dmaNo);
+    if (callback) {
+        func_020058ec(dmaNo, callback, argument);
+        StartFill(dmaNo, data, dst, 0xc5000000 | (size / 4));
+    } else {
+        StartFill(dmaNo, data, dst, 0x85000000 | (size / 4));
+    }
+}
+
+/** MI_SendGXCommandAsync in mi_dma_gxcommand.c. Borrow the FIFO IRQ
+ * until the final chunk completes and func_02008500 restores it. */
+void func_0200835c(u32 dmaNo, const void *src, u32 length, void (*callback)(void *), void *argument)
+{
+    u32 enabled;
+    volatile u32 *status = (volatile u32 *)0x04000600;
+
+    if (!length) {
+        if (callback) {
+            callback(argument);
+        }
+        return;
+    }
+    while (data_02152604.isBusy) {
+    }
+    while (!(((*status & 0x07000000) >> 24) & 2)) {
+    }
+    data_02152604.isBusy = 1;
+    data_02152604.dmaNo = dmaNo;
+    data_02152604.src = (u32)src;
+    data_02152604.length = length;
+    data_02152604.callback = callback;
+    data_02152604.arg = argument;
+    func_02008308(dmaNo, (u32)src, length, 0);
+    func_02008178(dmaNo);
+    enabled = func_02007a58();
+    data_02152604.fifoCond = (*status & 0xc0000000) >> 30;
+    data_02152604.fifoFunc = func_02005860(0x200000);
+    *status = (*status & ~0xc0000000) | 0x40000000;
+    func_020057d8(0x200000, func_02008454);
+    func_020059a8(0x200000);
+    func_02008454();
+    (void)func_02007a6c(enabled);
 }
