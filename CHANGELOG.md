@@ -2,6 +2,10 @@
 
 ## Unreleased
 - M2-T1110: matched the caption and choice-row draw routine `func_02065078` in `libs/unknown/lib_02061798.c` at 100% objdiff.
+- M1-T1145: matched `func_020c8ce0` in `game/unit_020c855c` (record/effect handle setup, resource attachment and display initialization).
+- M2-T1115: Match the CRI ADX AINF header reader `func_0207b510` in `libs/CRI/cri_0207adc4.c`.
+- M2-T1114: Match the CRI mono 4-bit ADX decoder `func_0207b784` in `libs/CRI/cri_0207adc4.c`.
+- M1-T933: matched `func_020c98ec`, `func_020c9ee0` and `func_020c85c8` in `game/unit_020c855c`; `func_020c92f0` remains original (hard list).
 - M2-T1073: matched the text command expander `func_02062a88` in `libs/unknown/lib_02061798.c`.
 - M1-T005: matched the tail-branch function `func_0212ee24` in `src/game/unit_0212ee24.c`. Its target has no symbol yet, so the TU cannot be marked complete (see `docs/functions/game-unit-0212ee24.md`).
 - M2-T970: Match texture and palette sizing and pixel extent decoding in `func_0205aa78`. The quad draw routine remains delinked.

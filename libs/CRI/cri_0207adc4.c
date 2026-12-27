@@ -456,6 +456,130 @@ s32 func_0207b318(const u8 *data, s32 size, s32 *field_00, s16 *field_02,
     return 0;
 }
 
+/* 16-byte identifier carried by the AINF record; a struct so it copies as a block. */
+typedef struct Unk0207adc4AinfId {
+    u8 bytes[16];
+} Unk0207adc4AinfId;
+
+/** Read the AINF record of an ADX header (parallels ADX_DecodeInfoAinf).
+ * The record follows the 20-byte base header (32 bytes for version 4), the
+ * four-byte loop prefix and, when the loop count is nonzero, one 20-byte loop.
+ * Errors from 0207b160 are returned unchanged; short data or a short header
+ * length returns -1, a wrong marker or a missing "AINF" tag (0x41494e46)
+ * returns -2. ainf_length is cleared first so it reads 0 on every failure.
+ * field_18 and field_1c (two halfwords) are named by their record offsets. */
+s32 func_0207b510(const u8 *data, s32 size, s32 *ainf_length, Unk0207adc4AinfId *data_id,
+                  s16 *field_18, s16 *field_1c)
+{
+    u8 version;
+    u8 flags;
+    s32 result;
+    s32 need;
+    s32 offset;
+    s16 loop_count;
+    const u8 *ainf;
+    const s8 *tail;
+
+    *ainf_length = 0;
+    result = func_0207b160(data, size, &version, &flags);
+    if (result != 0)
+        return result;
+    /* Two adds as in the ROM: 24 + 36 bytes, plus 12 for version 4. */
+    need = 24;
+    need += 36;
+    if (version == 4)
+        need += 12;
+    if (size < need)
+        return -1;
+    if ((u16)swapHeaderWord(*(const u16 *)data) != 0x8000)
+        return -2;
+    if (swapHeaderWord(*(const s16 *)(data + 2)) < need - 4)
+        return -1;
+    offset = 20;
+    if (version == 4)
+        offset += 12;
+    loop_count = swapHeaderWord(*(const s16 *)(data + offset + 2));
+    offset += 4;
+    if (loop_count != 0)
+        offset += 20;
+    ainf = data + offset;
+    if ((((u32)ainf[0] << 24) | (ainf[1] << 16) | (ainf[2] << 8) | ainf[3]) != 0x41494e46)
+        return -2;
+    *ainf_length = swapHeaderLong(*(const s32 *)(ainf + 4));
+    *data_id = *(const Unk0207adc4AinfId *)(data + (offset + 8));
+    /* The signed-byte view makes mwcc recompute the record address, as the ROM
+     * does, instead of reusing ainf. */
+    tail = (const s8 *)data + offset;
+    *field_18 = swapHeaderWord(*(const s16 *)(tail + 24));
+    field_1c[0] = swapHeaderWord(*(const s16 *)(tail + 28));
+    field_1c[1] = swapHeaderWord(*(const s16 *)(tail + 30));
+    return 0;
+}
+
+/* Signed value added to every decoded sample (bss). */
+extern s32 data_0217291c;
+/* Sixteen words mapping a low nibble to its value. The ROM loads the address
+ * 0x0212ebd0 from the literal pool; symbols.txt has no symbol there yet. */
+extern const s32 data_0212ebd0[];
+
+/* Saturate a decoded sample to the signed 16-bit range. A macro because the
+ * sample stays in its 32-bit history variable. */
+#define UNK0207ADC4_CLAMP16(x)        \
+    if (x > 0x7fff || x < -0x8000)    \
+        x = x < -0x8000 ? -0x8000 : x > 0x7fff ? 0x7fff : x
+
+/** Decode count 4-bit ADX blocks of one channel into 32 samples each (parallels
+ * ADX_DecodeMono4): a big-endian scale header XORed with a running key, then 16
+ * data bytes, predicted from the two previous samples with the 4.12
+ * coefficients k0/k1. history holds those two samples, newest first, and *key
+ * advances once per block as (key * key_mul + key_add) & 0x7fff. Return count,
+ * or the number of blocks decoded when a header with bit 15 set stops the
+ * stream early; history is not written back in that case. Called by 020809b8. */
+s32 func_0207b784(const s16 *src, s32 count, s16 *dst, s16 *history, s16 k0,
+                  s16 k1, s16 *key, s16 key_mul, s16 key_add)
+{
+    /* The declaration order is what reproduces the ROM's register allocation. */
+    s32 i;
+    const s8 *data;
+    s32 newest;
+    s32 byte;
+    s16 header;
+    s16 scale;
+    s32 j;
+    s32 older;
+
+    newest = history[0];
+    older = history[1];
+    for (i = 0; i < count; i++) {
+        header = swapHeaderWord(*src);
+        if (header & 0x8000)
+            return i;
+        scale = ((header ^ *key) & 0x1fff) + 1;
+        *key = *key * key_mul + key_add;
+        *key &= 0x7fff;
+        src++;
+        data = (const s8 *)src;
+        for (j = 0; j < 32; j += 2) {
+            byte = *data++;
+            /* The high nibble is signed by the arithmetic shift. */
+            older = (byte >> 4) * scale + ((k0 * newest + k1 * older) >> 12);
+            older += data_0217291c;
+            UNK0207ADC4_CLAMP16(older);
+            *dst++ = older;
+            /* byte is reused for the table value to match the ROM. */
+            byte = data_0212ebd0[byte & 0xf];
+            newest = byte * scale + ((k0 * older + k1 * newest) >> 12);
+            newest += data_0217291c;
+            UNK0207ADC4_CLAMP16(newest);
+            *dst++ = newest;
+        }
+        src = (const s16 *)data;
+    }
+    history[0] = newest;
+    history[1] = older;
+    return count;
+}
+
 /* Called with 2.0 and with a non-negative product below, so 0201d8c4 behaves
  * as sqrt; 0201b27c receives 2*pi*cutoff/rate, i.e. cos. Names stay neutral. */
 extern double func_0201d8c4(double x);
