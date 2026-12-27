@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2-T1105: document NitroSDK `OS_DisableInterrupts`, `OS_RestoreInterrupts` and the IRQ+FIQ pair (`func_02007a58`/`func_02007a6c`/`func_02007a84`/`func_02007a98`) on the `sdk_02007444` hard list as handwritten `mrs`/`msr` bodies (See DEC-559).
 - M1-T1144: document the kind-3 select input callback `func_020c25d0` on the hard list in `game/unit_020bd5f0` (best compiled draft 11228/10948 bytes, frame 0x270 vs 0x278); it stays linked from the delink.
 
 - M1-T993: match all eight ScanVisor drawing, refresh and interaction functions in `src/ScanVisor.c`, including `func_020a4a70` at 100% via typed integer-to-float conversion helpers.

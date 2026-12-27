@@ -115,6 +115,11 @@ stack-owned only while one open/read/close sequence runs.
 view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
 helpers; callers retain the lock storage and the OS boot state owns it.
 
+`include/libs/NitroSDK/sdk_02007444.h` exposes the caller-owned OSAlarm prefix
+(`handler`, `argument`, `tag`) and typed OSIntrMode interrupt helpers. Callers
+retain saved CPSR I/F bits; the four `mrs`/`msr` bodies stay linked from the
+delink (See DEC-559). The helpers depend only on base types.
+
 `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
 module work singleton `data_02175ce8`: the word at +0x18, the halfword count at
 +0x1e, the words at +0x20 and +0x28 and the VRAM selector at +0x54, plus accessor and heap/teardown thunk prototypes.
