@@ -1030,9 +1030,9 @@ extern void *func_020119c0(void *destination, int value, u32 size);
 extern AcsvhlWork *func_0208d1fc(AcsvhlWork *work, u32 size);
 extern s32 func_0208d258(AcsvhlWork *self);
 extern void func_0208d328(AcsvhlWork *self, void *value);
-extern s32 func_0208b4fc(Cri0208aba0Entry *entry, s32 argument, u8 *buffer,
-    u32 size);
-extern s32 func_0208cb00(Cri0208aba0Record *record);
+extern s32 func_0208b4fc(Cri0208aba0Entry *entry, Cri0208aba0Config *config,
+    u8 *buffer, s32 size);
+extern s32 func_0208cb00(Cri0208aba0Record *record, s32 level);
 
 /** ACSSVR_Init body: the failure message at data_02148df0 reads
  * "E2003053001 ACSSVR_Init : Failed to initialize VHL.", and the server task
@@ -1072,7 +1072,8 @@ s32 func_0208ae80(Cri0208aba0Entry *entry)
  * 0xe0-byte entry from the caller's buffer through func_0208b4a0 and hands the
  * rest of the buffer to func_0208b4fc. On either failure the entry is released
  * with func_0208b0c4 and 0 is returned; otherwise the new entry. */
-Cri0208aba0Entry *func_0208afe8(Cri0208aba0Entry *owner, s32 argument,
+Cri0208aba0Entry *func_0208afe8(Cri0208aba0Entry *owner,
+    Cri0208aba0Config *config,
     u8 *buffer, u32 size)
 {
     s32 i;
@@ -1096,7 +1097,7 @@ Cri0208aba0Entry *func_0208afe8(Cri0208aba0Entry *owner, s32 argument,
         func_0208b0c4(owner, entry);
         return 0;
     }
-    if (func_0208b4fc(entry, argument, buffer, size) != 0)
+    if (func_0208b4fc(entry, config, buffer, size) != 0)
         return entry;
     func_0208b494(data_02148ec8);
     func_0208b0c4(owner, entry);
@@ -1731,7 +1732,7 @@ void func_0208c8ec(Cri0208aba0Record *record)
          * loads it from the literal pool (no named constant survives). */
         record->unk_020 = record->unk_020 >= 0x316938 ? 0x316938
                                                       : record->unk_020;
-        record->unk_01c = func_0208cb00(record);
+        record->unk_01c = func_0208cb00(record, record->unk_020);
         if ((record->unk_004 > 0 && record->unk_01c >= record->unk_024)
             || (record->unk_004 < 0 && record->unk_01c <= record->unk_024)
             || record->unk_004 == 0) {
@@ -1747,4 +1748,199 @@ void func_0208c8ec(Cri0208aba0Record *record)
         return;
     record->unk_000 = 0;
     func_0208cf68(record);
+}
+
+/* M2-T956 work-size query and sound setup. */
+extern Cri0208aba0Object *func_0208cf94(void *work, u32 size);
+
+/* Length of one play block area: `count` blocks of `perBlock` sixteenths,
+ * rounded to the 2 KiB granule plus a 36-byte header. The original adds 0x800
+ * before the signed divide, so exact multiples still gain one granule. */
+static inline s32 Cri0208aba0_BlockArea(s32 count, s32 perBlock)
+{
+    return (count * (perBlock / 16) + 0x800) / 0x800 * 0x800 + 36U;
+}
+
+/** Returns the buffer size func_0208afe8 needs for a sound created with
+ * `config`. Evidence: the result starts at 0xe0 (the entry size carved by
+ * func_0208afe8) and adds the same per-slot terms func_0208b4fc consumes from
+ * the buffer: 16 or 12 bytes of object header, the rounded block area, 68
+ * bytes for the func_0208c7cc record, 0x1800 per slot when +0x20 is set, the
+ * 0x100 file-name buffer and the +0x0c offset words in AHX mode. Doubling
+ * happens when +0x18 selects two slots. The state argument is unused. Called
+ * by func_0208a978's wrapper with data_02148da8. */
+s32 func_0208b10c(Cri0208aba0State *state, Cri0208aba0Config *config)
+{
+    s32 size = 0;
+    s32 total = 0;
+
+    total += sizeof(Cri0208aba0Entry);
+
+    if (config->unk_01c != 0) {
+        size += 16;
+        if (config->unk_024 != 0) {
+            size += config->unk_00c * (Cri0208aba0_BlockArea(config->unk_000 + 1,
+                config->unk_008 / 1000 * 2500) + 5216 * sizeof(s16)) + 64;
+        } else {
+            size += config->unk_00c * (Cri0208aba0_BlockArea(config->unk_000 + 1,
+                config->unk_008 / 1000 * (config->unk_004 * 2500))
+                + config->unk_004 * 5216 * sizeof(s16)) + 64;
+        }
+    } else {
+        size += 12;
+        if (config->unk_024 != 0) {
+            size += config->unk_010 * Cri0208aba0_BlockArea(config->unk_000 + 1,
+                config->unk_008 / 1000 * 2500) + 5216 * sizeof(s16) + 64;
+        } else {
+            size += config->unk_010 * Cri0208aba0_BlockArea(config->unk_000 + 1,
+                config->unk_008 / 1000 * (config->unk_004 * 2500))
+                + config->unk_004 * 5216 * sizeof(s16) + 64;
+        }
+    }
+    if (config->unk_020 != 0)
+        size += 0x1800;
+    size += 68;
+    if (config->unk_018 != 0)
+        size *= 2;
+    total += size;
+    total += 0x100;
+    if (config->unk_01c != 0)
+        total += config->unk_00c * sizeof(s32);
+    return total;
+}
+
+extern const char data_02149330[];
+
+/** Apply pending output volume and route a start request according to the
+ * current and previous objects' status (+0x28), dispatching outside the lock. */
+void func_0208bf54(Cri0208aba0Entry *entry, Cri0208aba0StartArgs *args)
+{
+    s32 start = 0;
+    s32 current, previous;
+    Cri0208aba0Object *object;
+
+    if (!entry->unk_058) {
+        func_0208b494(data_02149330);
+        return;
+    }
+    func_0208ae60();
+    current = entry->unk_0bc;
+    if (current < 0) {
+        previous = -current;
+        current = 0;
+    } else {
+        previous = 0;
+    }
+    if (entry->unk_0d8 == 1) {
+        entry->unk_0c4 = entry->unk_0d4;
+        entry->unk_0d4 = 0;
+        entry->unk_0d8 = 0;
+    }
+    if (entry->unk_064) {
+        func_0208c4c4(entry);
+        object = entry->unk_018[entry->unk_014].unk_000;
+        if (((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object))
+            func_0208c260(entry, &entry->unk_018[entry->unk_014], previous, 2);
+        object = entry->unk_018[entry->unk_014].unk_000;
+        if (((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object) == 2)
+            func_0208c1b4(entry, &entry->unk_018[entry->unk_010], current, 0);
+        else
+            func_0208c1b4(entry, &entry->unk_018[entry->unk_010], 0, 0);
+        start = 1;
+    } else {
+        object = entry->unk_000[2];
+        if (((Cri0208aba0ObjectVtable *)object->vtable)->unk_028(object)) {
+            func_0208c260(entry, &entry->unk_018[entry->unk_010], 0, 1);
+        } else {
+            func_0208c1b4(entry, &entry->unk_018[entry->unk_010], 0, 0);
+            start = 1;
+        }
+    }
+    func_0208ae6c();
+    if (start == 1) {
+        func_0208c6c0(entry, &entry->unk_018[entry->unk_010]);
+        func_0208c0fc(entry, args);
+    }
+}
+
+extern double func_0201b27c(double x);
+extern double func_0201b8d4(double x);
+extern double func_0201ba48(double x);
+extern double func_0201ba54(double x);
+extern double func_0201ba60(double x);
+extern double func_0201ba6c(double base, double exponent);
+
+enum { FADE_MAX = 3238200, VOLUME_MIN = -960 };
+
+/** Convert the bounded fade accumulator to volume using the record's curve.
+ * Keep the original single-precision rounding around double math calls. */
+s32 func_0208cb00(Cri0208aba0Record *record, s32 level)
+{
+    float volume, fraction;
+    if (level == 0)
+        return VOLUME_MIN;
+    if (level == FADE_MAX)
+        return 0;
+
+    switch (record->unk_018) {
+    default:
+    case 0:
+        volume = 200.0 * func_0201ba60((float)level / FADE_MAX);
+        break;
+    case 1:
+        volume = -960.0f + 960.0f * ((float)level / FADE_MAX);
+        break;
+    case 2:
+        fraction = func_0201b8d4(1.5707964f * level / FADE_MAX);
+        volume = 200.0 * func_0201ba60(FADE_MAX * fraction / FADE_MAX);
+        break;
+    case 3:
+        fraction = 1.0f - (float)func_0201b27c(1.5707964f * level / FADE_MAX);
+        volume = 200.0 * func_0201ba60(FADE_MAX * fraction / FADE_MAX);
+        break;
+    case 4:
+        fraction = func_0201ba60(960.0);
+        fraction = fraction * (FADE_MAX - level) / FADE_MAX;
+        volume = 0.0f - (float)func_0201ba6c(10.0, fraction);
+        break;
+    }
+    volume = volume > VOLUME_MIN ? volume : VOLUME_MIN;
+    volume = volume < 0.0f ? volume : 0.0f;
+    return (s32)volume;
+}
+
+/** Map volume back to a fade accumulator, preserving exact endpoints for
+ * the step calculation in the record update. */
+s32 func_0208cd30(Cri0208aba0Record *record, s32 value)
+{
+    float level, fraction;
+    if (value == 0)
+        return FADE_MAX;
+    if (value == VOLUME_MIN)
+        return 0;
+
+    switch (record->unk_018) {
+    default:
+    case 0:
+        level = FADE_MAX * (float)func_0201ba6c(10.0, value / 200.0f);
+        break;
+    case 1:
+        level = FADE_MAX * ((value + 960) / 960.0f);
+        break;
+    case 2:
+        fraction = FADE_MAX * (float)func_0201ba6c(10.0, value / 200.0f) / FADE_MAX;
+        level = FADE_MAX * ((float)func_0201ba54(fraction) / 1.5707964f);
+        break;
+    case 3:
+        fraction = FADE_MAX * (float)func_0201ba6c(10.0, value / 200.0f) / FADE_MAX;
+        level = FADE_MAX * ((float)func_0201ba48(1.0f - fraction) / 1.5707964f);
+        break;
+    case 4:
+        fraction = func_0201ba60(960.0);
+        level = FADE_MAX * (float)func_0201ba60(-value) / fraction;
+        break;
+    }
+    level = level > 0.0f ? level : 0.0f;
+    level = level < FADE_MAX ? level : FADE_MAX;
+    return (s32)level;
 }
