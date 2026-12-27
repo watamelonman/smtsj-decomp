@@ -32,7 +32,6 @@ extern void func_02057df8(void);
 extern void func_02057ddc(s32 value);
 extern void func_02057524(s32 value);
 extern void func_020572d8(void);
-extern void func_02065078(void);
 extern void func_02058f10(u32 format, u32 index, s32 x, s32 y,
                           s32 w, s32 h, s32 stride);
 extern void func_020ba918(Unk061798ResultB *result);
@@ -2931,4 +2930,105 @@ s32 func_02062a88(s32 code, void *vec, Unk061798Stream *cursor)
         break;
     }
     return skip;
+}
+
+/* Borrowed 16-byte record filled by func_02060dd4 and drawn by func_02059f70. */
+typedef struct Unk061798TextRect {
+    u32 unk_0000[4];
+} Unk061798TextRect;
+
+extern s32 func_020babdc(void);
+extern void func_02060dd4(Unk061798TextRect *out, Unk061798Object *object,
+                          s32 a, s32 line, s32 depth);
+extern void func_02059f70(Unk061798Object *text, u32 flags, s32 x, s32 y,
+                          Unk061798TextRect *rect, s32 a, s32 depth);
+
+/* Draws the shared singleton's caption when its object's +0x50 mode is 1.
+ * In mode 2 it draws the caption lines, the cursor frame at the selected row
+ * (from func_020babdc) and then the choice rows; the frame is skipped until
+ * func_02064268 accepts, and everything after the caption while the object's
+ * +0x10 state is 0 or 1. */
+void func_02065078(void)
+{
+    Unk061798ResultB *result = func_02063a60();
+    Unk061798Object *object = result->unk_0000;
+    Unk061798Layout *layout = (Unk061798Layout *)&object->unk_0050;
+    s32 selected;
+    u32 count;
+    s32 hidden;
+    s32 x;
+    s32 y;
+    s32 i;
+
+    if (object->unk_0050 == 0) return;
+    switch (object->unk_0050) {
+    case 1:
+        func_02060b60(1, object, result->unk_0010 + 22,
+                      result->unk_0012 + 147, 0, 20);
+        break;
+    case 2:
+        selected = func_020babdc();
+        func_02057ddc(-1);
+        x = result->unk_0010;
+        y = result->unk_0012 + 147;
+        if (layout->unk_003c == -1) {
+            count = layout->unk_0009;
+        } else if (layout->unk_003c == 2) {
+            u32 half = (u32)layout->unk_0040 >> 1;
+            if (layout->unk_0040 & 1) half = (u8)(half + 1);
+            count = (u8)(layout->unk_0041 + half);
+        } else {
+            count = (u8)(layout->unk_0041 + layout->unk_0040);
+        }
+        if (count < 3 || count > 5) {
+            hidden = 0;
+        } else {
+            hidden = (u8)(count - 3);
+        }
+        if (hidden != 0) y -= hidden * 13;
+        if (layout->unk_0041 > 0) {
+            func_02060b60(1, object, x + 22, y, 0, 20);
+        }
+        if (func_02062a3c(object) == 0) {
+            func_02057df8();
+            return;
+        }
+        y += layout->unk_0041 * 13;
+        if (func_02064268((Unk061798Object *)result) != 0) {
+            s32 blink = 0;
+            s32 angle = result->unk_0028;
+            if (result->unk_0008 == 5) {
+                angle = 0;
+                if ((s32)result->unk_000c > 5 &&
+                    (s32)result->unk_000c % 4 < 2) {
+                    blink = 1;
+                }
+            }
+            s32 cursorY = y + 1;
+            if (layout->unk_003c == 2) {
+                s32 width = func_0206232c(result->unk_0000, 10);
+                u32 index = (u8)(layout->unk_0041 + (u8)selected);
+                s32 cx = width * (selected & 1);
+                s32 cy = selected / 2 * 13;
+                s32 size = index < 10 ? layout->unk_0043[index] : 0;
+                if (size >= 8) size = 8;
+                func_020644c0(29 + cx, cursorY + cy, angle, size, blink);
+            } else {
+                func_020644c0(29, selected * 13 + cursorY, angle,
+                              layout->unk_0020[(layout->unk_0041 + selected) % 5],
+                              blink);
+            }
+        }
+        x = result->unk_0010;
+        func_02057ddc(-0x9500);
+        for (i = 0; i < layout->unk_0040; i++) {
+            Unk061798TextRect rect;
+            func_02060dd4(&rect, result->unk_0000, 0,
+                          i + layout->unk_0041, 20);
+            func_02059f70(object->unk_0000, 0, x + 33, y, &rect, 0, 20);
+            y += 13;
+        }
+        func_02057df8();
+        break;
+    }
 }

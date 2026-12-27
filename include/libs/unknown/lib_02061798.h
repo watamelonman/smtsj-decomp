@@ -397,6 +397,16 @@ typedef struct Unk061798Layout {
     u8 pad_0025;
     u16 unk_0026[5];
     u8 unk_0030;
+    u8 pad_0031[0xb];
+    /* Caption mode (object +0x8c): -1, 2 or another value. */
+    s32 unk_003c;
+    /* Number of choice rows (object +0x90). */
+    u8 unk_0040;
+    /* Caption line count, also the first choice line (object +0x91). */
+    s8 unk_0041;
+    u8 pad_0042;
+    /* Per-row value used to size the cursor; size 10 from the index bound. */
+    u8 unk_0043[10];
 } Unk061798Layout;
 
 /* The setup and line handlers access the signed byte at +0x38 and the
@@ -591,6 +601,9 @@ void func_020645ec(Unk061798Sprite *a, Unk061798Sprite *b, s32 t, s32 extra);
 void func_02064714(s32 index, s32 b, s32 c, s32 d, u8 e, u8 f, s32 g, s32 h);
 /* Draws enabled sprites of group f, choosing the flag-selected tables. */
 void func_02064830(s32 flag, s32 b, s32 c, s32 d, s32 e, s32 f);
+/* Draws the shared singleton's caption (object mode 1), or its cursor and
+ * choice rows (mode 2). Other modes draw nothing. */
+void func_02065078(void);
 /* Prepares the shared singleton for text `object` under `mode`. */
 s32 func_020656ac(void *object, s32 mode);
 
