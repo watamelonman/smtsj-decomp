@@ -426,6 +426,16 @@ The argument assignment preserves both the reset-before-call contract and the
 original instruction order. The list copy reads +0x20..+0x91, disjoint from the
 reset word, so argument evaluation order does not change the submitted data.
 
+## DEC-539 — Use an address-typed record cursor in 020c8f08
+
+The teardown walks four 0x60-byte records while keeping the borrowed work base
+live for the display and resource loops. With a typed `UnkRecord *` or a
+`u8 *` cursor, mwccarm 2.0/sp1p5 keeps the base in r4, puts the cursor in r8,
+and pushes the literal zero registers down to r5/r6; the original keeps the
+base in r5 and the cursor in r4. Declaring the cursor as a `u32` address and
+casting it at each record access reproduces the original allocation exactly
+(100% report match). The address is only used for the four-record walk and
+never escapes, so the borrowed-object contract is unchanged.
 ## DEC-023 — Preserve the 02079044 pairwise id load
 
 The two loading ids read at 0x0212e3c0 + 8/+12 are the low and high halves of

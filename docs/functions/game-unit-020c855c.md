@@ -79,14 +79,164 @@ does not establish a higher-level purpose.
   or IDs 197..208 for 2. Other selectors only perform the reset.
   Evidence: immediate ID arguments and explicit branch arms.
 
-## Not done in M1-T932
-- `func_020c9cbc`
-- `func_020c8a24`
-- `func_020c9db4`
-- `func_020c8f08`
-- `func_020c8b18`
-- `func_020c9030`
-- `func_020c8ce0`
-- `func_020ca2e4`
-- `Unk0c855c_Unk_0c92c0`: decompiler-derived (struct cleanup)
-- `Unk0c855c_Unk_0c92dc`: decompiler-derived (struct cleanup)
+## M1-T932
+
+Seven card functions report 100% in `build/report.json` from
+`python3 tools/match_gate.py`. The retained callback candidate matches exactly;
+the initializer remains original-only after the experiments below. The match
+gate checks retained C definitions, so passing it does not establish all eight.
+Names remain neutral because the field accesses alone do not establish gameplay
+semantics. Evidence addresses refer to the original delinked ARM object.
+
+- `func_020c9cbc` (020c9cbc, 208 bytes): **100%**. Scans four borrowed
+  0x60-byte records, dispatches value 2 for state 3, then value 8 for each
+  supplied index in 0..3. Emits provider ID 125 if any index was accepted.
+  Evidence: state-word loads, index bounds, dispatch calls and immediate 125.
+- `func_020c8a24` (020c8a24, 244 bytes): **100%**. Draws signed record
+  halfwords 0x36 and 0x38 using `data_0213c514` coordinates and the two
+  format relocations. The record word at 0x3c selects the first draw mode
+  at threshold 205. Borrows the display, sets its byte 0x40 to 2, and clears
+  the work redraw flag after four rows.
+- `func_020c9db4` (020c9db4, 252 bytes): **100%**. Selectors 0..3 dispatch
+  to four coordinate providers with a by-value halfword pair: x=32+64*index,
+  y=`data_0213c50c[3]`. Other selectors return zero. The first parameter
+  is unused; provider ownership of the supplied handle is preserved.
+- `func_020c8f08` (020c8f08, 296 bytes): **100%**. Releases work handles at
+  0x180..0x18c, both pairs in each of four records, the display, and twelve
+  resource handles; it clears released slots and `data_02176bbc`. Evidence:
+  release-provider relocations and zero stores. The record cursor is a u32
+  address rather than a typed pointer: that form makes mwcc keep the borrowed
+  base in r5 and the cursor in r4 like the original (See DEC-539).
+- `func_020c8b18` (020c8b18, 456 bytes): **100%**. Reads four values from
+  battle or area providers, stores provider halfwords at record offset 0x34,
+  refreshes the display, and attaches mapped resources to eligible handles.
+  Evidence: provider calls, signed slot loads, and resource attachment calls.
+  The work area owns its existing display and resource handles.
+- `func_020c9030` (020c9030, 516 bytes): **100%**. Advances a selected
+  record's tick and signed position, completes timed modes, updates two
+  handles, and completes an active effect pair when both provider results are
+  zero. Evidence: record field accesses, mode switch and handle-update calls.
+  Index must be in 0..3; active modes require a nonzero remaining duration for
+  the velocity division. Its definition follows `func_020c8b18` so the report
+  resolves the local call direction like the original (See DEC-005).
+- `func_020c8ce0` (020c8ce0, 552 bytes): original-only. Instruction analysis
+  establishes allocation of the record handle/effect pairs, twelve formatted
+  resource paths, and the display. Battle entries use stride 0x2e0, type byte
+  1, and resource halfword +0x1d8; area slots use signed bytes at +0x348.
+  The best candidate reached **99.60%**; see the hard list.
+- `func_020ca2e4` (020ca2e4, 620 bytes): **100%**. Moves the index with
+  input masks 0x20/0x10, wrapping through four slots until occupied. Emits
+  selection transitions, or confirms/cancels via mask 1/2. For states 1..3,
+  confirmation clears a 68-byte request, sets header/state flags, optionally
+  copies the selected entity word for state 1, and dispatches request 13.
+  Evidence: original input calls, wrap bounds, flag stores and relocations.
+  The borrowed selector must contain an occupied slot when movement is enabled.
+
+### Hard list
+
+- `func_020c8ce0`: best candidate **99.60%**, not retained. Reordering the
+  battle/area branches reproduced original control flow (83.62% to 99.53%);
+  initializing the index before the byte offset reached 99.60%. Remaining
+  differences exchange slot register r7 and byte-offset register r9. Tried
+  signed/unsigned offsets, derived induction offsets, reusing prior counters,
+  scoped/function-level slot declarations, register qualifiers, integer versus
+  pointer address forms, and equivalent ID mapping expressions. These did not
+  resolve allocation without changing other instructions. A human can use
+  `tools/decompme.py` to open a scratch. This function remains in the delink;
+  the all-eight acceptance criterion is unmet for this function only.
+
+### Attempt 2 review follow-up
+
+Reconstructed `func_020c8ce0` from the delinked ARM instructions and tested
+loop-counter initialization, separate/reused counters and cursors, integer and
+byte-pointer cursors, declaration order, initialization order, equivalent
+`for`/`do` loops, signed/unsigned offset and slot types, and reuse of the incoming
+value as the battle offset. Initializing both loop counters recovered **99.60%**
+(99.60145 in the report); the instruction count, calls, branches and first two
+loops match, but resource slot r7 and battle offset r9 are still exchanged.
+No candidate reached 100%, so no mismatching body is retained, following the
+card's hard-function rule. The review's all-eight blocker remains unresolved;
+passing the retained-definition match gate still covers only seven card functions.
+The teardown decision and its references now use the unique identifier DEC-539.
+
+### Attempt 3 review follow-up
+
+The inherited worktree contained the 99.60% initializer candidate despite the
+attempt-2 text saying it had been removed. Rebuilt it and confirmed the same
+remaining difference: the resource loop uses r7 for the battle byte offset and
+r9 for the resource slot, whereas the original uses r9 and r7 respectively.
+The instruction count, provider calls, and loop control otherwise agree.
+
+Additional experiments covered declaration permutations; aggregate and array
+cursor storage; integer and pointer cursors; signed and unsigned slot/offset
+representations with explicit signed absence checks; separate and reused loop
+counters; loop/update ordering; switch and goto branch layouts; inline resource
+and ID-mapping helpers; packed-ID temporaries; and equivalent address expressions.
+None reached 100%; the best remains 99.60145%. The resource-loader declaration
+was also checked against its existing typed provider header: passing the incoming
+mode explicitly to both loads preserves the same best score.
+
+Following the card's hard-function rule, the mismatching C body and its unused
+provider declarations were removed. The seven retained card definitions remain
+exact matches; `func_020c8ce0` remains on the hard list above and in the delinked
+original. The review blocker and all-eight acceptance criterion are unresolved.
+
+### Attempt 4 review follow-up
+
+Rechecked the 99.60145% body and searched for the two-register permutation.
+Tested every MWCC option exposed in the binary (`opt_lifetimes`,
+`opt_strength_reduction`, `opt_common_subs`, `opt_propagation`,
+`optimization_level`, counter-loop, induction and scheduling switches), alone
+and in combinations, plus MWCC 2.0 base through sp2p4 and the `-O`/`p` flag
+variants. Also tested scoped pragmas, identity inlining, scalar/aggregate
+aliases, all local declaration permutations and four declaration scopes,
+signed/unsigned/pointer cursor types, separate branch-local temporaries, both
+branch orders, all loop forms, duplicated tails, and a struct-indexed battle
+array. None produced 100%.
+
+The closest new configuration scopes `opt_lifetimes off` to the function, uses
+separate `k`/`m` counters for the first handle loop and `i`/`j` for the second,
+and a fresh `n` for the resource loop. It reproduces every target instruction
+and register except the same exchange of the byte offset (`r9` in the original)
+and the resource slot (`r7` in the original); with default lifetimes the same
+source instead matches the first two loops. That configuration is the best
+starting point for a `tools/decompme.py` scratch; no mismatching body is kept.
+The hard-list entry and the missing eighth 100% match remain.
+
+### Resource loop comparison for the hard list
+
+The inherited initializer compiled at 99.60145% with the default compiler flags.
+The ten differing instructions use the following registers in the original.
+
+| Addresses | Operand |
+| --- | --- |
+| 020c8e04, 020c8e20, 020c8e24, 020c8eb4 | r9 for the battle byte offset |
+| 020c8e50, 020c8e58, 020c8e70, 020c8e74, 020c8e7c, 020c8ea4 | r7 for the resource slot |
+
+The candidate assigns r7 to the offset and r9 to the slot. Reusing counters
+across loops, deriving the offset from the index, splitting the signed area
+slot from the destination index, and changing the packed battle word loads
+and resource address expressions all left these differences or introduced
+others. The default settings reproduce the closest result with both handle
+loops sharing initialized integer counters, then resetting the outer counter
+before zeroing the byte offset. The unmatched definition was removed.
+
+### Attempt 5 review follow-up
+
+Started from the inherited 99.60% body and scripted more variants. None changed
+the r7/r9 exchange, and several made other registers worse:
+- reusing `j` as the slot; using `value` as the offset (this moves `work` to r5
+  across the whole function); a separate `k` offset in every init order
+- `for`/`do`/`while` loops with `continue` or `goto`; an `i * 0x2e0` index; a
+  `u32 (*)[0xb8]` row cast; a word-index pointer
+- explicit, inline and `u16`-local forms of the slot mapping; a bitfield
+  `{id:16, type:8}` view of the battle word; a copied `u32` entry word
+- an inline load helper that takes the slot and resource (the tails are not
+  merged, so it grows to 584 to 588 bytes)
+- indexing `work->records[i]` directly, or setting `record` per iteration in
+  the first two loops (this also breaks loop 2 allocation)
+- every declaration order and initializer combination of separate
+  `slot`/`offset` locals
+
+The permuter could not run in this sandbox. The function stays on the hard list
+and in the delink. The eighth 100% match is still missing.
