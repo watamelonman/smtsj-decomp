@@ -5,6 +5,7 @@
 
 struct Unk05c80_Mutex;
 struct Unk05c80_Thread;
+struct Unk05c80_Alarm;
 /** Borrowed OSMutexQueue: head at +0 and tail at +4. The queue storage is
  *  caller-owned; OSi_RemoveMutexLinkFromQueue (func_02005f34) pops its head. */
 typedef struct Unk05c80_MutexQueue {
@@ -41,8 +42,9 @@ typedef struct Unk05c80_ThreadQueue {
 /** Borrowed OSThread prefix. The state, next, id, priority, profiler, queue and
  *  link fields follow the public OSThread layout; the observed offsets are
  *  state +0x64, next +0x68, id +0x6c, priority +0x70, profiler +0x74, queue
- *  +0x78 and link prev/next +0x7c/+0x80. The held-mutex queue head and tail are
- *  at +0x88/+0x8c, the join queue at +0x9c (OS_WakeupThread(&thread->joinQueue)
+ *  +0x78 and link prev/next +0x7c/+0x80. The mutex the thread is waiting on is
+ *  at +0x84 (OS_LockMutex), the held-mutex queue head and tail are at
+ *  +0x88/+0x8c, the join queue at +0x9c (OS_WakeupThread(&thread->joinQueue)
  *  in func_020063cc), the sleep alarm at +0xb0 and the optional destructor at
  *  +0xb4, as established by the original loads/stores (OS_SetThreadPriority
  *  reads and writes the same +0x70 priority field). The thread storage itself
@@ -57,12 +59,12 @@ typedef struct Unk05c80_Thread {
     Unk05c80_ThreadQueue *queue;  /* +0x78 */
     struct Unk05c80_Thread *linkPrev;   /* +0x7c */
     struct Unk05c80_Thread *linkNext;   /* +0x80 */
-    u8 pad_0084[0x4];
+    struct Unk05c80_Mutex *mutex;  /* +0x84: mutex this thread is waiting on */
     Unk05c80_MutexQueue mutexQueue; /* +0x88 */
     u8 pad_0090[0xc];
     Unk05c80_ThreadQueue joinQueue; /* +0x9c */
     u8 pad_00a4[0xc];
-    void *alarmForSleep;          /* +0xb0 */
+    struct Unk05c80_Alarm *alarmForSleep; /* +0xb0 */
     void (*destructor)(void *);   /* +0xb4 */
 } Unk05c80_Thread;
 
@@ -112,11 +114,44 @@ typedef struct Unk05c80_ThreadInfoCore {
  *  read by OSi_RemoveMutexLinkFromQueue (func_02005f34). */
 typedef struct Unk05c80_Mutex {
     Unk05c80_ThreadQueue queue;   /* +0x00 */
-    void *thread;                 /* +0x08 */
+    struct Unk05c80_Thread *thread; /* +0x08 */
     s32 count;                    /* +0x0c */
     struct Unk05c80_Mutex *next;  /* +0x10 */
     struct Unk05c80_Mutex *prev;  /* +0x14 */
 } Unk05c80_Mutex;
+
+/** Borrowed OSMessageQueue: send wait queue at +0, receive wait queue at +8,
+ *  caller-owned message array at +0x10, capacity at +0x14, first index at +0x18
+ *  and used count at +0x1c. The original OS_SendMessage (func_020068a0),
+ *  OS_ReceiveMessage (func_02006934) and OS_JamMessage (func_020069d8) read and
+ *  write these fields; the queue storage is caller-owned. */
+typedef struct Unk05c80_MessageQueue {
+    Unk05c80_ThreadQueue queueSend;    /* +0x00 */
+    Unk05c80_ThreadQueue queueReceive; /* +0x08 */
+    void **msgArray;                   /* +0x10 */
+    s32 msgCount;                      /* +0x14 */
+    s32 firstIndex;                    /* +0x18 */
+    s32 usedCount;                     /* +0x1c */
+} Unk05c80_MessageQueue;
+
+/** Borrowed OSAlarm: handler/arg/tag occupy +0/+4/+8, the 64-bit fire tick is
+ *  two words at +0xc (kept as u32 so the record stays 44 bytes without u64
+ *  padding), prev/next at +0x14/+0x18 and period/start as word pairs at
+ *  +0x1c/+0x24. OS_Sleep (func_020065fc) only needs the 44-byte stack slot;
+ *  OS_CreateAlarm/OS_SetAlarm own the field writes. */
+typedef struct Unk05c80_Alarm {
+    void (*handler)(void *);      /* +0x00 */
+    void *arg;                    /* +0x04 */
+    u32 tag;                      /* +0x08 */
+    u32 fireLo;                   /* +0x0c */
+    u32 fireHi;                   /* +0x10 */
+    struct Unk05c80_Alarm *prev;  /* +0x14 */
+    struct Unk05c80_Alarm *next;  /* +0x18 */
+    u32 periodLo;                 /* +0x1c */
+    u32 periodHi;                 /* +0x20 */
+    u32 startLo;                  /* +0x24 */
+    u32 startHi;                  /* +0x28 */
+} Unk05c80_Alarm;
 
 /** Borrowed os_alloc.c Cell prefix: prev at +0 and next at +4. Only the list
  *  links are accessed here; the heap owns the size field that follows. */
@@ -125,10 +160,56 @@ typedef struct Unk05c80_Cell {
     struct Unk05c80_Cell *next;   /* +0x04 */
 } Unk05c80_Cell;
 
+/** Borrowed os_alloc.c HeapDesc prefix: size at +0, free-list head at +4 and
+ *  allocated-list head at +8. OS_FreeToHeap unlinks the cell from allocated
+ *  and inserts it into free; the heap subsystem owns the descriptors. */
+typedef struct Unk05c80_HeapDesc {
+    s32 size;                     /* +0x00 */
+    Unk05c80_Cell *free;          /* +0x04 */
+    Unk05c80_Cell *allocated;     /* +0x08 */
+} Unk05c80_HeapDesc;
+
+/** Borrowed os_alloc.c OSHeapInfo prefix: current heap handle at +0 and heap
+ *  descriptor array at +0x10. The arena allocator owns the storage. */
+typedef struct Unk05c80_HeapInfo {
+    s32 currentHeap;              /* +0x00 */
+    s32 numHeaps;                 /* +0x04 */
+    void *arenaStart;             /* +0x08 */
+    void *arenaEnd;               /* +0x0c */
+    Unk05c80_HeapDesc *heapArray; /* +0x10 */
+} Unk05c80_HeapInfo;
+
+/** Borrowed arena initialization flags at data_021524dc: initialized at +0 and
+ *  OSi_MainExArenaEnabled at +4 (read by OS_InitArenaEx and the arena getters). */
+typedef struct Unk05c80_ArenaState {
+    u32 initialized;              /* +0x00 */
+    s32 mainExArenaEnabled;       /* +0x04 */
+} Unk05c80_ArenaState;
+
+/** OSExceptionHandler signature for the exception subsystem callbacks. */
+typedef void (*Unk05c80_ExceptionHandler)(u32 exinfo, void *stack);
+
+/** Borrowed exception-subsystem globals at data_02152508: debugger hook at +0,
+ *  user handler argument at +4 and user handler at +8. The OS exception code
+ *  owns these slots; OS_InitException replaces the debugger hook and clears
+ *  the user handler. */
+typedef struct Unk05c80_ExceptionState {
+    Unk05c80_ExceptionHandler debuggerHandler; /* +0x00 */
+    void *userExceptionHandlerArg;             /* +0x04 */
+    Unk05c80_ExceptionHandler userExceptionHandler; /* +0x08 */
+} Unk05c80_ExceptionState;
+
 /** OSThreadState values used by the scheduler helpers. */
 #define OS_THREAD_STATE_WAITING 0
 #define OS_THREAD_STATE_READY 1
 #define OS_THREAD_STATE_TERMINATED 2
+
+/** OS_SendMessage/OS_ReceiveMessage/OS_JamMessage flags. */
+#define OS_MESSAGE_NOBLOCK 0
+#define OS_MESSAGE_BLOCK 1
+
+/** HW_SYSTEM_CLOCK used by OS_MilliSecondsToTicks in OS_Sleep. */
+#define OS_SYSTEM_CLOCK 33514000
 
 /** HW_PSR_IRQ_DISABLE: the CPSR I bit, set on a context that must resume with
  *  interrupts masked (OSi_ExitThread_ArgSpecified ORs it into context.cpsr). */
@@ -197,9 +278,31 @@ void func_02006530(void);
  *  OS_CONSOLE_NITRO | OS_CONSOLE_DEV_CARD | OS_CONSOLE_SIZE_4MB. */
 u32 func_02006888(void);
 
+/** OS_SendMessage equivalent: enqueues `msg` at the tail of a caller-owned
+ *  message queue, blocking on the send wait queue when `flags` has bit 0. */
+s32 func_020068a0(Unk05c80_MessageQueue *mq, void *msg, s32 flags);
+
+/** OS_ReceiveMessage equivalent: dequeues the head message, blocking on the
+ *  receive wait queue when `flags` has bit 0. */
+s32 func_02006934(Unk05c80_MessageQueue *mq, void **msg, s32 flags);
+
+/** OS_JamMessage equivalent: inserts `msg` at the head of a caller-owned
+ *  message queue, blocking on the send wait queue when `flags` has bit 0. */
+s32 func_020069d8(Unk05c80_MessageQueue *mq, void *msg, s32 flags);
+
 /** OS_InitMutex equivalent: clears the wait queue, owner and recursion count
  *  of a caller-owned mutex. */
 void func_02006a74(Unk05c80_Mutex *mutex);
+
+/** OS_LockMutex equivalent: acquires a caller-owned mutex, blocking while
+ *  another thread holds it. */
+void func_02006a8c(Unk05c80_Mutex *mutex);
+
+/** OS_SetThreadPriority equivalent: moves a scheduler-list thread to `prio`. */
+s32 func_0200654c(Unk05c80_Thread *thread, u32 prio);
+
+/** OS_Sleep equivalent: sleeps the running thread for `msec` milliseconds. */
+void func_020065fc(u32 msec);
 
 /** OS_GetThreadPriority equivalent: returns the thread priority field. */
 u32 func_020065f4(const Unk05c80_Thread *thread);
@@ -263,6 +366,51 @@ Unk05c80_SwitchThreadCallback func_020066c4(Unk05c80_SwitchThreadCallback callba
 /** DLExtract equivalent: unlinks `cell` from the doubly linked heap list and
  *  returns the new list head (or cell->next when the removed cell was head). */
 Unk05c80_Cell *func_020070a0(Unk05c80_Cell *list, Unk05c80_Cell *cell);
+
+/** OS_GetLockID equivalent: allocates the next ARM9 lock id from the shared
+ *  lock-id bitmap at 0x027fffb0 and returns it, or OS_LOCK_ID_ERROR. CLZ and
+ *  SP1P3 branch pairs keep this delinked (See DEC-556). */
+s32 func_02005d6c(void);
+
+/** OSi_InsertLinkToQueue equivalent: inserts `thread` into `queue` ordered by
+ *  priority, returning early if it is already queued. */
+void func_02005e34(Unk05c80_ThreadQueue *queue, Unk05c80_Thread *thread);
+
+/** OS_WakeupThread equivalent: marks every queued thread READY, clears its
+ *  queue and queue links, and reschedules with interrupts disabled. */
+void func_02006478(Unk05c80_ThreadQueue *queue);
+
+/** OS_InitContext equivalent: initializes a fresh ARM/Thumb context for
+ *  `newpc` with stack pointer derived from `newsp` (reserving the SVC stack),
+ *  mode/state bits from the PC low bit, and zeroed general registers. SP1P3
+ *  branch pairs keep this delinked (See DEC-556). */
+void func_0200676c(Unk05c80_Context *context, u32 newpc, u32 newsp);
+
+/** OS_InitArenaEx equivalent: initializes the MAINEX arena bounds and, for the
+ *  4MB console configuration, sets protection regions 1 and 2. */
+void func_02006e58(void);
+
+/** OS_FreeToHeap equivalent: unlinks the allocated cell for `ptr` from the
+ *  selected heap's allocated list and inserts it into its free list with
+ *  interrupts disabled. */
+void func_02007170(s32 id, s32 heap, void *ptr);
+
+/** OS_InitException equivalent: installs the exception vectors unless a
+ *  debugger hook was supplied, and clears the user exception handler. */
+void func_02007230(void);
+
+/** OSi_ExceptionHandler equivalent: the original is an asm body (SP1P3 bne/b
+ *  pairs, CPSR mrs, stmdb ip). Stays delinked (See DEC-557). */
+void func_020072a0(u32 exinfo, void *stack);
+
+/** OSi_SetExContext equivalent: the original is an asm body (CPSR/SPSR
+ *  mrs/msr, reads the exception dump through ip). Stays delinked (See DEC-557). */
+void func_02007338(void);
+
+/** OSi_DisplayExContext final-ROM body equivalent: invokes the user exception
+ *  handler with the saved exception context if one is installed. The original
+ *  CPSR/stack switch stays delinked (See DEC-556). */
+void func_020073c8(void);
 
 /** DC_FlushRange equivalent: cleans and invalidates each 0x20-byte cache line
  *  covering [startAddr, startAddr + nBytes). The caller owns the range; the
