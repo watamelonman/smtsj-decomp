@@ -1460,3 +1460,84 @@ original `ldrh [text + index*2 - 2]` address and keeps `index` in `r4`; the
 plain subscript form makes mwcc swap the register assignment of `index`,
 `count` and `remaining`. The remaining initial state is assigned after the
 initial zero-code guard to match the target's delayed `r6` clear.
+
+## DEC-556 — Leave the three sdk_02005c80 asm-only M2-T827 bodies on the hard list
+
+`func_02005d6c` (`OS_GetLockID`), `func_0200676c` (`OS_InitContext`) and
+`func_020073c8` (`OSi_DisplayExContext` final-ROM) are `asm` bodies in the
+pinned NitroSDK sources. The delinked originals contain CLZ, SP1P3 `bne/b`
+workaround pairs, and CPSR `mrs`/`msr` plus a `bx` into the user handler.
+mwccarm 2.0/sp1p5 has no CLZ or CPSR intrinsic (`__has_intrinsic` is false
+for the probed CLZ spellings; `__clz`/`__builtin_clz`/`__mrs` compile to
+external calls) and C for OS_InitContext emits predicated `subne`/`movne`/
+`moveq` (108–112 bytes) instead of the 132-byte branch-pair target. Inline
+assembly is forbidden, so all three stay linked from the delinked object
+with typed prototypes in `include/libs/NitroSDK/sdk_02005c80.h`. See
+`docs/functions/libs-nitrosdk-sdk-02005c80.md`.
+
+## DEC-557 — Leave the two sdk_02005c80 exception asm bodies on the hard list
+
+`func_020072a0` (`OSi_ExceptionHandler`) and `func_02007338` (`OSi_SetExContext`)
+are `asm` bodies in the pinned NitroSDK `os_exception.c`. The delinked
+originals contain SP1P3 `bne/b` pairs, `mrs`/`msr` of CPSR and SPSR, `stmdb ip!`
+of the live exception frame, and a `bx ip` into an optional debugger hook.
+`OSi_SetExContext` also reads that frame through incoming `ip`, which is not a
+C argument. mwccarm 2.0/sp1p5 has no CPSR intrinsic (the same `__mrs`/`__get_CPSR`
+probes recorded in DEC-556 lower to external calls) and never emits the
+workaround branch pairs. Inline assembly is forbidden, so both stay linked from
+the delinked object with typed prototypes in
+`include/libs/NitroSDK/sdk_02005c80.h`. See
+`docs/functions/libs-nitrosdk-sdk-02005c80.md`.
+
+## DEC-558 — Leave OSi_AlarmHandler and OS_EnableInterrupts on the hard list
+
+`func_020078fc` (`OSi_AlarmHandler`) and `func_02007a44` (`OS_EnableInterrupts`)
+are `asm` bodies in the pinned NitroSDK `os_alarm.c` and `os_system.c`. The
+alarm wrapper is `stmfd {r0, lr} / bl OSi_ArrangeTimer / ldmfd {r0, lr} / bx lr`;
+a C void call becomes a 12-byte `ldr ip / bx ip` tail, and returning the unused
+argument is a 20-byte `{r4, lr}` save. `OS_EnableInterrupts` is `mrs`/`bic`/`msr`
+of CPSR bit 7; mwccarm 2.0/sp1p5 has no CPSR intrinsic (the `__get_CPSR`/`__mrs`
+probes in DEC-556 emit external calls). Inline assembly is forbidden, so both
+stay linked from the delink. See `docs/functions/libs-nitrosdk-sdk-02007444.md`.
+
+## DEC-559 — Leave the four OS_system.c interrupt-mask helpers on the hard list
+
+`func_02007a58` (`OS_DisableInterrupts`), `func_02007a6c` (`OS_RestoreInterrupts`),
+`func_02007a84` (`OS_DisableInterrupts_IrqAndFiq`) and `func_02007a98`
+(`OS_RestoreInterrupts_IrqAndFiq`) are `asm OSIntrMode` bodies in the pinned
+NitroSDK `os_system.c`, the same file as `OS_EnableInterrupts` (`func_02007a44`,
+DEC-558). The delinked originals are the SDK instruction sequences: disable
+pairs `mrs`/`orr`/`msr`/`and`/`bx lr` (I bit 0x80 or I+F bits 0xc0, 20 bytes);
+restore pairs `mrs`/`bic`/`orr`/`msr`/`and`/`bx lr` (24 bytes). mwccarm
+2.0/sp1p5 has no CPSR intrinsic (the `__get_CPSR`/`__mrs` probes in DEC-556
+emit external calls). Inline assembly is forbidden, so all four stay linked
+from the delink with typed prototypes in
+`include/libs/NitroSDK/sdk_02007444.h`. See
+`docs/functions/libs-nitrosdk-sdk-02007444.md`.
+
+## DEC-556 — Keep 02061a04's accumulator in one live range
+
+`func_02061a04` accumulates one running total in `r8` while keeping `mode`,
+`text` and `font` in `r4`/`r5`/`r6`, the `0xffff` constant in `r7` and the
+packed high byte in `r9`. Under default lifetime splitting mwcc 2.0/sp1p5
+splits the accumulator's live range and moves it to `r4`, shifting every
+parameter and the constant register; scoping `opt_lifetimes off` to this
+function keeps the single live range and reproduces the original allocation.
+Each glyph advance is also held in a short local and added as
+`total = total + advance; total = total + mode;` (selecting the target's
+`add r0,r8,r0; add r8,r0,r4` operand order), with `u16` high/low temporaries
+that preserve the `asr`/`and` sequence. The scope is restored immediately
+after the function with `#pragma pop`, and no behavior changes.
+
+## DEC-560 — Compile the movie open routine as C++ inside sdk_0208e1f0
+
+`func_0208f328` calls the stream through slots +8 and +0xc with a vtable layout
+(two destructor slots first). C function-pointer calls, in several shapes, left
+register allocation different; a C++ class with virtual `seek`/`load` and an
+inline `tell()` matches. The function sits between `#pragma cplusplus on` and
+`reset` (the documented language switch, not an optimizer pragma); its earlier C
+declaration keeps the unmangled symbol. Other routines keep the C method table.
+
+Also required for matching: `unk_58`, `unk_5c` and `unk_60` in the work area are
+volatile (spin waits and re-reads), `func_0208e9cc` sets +0x31 with a `switch`,
+and `func_0208e1fc` holds 127.0f in a local so it is loaded before the call.

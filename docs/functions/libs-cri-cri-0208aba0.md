@@ -376,6 +376,19 @@ support descriptive names for `func_0208ae80`/`func_0208afe8`, but renaming
 needs a `config/arm9/symbols.txt` change, which is outside this card, so the
 names are cited in the comments only.
 
+## M2-T956: sound work size, playback and fades
+
+| Function | Size | Notes |
+| --- | --- | --- |
+| `func_0208b10c` | 528 | Work-buffer size for `func_0208afe8` from the new 40-byte `Cri0208aba0Config` (header): 0xe0 entry + per-slot (16/12 header, rounded block area via `Cri0208aba0_BlockArea`, 68-byte record, optional 0x1800 AHX buffer), doubled for two slots, + 0x100 name buffer + 4 bytes per AHX sub-block. Match notes: `size`/`total` both start at 0 and `total += sizeof(entry)` (keeps `add r0,r3,#224`); the `+ 36U` inside the helper and `* sizeof(s16)` stop mwcc folding `36 + 10432` and `b*2500*2`; `total += size; total += 0x100;` as two statements. The state argument is unused. |
+| `func_0208bf54` | 424 | Applies pending volume and queries object status through vtable offset 0x28. In two-slot mode the sign of the transition value selects which slot receives the delay. Releases the lock before dispatching the start request. |
+| `func_0208cb00` | 560 | Converts a fade level to volume using the curve byte at record offset 0x18. Levels 0 and 3238200 map directly to -960 and 0. |
+| `func_0208cd30` | 524 | Converts volume to the level used by the step calculation in `func_0208cab8`. Preserves single-precision rounding around the double-precision calls and clamps the result to 0 through 3238200. |
+
+`func_0208afe8`'s second parameter and `func_0208b4fc`'s config parameter are
+now typed `Cri0208aba0Config *` (was `s32`); method +0x00 of
+`Cri0208aba0ObjectVtable` is now typed (the setup call in `func_0208b4fc`).
+
 ## Validation
 
 Every function defined in this unit matches the delinked object byte for byte
@@ -396,4 +409,13 @@ changed file at 100%.
 
 ## Hard list
 
-None of the requested functions remain unmatched.
+- `func_0208b4fc` (876 bytes) sets up the configured slots, records and
+  optional buffers, then checks the consumed size. The inherited 98% draft
+  used byte arithmetic for the slots. Indexing `entry->unk_018[i]` directly
+  and advancing `used` by 12 before the setup call removed two extra adds.
+  With `s32 args[3] = {0}` after the config copy, the instruction count and
+  stack initialization matched. MWCC assigned r4 to the buffer offset, r5
+  to the slot cursor and r6 to the index. The original uses r5, r6 and r4
+  respectively. Signed and unsigned indices, explicit cursors, separate
+  offsets and alternate loop forms did not resolve the allocation. Kept
+  the delink implementation for a future decomp.me scratch.

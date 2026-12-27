@@ -5,7 +5,7 @@ extern s32 func_0204f9fc(u32 code);
 /* Prepares the singleton after its active flag is set (0x02065bf4). */
 extern void func_02063a6c(Unk061798ResultB *result);
 /* Decodes a terminated byte string into caller-owned font indices. */
-extern void func_02061c28(u32 id, u16 *out, const char *text);
+extern s32 func_02061c28(u32 id, u16 *out, const s8 *text);
 
 /* Provider contracts follow the argument registers in the calls below. */
 extern s32 func_020bab80(void);
@@ -170,9 +170,12 @@ u8 func_02061970(u32 id)
 }
 
 /* Returns the second header byte of the font record selected by the id in r0;
- * callers add it to a glyph advance (call site 0x02061b9c). */
-u8 func_020619f8(u32 id)
+ * callers add it to a glyph advance (call site 0x02061b9c). The second
+ * argument is unused here but is passed in r1 by func_02061ae4, matching the
+ * original call setup. */
+u8 func_020619f8(u32 id, s32 index)
 {
+    (void)index;
     return func_02061970(id);
 }
 
@@ -654,6 +657,103 @@ void func_02063f84(Unk061798Object *object)
     object->unk_0000->unk_0084 = 1;
 }
 
+extern void func_020ba9a4(void);
+extern void func_020ba9e8(void);
+extern void func_020baa6c(void);
+extern void func_020baab4(void);
+extern void func_020bab40(void);
+extern void func_020bab64(void);
+extern s32 func_020bac60(void);
+extern s32 func_02060f40(void *object);
+extern void func_02065dd8(void);
+
+/* Polls device 0 for masks 0x20/0x40/0x10/0x80 (menu move) and 1/2 (confirm).
+ * Mask 2 with singleton +0x64 state 1/2 raises +0x24 and restores the saved
+ * menu value; otherwise +0x60 selects the last-entry jump. */
+void func_02063fb8(Unk061798ResultB *result)
+{
+    s32 handled;
+
+    if (func_02053800(0, 0x20) != 0) {
+        func_020ba9a4();
+        return;
+    }
+    if (func_02053800(0, 0x40) != 0) {
+        func_020ba9e8();
+        return;
+    }
+    if (func_02053800(0, 0x10) != 0) {
+        func_020baa6c();
+        return;
+    }
+    if (func_02053800(0, 0x80) != 0) {
+        func_020baab4();
+        return;
+    }
+    if (func_02053800(0, 1) != 0) return;
+    if (func_02053800(0, 2) == 0) return;
+
+    handled = 0;
+    switch (result->unk_0064) {
+    case 1:
+        result->unk_0024 = 1;
+        func_020bab64();
+        handled = 1;
+        break;
+    case 2:
+        if (func_020bac60() != 0) {
+            result->unk_0024 = 1;
+            func_020bab64();
+            handled = 1;
+        }
+        break;
+    }
+    if (handled != 0) return;
+    if (result->unk_0060 == 0) return;
+    func_020bab40();
+}
+
+/* Advances the singleton while +8 is 1 and +0x1c is active. A positive +0x30
+ * countdown ticks down and sets +0x18 when it expires; mode 1 polls device
+ * mask 1, mode 2 runs the status helper and may consume confirm input. */
+void func_020640c0(Unk061798ResultB *result)
+{
+    s32 status;
+
+    if (result->unk_0008 != 1) return;
+    if (result->unk_001c == 0) return;
+    if (func_02060f40(result->unk_0000) == 0) return;
+    if (result->unk_0030 > 0) {
+        result->unk_0030 = result->unk_0030 - 1;
+        if (result->unk_0030 == 0) result->unk_0018 = 1;
+        return;
+    }
+    if (result->unk_0018 == 0) return;
+    if (func_02062a74(result->unk_0000) != 0) return;
+    switch (result->unk_0050) {
+    case 1:
+        if (func_02063f54((Unk061798Object *)result) != 0) return;
+        func_02063f84((Unk061798Object *)result);
+        return;
+    case 2:
+        status = func_020642bc((Unk061798Object *)result);
+        if (status == 1) goto status_one;
+        if (status != 3) goto tail;
+        func_02063fb8(result);
+        func_02063f54((Unk061798Object *)result);
+        goto tail;
+    status_one:
+        func_02063f54((Unk061798Object *)result);
+        return;
+    tail:
+        if (result->unk_0024 == 0) return;
+        result->unk_0024 = 0;
+        func_02065dd8();
+        result->unk_0018 = 0;
+        return;
+    }
+}
+
 /* Sends command 25 with value 0xffff only while the shared singleton is
  * absent; the original always returns one (0x020654a0..0x020654bc). */
 s32 func_02065498(void)
@@ -881,7 +981,7 @@ void func_02061e44(u32 id, u16 *out, s32 letter)
         u16 code = letter + 64;
         text[1] = (code & 0xff00) >> 8;
         text[0] = code;
-        func_02061c28(id, out, text);
+        func_02061c28(id, out, (const s8 *)text);
     }
 }
 
@@ -1424,6 +1524,77 @@ void func_02064410(s32 index)
                   result->unk_0012 + offset, 8, 4, 19);
 }
 
+extern s32 func_02011804(s32 value);
+extern void func_02064978(s32 flag, s32 g, s32 h, s32 d);
+
+/* Draws a three-strip frame at (x, y). The middle width is (arg3-7)*11
+ * clamped to [0, 130]; alpha follows abs(45 - angle%90)*12/45 + 19 unless
+ * force_alpha is set. Textures 0x5F00/0x5F01/0x5F02 are the left, right and
+ * middle strips. */
+void func_020644c0(s32 x, s32 y, s32 angle, s32 arg3, s32 force_alpha)
+{
+    s32 width;
+    u8 alpha;
+
+    alpha = (u8)(func_02011804(45 - (angle % 90)) * 12 / 45 + 19);
+    width = (arg3 - 7) * 11;
+    if (width < 0) width = 0;
+    if (width > 130) width = 130;
+    if (force_alpha != 0) alpha = 1;
+    func_02057fd8();
+    func_02057e18(alpha);
+    func_02058f10(2, 0x5F00, x, y, 8, 12, 19);
+    func_02058f10(2, 0x5F01, x + width, y, 24, 12, 19);
+    func_02058f10(2, 0x5F00 + 2, x, y, width + 58, 12, 19);
+    func_02057e18(31);
+}
+
+/* Draws a group's idle sprites (d == 0), or the active pair through
+ * func_02064978/func_02064830 when d is nonzero. Idle walks five records
+ * from data_02143e60 and ten from data_021443dc. */
+void func_02064714(s32 index, s32 b, s32 c, s32 d, u8 e, u8 f, s32 g, s32 h)
+{
+    s32 i;
+    Unk061798Sprite *p;
+    Unk061798Sprite *q;
+    s32 t;
+    s32 flag;
+
+    (void)c;
+    if (d == 0) {
+        p = &data_02143e60[index * 5];
+        i = 0;
+        q = p;
+        t = i;
+        for (; i < 5; i++) {
+            func_020645ec(q, p, t, t);
+            p++;
+            q++;
+        }
+        {
+            s32 i2;
+            Unk061798Sprite *p2;
+            Unk061798Sprite *q2;
+            s32 t2;
+            p2 = &data_021443dc[index * 10];
+            i2 = 0;
+            q2 = p2;
+            t2 = i2;
+            for (; i2 < 10; i2++) {
+                func_020645ec(q2, p2, t2, t2);
+                p2++;
+                q2++;
+            }
+        }
+        return;
+    }
+    flag = (u32)f > (u32)e;
+    func_02064978(flag, g, h, d);
+    if (e == 3) d = 5 - d;
+    if (f == 3) index = (u8)(e - 3);
+    func_02064830(flag, g, h, d, b, index);
+}
+
 /* Returns when the object state at +8 or its +0x4c flag is zero. Otherwise
  * resets the display registers, applies the +0x74 fade level when +0x70 is
  * set, updates the object, and on active states 1 (with +0xc <= 0) or 5
@@ -1478,4 +1649,351 @@ void func_020658dc(void *object, s32 mode, u32 value, u32 flags)
     if (flags & 0x20) func_020bac34(1);
     if (flags & 0x40) func_020bac34(2);
     if (flags & 0x200) result->unk_0068 = 10;
+}
+
+/* Providers used by the text-buffer, metric, cleanup and message helpers. */
+extern u32 func_0201703c(const u16 *text);
+extern void Unk0d297c_PushU16(Unk061798U16Vec *vec, u32 value);
+extern void func_02059ea8(Unk061798Object *object, const void *source);
+extern void func_02055cb0(u32 index);
+extern void func_02055b40(u32 index, u32 value);
+extern void func_02055990(u32 engine, u32 slot, const void *source);
+extern void func_02126178(void *state);
+extern s32 func_02013c3c(char *buffer, const char *format, ...);
+extern s32 func_02015118(const char *string);
+extern const u16 *Unk095560_Unk_09579c(s32 id);
+extern const u16 *Unk095560_Call_0a1814(s32 id);
+extern int Unk09974c_Unk_09a1e4(int id);
+extern u32 Unk0a0ce4_Get_data_02176afc(void);
+extern void Unk0caea8_Unk_0caf98(int value);
+
+/* Appends a plain string (bounded by limit) or a packed 0xffff..0xfffe byte
+ * stream to the caller's halfword vector; returns the number appended. */
+u32 func_020634a0(Unk061798U16Vec *vec, const u16 *text, u32 limit)
+{
+    u32 count;
+    u16 first;
+
+    if (text == 0) return 0;
+    first = *text;
+    count = 0;
+    if (first == 0xffff) {
+        u16 code;
+        code = *++text;
+        if (code == 0xfffe) goto done;
+        for (;;) {
+            u16 high;
+            u16 low;
+            if (code == 0) break;
+            high = (code >> 8) & 0xff;
+            low = code & 0xff;
+            Unk0d297c_PushU16(vec, low);
+            count++;
+            if (count > limit) break;
+            if (high != 0) {
+                Unk0d297c_PushU16(vec, high);
+                count++;
+                if (count > limit) break;
+            }
+            code = *++text;
+            if (code == 0xfffe) break;
+        }
+    } else {
+        count = func_0201703c(text);
+        if (count > limit) count = limit;
+        func_02008904(text, (u8 *)vec->unk_0000 + vec->unk_0004 * 2, count * 2);
+        vec->unk_0004 += count;
+    }
+done:
+    return count;
+}
+
+/* Appends text plus code to the global buffer descriptor, always terminating
+ * the current write position and returning the buffer base on non-null text. */
+Unk061798ResultA *func_02063954(const void *text, u32 code)
+{
+    u32 len;
+    u32 copy;
+
+    if (text == 0) {
+        *((u16 *)data_0216b5a0.unk_0000) = 0x8001;
+        data_0216b5a0.unk_0000 = (u8 *)((u16 *)data_0216b5a0.unk_0000 + 1);
+        return (Unk061798ResultA *)data_0216b5a0.unk_0000;
+    }
+    len = func_0201703c((const u16 *)text);
+    if (data_0216b5a0.unk_0004 + len >= 512) {
+        copy = 511 - data_0216b5a0.unk_0004;
+    } else {
+        copy = len;
+    }
+    data_0216b5a0.unk_0004 += copy;
+    func_02008904(text, data_0216b5a0.unk_0000, copy * 2);
+    data_0216b5a0.unk_0000 += copy * 2;
+    if (code != 0) {
+        *(u16 *)data_0216b5a0.unk_0000 = (u16)code;
+        if (data_0216b5a0.unk_0004 + 1 < 512) {
+            data_0216b5a0.unk_0000 += 2;
+        }
+        data_0216b5a0.unk_0004++;
+    }
+    *(u16 *)data_0216b5a0.unk_0000 = 0;
+    return (Unk061798ResultA *)data_0216b5a8;
+}
+
+/* Switches the singleton text state according to the old +0x32 halfword and
+ * the incoming value; positive values install the value text into +4. */
+void func_02065cfc(s32 kind, s16 value)
+{
+    Unk061798ResultB *result = func_02063a50();
+    s32 old;
+    s32 state;
+
+    if (result == 0) return;
+    old = result->unk_0032;
+    state = 0;
+    if (old == 0) {
+        if (value > 0) state = 1;
+    }
+    if (old > 0) {
+        if (value == 0) state = 2;
+    }
+    if (value > 0) {
+        const u16 *text = 0;
+        switch (kind) {
+        case 0:
+            text = Unk095560_Unk_09579c(value);
+            break;
+        case 1:
+            text = Unk095560_Call_0a1814(value);
+            break;
+        }
+        func_02061f10(result->unk_0004, -1, 0, 0, text);
+        if (state == 1) {
+            if (result->unk_0058 != 0) {
+                result->unk_0038 = 2;
+                result->unk_003c = 2;
+            } else {
+                func_0206435c((Unk061798Object *)result);
+            }
+        }
+        result->unk_0032 = value;
+        return;
+    }
+    if (state == 2) {
+        func_0206435c((Unk061798Object *)result);
+        result->unk_0032 = value;
+        result->unk_0034 = value;
+    }
+}
+
+/* Measures a text run in the selected font: plain codes add func_020619b8
+ * plus mode per glyph, packed 0xffff..0xfffe pairs add one or two glyphs, and
+ * an unpaired code >= 0x8000 terminates the measurement. Each advance is
+ * accumulated before adding mode (See DEC-556). */
+#pragma push
+#pragma opt_lifetimes off
+s32 func_02061a04(u32 font, const u16 *text, s32 mode)
+{
+    u16 code = *text;
+    s32 total = 0;
+
+    if (code == 0) goto done;
+    for (;;) {
+        if (code == 0xffff) {
+            code = *++text;
+            if (code == 0) goto next;
+            for (;;) {
+                if (code == 0xfffe) {
+                    text++;
+                    goto next;
+                }
+                {
+                    u16 high = (code >> 8) & 0xff;
+                    u16 low = code & 0xff;
+                    s32 lowAdvance = func_020619b8(font, low);
+                    total = total + lowAdvance;
+                    total = total + mode;
+                    if (high != 0) {
+                        s32 highAdvance = func_020619b8(font, high);
+                        total = total + highAdvance;
+                        total = total + mode;
+                    }
+                }
+                code = *++text;
+                if (code == 0) goto next;
+            }
+        } else {
+            if (code == 0) goto next;
+            for (;;) {
+                if (code == 0xffff) goto next;
+                if (code >= 0x8000) return total;
+                {
+                    s32 advance = func_020619b8(font, code);
+                    total = total + advance;
+                    total = total + mode;
+                }
+                code = *++text;
+                if (code == 0) goto next;
+            }
+        }
+    next:
+        code = *text;
+        if (code == 0) break;
+    }
+done:
+    return total;
+}
+#pragma pop
+
+/* Writes the four width/height metrics for font id and index; beyond index
+ * 2550 the fallback row uses 50 * header1, and optional bearings replace the
+ * baseline bounds with advance-adjusted values. */
+s32 func_02061ae4(Unk061798Metrics *out, u32 id, s32 index, s32 flag)
+{
+    s32 header0 = func_02061960(id);
+    s32 header1 = func_02061970(id);
+    s32 width;
+    s32 height;
+
+    if (index >= 2550) {
+        width = (index - 2550) * header0;
+        height = header1 * 50;
+    } else {
+        u8 *entry = (u8 *)func_02061928(id, index);
+        width = entry[2] * header0;
+        height = entry[3] * header1;
+    }
+    if (flag != 0) {
+        u16 *pair = func_02061980(id, index);
+        if (pair != 0) width += *(s8 *)pair;
+    }
+    out->unk_0008 = width;
+    out->unk_0000 = height;
+    if (flag != 0) {
+        out->unk_000c = width + func_020619b8(id, index);
+        out->unk_0004 = height + func_020619f8(id, index);
+        return func_020619b8(id, index);
+    }
+    out->unk_000c = width + header0;
+    out->unk_0004 = height + header1;
+    return header0;
+}
+
+/* Clears the object's +0x37/+0x38 flags from the shared text reveal +0x47
+ * text state; the +0x47 state is treated here as the +0x38 byte. */
+s32 func_02062044(Unk061798Object *object)
+{
+    u8 *bytes = (u8 *)object;
+    Unk061798Object *child;
+    s32 flag = 0;
+
+    bytes[0x37] = 0;
+    bytes[0x38] = 0;
+    child = object->unk_0000;
+    if (child != 0) {
+        if (object->unk_0050 != 0) {
+            flag = object->unk_0054 != 0;
+        } else {
+            flag = 0;
+        }
+        if (flag != 0) {
+            bytes[0x37] = 0;
+            bytes[0x38] = 2;
+        } else {
+            func_0205a21c(child, 0);
+        }
+        {
+            Unk061798FontData *data = func_02062a2c(object);
+            u32 kind = data->unk_0010->unk_000c;
+            if (kind == 1 || kind == 6) {
+                func_02059ea8(child, (const void *)data->unk_000c);
+            } else {
+                func_02059ec8(child, 0);
+            }
+        }
+    } else if (object->unk_00b0 > 0) {
+        func_02125f60(&object->unk_00b0, 0);
+        func_02126178(&object->unk_00b0);
+    } else {
+        func_02055cb0(object->unk_00a8);
+        func_02055b40(object->unk_00a8, object->unk_00ac);
+        func_02055990(object->unk_00a8 / 4, object->unk_00ac,
+                      func_0206191c(object->unk_0028));
+    }
+    return 1;
+}
+
+/* Formats value into a 16-byte string, maps each character to a halfword
+ * (digit or space) in a zero-terminated 32-byte byte string, and decodes that
+ * string into out for the selected font id. */
+s32 func_02061d44(u32 id, u16 *out, const char *format, u32 value)
+{
+    char text[16] = {0};
+    char converted[32] = {0};
+    u32 len;
+    u32 i;
+    s8 ch;
+    u16 code;
+
+    func_02013c3c(text, format, value);
+    len = func_02015118(text);
+    if (len >= 16) return len;
+    for (i = 0; i < len; i++) {
+        ch = text[i];
+        if (ch >= '0' && ch <= '9') {
+            code = (u16)ch;
+        } else {
+            code = ' ';
+        }
+        converted[i * 2 + 1] = (u8)((code & 0xff00) >> 8);
+        converted[i * 2] = (u8)code;
+    }
+    return func_02061c28(id, out, (const s8 *)converted);
+}
+
+/* Registers message arguments 8/1 for id/value, plays the state-dependent
+ * sound, shows message 12/13/90 according to the entry kinds and marks +0x24. */
+void func_020659a4(s32 id, s32 value)
+{
+    Unk061798ResultB *result = func_02063a60();
+    s32 state;
+    u8 kind = Unk09974c_GetEntryUnk08(id);
+
+    switch (kind) {
+    case 7:
+        state = 2;
+        Unk0a0ce4_Unk_0a0da4(83);
+        break;
+    case 0:
+        state = 0;
+        Unk0a0ce4_Unk_0a0da4(19);
+        break;
+    default:
+        if (Unk09974c_Unk_09a1e4(id) != 0) {
+            state = 1;
+            if (Unk0a0ce4_Get_data_02176afc() == 5) {
+                Unk0a0ce4_Unk_0a0da4(198);
+            } else {
+                Unk0caea8_Unk_0caf98(state);
+                Unk0a0ce4_Unk_0a0da4(83);
+            }
+        } else {
+            state = 0;
+            Unk0a0ce4_Unk_0a0da4(19);
+        }
+        break;
+    }
+    func_0204faf0(8, id);
+    func_0204faf0(1, (u16)value);
+    if (state == 0 || state == 2) {
+        u8 kind2 = Unk09974c_GetEntryUnk08(id);
+        if (kind2 == 0 || kind2 == 2) {
+            func_0206597c(13);
+        } else {
+            func_0206597c(12);
+        }
+    } else {
+        func_0206597c(90);
+    }
+    result->unk_0024 = 1;
 }

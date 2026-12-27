@@ -169,7 +169,9 @@ typedef struct Cri0208aba0Object {
  * func_0208c6c0 the position methods +0x2c (single) and +0x34 (AHX sub-block).
  */
 typedef struct Cri0208aba0ObjectVtable {
-    u8 pad_000[4];
+    /* setup, func_0208b4fc: (object, three-word argument block at sp+12,
+     * work buffer, work size); a zero result is the "Failed" path */
+    s32 (*unk_000)(Cri0208aba0Object *object, s32 *args, u8 *work, s32 size);
     void (*unk_004)(Cri0208aba0Object *object); /* stop/teardown, func_0208b868 */
     void (*unk_008)(Cri0208aba0Object *object, void *argument); /* mode 0, func_0208c0fc */
     void (*unk_00c)(Cri0208aba0Object *object, void *first, s32 second,
@@ -240,6 +242,30 @@ typedef struct Cri0208aba0Callback {
     void *context2;                  /* +0x3c: same context as the first triple */
     s32 mode2;                       /* +0x40: small command/mode word */
 } Cri0208aba0Callback;
+
+/** Borrowed view of the 40-byte sound-creation parameter block passed to
+ * func_0208afe8, func_0208b4fc and the work-size query func_0208b10c.
+ *
+ * Evidence: func_0208b4fc copies the whole block into entry +0x80 with one
+ * struct copy (ldm/stm of ten words) and both functions use the same fields
+ * to size the per-slot work area: +0x00 plus one multiplies the rounded block
+ * length, +0x08 is divided by 1000, +0x04 scales the non-+0x24 path, and
+ * +0x0c (when +0x1c is set) or +0x10 multiplies the per-slot length. +0x18 == 1
+ * selects two play slots instead of one, +0x1c == 1 adds the +0xc8 offset
+ * table of +0x0c words, +0x20 == 1 reserves 0x1800 bytes per slot at +0x74.
+ * +0x14 is copied but never read here. */
+typedef struct Cri0208aba0Config {
+    s32 unk_000; /* block count minus one */
+    s32 unk_004; /* channel-like multiplier for the non-+0x24 path */
+    s32 unk_008; /* rate-like value, divided by 1000 */
+    s32 unk_00c; /* sub-block count when +0x1c is set */
+    s32 unk_010; /* multiplier when +0x1c is clear */
+    s32 unk_014;
+    s32 unk_018; /* 1: two play slots */
+    s32 unk_01c; /* 1: AHX mode (entry +0x9c after the copy) */
+    s32 unk_020; /* 1: AHX buffers (entry +0xa0 after the copy) */
+    s32 unk_024; /* selects the fixed-size length formula */
+} Cri0208aba0Config;
 
 /* Wrapper that brackets the voice work-area release with the lock pair. */
 void func_0208ae30(void);
@@ -382,7 +408,8 @@ void func_0208ca20(Cri0208aba0Record *record);
  * ACSFDR record by one frame. The neutral linker names stay the func_
  * symbols. See libs/CRI/cri_0208aba0.c. */
 s32 func_0208ae80(Cri0208aba0Entry *entry);
-Cri0208aba0Entry *func_0208afe8(Cri0208aba0Entry *owner, s32 argument,
+Cri0208aba0Entry *func_0208afe8(Cri0208aba0Entry *owner,
+    Cri0208aba0Config *config,
     u8 *buffer, u32 size);
 void func_0208be60(Cri0208aba0Entry *entry);
 void func_0208c260(Cri0208aba0Entry *entry, Cri0208aba0Slot *slot, s32 value,

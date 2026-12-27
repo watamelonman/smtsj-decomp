@@ -149,7 +149,8 @@ extern void func_02084720(Unk02084384Player *object);
 extern void func_02085bd4(void);
 extern void func_02086acc(struct Cri02086b70Object *object);
 extern void func_02086b98(struct Cri02086b70Object *object, s32 value);
-extern void func_02084a10(Unk02084384Player *object);
+/** Player decode step supplied by the delink (see the M2-T717 hard list). */
+void func_02084a10(Unk02084384Player *p);
 extern void func_020848d8(Unk02084384Player *object, s32 enabled);
 void func_02084fa8(Unk02084384Player *object);
 void func_02085320(void);
@@ -468,7 +469,7 @@ Unk02084384Player *func_020844dc(const u32 *entries, s32 count, s32 value)
     p->unk_003 = count;
     p->unk_002 = p->unk_003;
     for (j = 0; j < p->unk_002; j++)
-        p->entries[j] = entries[j];
+        p->voices[j] = (Unk02084384Voice *)entries[j];
     p->unk_018 = 0;
     for (i = 0; i < count; i++) {
         id = 255;
