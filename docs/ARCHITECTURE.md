@@ -116,9 +116,11 @@ view (`lockFlag`, `ownerID`, `extension`) used by the NitroSDK spin-lock
 helpers; callers retain the lock storage and the OS boot state owns it.
 
 `include/libs/NitroSDK/sdk_02007444.h` exposes the caller-owned OSAlarm prefix
-(`handler`, `argument`, `tag`) and typed OSIntrMode interrupt helpers. Callers
-retain saved CPSR I/F bits; the four `mrs`/`msr` bodies stay linked from the
-delink (See DEC-559). The helpers depend only on base types.
+(`handler`, `argument`, `tag`), a borrowed GX DMA params prefix (`isBusy` at +0,
+callback at +0x10, arg at +0x14 on `data_02152604`) and typed OSIntrMode
+interrupt helpers. Callers retain saved CPSR I/F bits and the GX DMA work
+storage; the four `mrs`/`msr` bodies stay linked from the delink (See DEC-559).
+The helpers depend only on base types.
 
 `include/libs/NitroSDK/sdk_0208e1f0.h` exposes a borrowed prefix view of the
 module work singleton `data_02175ce8`: the word at +0x18, the halfword count at

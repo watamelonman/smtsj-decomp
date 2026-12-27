@@ -1,5 +1,7 @@
 # Hard list: functions skipped by the 2026-10-14 hand-matching batch
 
+- `func_02008644` (M2-T738): MIi_CpuClear16 handwritten SP1P3_BUG `blt`/`b` pairs; C cannot emit them
+
 Each line: function, card, reason. Candidates for decomp.me (tools/decompme.py).
 
 - `Unk02e000_GetWorkArea` (M1-T649): left out of the card
