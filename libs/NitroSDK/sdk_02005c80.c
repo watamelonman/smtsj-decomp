@@ -639,10 +639,11 @@ void func_02006b6c(Unk05c80_Thread *thread)
 
 /** OSi_InsertLinkToQueue in the public NitroSDK thread source: inserts
  *  `thread` into the caller-owned wait queue ordered by descending priority.
- *  Existing equal-priority threads stay ahead of the new thread (the scan
- *  stops at priority <= thread priority), and an already-queued thread is a
- *  no-op. The queue owns its links; the thread fields are +0x70 priority and
- *  +0x7c/+0x80 previous/next links. */
+ *  The scan advances past entries whose numeric priority is less than or equal
+ *  to `thread`'s priority and stops at the first higher-priority entry, so
+ *  existing equal-priority threads stay ahead of the new thread; an
+ *  already-queued thread is a no-op. The queue owns its links; the thread
+ *  fields are +0x70 priority and +0x7c/+0x80 previous/next links. */
 void func_02005e34(Unk05c80_ThreadQueue *queue, Unk05c80_Thread *thread)
 {
     Unk05c80_Thread *next = queue->head;
