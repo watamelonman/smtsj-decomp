@@ -140,12 +140,27 @@ typedef struct Unk02b124FileId {
     u32 fileId;
 } Unk02b124FileId;
 
+/* Borrowed sound-archive file header (nnsys/snd/sndarc.h NNSSndArcHeader).
+ * The 16-byte SNDBinaryFileHeader is followed by the symbol, info, FAT and
+ * file-image offset/size pairs that NNS_SndArcSetup reads into the archive. */
+typedef struct Unk02b124ArcHeader {
+    u8 fileHeader[0x10];   /* +0x00: SNDBinaryFileHeader */
+    u32 symbolOffset;      /* +0x10 */
+    u32 symbolSize;        /* +0x14 */
+    u32 infoOffset;        /* +0x18 */
+    u32 infoSize;          /* +0x1c */
+    u32 fatOffset;         /* +0x20 */
+    u32 fatSize;           /* +0x24 */
+    u32 fileImageOffset;   /* +0x28 */
+    u32 fileImageSize;     /* +0x2c */
+} Unk02b124ArcHeader;
+
 /* Borrowed sound archive view (nnsys/snd/sndarc.h NNSSndArc). The header is
  * 0x30 bytes, followed by the open flag, the 0x48-byte FSFile, the 64-bit file
  * id and the three loaded blocks. Only the fields touched by this unit are
  * named; the provider owns the record and the blocks it points at. */
 typedef struct Unk02b124SndArc {
-    u8 header[0x30];       /* +0x00: NNSSndArcHeader */
+    Unk02b124ArcHeader header; /* +0x00: NNSSndArcHeader */
     int fileOpen;          /* +0x30: set once FS_OpenFileFast succeeds */
     u8 file[0x48];         /* +0x34: FSFile */
     Unk02b124FileId fileId; /* +0x7c: FSFileID */
