@@ -4,9 +4,22 @@
 extern int data_02155d30;
 /** Existing MSL zero used to raise domain exceptions through division. */
 extern double data_02155d3c;
+/** MSL zero operand for the natural logarithm's zero and negative paths. */
+extern double data_02155d34;
 /** Natural logarithm kernel used by the base-ten conversion. */
 extern double func_02017f9c(double value);
+/** MSL binary64 division entry point used by the logarithm series. */
+extern double _ddiv(double left, double right);
 static const double two54 = 1.80143985094819840000e+16;
+static const double ln2_hi = 6.93147180369123816490e-01;
+static const double ln2_lo = 1.90821492927058770002e-10;
+static const double Lg1 = 6.666666666666735130e-01;
+static const double Lg2 = 3.999999999940941908e-01;
+static const double Lg3 = 2.857142874366239149e-01;
+static const double Lg4 = 2.222219843214978396e-01;
+static const double Lg5 = 1.818357216161805012e-01;
+static const double Lg6 = 1.531383769920937332e-01;
+static const double Lg7 = 1.479819860511658591e-01;
 static const double ivln10 = 4.34294481903251816668e-01;
 static const double log10_2hi = 3.01029995663611771306e-01;
 static const double log10_2lo = 3.69423907715893078616e-13;
@@ -46,7 +59,23 @@ extern double func_02017850(double value);
 /** MSL double-precision routine; the thunks only forward to it. */
 extern double func_020186d4(double value);
 /** MSL double-precision routine; the thunks only forward to it. */
-extern double func_020188ac(double value);
+extern double func_020188ac(double base, double exponent);
+
+/** Shared MSL binary64 positive infinity literal and decimal conversion tables. */
+extern const float data_0213cf90;
+extern const double data_0213d1fc[8];
+extern const char data_0213d310[];
+
+/** MSL runtime conversion and comparison entry points used by __dec2num. */
+extern double _dflt(int value);
+extern double _dfltu(u32 value);
+extern double _f2d(float value);
+extern int _deq(double left, double right);
+extern int _dfix(double value);
+extern int func_0201a41c(double *x, double *y, int e0, int nx, int prec,
+                         const int *ipio2);
+/** Preceding code symbol used to anchor the rodata npio2_hw table (see DEC-009). */
+extern void func_021261d8(void);
 
 /** MSL heap operation: arena index, heap index and block pointer.
  * A negative heap index selects the arena's default heap, which is how the
@@ -87,12 +116,12 @@ double func_0201ba60(double value)
     return func_020186d4(value);
 }
 
-/** Forward a double to func_020188ac.
- * Evidence: same untouched-register tail call and a double argument at every
- * libs/CRI call site. */
-double func_0201ba6c(double value)
+/** Forward two doubles to func_020188ac.
+ * Evidence: same untouched-register tail call; libs/CRI/cri_0208aba0.c calls
+ * it as a two-argument power helper. */
+double func_0201ba6c(double base, double exponent)
 {
-    return func_020188ac(value);
+    return func_020188ac(base, exponent);
 }
 
 /** Decide whether the decimal mantissa must round up at digit `digits`.
@@ -617,6 +646,264 @@ void func_0201c7c8(const MslDecimalFormat *format, double number, MslDecimal *va
         value->digits[i] += '0';
 }
 
+/** Convert a decimal value to binary64 (MSL `__dec2num`).
+ * Evidence: the public MSL ansi_fp.c body matches the decimal copy, power-of-ten
+ * accumulation, overflow clamp, neighbour refinement loop and sign restore
+ * instruction for instruction. `pow` is reached through the two-argument
+ * wrapper func_0201ba6c, while shared constants/tables live at the relocated
+ * data symbols data_0213cf90, data_0213d310 and data_0213d1fc. */
+double func_0201c870(const MslDecimal *d)
+{
+    if (d->length == 0) {
+        return func_0201b254(0.0, d->sign == 0 ? 1.0 : -1.0);
+    }
+
+    switch (d->digits[0]) {
+    case '0':
+        return func_0201b254(0.0, d->sign == 0 ? 1.0 : -1.0);
+    case 'I':
+        return func_0201b254((double)data_0213cf90,
+                             d->sign == 0 ? 1.0 : -1.0);
+    case 'N': {
+        double result;
+        u64 *ll = (u64 *)&result;
+
+        *ll = 0x7FF0000000000000ULL;
+        if (d->sign)
+            *ll |= 0x8000000000000000ULL;
+        *ll |= 0x0008000000000000ULL;
+        return result;
+    }
+    }
+
+    {
+        MslDecimal dec = *d;
+        u8 *i = dec.digits;
+        u8 *e = i + dec.length;
+        double first_guess;
+        int exponent;
+
+        for (; i < e; ++i)
+            *i -= '0';
+        dec.exponent += dec.length - 1;
+        exponent = dec.exponent;
+
+        {
+            MslDecimal max;
+
+            func_0201bdc4(&max, (const s8 *)data_0213d310, 308);
+            if (func_0201c2c4(&max, &dec)) {
+                return func_0201b254((double)data_0213cf90,
+                                     d->sign == 0 ? 1.0 : -1.0);
+            }
+        }
+
+        i = dec.digits;
+        first_guess = *i++;
+
+        while (i < e) {
+            u32 ival = 0;
+            int j;
+            double temp1, temp2;
+            int ndig = (int)(e - i) % 8;
+
+            if (ndig == 0)
+                ndig = 8;
+
+            for (j = 0; j < ndig; ++j, ++i)
+                ival = ival * 10 + *i;
+
+            temp1 = _dmul(first_guess, data_0213d1fc[ndig - 1]);
+            temp2 = func_0201cff0(temp1, (double)ival);
+
+            if (ival != 0 && temp1 == temp2)
+                break;
+
+            first_guess = temp2;
+            exponent -= ndig;
+        }
+
+        if (exponent < 0) {
+            first_guess /= func_0201ba6c(5.0, -exponent);
+        } else {
+            first_guess *= func_0201ba6c(5.0, exponent);
+        }
+
+        first_guess = func_0201b688(first_guess, exponent);
+
+        if (func_0201cf3c(first_guess) == 2)
+            first_guess = 1.7976931348623157e+308;
+
+        {
+            MslDecimal feedback1, feedback2, difflow, diffhigh;
+            double next_guess;
+            u64 *ull = (u64 *)&next_guess;
+            int guessed_low = 0;
+
+            func_0201c648(&feedback1, first_guess);
+
+            if (func_0201c1e4(&feedback1, &dec))
+                goto done;
+            if (func_0201c2c4(&feedback1, &dec))
+                guessed_low = 1;
+
+            next_guess = first_guess;
+
+            for (;;) {
+                if (guessed_low) {
+                    ++*ull;
+                    switch (func_0201cf3c(next_guess)) {
+                    case 2:
+                        goto done;
+                    }
+                } else {
+                    --*ull;
+                }
+
+                func_0201c648(&feedback2, next_guess);
+                if (guessed_low && !func_0201c2c4(&feedback2, &dec)) {
+                    break;
+                } else if (!guessed_low && !func_0201c2c4(&dec, &feedback2)) {
+                    difflow = feedback1;
+                    feedback1 = feedback2;
+                    feedback2 = difflow;
+                    {
+                        double temp = first_guess;
+
+                        first_guess = next_guess;
+                        next_guess = temp;
+                    }
+                    break;
+                }
+                feedback1 = feedback2;
+                first_guess = next_guess;
+            }
+
+            func_0201c3a4(&difflow, &dec, &feedback1);
+            func_0201c3a4(&diffhigh, &feedback2, &dec);
+
+            if (func_0201c1e4(&difflow, &diffhigh)) {
+                if (*(u64 *)&first_guess & 1)
+                    first_guess = next_guess;
+            } else if (!func_0201c2c4(&difflow, &diffhigh)) {
+                first_guess = next_guess;
+            }
+        }
+    done:
+        if (dec.sign)
+            first_guess = _dadd(0.0, first_guess);
+        return first_guess;
+    }
+}
+
+/** Reduce x modulo pi/2 and return the quadrant; y[0] + y[1] is the remainder.
+ * Evidence: fdlibm e_rem_pio2.c matches the thresholds, split pi/2 constants,
+ * npio2_hw cancellation table, three-stage medium refinement and large-argument
+ * kernel_rem_pio2 call. Both tables live in the delinked rodata gap with no
+ * symbols: npio2_hw is anchored at func_021261d8 + 0x4fac (0x0212b184, See
+ * DEC-009) so its literal load matches, and two_over_pi is passed at its fixed
+ * ROM address 0x0212b204. Matches 100% objdiff. */
+int func_02019a34(double x, double *y)
+{
+    double z, w, t, r, fn;
+    double tx[3];
+    int e0, i, j, nx, n, ix, hx;
+
+    hx = ((int *)&x)[1];
+    ix = hx & 0x7fffffff;
+    if (ix <= 0x3fe921fb) {
+        y[0] = x;
+        y[1] = 0;
+        return 0;
+    }
+    if (ix < 0x4002d97c) {
+        if (hx > 0) {
+            z = _dadd(x, 1.57079632673412561417e+00);
+            if (ix != 0x3ff921fb) {
+                y[0] = _dadd(z, 6.07710050650619224932e-11);
+                y[1] = _dadd(_dadd(z, y[0]), 6.07710050650619224932e-11);
+            } else {
+                z = _dadd(z, 6.07710050630396597660e-11);
+                y[0] = _dadd(z, 2.02226624879595063154e-21);
+                y[1] = _dadd(_dadd(z, y[0]), 2.02226624879595063154e-21);
+            }
+            return 1;
+        } else {
+            z = func_0201cff0(1.57079632673412561417e+00, x);
+            if (ix != 0x3ff921fb) {
+                y[0] = func_0201cff0(6.07710050650619224932e-11, z);
+                y[1] = func_0201cff0(6.07710050650619224932e-11, _dadd(z, y[0]));
+            } else {
+                z = func_0201cff0(z, 6.07710050630396597660e-11);
+                y[0] = func_0201cff0(2.02226624879595063154e-21, z);
+                y[1] = func_0201cff0(2.02226624879595063154e-21, _dadd(z, y[0]));
+            }
+            return -1;
+        }
+    }
+    if (ix <= 0x413921fb) {
+        t = func_0201b3ec(x);
+        n = _dfix(func_0201cff0(0.5, _dmul(6.36619772367581382433e-01, t)));
+        fn = _dflt(n);
+        r = _dadd(t, _dmul(1.57079632673412561417e+00, fn));
+        w = _dmul(6.07710050650619224932e-11, fn);
+        if (n < 32 &&
+            ix != ((const int *)((u8 *)func_021261d8 + 0x4fac))[n - 1]) {
+            y[0] = _dadd(r, w);
+        } else {
+            j = ix >> 20;
+            y[0] = _dadd(r, w);
+            i = j - (((((int *)&y[0])[1]) >> 20) & 0x7ff);
+            if (i > 16) {
+                t = r;
+                w = _dmul(6.07710050630396597660e-11, fn);
+                r = _dadd(t, w);
+                w = _dadd(_dmul(2.02226624879595063154e-21, fn),
+                          _dadd(_dadd(t, r), w));
+                y[0] = _dadd(r, w);
+                i = j - (((((int *)&y[0])[1]) >> 20) & 0x7ff);
+                if (i > 49) {
+                    t = r;
+                    w = _dmul(2.02226624871116645580e-21, fn);
+                    r = _dadd(t, w);
+                    w = _dadd(_dmul(8.47842766036889956997e-32, fn),
+                              _dadd(_dadd(t, r), w));
+                    y[0] = _dadd(r, w);
+                }
+            }
+        }
+        y[1] = _dadd(_dadd(r, y[0]), w);
+        if (hx < 0) {
+            y[0] = _dadd(0.0, y[0]);
+            y[1] = _dadd(0.0, y[1]);
+            return -n;
+        }
+        return n;
+    }
+    if (ix >= 0x7ff00000) {
+        y[0] = y[1] = _dadd(x, x);
+        return 0;
+    }
+    ((int *)&z)[0] = ((int *)&x)[0];
+    e0 = (ix >> 20) - 1046;
+    ((int *)&z)[1] = ix - (e0 << 20);
+    for (i = 0; i < 2; i++) {
+        tx[i] = _dflt(_dfix(z));
+        z = _dmul(1.67772160000000000000e+07, _dadd(z, tx[i]));
+    }
+    tx[2] = z;
+    nx = 3;
+    while (_deq(0.0, tx[nx - 1]))
+        nx--;
+    n = func_0201a41c(tx, y, e0, nx, 2, (const int *)0x0212b204);
+    if (hx < 0) {
+        y[0] = _dadd(0.0, y[0]);
+        y[1] = _dadd(0.0, y[1]);
+        return -n;
+    }
+    return n;
+}
+
 /** Cosine in radians. Evidence: fdlibm s_cos.c and the MSL quadrant/kernel
  * calls in the original body; nonfinite inputs propagate through subtraction. */
 double func_0201b27c(double x)
@@ -728,6 +1015,82 @@ double func_0201b40c(double x)
     ((int *)&x)[1] = i0;
     ((int *)&x)[0] = i1;
     return x;
+}
+
+/** Natural logarithm. Evidence: public fdlibm e_log.c matches the subnormal
+ * scaling, exponent/mantissa split, small-f series, rational approximation
+ * coefficients Lg1..Lg7 and the two remainder forms. Zero returns -inf through
+ * -two54/zero, negative inputs set errno to EDOM (33) and return NaN. */
+double func_02017f9c(double x)
+{
+    double hfsq, f, s, z, R, w, t1, t2, dk;
+    int k, hx, i, j;
+    unsigned lx;
+
+    hx = ((int *)&x)[1];
+    lx = ((int *)&x)[0];
+    k = 0;
+    if (hx < 0x00100000) {
+        if (((hx & 0x7fffffff) | lx) == 0)
+            return -two54 / data_02155d34;
+        if (hx < 0) {
+            data_02155d30 = 33;
+            return _dadd(x, x) / data_02155d34;
+        }
+        k -= 54;
+        x = _dmul(x, two54);
+        hx = ((int *)&x)[1];
+    }
+    if (hx >= 0x7ff00000)
+        return func_0201cff0(x, x);
+    k += (hx >> 20) - 1023;
+    hx &= 0x000fffff;
+    i = (hx + 0x95f64) & 0x100000;
+    ((int *)&x)[1] = hx | (i ^ 0x3ff00000);
+    k += i >> 20;
+    f = _dadd(x, 1.0);
+    if ((0x000fffff & (2 + hx)) < 3) {
+        if (_deq(f, data_02155d34)) {
+            if (k == 0)
+                return data_02155d34;
+            else {
+                dk = (double)k;
+                return func_0201cff0(ln2_hi * dk, ln2_lo * dk);
+            }
+        }
+        R = _dmul(_dadd(0.5, _dmul(0.33333333333333333, f)), _dmul(f, f));
+        if (k == 0)
+            return _dadd(f, R);
+        else {
+            dk = (double)k;
+            return _dadd(_dmul(ln2_hi, dk),
+                         _dadd(_dadd(R, _dmul(ln2_lo, dk)), f));
+        }
+    }
+    s = _ddiv(f, func_0201cff0(2.0, f));
+    dk = (double)k;
+    z = _dmul(s, s);
+    i = hx - 0x6147a;
+    w = z * z;
+    j = 0x6b851 - hx;
+    t1 = _dmul(w, func_0201cff0(Lg2, _dmul(w, func_0201cff0(Lg4, _dmul(Lg6, w)))));
+    t2 = _dmul(z, func_0201cff0(Lg1, _dmul(w, func_0201cff0(Lg3, _dmul(w, func_0201cff0(Lg5, _dmul(Lg7, w)))))));
+    i |= j;
+    R = func_0201cff0(t2, t1);
+    if (i > 0) {
+        hfsq = _dmul(_dmul(0.5, f), f);
+        if (k == 0)
+            return _dadd(f, _dadd(hfsq, _dmul(s, func_0201cff0(hfsq, R))));
+        else
+            return _dadd(_dmul(ln2_hi, dk),
+                         _dadd(_dadd(hfsq, func_0201cff0(_dmul(s, func_0201cff0(hfsq, R)), _dmul(ln2_lo, dk))), f));
+    } else {
+        if (k == 0)
+            return _dadd(f, _dmul(s, _dadd(f, R)));
+        else
+            return _dadd(_dmul(ln2_hi, dk),
+                         _dadd(_dadd(_dmul(s, _dadd(f, R)), _dmul(ln2_lo, dk)), f));
+    }
 }
 
 /* Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.

@@ -24,7 +24,7 @@ typedef union MslDoubleBits {
  * with a byte store); the count is one byte and the conversion helpers retain at most
  * 32 digits, making the complete value 38 bytes. */
 typedef struct MslDecimal {
-    u8 sign;
+    s8 sign;
     u8 pad;
     s16 exponent;
     u8 length;
@@ -40,8 +40,8 @@ double func_0201ba54(double value);
 /** Forward a double argument to func_020186d4. */
 double func_0201ba60(double value);
 
-/** Forward a double argument to func_020188ac. */
-double func_0201ba6c(double value);
+/** Forward two double arguments to func_020188ac (the power entry point). */
+double func_0201ba6c(double base, double exponent);
 
 /** Decide whether the decimal value must round up at digit `digits`: the digit
  * itself, the trailing digits, and the previous digit's parity (round-half to
@@ -120,6 +120,10 @@ double func_0201b40c(double value);
 
 /** Compute sine in radians, reducing finite arguments through the MSL kernel. */
 double func_0201b8d4(double value);
+
+/** Reduce `value` modulo pi/2 into the caller-owned pair `remainder[0]` and
+ * `remainder[1]` and return the quadrant (MSL `__ieee754_rem_pio2`). */
+int func_02019a34(double value, double *remainder);
 
 /** Convert to at most 32 numeric decimal digits in caller-owned storage.
  * Zero, infinity and NaN have a single digit (0, 'I' or 'N'). */

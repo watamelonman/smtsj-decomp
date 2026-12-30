@@ -57,6 +57,8 @@ typedef struct Unk02f2a8GameStateTail {
     u32 unk_7488;
     u8 pad_748c[0x74f0 - 0x748c];
     u32 unk_74f0;
+    u8 pad_74f4[0x7558 - 0x74f4];
+    void *unk_7558;             /* active map block set by func_020343ec */
 } Unk02f2a8GameStateTail;
 
 /* Local view of an action whose +0x18 word is folded into the work-area
@@ -431,7 +433,7 @@ int func_0205257c(int v);
 int func_0209be20(int x, int y);
 
 int func_02038ff8();
-void func_02039520();
+int func_02039520();
 void func_020a7474(void *a, void *b, void *c, void *d, u32 id, int f, int g);
 int Unk03e43c_Unk_03fa28(void);
 void Unk03e43c_AdvanceCounter360(void);
@@ -550,6 +552,18 @@ typedef struct Unk02f2a8Tally {
 } Unk02f2a8Tally;
 
 void func_02030d84(Unk02f2a8Tally *t, u32 id, int kind);
+/* 8-byte map cell as func_02030e80 reads it. */
+typedef struct Unk02f2a8RecountCell {
+    u8 unk_0000;                /* cell kind */
+    u8 pad_0001[3];
+    u32 pad_0004_0 : 16;
+    u32 unk_0004_16 : 4;        /* tally kind 1..7; 0 for the base total */
+    u32 pad_0004_20 : 12;
+} Unk02f2a8RecountCell;
+/* Loads a map block through func_02038ff8 from a 16-byte row key.
+ * func_02030e80 passes an overlay kind, variant, and an ignored sixth word. */
+void Unk02f2a8_Unk_030704(Unk02f2a8MapBlock *map, Unk02f2a8Res36 *row,
+                          int id, u8 kind, u8 variant, int flag);
 int Unk044394_HasEntry(int i);
 /* 16-byte record sorted by func_02036fb8 on its +4 key. */
 typedef struct Unk02f2a8SortEntry {
@@ -673,7 +687,7 @@ int Unk095560_Unk_09615c(void);
 int Unk09a268_Unk_09beb0(int x, int y);
 void func_0209aa00(u32 id, int x, int y);
 void func_02116470(void);
-void func_020392f8(void *out, const s8 *key, u8 id, u8 value, int arg, int kind);
+int func_020392f8(void *out, const s8 *key, u8 id, u8 value, int arg, int kind);
 void func_020396cc(void *body);
 void Unk0392f8_Unk_039454(void *obj);
 int Unk0a23f4_Unk_0a23f4(int value);
@@ -684,7 +698,8 @@ int Unk0964f8_Unk_096508(void);
 int Unk095560_Thunk_020773dc(int value);
 void func_02099318(void *a, void *b, void *map, void *cells);
 void Unk11ec7c_Unk_11f004(void *obj);
-int func_020343ec(void *body, int id, int x, int y, int ctx, int a, int b, void *out);
+int func_020343ec(Unk02f2a8Body *body, int id, int x, int y, int ctx,
+                  int reload, int b, u32 *out);
 void func_0209a884(void *cells, void *body);
 int Unk03e43c_Thunk_0203fa84(void);
 u16 func_02061bd4(int group, int index);
@@ -791,5 +806,19 @@ typedef struct Unk02f2a8SlotMessage {
     u8 pad_02[2];
     u32 words[16];
 } Unk02f2a8SlotMessage;
+
+/* The whole 0x3130-byte body as func_020343ec loads it; Unk02f2a8Body is its
+ * leading part. */
+typedef struct Unk02f2a8LoadBody {
+    Unk02f2a8Body head;
+    Unk02f2a8MapBlock unk_0354;  /* third map block, kept across reloads */
+    u8 unk_03e0[0x30b0 - 0x3e0]; /* size guessed: output of func_0203076c */
+    u8 unk_30b0[0x312c - 0x30b0]; /* size guessed: overlay load context */
+    u32 unk_312c;                /* func_0203076c result; nonzero waits in phase 3 */
+} Unk02f2a8LoadBody;
+
+/* NitroSDK overlay id of ov000: a link-time symbol whose address is the id
+ * (FS_OVERLAY_ID). func_020519fc loads it from the literal pool. */
+extern u32 SDK_OVERLAY_ov000_ID[];
 
 #endif

@@ -92,6 +92,7 @@ typedef struct CampStatusUnit {
     u16 unk_0034;               /* +0x34: values 1 and 7 are treated alike by CampStatus_Unk_0dd9d8 */
     u16 unk_0036;               /* +0x36: id passed to func_020a1428 */
     u8 unk_0038;                /* +0x38: level */
+    u8 pad_0039[0x3];
 } CampStatusUnit;
 
 /* Camp status work; the first argument here and also *data_02176be4. */
@@ -135,9 +136,9 @@ typedef struct CampStatusWork {
     f32 unk_0110;               /* +0x110: alpha passed to func_0205dee8 */
     u32 unk_0114;               /* +0x114: set once unk_0118 matches the shown stats */
     s16 unk_0118[10];           /* +0x118: animated bar lengths: [row] current, [row + 5] target */
-    u8 pad_012c[0x3c];          /* +0x12c: 60 bytes written by CampStatus_Copy12c */
+    u8 unk_012c[0x3c];          /* +0x12c: 60 bytes written by CampStatus_Copy12c */
     CampStatusPairs6 unk_0168;
-    u8 pad_0174[0x2];
+    s16 unk_0174;               /* +0x174: selected area entry index, -1 when none */
     CampStatusPairs5 unk_0176;
     CampStatusStats unk_0180;   /* +0x180: stats with the new equipment (mode 14/18 compare) */
     u8 pad_018a[0x2];
@@ -158,7 +159,8 @@ typedef struct CampStatusWork {
     CampStatusObj *unk_0244;    /* +0x244: object from func_020a22e0 (mode 5) */
     u16 unk_0248;               /* +0x248: id for CampStatus_Unk_0dbd04 */
     s16 unk_024a;               /* +0x24a: negative selects the icon-only path of CampStatus_Unk_0db548 */
-    u8 pad_024c[0x4];
+    s16 unk_024c;               /* +0x24c: icon id shown on unk_00b8 */
+    u8 pad_024e[0x2];
     u32 unk_0250;               /* +0x250: written to 1 by func_020dcb44 */
     u32 unk_0254;               /* +0x254: object [18] is hidden once its animation ends */
     u32 unk_0258;
@@ -250,6 +252,7 @@ typedef struct CampStatusDesc {
 } CampStatusDesc;
 extern const CampStatusDesc data_0213c590;
 extern const CampStatusDesc data_0213c5a0;
+extern char data_021506a4[];
 extern char data_02150854[];
 extern char data_0215086c[];
 extern char data_02150884[];
@@ -276,6 +279,11 @@ typedef struct CampStatusRequest {
     u8 pad_0002[2];
     u32 values[16];
 } CampStatusRequest;
+/* Incoming event: kind word followed by its optional payload. */
+typedef struct CampStatusEvent {
+    u32 kind;
+    CampStatusRequest payload;
+} CampStatusEvent;
 void func_020bc9f4(u32 kind, CampStatusRequest *req);
 void func_020bcacc(u32 kind, CampStatusRequest *req);
 /* Opaque grey RGBA: v in all three colour bytes, alpha 0xff. */
@@ -292,6 +300,7 @@ typedef struct CampStatusPlayer {
     char unk_0048[0x24];        /* +0x48: text passed to func_02061f10; size guessed */
     u16 unk_006c;               /* +0x6c: values 1 and 7 are treated alike by CampStatus_Unk_0dd910 */
     u8 unk_006e;                /* +0x6e: level */
+    u8 unk_006f;                /* +0x6f: curve record index */
 } CampStatusPlayer;
 /* Signed modifier halfword: 10-bit amount, 6-bit state code (see CampStatus_Unk_0dd500). */
 typedef struct CampStatusStatMod {
@@ -316,7 +325,15 @@ typedef struct CampStatusInfo {
     u8 unk_0009;
     u8 pad_000a;
     u8 unk_000b;
-    u8 pad_000c[0xc];
+    u8 pad_000c[4];
+    s8 unk_0010;                /* +0x10..+0x14: stat bonuses */
+    s8 unk_0011;
+    s8 unk_0012;
+    s8 unk_0013;
+    s8 unk_0014;
+    s8 unk_0015;                /* +0x15/+0x16: HP/MP bonuses */
+    s8 unk_0016;
+    u8 pad_0017;
     CampStatusStatMod unk_0018[8];  /* +0x18: per-slot modifiers; 7 used (index 0..6), size guessed */
     u8 pad_0028[0x18];
     u16 unk_0040[3];            /* +0x40: id list, 0-terminated */
@@ -362,7 +379,8 @@ typedef struct CampStatusRecordSet {
     u16 unk_000c[5];            /* +0x0c: five stats, copied to a CampStatusStats */
     u16 pad_16_0 : 1;           /* +0x16: flags and three small values */
     u16 unk_16_1 : 1;           /* "???" mode for func_020da2cc */
-    u16 pad_16_2 : 3;
+    u16 unk_16_2 : 1;           /* +0x16 bit 2: record flag */
+    u16 pad_16_3 : 2;
     u16 unk_16_5 : 4;
     u16 unk_16_9 : 3;
     u16 unk_16_c : 3;
@@ -377,9 +395,14 @@ typedef struct CampStatusRecordSet {
     u8 unk_005a;                /* +0x5a/+0x5b: marks on the 0..100 gauge of CampStatus_Unk_0d9d54 */
     u8 unk_005b;
 } CampStatusRecordSet;
-/* Work area from Unk02e000_GetWorkArea; only the flag-set word is used here. */
+/* Work area from Unk02e000_GetWorkArea; map entries and selector list feed the event handler. */
 typedef struct CampStatusWorkArea {
-    u8 pad_0000[0x358];
+    u8 pad_0000[0x74];
+    CampStatusUnit records[12]; /* +0x074: twelve 60-byte area unit records */
+    u8 pad_0344[0x4];
+    s8 indices[12];             /* +0x348: signed record indices */
+    u8 pad_0354[0x3];
+    u8 count;                   /* +0x357: number of active indices */
     u32 unk_0358;
     u16 unk_035c;               /* +0x35c: flag set id */
     u8 pad_035e[0x6];
@@ -476,6 +499,8 @@ typedef struct CampStatusEntry {
     u8 pad_1f[0xf];
     u16 unk_002e[6];            /* +0x2e: id list, 0-terminated */
     CampStatusStateWord unk_003a[8];  /* +0x3a: per-slot base words for func_020dd364 */
+    u8 pad_004a[0x16];
+    u16 unk_0060;               /* +0x60: frame/delay value copied to unk_000c */
 } CampStatusEntry;
 void CampStatus_Unk_0d5644();
 void CampStatus_Unk_0d5d44();
@@ -640,6 +665,9 @@ typedef struct CampStatusBase {
     u16 hpBase;                 /* +0x08 */
     u16 mpBase;                 /* +0x0a */
 } CampStatusBase;
+typedef struct CampStatusGrowth {
+    u16 v[6];
+} CampStatusGrowth;
 CampStatusBase func_020b8804(u16 id);
 void func_0209835c(CampStatusStats *stats, const u16 *ids);
 
@@ -693,4 +721,49 @@ extern char data_021507bc[];
 extern char data_021507c0[];
 extern char data_021507c4[];
 extern char data_021507c8[];
+
+/* Event payload helper: bit i of flags selects values[i]. */
+static inline int CampStatus_ReadPayload(CampStatusRequest *p, int index, u32 *out)
+{
+    u8 flags;
+    u32 word;
+    if (p == 0) return 0;
+    flags = p->flags[index / 8];
+    word = p->values[index];
+    if (flags & (1 << (index % 8))) {
+        *(volatile u32 *)out = word;
+        return 1;
+    }
+    return 0;
+}
+CampStatusUnit *Unk02e000_GetAreaRecord(int i);
+u32 Unk09974c_Unk_0999d4(int id);
+void Unk0bc1a8_SetFlag1Inv(void *p, int on);
+void Unk0bc1a8_Unk_0bc504(void *p, u32 on);
+void Unk0a163c_Unk_0a1ae0(u8 *obj);
+void Unk0a163c_Unk_0a21f8(u8 *obj);
+void func_020a19b4(u8 *obj, u32 v);
+void func_020a1a24(u8 *obj);
+void func_020a1b68(u8 *obj, u32 id, u32 mode);
+u8 *func_020e68f0(u32 id);
+void func_0209846c(u16 *output, const u16 *ids);
+void func_020b875c(CampStatusGrowth *values, u32 index);
+void func_020b89c4(u32 level, CampStatusStats *block, CampStatusGrowth values);
+void func_020bcbc4(u32 slot, CampStatusRequest *req);
+void func_020e7f44(u32 a, u32 b, u32 c, u32 d);
+void func_02008848(void *dst, u32 value, u32 size);
+void CampStatus_Unk_0dc6c0(void);
+void CampStatus_Unk_0dc184(CampStatusWork *work);
+void CampStatus_Unk_0dc240(CampStatusWork *work);
+void CampStatus_Unk_0dc2ec(CampStatusWork *work);
+void CampStatus_Unk_0dc3b8(CampStatusWork *work);
+void CampStatus_Unk_0dc4a8(CampStatusWork *work);
+void CampStatus_Unk_0dc5dc(const CampStatusStats *a, const CampStatusStats *b, CampStatusStats *out);
+void CampStatus_Unk_0dca50(CampStatusWork *work);
+/* Four-word constant id table copied into the selection ids. */
+typedef struct CampStatusIds4 {
+    u32 v[4];
+} CampStatusIds4;
+extern const CampStatusIds4 data_0213c580;
+
 #endif

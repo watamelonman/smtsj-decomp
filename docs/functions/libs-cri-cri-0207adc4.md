@@ -61,10 +61,19 @@ layouts in the C file cover only the offsets these instructions touch.
   `nibble * scale + ((k0*d1 + k1*d2) >> 12) + data_0217291c`, clamped to s16. The high nibble is an
   arithmetic shift and the low nibble is looked up in the s32 table at 0x0212ebd0, which has no symbol (it sits
   in another TU's .text range). Both channels' first samples are computed before either is stored, and the
-  second ones after. Attempted in C: the instruction sequence matches apart from
-  allocation and spill slots (ours 908-912 bytes against 916, frame 60 against 68). Tried pre-loading the
-  low-nibble table values, all 24 history declaration orders, s16/s32 scale/key types, a separate right
-  header variable and local copies of k0/k1.
+  second ones after. Left out of `libs/CRI/cri_0207adc4.c`; the function is still linked from the delink.
+  Best C attempt (single `const s8 *src` pointer, `src += 2` after the right scale update) reaches the full
+  916-byte size with the 68-byte frame and matches the entire instruction stream apart from the final
+  register assignment: only `newest_r`/`older_r` are swapped (`r7`/`r9` in the ROM versus `r9`/`r7` from
+  mwcc), giving 31 differing words while the other 198 of 229 words match. Also tried all history declaration,
+  initialization, copy and final-store orders; operand/expression commutation and casts; s16/s32/u16/u32
+  variable and parameter types; separate nibble/table/prediction/scale-term temporaries and loop-scope
+  declarations; `while`/`do-while` loop forms; pointer-index vs pointer-increment forms; inline swap/clamp/
+  sample helpers; and local copies of k0/k1/key_mul/key_add. Each either kept the swapped allocation or
+  disturbed the instruction schedule. A later local decomp-permuter run (~19k iterations) reached the full
+  916-byte instruction match minus the r7/r9 swap (score 205) and could not remove it either; block-order
+  permutations, temporaries/aliases, expression reassociation and no-op reference nudges all left the same
+  register assignment.
 - `func_0207b934` (1044 bytes, stereo-to-mono decoder; selected when data_02175c38 is nonzero): has the same
   arguments and block loop as 0207bd48, but without the global offset on the per-channel samples. Each
   sample pair is mixed as `(l + r) * 7 / 10` (smull by 0x66666667) and clamped. Only the second mix of

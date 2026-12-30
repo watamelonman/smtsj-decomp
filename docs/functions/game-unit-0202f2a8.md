@@ -897,11 +897,11 @@ instruction comparison is the acceptance oracle.
 No nonmatching C definitions, assembly stubs or code-byte arrays are retained.
 These three functions need human decomp.me scratches through `tools/decompme.py`.
 
-## M1-T1121: two matched transition handlers; four hard functions
+## M1-T1121: two matched transition handlers; three hard functions
 
 The inherited partial definitions of `func_02032fb8` and `func_02031758`
 are both **100%** with the configured mwccarm 2.0/sp1p5. They are retained
-with typed state parameters and instruction-based behavior comments. The four
+with typed state parameters and instruction-based behavior comments. The three
 other functions remain supplied by the delinked original. A passing match gate
 checks retained definitions; it does **not** mean this six-function card is complete.
 Names remain address-based because the instruction evidence establishes state
@@ -909,23 +909,15 @@ operations but does not establish a gameplay name.
 
 | Function | Bytes | Contract and original instruction evidence |
 | --- | ---: | --- |
-| `func_02030e80` | 1012 | Recounts the map for the supplied id. Clears the target and persistent-count tables at +0x74f8/+0x7524 and counters +0x7522/+0x754e. Loads a temporary 140-byte base map, counts cells not excluded by 04bb9c using bits 16..19, then scans seven signed overlay ids with variants 1/2. Counts persistent bits for the base and each overlay's variants 0..2, then calls 030d84(state,id,1). State is borrowed; temporary maps are released through 039138. **Hard: omitted.** |
+| `func_02030e80` | 1012 | Recounts the map for the supplied id. Clears the target and persistent-count tables at +0x74f8/+0x7524 and counters +0x7522/+0x754e. Loads a temporary 140-byte base map, counts cells not excluded by 04bb9c using bits 16..19, then scans seven signed overlay ids with variants 1/2. Counts persistent bits for the base and each overlay's variants 0..2, then calls 030d84(state,id,1). State is borrowed; temporary maps are released through 039138. **Matched in M1-T1146.** |
 | `func_02032fb8` | 1020 | Eight-phase handler on signed byte +0x7481, with call counter +0x7484. Waits for display helpers, clears root +0x60, starts the task through 04870c with state +0x7330/+0x7384, and polls 0481d4. Bits 2..9 of +0x73c0 can select mode 12. The final phase either resumes +0x73e0 work or consumes requests until mode 4 matches, then rearms root +0x4c/+0x44/+0x50 and clears +0x38/+0x34. State/root are borrowed. **Matched.** |
-| `func_020343ec` | 1056 | Five-phase body loader; an already-live body returns 1 immediately. Saves the 40-byte row at body +0x214 and 140-byte map at +0x354, clears 0x3130 bytes, and restores those blocks when reload is zero. Cell bits 12..15/16..19/20..23 choose descriptor and overlay data. Sets root +0 and singleton +0x7558 to the selected map, writes the selected variant through the output pointer, polls +0x30b0 and finishes by setting the body's live flag and singleton dimensions +0x74f4/+0x74f6. Body/output are borrowed. **Hard: omitted.** |
-| `func_02033400` | 1168 | Seven-phase handler on +0x7481. Waits for 0a4f3c/052728/0a25e0, clears +0x73d8, and sets display mode zero on call 3. After call 4, +0x73dc and 04ca1c select slot-2 message value 5/3, slot-9 value 0xffff, or 09b774(1). Waits for 09bb38, reloads the body and restores display helpers. Its late +0x73dc branch selects mode 4 and caches coordinates; otherwise it completes in mode 2. State/root are borrowed. **Hard: omitted.** |
+| `func_020343ec` | 1056 | Five-phase body loader; an already-live body returns 1 immediately. Saves the 40-byte row at body +0x214 and 140-byte map at +0x354, clears 0x3130 bytes, and restores those blocks when reload is zero. Cell bits 12..15/16..19/20..23 choose descriptor and overlay data. Sets root +0 and singleton +0x7558 to the selected map, writes the selected variant through the output pointer, polls +0x30b0 and finishes by setting the body's live flag and singleton dimensions +0x74f4/+0x74f6. Body/output are borrowed. **Matched in M1-T1147.** |
+| `func_02033400` | 1168 | Seven-phase handler on +0x7481, with frame counter +0x7484. Waits for 0a4f3c/052728/0a25e0, clears +0x73d8, and sets display mode zero on call 3. After call 4, +0x73dc or the 04ca1c result selects slot-2 message value 5 or 3, a slot-9 message, or 09b774(1). Waits for 09bb38, then restores the display. If +0x73dc is 1 it selects mode 4 and caches coordinates; otherwise it completes in mode 2. State and root are borrowed. **Matched (M1-T1148).** |
 | `func_02031758` | 1696 | Seven-phase transition on +0x7444; +0x7448 counts calls. Preserves +0x7494 only when current/destination cell bits 12..15 identify the same nonzero region. Tears down and reloads the body through 03480c/0343ec, reloads map-dependent helpers when +0x746c is 1, updates grid bookkeeping, drains mode-16 requests and restores display mode according to +0x745c. Clears the 60-byte transition record at +0x743c on completion; marked cells may request mode 5. All state/map pointers are borrowed. **Matched.** |
-| `func_0203229c` | 1900 | Prioritized root-request dispatcher, suppressed while state +0x73e0/+0x743c is 1. Consumes root +0x3c/+0x38/+0x54/+0x34, then chooses among +0x44/+0x48/+0x50/+0x58 and +0x20..+0x30. Uses map descriptor word +0xc, pending mode-0/1 requests and state +0x756c/+0x7584 to select the next mode. The +0x28/+0x2c branches cycle a resource selector through 051b18, then check its persistent flag. Final cleanup clears root +0x58 and +0x20..+0x30. State/root are borrowed. **Hard: omitted.** |
+| `func_0203229c` | 1900 | Prioritized root-request dispatcher, suppressed while state +0x73e0/+0x743c is 1 (suppression still reaches cleanup). Consumes root +0x3c/+0x38/+0x54/+0x34, then chooses among +0x44/+0x48/+0x50/+0x58 and +0x20..+0x30. Uses map handler word +0xc, the +0x7498 pending request (`03064c`/`02d8a8`/`095f94`) and state +0x756c/+0x7584 to select the next mode. The +0x28/+0x2c branches cycle a resource selector through 051b18, test it with `02e000` and post event 11 when accepted. Final cleanup clears root +0x58 and +0x20..+0x30; the two selector loops return early instead. State/root are borrowed. **Matched (M1-T1149).** |
 
 ### Hard list for M1-T1121
 
-- `func_02030e80`: candidate **65.94%**, 1036 bytes versus 1012.
-  Reconstructed both zero-initialized 140-byte maps, the base scan, nested overlay
-  scans and persistent-bit counts. Corrected pointer conversions and the signed
-  overlay-id table. The original keeps a running six-byte row pointer; the indexed
-  candidate has different stack slots, register allocation and loop scheduling.
-  Its base scan and persistent loops need further work before semantic validation.
-  Scratch setup must account for the sixth argument supplied to 030704: the
-  existing five-argument C definition ignores that extra ABI argument.
 - `func_020343ec`: initial candidate **97.43%**, best **98.86%**, 1052 bytes
   versus 1056. Typed array views reproduced the original subtract/add/load
   sequences for the signed overlay id and map byte (raw offset expressions had
@@ -950,7 +942,7 @@ operations but does not establish a gameplay name.
   merges the +0x756c cases and allocates loop constants differently; its branch
   paths and early returns need comparison before attempting register tuning.
 
-These four functions need human decomp.me scratches through `tools/decompme.py`.
+These three functions need human decomp.me scratches through `tools/decompme.py`.
 No nonmatching definitions or assembly stubs are retained. Duplicate helper
 prototypes inside the `FIELD` macro guard were removed; the same declarations
 remain at the end of the header. The review follow-up restores the top-level
@@ -981,8 +973,9 @@ table and checked against its size. This supports an integer index argument;
 a floating-point declaration solely to force the zero literal would not be
 supported by that callee. The existing hard-list mismatch remains unresolved.
 
-The four hard-list entries above remain omitted and this task is **incomplete**.
-The two inherited matching definitions remain intact. No external scratch was
+The three remaining hard-list entries above stay omitted and this task is **incomplete**.
+`func_02030e80` was later resolved in M1-T1146; the two inherited matching
+definitions remain intact. No external scratch was
 uploaded and no protected configuration or acceptance scope was edited.
 
 ### Review follow-up
@@ -993,8 +986,8 @@ Added comments documenting the signed bits-2..9 extraction in `func_02032fb8`
 and the intentional phase-two fallthrough in `func_02031758`. Consolidated the
 three changelog entries and removed inconsistent repository-wide match counts.
 
-The six-function acceptance criterion remains unmet: the four hard-list functions
-still have no C definitions. No scope reduction has been authorized.
+The six-function acceptance criterion remains unmet: the three remaining hard-list
+functions still have no C definitions. No scope reduction has been authorized.
 
 Size-gate follow-up: removed the blank separator lines and collapsed the
 single-statement `if` bodies in the source, which changes no tokens or codegen.
@@ -1006,7 +999,7 @@ Final follow-up validation: `ninja`, `python3 tools/anticheat.py`,
 `python3 tools/match_gate.py`, `python3 tools/checksum.py` and
 `git diff --check` passed. Direct inspection of `build/report.json` confirms
 100% for `func_02031758` and `func_02032fb8`; the other four card functions
-have no candidate percentage. The passing match gate does not establish
+had no candidate percentage (func_02030e80 is now matched in M1-T1146). The passing match gate does not establish
 six-function acceptance.
 
 ### Attempt after the run-cap rejection
@@ -1023,7 +1016,8 @@ compare OK.
 Retried the phase-one zero literal for 0519fc with a `float` third parameter
 (`0.0f`) and a pointer third parameter (`(void *)0`). Both still emit
 `mov r2, r6` (reusing `result`) instead of the original `ldr r2, =0`, so
-`func_020343ec` stays on the hard list with 02030e80, 02033400 and 0203229c.
+`func_020343ec` stays on the hard list with 02033400 and 0203229c
+(func_02030e80 was later resolved in M1-T1146).
 
 ### Second review: formatting versus the 3000-line limit
 
@@ -1032,7 +1026,7 @@ tokens are unchanged (117 of 124 blocks) and keeping only this card's real chang
 gives a 3141-line file. That is over the 3000-line limit. It builds, matches and passes checksum, but the
 size check fails, as it already did at 3147 lines. Nothing outside this card's
 own code is large enough to move into the header (two one-line typedefs). The
-four missing functions would add several hundred more lines. So both review
+three remaining hard-list functions would add several hundred more lines. So both review
 requests (original formatting and all six definitions) need a human to split
 this TU in `config/arm9/delinks.txt` (protected) or grant a size exception.
 
@@ -1043,5 +1037,81 @@ is back to its original formatting (117 of 124 blocks are verbatim from `main`).
 The only remaining source changes are the two new matched definitions and the
 signature updates to 030704, 0308c0, 03076c and 02030bb0. The file is 3141 lines,
 over the 3000-line policy limit. **Escalated:** a human must split this TU or grant
-a size exception. After that, the four hard-list functions above can be added
+a size exception. After that, the three hard-list functions above can be added
 from decomp.me scratches.
+
+## M1-T1146: func_02030e80
+
+`func_02030e80` is now defined in `src/game/unit_0202f2a8.c` and matches the
+delinked object at **100%** under the configured mwccarm 2.0/sp1p5. It retains
+the typed `Unk02f2a8State *`/`int` signature and behavior comment from the card
+contract; no other function in the TU was changed. The old M1-T1121 hard-list
+entry is resolved.
+
+Matching details:
+- The overlay-cell scan iterates cells with `Unk038fbc_Unk_039160` and releases
+  each temporary overlay map through `Unk038fbc_Unk_039138`. The inner block
+  locals are declared in the order `x0, y0, x1, y1, y, x`, which preserves the
+  original coordinate/endpoint register assignment.
+- The base persistent-bit loop uses `j` as the outer index and `i` as the inner
+  index, matching the original `r6`/`r7` roles without an extra local.
+- The persistent-table outer counter `m` and the per-variant loop locals `v`,
+  `i`, and `d` are declared in their block scopes. This restores the original
+  induction register and stack-slot allocation (`sp+0x14`/`sp+0x18`), while the
+  resulting instruction stream and call order stay identical.
+
+Validation after the change: `ninja`, `python3 tools/anticheat.py`,
+`python3 -m unittest discover -s tests -t . -q`,
+`python3 tools/match_gate.py` (130 C functions at 100%) and
+`python3 tools/checksum.py` pass. The file remains over the repository's
+3000-line policy limit inherited from the M1-T1121 escalation.
+
+## M1-T1147: func_020343ec
+
+Matches at **100%**; it is no longer on the hard list. The name stays neutral.
+
+- The unexplained literal-pool zero passed to `func_020519fc` is the NitroSDK
+  overlay id of ov000 (`FS_OVERLAY_ID`, the address of a linker symbol). Evidence:
+  the callee forwards r1/r2 to the loader `func_0200c350`, and the same function
+  then calls `func_ov000_02178b94` before `func_02051b0c`. It is declared as
+  `SDK_OVERLAY_ov000_ID`. The delinked object has no relocation there, so before
+  this TU is marked `complete` the link must provide that symbol with value 0.
+- The definition sits before `func_02031758`: at the end of the file that caller
+  scored 99.99% in objdiff (tools/hand/README.md, "Caller drop").
+- `Unk02f2a8_Unk_0308c0` and `func_0203076c` now return their callee's result,
+  which this function uses.
+
+## M1-T1148: func_02033400
+
+Now **100%**; it supersedes the earlier hard-list entries for this function.
+Two source details were needed:
+
+- The message-clearing helper uses separate counters for its flag and word
+  loops. A shared counter changes register allocation in the slot-9 branch.
+- The slot-9 branch stores zero to a stack word at sp+0 that nothing reads. It
+  is written as a `volatile u32` local, because a plain local is optimised away
+  along with its frame slot. Its original purpose is unknown.
+
+
+## M1-T1149: func_0203229c
+
+Matches at **100%** (1900 bytes), superseding the M1-T1121 hard-list entry.
+The function was reconstructed from the original instruction stream in the
+same register and call order:
+
+- Suppression tests `unk_73e0`/`unk_743c` with a predicated second load and
+  jumps to the shared cleanup, so suppressed calls still clear the request
+  words at root +0x58 and +0x20..+0x30.
+- The root +0x54 branch uses state +0x7498 as the pending request value passed
+  to `Unk02d15c_Unk_02d8a8` and cleared afterwards; the earlier table note
+  naming +0x756c for this branch was corrected. +0x756c is the selector used
+  by the root +0x50/+0x58 branches.
+- The root +0x3c branch checks the handler returned by `Unk09a268_Unk_09c4a8`
+  and its word at +0xc (written `h[3]` because the shared header exposes the
+  table as `Unk02f2a8GridHandler *`). Keeping that shared type unchanged avoids
+  disturbing existing matched callers.
+- The two +0x28/+0x2c resource-selector loops keep their independent locals and
+  return directly when `func_02051b18` leaves the value unchanged; otherwise
+  they store the accepted `TestFlag` id at +0x7480 and post event 11 before
+  joining cleanup. The unexplained `Unk04bb9c_GetCtxUnka20()` call that the
+  original emits after the three resource lookups is preserved explicitly.

@@ -18,7 +18,7 @@ assembles to exactly the target's 412 bytes, and
 matches `_fadd`'s 540 bytes apart from its branch to `__fsub_start`. These were
 assembled only in `/tmp` for comparison; no assembly was added.
 
-Twenty functions in this delink unit are reconstructed as readable C and match
+Twenty-one functions in this delink unit are reconstructed as readable C and match
 the delinked original at 100% with mwccarm 2.0/sp1p5. Twelve further routines
 remain delinked; their individual limits are recorded below. M2-T1100 adds four
 matches and records four hard cases, as permitted by the card's fallback rule.
@@ -58,8 +58,9 @@ contract. Matches 100%.
 
 ## func_0201ba6c — 12 bytes
 
-Forwards a double to `func_020188ac`. Same tail-call shape and double callers as
-the other three wrappers. Matches 100%.
+Forwards two doubles to `func_020188ac`, the power helper. Same tail-call shape
+as the other three wrappers; `libs/CRI/cri_0208aba0.c` calls it as
+`pow(base, exponent)`. Matches 100%.
 
 ## func_0201bb30 — 4 bytes
 
@@ -658,3 +659,63 @@ probe is a 12-byte tail relocating to `_dsub`. Original stays delinked.
 - `_dadd` (`func_0201da78`): hand-written `RUNTIME_d_sub.s`; typed C attempt
   1316 vs 948 bytes, lacking `clz`/`sbcs`/`adcs` sequences and branching to
   `func_0201cff0 + 0x10` (0x0201d000). Needs compiler intrinsic/assembly support.
+
+## M2-T1119 results
+
+### func_0201c870 — __dec2num, 1572 bytes
+
+`double func_0201c870(const MslDecimal *d)` converts an MSL decimal value to
+binary64. Evidence: the decimal copy, digit normalization, `__str2dec` overflow
+bound, power-of-ten accumulation, `pow(5.0, ...)`/`ldexp` scaling, neighbour
+refinement loop and sign restore match the public MSL `ansi_fp.c` `__dec2num`
+body instruction for instruction. Shared constants and tables are referenced at
+`data_0213cf90`, `data_0213d310` and `data_0213d1fc`; `pow` goes through the
+two-argument wrapper `func_0201ba6c`. **100% objdiff.**
+
+The decimal sign field must be `s8` so its reads emit `ldrsb`, matching the
+original. Explicit calls to `_dmul` and `func_0201cff0` preserve the required
+relocations and reproduce the original `r9`/`sl` high-word allocation; the
+infinity test in the refinement loop is written as a `switch` on
+`func_0201cf3c(next_guess)` so its `case 2` branch takes the original `beq`
+shape.
+
+## M2-T1120 results
+
+### func_02019a34 — __ieee754_rem_pio2, 1736 bytes
+
+`int func_02019a34(double x, double *y)` reduces `x` modulo pi/2 into
+`y[0] + y[1]` and returns the quadrant. Evidence: the pi/4 early return, the
+signed special cases near pi/2 with the split pi/2 constants, the medium-size
+`fabs`/`_dfix`/`_dflt` scaling with up to three refinement stages, and the
+large-argument `_dfix`/`_dflt`/`two24` split feeding `func_0201a41c`
+(`__kernel_rem_pio2`) match the public fdlibm `e_rem_pio2.c` body instruction
+for instruction. **100% objdiff.**
+
+The `npio2_hw` and `two_over_pi` tables sit in the delinked rodata gap at
+`0x0212b184` and `0x0212b204` with no `symbols.txt` entry. `two_over_pi` is
+passed as its fixed ROM address; `npio2_hw` is anchored through the preceding
+code symbol as `(u8 *)func_021261d8 + 0x4fac` so the literal load matches
+without emitting a new rodata section (See DEC-009). Explicit `_dadd`,
+`func_0201cff0`, `_dmul` and `_deq` calls preserve the original helper
+relocations; writing the `_deq` zero-term loop as a truthiness test reproduces
+the original flag-based branches.
+
+## M2-T1121 results
+
+### func_02017f9c — __ieee754_log, 1848 bytes
+
+`double func_02017f9c(double x)` is the natural logarithm. Evidence: public
+fdlibm `e_log.c` matches the subnormal scaling by `two54`, exponent/mantissa
+split and `0x95f64` normalization, small-|f| series, the rational
+approximation constants `Lg1`..`Lg7`, the `0x6147a`/`0x6b851` branch selector,
+and the `ln2_hi`/`ln2_lo` reduction. Zero returns `-two54/zero`, negative inputs
+store `EDOM` (33) in the existing errno storage and return `(x-x)/zero`.
+**100% objdiff.**
+
+`zero` is the existing MSL zero at `data_02155d34`, and additions/subtractions
+use the observed `func_0201cff0`/`_dadd` providers (DEC-541) while `_dmul`,
+`/` and casts keep their compiler spellings. Two source forms are required for
+the original callee-saved register allocation: the `ln2_hi * dk` small-argument
+return uses `*`, and the series computes `w = z * z` with `*`; explicitly
+calling `_dmul` in those two places swaps `r6`/`r7` and `fp`/`sl` and leaves
+the frame one word short (40 vs 44 bytes).

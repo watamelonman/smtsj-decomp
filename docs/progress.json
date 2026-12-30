@@ -1,15 +1,15 @@
 {
  "date": "2026-12-27",
- "matched_code": 926032,
+ "matched_code": 943312,
  "total_code": 1223322,
- "matched_code_percent": 75.7,
- "matched_functions": 7127,
+ "matched_code_percent": 77.11,
+ "matched_functions": 7135,
  "total_functions": 7601,
- "matched_functions_percent": 93.76,
+ "matched_functions_percent": 93.87,
  "categories": [
   {
    "name": "Game code (src/)",
-   "matched_code": 602820,
+   "matched_code": 614944,
    "total_code": 804440
   },
   {
@@ -24,7 +24,7 @@
   },
   {
    "name": "MSL C runtime",
-   "matched_code": 17728,
+   "matched_code": 22884,
    "total_code": 47480
   },
   {
@@ -1105,12 +1105,16 @@
    "c_functions": 7003
   },
   {
-   "date": "2026-12-27 01:06",
-   "c_functions": 7006
+   "date": "2026-12-26 23:27",
+   "c_functions": 7008
   },
   {
-   "date": "2026-12-27 01:12",
-   "c_functions": 7010
+   "date": "2026-12-27 08:10",
+   "c_functions": 7013
+  },
+  {
+   "date": "2026-12-27 09:02",
+   "c_functions": 7016
   }
  ]
 }

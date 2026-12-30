@@ -50,6 +50,13 @@ def main():
         f"rule rom_build\n  command = {dsd} rom build --config $in --rom $out {bios_flag}",
         f"rule objdiff\n  command = {dsd} objdiff --config-path {CFG} --scratch --compiler {tc.get('decompme_compiler', 'mwcc_30_131')} --c-flags \"{tc['cflags']}\" --custom-make ninja --skip-absent-objects",
     ]
+    # Optional per-TU compiler directories. Default remains mwcc_dir (2.0/sp1p5).
+    tu_rules = {}
+    for tu, mwdir in tc.get("tu_mwcc", {}).items():
+        rule = "mwcc_" + pathlib.Path(mwdir).name
+        if rule not in tu_rules.values():
+            L.append(f"rule {rule}\n  command = {wine} {mwdir}/mwccarm.exe {tc['cflags']} -i include -i src -c $in -o $out\n  description = {rule} $in")
+        tu_rules[tu] = rule
     delinks = [f["delink_file"] for f in files]
     L.append(f"build {' '.join(delinks)}: delink {' '.join(cfgs)}")
     L.append(f"build {lcf} {objs_file}: lcf {' '.join(cfgs)}")
@@ -60,7 +67,8 @@ def main():
         if src is not None:
             # objdiff base (build/src/X.o); dsd links it instead of the delink once `complete`
             base = "build/" + str(pathlib.Path(f["name"]).with_suffix(".o"))
-            L.append(f"build {base}: mwcc {src.relative_to(ROOT)}")
+            rule = tu_rules.get(str(src.relative_to(ROOT)), "mwcc")
+            L.append(f"build {base}: {rule} {src.relative_to(ROOT)}")
             base_objs.append(base)
         link_inputs.append(f["object_to_link"])
     L += [f"build build/arm9.o: mwld {lcf} {objs_file} | {' '.join(link_inputs)}",

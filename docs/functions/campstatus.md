@@ -13,6 +13,9 @@
 ## Hard list
 - `func_020d80cc`: the 3220-byte combined unit page is still linked from the delink; see
   M1-T1132 for the reconstruction attempt and its remaining instruction differences.
+- `func_020d3680`: matched 100% in `src/CampStatus.c`. The TU is compiled with mwccarm
+  2.0/sp2p2 (`[tu_mwcc]` in `config/toolchain.toml`); sp2p3 and sp2p4 match too, while the
+  default 2.0/sp1p5 places the mid-function literal pool one branch later.
 - `CampStatus_Unk_0d34e4`: decompiler-derived
 - `CampStatus_Unk_0d3510`: decompiler-derived
 
@@ -311,3 +314,46 @@ because the observed fields and calls do not establish gameplay identities.
   did not eliminate the differences; the candidate was not committed because
   the gate requires exact 100%. A human can open a decomp.me scratch with
   `tools/decompme.py` for the remaining register/stack allocation work.
+
+## M1-T1133 — func_020d3680 (matched)
+
+`func_020d3680(CampStatusWork *work, CampStatusEvent *event)` is the handler
+stored at table `0x0213c1d8` offset +0x20. It initializes the work flags, then
+switches on `event->kind`: kind 0 loads the shared resources and payload
+fields, kind 3 updates the mode-3 transition state, kind 2 processes the
+mode-2/11/15 records, kind 1 delegates to `Unk0bc1a8_Unk_0bc504`, and kind 4
+reads payload field 1 and runs the large value dispatcher (values 1..26) for
+mode changes, growth bonuses, icons, slots, tabs, and the title request; when
+`event->kind` is 4 it finishes with `CampStatus_Unk_0db548`. The typed
+`CampStatusEvent`, `CampStatusGrowth`, `CampStatusWorkArea.records`/`indices`
+and `CampStatusEntry::unk_0060` views in `include/CampStatus.h` were added for
+this reconstruction.
+
+The full reconstructed body compiled to the exact target size (6988 bytes),
+frame (`0x184`, `{r4-r11, lr}`), instruction sequence, register allocation and
+literal pool words. With mwccarm 2.0/sp2p2, sp2p3 or sp2p4, `hl.compare`
+reports every word identical (`ok`) with only the expected relocations. With
+the pinned 2.0/sp1p5 (and base/sp1/sp1p2/sp1p6/sp1p7/sp2), all 1741 words
+match except the six-word mid-function literal pool: target places it at
+`+0xff4` between the value-10 update branch and its equal branch, while sp1p5
+places the same pool at `+0x1050` after the equal branch. The code emitted
+before and after is identical except for the 13 PC-relative literal-load
+offsets, which are 0x5c bytes farther in sp1p5.
+
+Tried source shapes that did not move the sp1p5 pool: if/else-if/else versus
+sequential `if` plus `break`/`goto`, nested braces, flipped conditions,
+condition variables, `do` blocks, empty statements, static-inline helper
+splitting of the update and equal branches, and alternate spellings of the
+first/global literal loads (local pointer, helper, casts, array decay, ternary
+and call arguments). The body remains out of `src/CampStatus.c`; a human can
+open a decomp.me scratch or use the sp2p2 service pack to verify the candidate,
+but the pinned sp1p5 pool placement blocks 100% objdiff under the default
+compiler.
+
+The body is now in `src/CampStatus.c`. `configure.py` compiles only
+`src/CampStatus.c` with mwccarm 2.0/sp2p2, leaving 2.0/sp1p5 as the default for
+every other TU. A global switch to sp2p2 regresses library functions, including
+`func_020065fc`, `func_020263d4` and `func_02026690`. All 87 C functions in
+`src/CampStatus.c`, including `func_020d3680`, are 100% in objdiff with the
+per-TU sp2p2 build. The unit is still not marked `complete`, so the linked image
+stays the delinked original.

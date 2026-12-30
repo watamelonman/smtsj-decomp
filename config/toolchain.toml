@@ -11,3 +11,7 @@ objdiff = "v3.8.2"     # v3.4.0 (zeldaret pin) panicked in arm.rs on Strange Jou
 wibo = "1.2.0"         # latest; zeldaret/ph pins 0.6.16 (asset name differs: plain `wibo`)
 mwccarm_url = "https://decomp.aetias.com/files/mwccarm.zip"
 mwccarm_sha256 = "6f7b16098d2b1bc9b45b278f6e6e24327c4da9b3ebf7924be1afd4a721d83976"  # fetched 2026-10-13
+
+# Per-TU mwccarm directory overrides. Unlisted TUs use mwcc_dir.
+[tu_mwcc]
+"src/CampStatus.c" = "tools/mwccarm/2.0/sp2p2"

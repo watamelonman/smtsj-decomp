@@ -12,16 +12,16 @@ measured with [objdiff](https://github.com/encounter/objdiff).
 
 ![Decompilation progress](docs/progress.svg)
 
-**75.70%** of ARM9 code (904 / 1,195 KiB) and
-**93.76%** of functions (7,127 / 7,601) match the original
+**77.11%** of ARM9 code (921 / 1,195 KiB) and
+**93.87%** of functions (7,135 / 7,601) match the original
 byte for byte (objdiff report, 2026-12-27).
 
 | part | code matched | KiB |
 | --- | ---: | ---: |
-| Game code (src/) | 74.9% | 589 / 786 KiB |
+| Game code (src/) | 76.4% | 601 / 786 KiB |
 | NitroSDK | 85.8% | 149 / 173 KiB |
 | CRI middleware | 87.1% | 72 / 83 KiB |
-| MSL C runtime | 37.3% | 17 / 46 KiB |
+| MSL C runtime | 48.2% | 22 / 46 KiB |
 | NitroWiFi | 95.3% | 2 / 2 KiB |
 | Other libraries | 86.3% | 76 / 88 KiB |
 | Not split yet | 0.0% | 0 / 17 KiB |

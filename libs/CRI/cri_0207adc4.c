@@ -129,6 +129,8 @@ void func_0207ae30(void)
 }
 
 extern s32 data_02175c38;
+/* Stereo decoder entry points remain external while they are on the hard list
+ * in docs/functions/libs-cri-cri-0207adc4.md; the delink supplies them. */
 extern s32 func_0207bd48(s16 *data, s32 size, s16 *offset, s16 *coef, s32 arg4,
                          s16 *arg5, s16 arg6, s16 arg7, s16 *arg8, s16 arg9,
                          s16 arg10);

@@ -704,28 +704,30 @@ void Unk02f2a8_Unk_03034c(Unk02f2a8Action *action)
     func_02116598();
 }
 
-/* Pass a zero-terminated copy of exactly 16 source bytes to 038ff8.
- * src must provide 16 readable bytes; the third ABI argument is unused. */
-void Unk02f2a8_Unk_030704(int a, s8 *src, int unused, int c, u8 e)
+/* Load a map through 038ff8 from a zero-terminated copy of exactly 16 key
+ * bytes taken from row. func_02030e80 also supplies the overlay kind, variant,
+ * the tally id (unused here) and a trailing word (unused here). */
+void Unk02f2a8_Unk_030704(Unk02f2a8MapBlock *map, Unk02f2a8Res36 *row,
+                          int id, u8 kind, u8 variant, int flag)
 {
     s8 buf[17] = {0};
     int i;
     for (i = 0; i < 16; i++) {
-        buf[i] = src[i];
+        buf[i] = row->unk_0000[i];
     }
-    func_02038ff8(a, buf, c, e);
+    func_02038ff8(map, buf, kind, variant);
 }
 
 /* Copy context bytes +0x40..+0x4f to a zero-terminated local buffer for
  * 039520. Requires that context range; the callee borrows the stack buffer. */
-void Unk02f2a8_Unk_0308c0(u8 *p)
+int Unk02f2a8_Unk_0308c0(u8 *p)
 {
     s8 buf[17] = {0};
     int i;
     for (i = 0; i < 16; i++) {
         buf[i] = FIELD(s8, p + i, 64);
     }
-    func_02039520(p, buf);
+    return func_02039520(p, buf);
 }
 
 /* Enter the state set up by 05257c(4), 0a4e9c(3) and 05e590(9): runs
@@ -1471,6 +1473,103 @@ void func_02030d84(Unk02f2a8Tally *t, u32 id, int kind)
     }
 }
 
+/* Recount the map totals for `id`. Targets (+0x74f8, +0x7522) count cells of
+ * the base map and of each enabled kind's two overlay variants, skipping the
+ * cell kinds Unk04bb9c_IsKind02Or32to34 rejects. Counters (+0x7524, +0x754e)
+ * count set bits in the persistent byte tables. Ends by reporting reached
+ * targets through func_02030d84. The block-scoped loop locals keep the
+ * original induction-register and stack-slot allocation. */
+void func_02030e80(Unk02f2a8State *state, int id)
+{
+    Unk02f2a8Tally *t = (Unk02f2a8Tally *)state;
+    Unk02f2a8Res36 *row = &t->unk_0018;
+    Unk02f2a8MapBlock base = {0};
+    Unk02f2a8MapBlock over = {0};
+    int e;
+    int k;
+    int n;
+    int v;
+    int j;
+    int i;
+    u8 *bits;
+
+    t->rows.tgt.unk_7522 = 0;
+    func_02008848(t->rows.tgt.unk_74f2[1], 0, sizeof(t->rows.tgt.unk_74f2[0]) * 7);
+    t->unk_754e = 0;
+    func_02008848(t->rows.cnt.unk_751e[1], 0, sizeof(t->rows.cnt.unk_751e[0]) * 7);
+    Unk02f2a8_Unk_030704(&base, row, id, 0, 0, 1);
+
+    n = base.unk_0000[10] * base.unk_0000[11];
+    for (i = 0; i < n; i++) {
+        Unk02f2a8RecountCell *c = &((Unk02f2a8RecountCell *)base.unk_0008)[i];
+        if (!Unk04bb9c_IsKind02Or32to34(c->unk_0000)) {
+            int kind = c->unk_0004_16;
+            if (kind == 0) {
+                t->rows.tgt.unk_7522++;
+            } else {
+                t->rows.tgt.unk_74f2[kind][0]++;
+            }
+        }
+    }
+
+    for (k = 1; k <= 7; k++) {
+        if (row->unk_001b[k] < 0) continue;
+        for (v = 1; v <= 2; v++) {
+            int x0;
+            int y0;
+            int x1;
+            int y1;
+            int y;
+            int x;
+            Unk02f2a8_Unk_030704(&over, row, id, k, v, 1);
+            x0 = over.unk_0000[8];
+            y0 = over.unk_0000[9];
+            x1 = x0 + over.unk_0000[10];
+            y1 = y0 + over.unk_0000[11];
+            for (y = y0; y < y1; y++) {
+                for (x = x0; x < x1; x++) {
+                    Unk02f2a8RecountCell *c =
+                        (Unk02f2a8RecountCell *)Unk038fbc_Unk_039160(&base, x, y);
+                    if (c != 0 && k == c->unk_0004_16) {
+                        c = (Unk02f2a8RecountCell *)Unk038fbc_Unk_039160(&over, x, y);
+                        if (!Unk04bb9c_IsKind02Or32to34(c->unk_0000)) {
+                            t->rows.tgt.unk_74f2[k][v]++;
+                        }
+                    }
+                }
+            }
+            Unk038fbc_Unk_039138(&over);
+        }
+    }
+    Unk038fbc_Unk_039138(&base);
+
+    bits = func_0202e4dc(id);
+    n = func_0202e520(id);
+    for (j = 0; j < n; j++) {
+        for (i = 0; i < 8; i++) {
+            if (bits[j] & (1 << i)) t->unk_754e++;
+        }
+    }
+
+    {
+        int m;
+        for (m = 1; m <= 7; m++) {
+            e = row->unk_001b[m];
+            if (e < 0) continue;
+            for (int v = 0; v <= 2; v++) {
+                u8 *d = Unk02e000_Call_02e4dc(e, v);
+                n = Unk02e000_Call_02e520(e, v);
+                for (int i = 0; i < n; i++) {
+                    for (j = 0; j < 8; j++) {
+                        if (d[i] & (1 << j)) t->rows.cnt.unk_751e[m][v]++;
+                    }
+                }
+            }
+        }
+    }
+    func_02030d84(t, id, 1);
+}
+
 /* Rebuild the +0x5508 buffer against the 02e8b8 buffer: clear it, add the
  * +0x3134 and +0x3140 sub-objects over body map block +0x23c for work-area id
  * +0x35c, run 0a6e94/0a7108, then add each of the seven slots that
@@ -2154,7 +2253,7 @@ void func_0202f3d8(u8 *action)
 /* Resolve the current cell's packed selector: bits 12..15 take precedence,
  * then bits 16..19 with a valid resource byte, then bits 20..23. The borrowed
  * resource key is copied to a terminated 17-byte local before dispatch. */
-void func_0203076c(void *map, void *out, Unk02f2a8Res36 *row, int arg)
+int func_0203076c(void *map, void *out, Unk02f2a8Res36 *row, int arg)
 {
     int id = 0;
     int value = 0;
@@ -2183,7 +2282,7 @@ void func_0203076c(void *map, void *out, Unk02f2a8Res36 *row, int arg)
         }
         if (found == 0) { id = cell->unk_0004_20; value = 0; kind = 0; }
     }
-    func_020392f8(out, key, (u8)id, (u8)value, arg, kind);
+    return func_020392f8(out, key, (u8)id, (u8)value, arg, kind);
 }
 
 /* Halfword-aligned 40-byte block copied by 0203480c; no field meanings known. */
@@ -2244,9 +2343,9 @@ int func_02030bb0(Unk02f2a8State *state)
     case 1:
         id = Unk02e000_GetWorkArea()->unk_035c;
         if (func_0204b4c4() != 0) id = Unk04bb9c_GetCtxUnka20();
-        if (func_020343ec((u8 *)state + 4, Unk02e000_GetWorkArea()->unk_035c,
+        if (func_020343ec((Unk02f2a8Body *)((u8 *)state + 4), Unk02e000_GetWorkArea()->unk_035c,
             Unk02e000_GetWorkArea()->unk_0364, Unk02e000_GetWorkArea()->unk_0365,
-            id, 1, 1, (u8 *)state + 0x7494) == 1) {
+            id, 1, 1, (u32 *)((u8 *)state + 0x7494)) == 1) {
             func_0209a884((u8 *)state + 0x38e8, (u8 *)state + 4);
             Unk0a4e48_Unk_0a4e9c(0);
             Unk03e43c_Thunk_0203fa84();
@@ -2994,6 +3093,242 @@ void func_02032fb8(Unk02f2a8State *s)
         break;
     }
 }
+/* Zero a slot message before 02033400 sets its payload. The two loops need
+ * separate counters to reproduce the original register allocation. */
+static inline void Unk02f2a8_ClearSlotMessage(Unk02f2a8SlotMessage *message)
+{
+    int i, j;
+    for (i = 0; i < 2; i++) message->flags[i] = 0;
+    for (j = 0; j < 16; j++) message->words[j] = 0;
+}
+
+/* Advance the seven phases selected by signed byte +0x7481, using +0x7484 as
+ * the frame counter. It suspends the display, posts slot messages chosen by
+ * +0x73dc and func_0204ca1c, then restores the display; +0x73dc also picks the
+ * final mode (4 with cached grid coordinates, otherwise 2). State and root are
+ * borrowed and must stay live for the whole sequence. */
+void func_02033400(Unk02f2a8State *s)
+{
+    switch (s->unk_7481) {
+    case 0:
+        if (func_020a4f3c() != 0) return;
+        if (func_02052728() != 0) return;
+        if (func_020a25e0() != 1) return;
+        Unk02f2a8_Unk_030d20((u8 *)s, 0);
+        s->unk_73d8 = 0;
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 1:
+        s->unk_7484++;
+        if (s->unk_7484 == 3) {
+            func_020572c0();
+            Unk02cad4_SetupDisplayMode(0, 0, 0);
+        }
+        if (s->unk_7484 <= 4) return;
+        s->unk_7484 = 0;
+        {
+            int mode = func_0204ca1c();
+            if (s->unk_73dc == 1) {
+                Unk02f2a8SlotMessage message;
+                func_0209b960();
+                Unk02f2a8_ClearSlotMessage(&message);
+                message.words[7] = 5;
+                message.flags[0] |= 0x80;
+                func_020bcbc4(2, &message);
+            } else if (mode == 2) {
+                Unk02f2a8SlotMessage message;
+                func_0209b960();
+                Unk02f2a8_ClearSlotMessage(&message);
+                message.words[7] = 3;
+                message.flags[0] |= 0x80;
+                func_020bcbc4(2, &message);
+            } else if (mode == 0) {
+                Unk02f2a8SlotMessage message;
+                /* The original zeroes a stack word here that nothing reads
+                 * (sp+0); volatile keeps that store and its frame slot. */
+                volatile u32 unused;
+                Unk02f2a8_ClearSlotMessage(&message);
+                unused = 0;
+                message.words[3] = 0;
+                message.flags[0] |= 8;
+                Unk0bc1a8_Unk_0bc928(9, 0xffff, &message);
+            } else {
+                func_0209b774(1);
+            }
+        }
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 2:
+        if (Unk09a268_Unk_09bb38() != 1) return;
+        if (Unk0986ac_Thunk_02098714(Unk0986ac_Unk_098978(0x8e)) == 1)
+            Unk02e000_GetWorkArea()->unk_0af2 = 0;
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 3:
+        s->unk_7484++;
+        if (s->unk_7484 != 2) return;
+        Unk02cad4_SetupDisplayMode(1, 0, 0);
+        func_02052634(1, 3, 32);
+        func_0204b504();
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 4:
+        if (func_02030bb0(s) != 1) return;
+        func_0204ccb0();
+        func_0204b6f4();
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 5:
+        s->unk_7484++;
+        if (s->unk_7484 == 1) Unk0a0ce4_Unk_0a0d30(1);
+        if (s->unk_7484 < 2) return;
+        Unk02f2a8_Call_02057660();
+        if (s->unk_73dc == 1) {
+            s->unk_73cc = 4;
+            s->root->unk_0004 = 0;
+            s->unk_7482 = Unk02e000_GetWorkArea()->unk_0364;
+            s->unk_7483 = Unk02e000_GetWorkArea()->unk_0365;
+            s->unk_757c = 4;
+            return;
+        }
+        func_020525cc(3);
+        Unk0a4e48_Unk_0a4e9c(0);
+        func_020a269c(1);
+        func_02031628(s, 0);
+        s->unk_73d8 = 1;
+        s->unk_7484 = 0;
+        s->unk_7481++;
+        break;
+    case 6:
+        if (func_020a4f3c() != 0) return;
+        if (func_02052728() != 0) return;
+        s->unk_73cc = 2;
+        s->root->unk_0044 = 1;
+        s->root->unk_0050 = 1;
+        s->root->unk_004c = 1;
+        s->root->unk_0038 = 0;
+        s->root->unk_0034 = 0;
+        break;
+    }
+}
+/* Load the body's maps for map set `id` at grid (x, y), one phase (+0x10) per
+ * call; returns 1 once the body is live, else 0. A zero `reload` keeps the
+ * previous resource row and third map block across the clear; reload == 1 also
+ * reloads them from `ctx`. `out` receives func_020987ac's result or zero.
+ * Phases 1..4 load overlay 0, run its hook on the body, unload it, wait for
+ * 0308c0 and publish the map's dimensions. All pointers are borrowed. */
+int func_020343ec(Unk02f2a8Body *body, int id, int x, int y, int ctx,
+                  int reload, int b, u32 *out)
+{
+    Unk02f2a8LoadBody *load = (Unk02f2a8LoadBody *)body;
+    int result;
+    if (body->unk_0000 == 1) return 1;
+    result = 0;
+    switch (body->unk_0010) {
+    case 0:
+        {
+        Unk02f2a8Res36 savedRow;
+        Unk02f2a8MapBlock savedMap;
+        savedRow = *(Unk02f2a8Res36 *)body->unk_0214;
+        savedMap = load->unk_0354;
+        func_02008848(body, 0, sizeof(Unk02f2a8LoadBody));
+        if (reload == 0) {
+            *(Unk02f2a8Res36 *)body->unk_0214 = savedRow;
+            load->unk_0354 = savedMap;
+        }
+        int variant = 0;
+        if (reload == 1) func_02038888(body->unk_0014, ctx, 1);
+        func_02038888(body->unk_0014, id, 0);
+        if (reload == 1) func_02030924(body, id);
+        Unk02f2a8_Unk_030704(&body->unk_023c,
+                             (Unk02f2a8Res36 *)body->unk_0014, id, 0, 0, 1);
+        ((Unk02f2a8StateRoot *)GetGameState()->root)->unk_0000 = (u32)&body->unk_023c;
+        ((Unk02f2a8GameStateTail *)GetGameState())->unk_7558 = &body->unk_023c;
+        {
+            Unk02f2a8Obj39160 *cell = (Unk02f2a8Obj39160 *)Unk038fbc_Unk_039160(
+                &body->unk_023c, x, y);
+            if (cell != 0) {
+                if (cell->unk_0004_16 != 0) {
+                    int k = body->unk_0030[cell->unk_0004_16 - 1];
+                    if (k >= 0) {
+                        if (Unk0e5fb8_Unk_0e63c8(k) != 0) {
+                            variant = Unk0e5fb8_Unk_0e63c8(k);
+                            Unk02f2a8_Unk_030704(&body->unk_02c8,
+                                (Unk02f2a8Res36 *)body->unk_0014, id,
+                                (u8)cell->unk_0004_16, variant & 0xff, 1);
+                            ((Unk02f2a8StateRoot *)GetGameState()->root)->unk_0000 =
+                                (u32)&body->unk_02c8;
+                            ((Unk02f2a8GameStateTail *)GetGameState())->unk_7558 =
+                                &body->unk_02c8;
+                            body->unk_0004 = 1;
+                        }
+                    }
+                }
+            }
+            {
+                int value = 0;
+                int cellId = 0;
+                int level = 0;
+                int sel = 0;
+                int mode = 0;
+                Unk02f2a8Obj39160 *cell2 =
+                    (Unk02f2a8Obj39160 *)Unk038fbc_Unk_039160(
+                        &body->unk_023c, x, y);
+                if (cell2 != 0) {
+                    cellId = cell2->unk_0004_20;
+                    if (cell2->unk_0004_12 != 0)
+                        level = (body->unk_023c.unk_0004 + (cell2->unk_0004_12 - 1))[16];
+                }
+                if (body->unk_0004 == 1) {
+                    sel = variant;
+                    mode = 2;
+                    value = 0;
+                } else if (cell2 != 0 && cell2->unk_0004_12 != 0) {
+                    sel = level;
+                    mode = 1;
+                    if (b == 1) value = func_020987ac(3, level);
+                    else value = 0;
+                }
+                *out = value;
+                func_02038934(body->unk_0014, id, cellId, sel, value, mode);
+                load->unk_312c = func_0203076c(
+                    &body->unk_023c, load->unk_03e0,
+                    (Unk02f2a8Res36 *)body->unk_0014, value);
+            }
+        }
+        body->unk_0010++;
+        }
+        break;
+    case 1:
+        func_020519fc(load->unk_30b0, result, (int)SDK_OVERLAY_ov000_ID);
+        body->unk_0010++;
+        break;
+    case 2:
+        if (func_02051a44(load->unk_30b0, 0x800) != 0) break;
+        func_ov000_02178b94(body);
+        func_02051b0c(load->unk_30b0);
+        if (load->unk_312c != 0) body->unk_0010++;
+        else body->unk_0010 += 2;
+        break;
+    case 3:
+        if (Unk02f2a8_Unk_0308c0((u8 *)body) == 1) body->unk_0010++;
+        break;
+    case 4:
+        GetGameState()->unk_74f4 = body->unk_023c.unk_0000[8];
+        GetGameState()->unk_74f6 = body->unk_023c.unk_0000[9];
+        body->unk_0000 = 1;
+        body->unk_0010 = 0;
+        result = 1;
+        break;
+    }
+    return result;
+}
+
 /* Drive the seven transition phases at +0x7444; +0x7448 counts calls.
  * Original map comparisons retain overlay +0x7494 only within the same region.
  * All state and map pointers are borrowed. */
@@ -3143,4 +3478,292 @@ void func_02031758(Unk02f2a8State *s)
         if (s->unk_73e0 == 0) s->root->unk_003c = 1;
         break;
     }
+}
+
+/* Prioritized root-request dispatcher, suppressed while +0x73e0 or +0x743c is
+ * set; suppression still falls through to the final request cleanup. Consumes
+ * root requests in fixed priority order: +0x3c selects the current cell handler
+ * through 034970/09c4a8 (slot +0xc must be zero) and arms mode 3; +0x38 notifies
+ * 035008(1); +0x54 either finishes a pending mode request (+0x7498 through
+ * 03064c/02d8a8/095f94) or drains mode-0/1 requests and sets root +4; +0x34
+ * runs 030494(root) then 034f44; +0x44, +0x48 and +0x50 drive mode/vis request
+ * changes; +0x58 selects mode 5/4 from +0x756c and +0x7584; +0x20/+0x24/+0x30
+ * select mode 8/6, +0x28/+0x2c cycle a resource-36 selector through 051b18 and
+ * post event 11 when TestFlag accepts it. Cleanup clears root +0x58 and
+ * +0x20..+0x30. State and root are borrowed; the handler table's +0xc word is
+ * checked via h[3]. */
+void func_0203229c(Unk02f2a8State *s)
+{
+    if (s->unk_73e0 == 1 || s->unk_743c == 1) {
+        goto cleanup;
+    }
+
+    if (s->root->unk_003c == 1) {
+        Unk02f2a8WorkArea *a;
+        Unk02f2a8WorkArea *b;
+        Unk02f2a8MapBlock *map;
+        Unk02f2a8GridHandler *h;
+        s->root->unk_003c = 0;
+        a = Unk02e000_GetWorkArea();
+        b = Unk02e000_GetWorkArea();
+        map = Unk02f2a8_Unk_034970(&s->body, a->unk_0364, b->unk_0365);
+        a = Unk02e000_GetWorkArea();
+        b = Unk02e000_GetWorkArea();
+        h = Unk09a268_Unk_09c4a8(map, a->unk_0364, b->unk_0365);
+        if (h != 0 && h[3] == 0) {
+            s->unk_73cc = 3;
+            s->root->unk_0004 = 0;
+            s->unk_7482 = Unk02e000_GetWorkArea()->unk_0364;
+            s->unk_7483 = Unk02e000_GetWorkArea()->unk_0365;
+            s->unk_757c = 4;
+            goto cleanup;
+        }
+    }
+
+    if (s->root->unk_0038 == 1) {
+        s->root->unk_0038 = 0;
+        func_02035008(1);
+    }
+
+    if (s->root->unk_0054 == 1) {
+        s->root->unk_0054 = 0;
+        if (s->unk_7498 != 0) {
+            Unk02f2a8_Unk_03064c(s);
+            Unk02d15c_Unk_02d8a8(0, Unk02e000_GetWorkArea()->unk_035c, s->unk_7498);
+            func_02095f94();
+            s->unk_7498 = 0;
+            goto cleanup;
+        }
+        if (func_0202d170() != 0) {
+            do {
+                int hit = 0;
+                if (Unk02d15c_IsMode1Match(1) == 1) {
+                    hit = 1;
+                } else if (Unk02d15c_IsMode1Match(2) == 1) {
+                    hit = 1;
+                } else if (Unk02d15c_IsMode0Match(0) == 1) {
+                    hit = 1;
+                }
+                if (hit == 1) {
+                    func_02095f94();
+                    if (Unk095560_Thunk_020961a0() == 1) {
+                        Unk02f2a8_Unk_03064c(s);
+                        goto cleanup;
+                    }
+                } else {
+                    func_0202d198();
+                }
+            } while (func_0202d170() != 0);
+        }
+        s->root->unk_0004 = 1;
+    }
+
+    if (s->root->unk_0034 == 1) {
+        s->root->unk_0034 = 0;
+        if (func_02030494((u32 *)s->root) == 1) {
+            func_02034f44();
+            s->unk_757c = 4;
+            goto cleanup;
+        }
+    }
+
+    if (s->root->unk_0044 == 1) {
+        s->root->unk_0044 = 0;
+        if (s->root->unk_0010 == 2) {
+            Unk02d15c_Call_02d91c();
+            s->unk_757c = 0;
+            goto cleanup;
+        }
+        if (s->root->unk_0010 == 4) {
+            Unk02d15c_Call_02d91c();
+            s->unk_757c = 1;
+            goto cleanup;
+        }
+        Unk02d15c_Call_02d91c();
+        s->unk_757c = 2;
+        goto cleanup;
+    }
+
+    if (s->root->unk_0048 == 1) {
+        s->root->unk_0048 = 0;
+        s->unk_757c = 4;
+        ScanVisor_Unk_0a2b38();
+        Unk095560_Unk_09615c();
+        goto cleanup;
+    }
+
+    if (s->root->unk_0050 == 1) {
+        s->root->unk_0050 = 0;
+        if (s->unk_756c == 0) {
+            if (func_0202d170() != 0) {
+                do {
+                    Unk02f2a8WorkArea *a = Unk02e000_GetWorkArea();
+                    Unk02f2a8WorkArea *b = Unk02e000_GetWorkArea();
+                    if (func_0202d710(&s->unk_7550, a->unk_0364, b->unk_0365) != 0) {
+                        Unk02d15c_ReleaseImage();
+                        goto cleanup;
+                    }
+                    func_0202d198();
+                } while (func_0202d170() != 0);
+            }
+            goto cleanup;
+        }
+        if (s->unk_756c == 2) {
+            ScanVisor_Unk_0a2ae8(s->unk_7574, 2);
+        }
+        goto cleanup;
+    }
+
+    if (s->root->unk_0058 == 1) {
+        s->root->unk_0058 = 0;
+        if (s->unk_7584 == 1) {
+            if (s->unk_756c == 0) {
+                Unk02f2a8_Unk_03064c(s);
+                if (Unk02d15c_IsMode0Match(Unk02d15c_MapKind_02d2a0(s->unk_7578)) == 1) {
+                    func_02095f94();
+                }
+                goto cleanup;
+            }
+            if (s->unk_756c == 1) {
+                s->unk_73cc = 5;
+                s->root->unk_0004 = 0;
+                s->unk_747c = s->unk_7574;
+                s->unk_7482 = s->unk_7595;
+                s->unk_7483 = s->unk_7596;
+                s->unk_757c = 4;
+                goto cleanup;
+            }
+            if (s->unk_756c == 2) {
+                if (Unk0a23f4_Unk_0a246c() == 1) {
+                    s->unk_73cc = 5;
+                    s->root->unk_0004 = 0;
+                    s->unk_747c = s->unk_7574;
+                    s->unk_7482 = s->unk_7595;
+                    s->unk_7483 = s->unk_7596;
+                    s->unk_757c = 4;
+                }
+                goto cleanup;
+            }
+            if (s->unk_756c == 3) {
+                s->unk_73cc = 4;
+                s->root->unk_0004 = 0;
+                s->unk_7482 = s->unk_7595;
+                s->unk_7483 = s->unk_7596;
+                s->unk_757c = 4;
+                goto cleanup;
+            }
+        }
+        goto cleanup;
+    }
+
+    if (s->root->unk_0020 == 1) {
+        int r;
+        s->root->unk_0020 = 0;
+        s->unk_73cc = 8;
+        s->root->unk_0004 = 0;
+        r = func_0204ca1c();
+        if (r == 2) {
+            Unk04bb9c_SetCtxUnka14(2);
+            goto cleanup;
+        }
+        if (r == 0) {
+            Unk04bb9c_SetCtxUnka14(0);
+            goto cleanup;
+        }
+        Unk04bb9c_SetCtxUnka14(1);
+        goto cleanup;
+    }
+
+    if (s->root->unk_0024 == 1) {
+        s->root->unk_0024 = 0;
+        s->unk_73cc = 8;
+        s->root->unk_0004 = 0;
+        Unk04bb9c_SetCtxUnka14(0);
+        goto cleanup;
+    }
+
+    if (s->root->unk_0028 == 1) {
+        int a;
+        int b;
+        int n;
+        int value;
+        s->root->unk_0028 = 0;
+        s->unk_73cc = 6;
+        s->root->unk_0004 = 0;
+        Unk04bb9c_SetCtxUnka14(5);
+        a = Unk02f2a8_GetRes36Unk19(Unk04bb9c_GetCtxUnka20());
+        b = Unk02f2a8_GetRes36Unk1a(Unk04bb9c_GetCtxUnka20());
+        n = Unk02f2a8_Unk_035b74(Unk02f2a8_GetRes36Unk19(Unk04bb9c_GetCtxUnka20()));
+        Unk04bb9c_GetCtxUnka20();
+        value = b;
+        while (1) {
+            func_02051b18(&value, 1, 1, n + 1, 2);
+            if (b == value) {
+                s->unk_73cc = 2;
+                s->unk_7481 = -1;
+                Unk04bb9c_SetCtxUnka14(-1);
+                return;
+            }
+            {
+                int id = Unk02f2a8_Unk_035b08(a, value);
+                if (Unk02e000_TestFlag(id) != 0) {
+                    s->unk_7480 = id;
+                    Unk0a0ce4_Unk_0a0da4(11);
+                    goto cleanup;
+                }
+            }
+        }
+    }
+
+    if (s->root->unk_002c == 1) {
+        int a;
+        int b;
+        int n;
+        int value;
+        s->root->unk_002c = 0;
+        s->unk_73cc = 6;
+        s->root->unk_0004 = 0;
+        Unk04bb9c_SetCtxUnka14(4);
+        a = Unk02f2a8_GetRes36Unk19(Unk04bb9c_GetCtxUnka20());
+        b = Unk02f2a8_GetRes36Unk1a(Unk04bb9c_GetCtxUnka20());
+        n = Unk02f2a8_Unk_035b74(Unk02f2a8_GetRes36Unk19(Unk04bb9c_GetCtxUnka20()));
+        Unk04bb9c_GetCtxUnka20();
+        value = b;
+        while (1) {
+            func_02051b18(&value, -1, 1, n + 1, 2);
+            if (b == value) {
+                s->unk_73cc = 2;
+                s->unk_7481 = -1;
+                Unk04bb9c_SetCtxUnka14(-1);
+                return;
+            }
+            {
+                int id = Unk02f2a8_Unk_035b08(a, value);
+                if (Unk02e000_TestFlag(id) != 0) {
+                    s->unk_7480 = id;
+                    Unk0a0ce4_Unk_0a0da4(11);
+                    goto cleanup;
+                }
+            }
+        }
+    }
+
+    if (s->root->unk_0030 == 1) {
+        s->root->unk_0030 = 0;
+        s->unk_73cc = 6;
+        s->root->unk_0004 = 0;
+        Unk04bb9c_SetCtxUnka14(5);
+        func_0204d200(1);
+        s->unk_7480 = Unk02e000_GetWorkArea()->unk_035c;
+        Unk0a0ce4_Unk_0a0da4(11);
+        goto cleanup;
+    }
+
+cleanup:
+    s->root->unk_0058 = 0;
+    s->root->unk_0020 = 0;
+    s->root->unk_0024 = 0;
+    s->root->unk_0028 = 0;
+    s->root->unk_002c = 0;
+    s->root->unk_0030 = 0;
 }

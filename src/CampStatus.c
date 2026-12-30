@@ -114,6 +114,813 @@ void CampStatus_Unk_0d3624(CampStatusOps *o)
     o->fn_1c = CampStatus_Unk_0d6a24;
     o->fn_20 = func_020d3680;
 }
+void CampStatus_Copy12c(void *src);
+void CampStatus_Copy168(const CampStatusPairs6 *src);
+void CampStatus_Copy176(const CampStatusPairs5 *src);
+void func_020d3680(CampStatusWork *work, CampStatusEvent *event)
+{
+    CampStatusRequest req;
+    u32 ids1[6];
+    u8 buf1[60];
+    CampStatusSavedRecord rec;
+    u32 ids10[4];
+    CampStatusGrowth copy;
+    u32 ids3[3];
+    u16 ids6[6];
+    u32 ids19[3];
+    u8 buf2[60];
+    CampStatusGrowth values;
+    CampStatusPlayer *player;
+    s16 hpBonus;
+    s16 mpBonus;
+    CampStatusRequest *payload;
+    u8 oldMode;
+    payload = &event->payload;
+    work->unk_01a0 = 0;
+    work->unk_00f8 = 1;
+    work->unk_01ac = 0;
+    work->unk_01b0 = 0;
+    u32 value[1] = {0};
+    switch (event->kind) {
+    case 0:
+        if (CampStatus_ReadPayload(payload, 5, value) && value[0] == 1) {
+            work->unk_018c = 1;
+            Unk05b82c_Unk_05b82c(0x39);
+            work->unk_001c = func_0205dcd4(data_021506a4, 1);
+        }
+        CampStatus_Unk_0dc6c0();
+        if (CampStatus_ReadPayload(payload, 3, value)) {
+            work->unk_0014 = value[0];
+        } else {
+            work->unk_0014 = 0xffff;
+        }
+        if (CampStatus_ReadPayload(payload, 4, value) && value[0] == 0x1b) {
+            u32 i;
+            work->unk_00f4 = 1;
+            work->unk_0114 = 1;
+            for (i = 0; i < 10; i++) {
+                work->unk_00fc[i] = 0;
+            }
+            work->unk_0110 = 1.0f;
+            func_0205c408(work->unk_0024[2]->link, 2);
+            func_0205c6e0(work->unk_0024[2]->link);
+            Unk065e88_SetFlag3a(work->unk_0024[2], 1);
+            work->unk_0024[2]->unk_0024 = 3;
+        }
+        break;
+    case 3:
+        if (CampStatus_ReadPayload(payload, 3, value)) {
+            if (value[0] == 12) {
+                if (CampStatus_ReadPayload(payload, 1, value)) {
+                    work->unk_0014 = value[0];
+                }
+                work->unk_0008 = 1;
+                work->unk_00e8 = 1;
+                work->unk_00f0 = 0;
+                if (work->unk_0000 == 0xf) {
+                    work->unk_00f0 = work->unk_00f1;
+                }
+                CampStatus_Unk_0dbf6c(work);
+                Unk0a0ce4_Unk_0a0da4(9);
+                if (work->unk_0268 != 0) {
+                    Unk065e88_SetFlag3a(work->unk_0024[21], 0);
+                }
+                if (Unk0e8228_IsSet_data_02176cdc() != 0 && Unk0e7ac4_Unk_0e8060() == 0) {
+                    func_020e7f44(0, 0, 0, 0xc);
+                }
+            }
+            else if (value[0] == 4) {
+                if (CampStatus_ReadPayload(payload, 1, value)) {
+                    work->unk_0014 = value[0];
+                }
+                work->unk_0008 = 1;
+                work->unk_01a0 = 1;
+                work->unk_00f0 = 0;
+                CampStatus_Unk_0dc4a8(work);
+                CampStatus_Unk_0dc540(work);
+                work->unk_00f8 = 0;
+                work->unk_00fc[8] = 0x3c;
+                Unk0a0ce4_Unk_0a0da4(9);
+                func_020e7f44(0, 0, 0, 0xc);
+            }
+            else if (value[0] == 5 || value[0] == 8) {
+                work->unk_0000 = (u8)value[0];
+                if (CampStatus_ReadPayload(payload, 1, value)) {
+                    work->unk_0014 = value[0];
+                }
+                work->unk_024a = -1;
+                work->unk_0008 = 0;
+                work->unk_00e8 = 0;
+                Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                work->unk_0084[0].unk_14 = 0;
+                work->unk_0084[1].unk_14 = 0;
+                work->unk_0004 = 0;
+                work->unk_00f4 = 0;
+                work->unk_00fc[1] = -0xa0;
+                work->unk_00fc[8] = 0x3c;
+                Unk065e88_SetFlag3a(work->unk_0024[11], 1);
+                func_0205cac0(work->unk_0024[11]->link);
+                if (work->unk_0000 == 8) {
+                    work->unk_00da = 0;
+                } else {
+                    Unk05ae50_Unk_05afd8(0x8000);
+                    func_020a19b4(work->unk_01b4, 1);
+                    FIELD(u32, work->unk_01b4, 0xc) = 0;
+                    func_020a1a24(work->unk_01b4);
+                    if (work->unk_0250 != 0) {
+                        func_020a1b68(work->unk_01b4, work->unk_00cc->unk_0036, 0);
+                    } else {
+                        func_020a1b68(work->unk_01b4, work->unk_00da, 0);
+                    }
+                    Unk0a163c_Unk_0a21f8(work->unk_01b4);
+                }
+            }
+
+            work->unk_01a4 = 1;
+        }
+        break;
+    case 2:
+        if (CampStatus_ReadPayload(payload, 2, value) && value[0] == 1) {
+            if (work->unk_0084[0].obj != 0) {
+                Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+            }
+            if (work->unk_0024[2] != 0) {
+                Unk065e88_SetFlag3a(work->unk_0024[2], 0);
+            }
+            Unk0bc1a8_SetFlag1Inv(work, 0);
+            work->unk_0084[0].unk_14 = 0;
+            work->unk_0084[1].unk_14 = 0;
+        } else {
+            Unk0bc1a8_SetFlag1Inv(work, 1);
+            if (work->unk_0084[0].obj != 0) {
+                Unk065e88_SetFlag3a(work->unk_0084[0].obj, 1);
+            }
+            if (work->unk_0024[2] != 0) {
+                Unk065e88_SetFlag3a(work->unk_0024[2], 1);
+            }
+        }
+        break;
+    case 1:
+        Unk0bc1a8_Unk_0bc504(work, 0);
+        break;
+    case 4:
+        if (CampStatus_ReadPayload(payload, 1, value)) {
+            oldMode = work->unk_0000;
+            work->unk_0008 = 0;
+            work->unk_00e8 = 0;
+            work->unk_000e = 0;
+            if (value[0] == 1) {
+                oldMode = work->unk_0000;
+                work->unk_0000 = (u8)value[0];
+                work->unk_0004 = 0;
+                u32 zero = work->unk_0004;
+                work->unk_0008 = 1;
+                __builtin__clear(ids1, sizeof(ids1));
+                if (work->unk_024c != zero) {
+                    CampStatus_Unk_0dde3c(work->unk_00b8, 0xd, 0, ids1, 1);
+                    work->unk_024c = ids1[0];
+                }
+                if (work->unk_024a != 0) {
+                    work->unk_024a = 0;
+                    CampStatus_Unk_0dc184(work);
+                    Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                    Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                    func_02053000(work->unk_0084[0].tex);
+                    work->unk_0084[0].tex = 0;
+                    work->unk_0084[0].obj->unk_0028 = -1;
+                    work->unk_0084[0].obj->scale = 1.0f;
+                    work->unk_0084[0].unk_14 = 1;
+                    work->unk_000c = 0;
+                } else {
+                    if (oldMode != work->unk_0000) {
+                        CampStatus_Unk_0dc184(work);
+                    }
+                    work->unk_0004 = 1;
+                }
+                break;
+            }
+            else if (value[0] == 14) {
+                u32 icon14[1];
+                u32 *picon = icon14;
+                work->unk_0000 = (u8)value[0];
+                icon14[0] = data_0213c568[2];
+                if (work->unk_024c != icon14[0]) {
+                    CampStatus_Unk_0dde3c(work->unk_00b8, 0xd, 0, picon, 1);
+                    work->unk_024c = icon14[0];
+                }
+                CampStatus_Unk_0dc5dc(&Unk02e000_Thunk_0202e788()->unk_0012,
+                    (CampStatusStats *)&work->unk_0176, &work->unk_0180);
+                CampStatus_Unk_0dc184(work);
+                Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                func_02053000(work->unk_0084[0].tex);
+                work->unk_0084[0].tex = 0;
+                work->unk_0084[0].unk_14 = 0;
+                work->unk_0004 = 1;
+                break;
+            }
+            else if (value[0] == 2 || value[0] == 11 || value[0] == 21 || value[0] == 22) {
+                CampStatusEntry *entry;
+                oldMode = work->unk_0000;
+                work->unk_0000 = (u8)value[0];
+                work->unk_0004 = 0;
+                work->unk_0174 = -1;
+                work->unk_0250 = 0;
+                if (work->unk_0000 == 0x16) {
+                    work->unk_0000 = 0xb;
+                    value[0] = 0xb;
+                    work->unk_0250 = 1;
+                }
+                u32 areaIndex[1] = {0};
+                CampStatus_ReadPayload(payload, 7, areaIndex);
+                work->unk_0084[0].obj->unk_0028 = -1;
+                work->unk_0084[0].obj->scale = 1.0f;
+                if (value[0] == 0xb) {
+                    work->unk_00cc = (CampStatusUnit *)work->unk_012c;
+                    player = Unk02e000_Thunk_0202e788();
+                    if ((((Unk0e651c_Unk_0e666c(0x400) == 0 || work->unk_0250 != 0) &&
+                          player->unk_006e < work->unk_00cc->unk_0038) ||
+                         work->unk_0260 != 0)) {
+                        work->unk_0084[0].obj->unk_0028 = 0x5a5a5aff;
+                        work->unk_0084[0].obj->scale = 0.5f;
+                        work->unk_0260 = 0;
+                    }
+                    u32 entryId[1] = {0};
+                    if (CampStatus_ReadPayload(payload, 3, entryId) && entryId[0] != 0) {
+                        CampStatusWorkArea *area = Unk02e000_GetWorkArea();
+                        int i;
+                        int count = area->count;
+                        for (i = 0; i < count; i++) {
+                            s8 idx = area->indices[i];
+                            if (idx < 0) {
+                                continue;
+                            }
+                            if (work->unk_00cc->unk_0036 == area->records[idx].unk_0036) {
+                                work->unk_0174 = idx;
+                                break;
+                            }
+                        }
+                    }
+                } else {
+                    if (areaIndex[0] >= 0xc) {
+                        func_02008848(buf1, 0, 0x3c);
+                        CampStatus_Copy168((CampStatusPairs6 *)(buf1 + 0x28));
+                        CampStatus_Copy12c(buf1);
+                        work->unk_00cc = (CampStatusUnit *)work->unk_012c;
+                        work->unk_024a = -1;
+                        work->unk_0008 = 1;
+                        work->unk_0084[0].unk_14 = 0;
+                        Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                        goto case4_end;
+                    }
+                    work->unk_00cc = Unk02e000_GetAreaRecord(areaIndex[0]);
+                    if (work->unk_00cc->unk_0034 == 1 && work->unk_0000 != 0x15) {
+                        work->unk_0084[0].obj->unk_0028 = 0x5a5a5aff;
+                    }
+                }
+                entry = func_020a1428(work->unk_00cc->unk_0036);
+                {
+                    u16 id = work->unk_00cc->unk_0036;
+                    if (id == 0) {
+                        work->unk_0084[0].unk_14 = 0;
+                        Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                        work->unk_0008 = 1;
+                    } else if (work->unk_024a != id) {
+                        work->unk_024a = id;
+                        CampStatus_Unk_0dc240(work);
+                        Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                        Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                        func_02053000(work->unk_0084[0].tex);
+                        work->unk_0084[0].tex = 0;
+                        work->unk_000c = entry->unk_0060;
+                        if (work->unk_000c < 0) {
+                            work->unk_0084[0].unk_14 = 0;
+                        } else {
+                            work->unk_0084[0].unk_14 = 1;
+                        }
+                    } else {
+                        if (oldMode != work->unk_0000) {
+                            CampStatus_Unk_0dc240(work);
+                        }
+                        work->unk_0004 = 1;
+                        work->unk_0008 = 1;
+                    }
+                }
+                break;
+            }
+            else if (value[0] == 15) {
+                work->unk_0000 = (u8)value[0];
+                u32 index15[1] = {0};
+                CampStatus_ReadPayload(payload, 7, index15);
+                work->unk_00cc = Unk02e000_GetAreaRecord(index15[0]);
+                func_020a1428(work->unk_00cc->unk_0036);
+                if (work->unk_00cc->unk_0036 == 0) {
+                    Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                } else {
+                    u32 icon15[1];
+                    u32 *picon15 = icon15;
+                    icon15[0] = data_0213c568[5];
+                    if (work->unk_024c != icon15[0]) {
+                        CampStatus_Unk_0dde3c(work->unk_00b8, 0xd, 0, picon15, 1);
+                        work->unk_024c = icon15[0];
+                    }
+                    CampStatus_Unk_0dc5dc((CampStatusStats *)((u8 *)work->unk_00cc + 0xa),
+                        (CampStatusStats *)&work->unk_0176, &work->unk_0180);
+                    CampStatus_Unk_0dc240(work);
+                    Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                    Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                    func_02053000(work->unk_0084[0].tex);
+                    work->unk_0084[0].tex = 0;
+                    work->unk_0084[0].unk_14 = 0;
+                    work->unk_0004 = 1;
+                    CampStatus_Copy168((CampStatusPairs6 *)work->unk_00cc->unk_0028);
+                }
+                break;
+            }
+            else if (value[0] == 20) {
+                u32 old25c;
+                CampStatusEntry *entry;
+                u8 oldMode;
+                oldMode = work->unk_0000;
+                work->unk_0000 = (u8)value[0];
+                work->unk_0250 = 0;
+                work->unk_0004 = 0;
+                u32 id20[1] = {0};
+                CampStatus_ReadPayload(payload, 7, id20);
+                work->unk_00da = (u16)id20[0];
+                old25c = work->unk_025c;
+                work->unk_025c = 0;
+                if (CampStatus_ReadPayload(payload, 6, id20)) {
+                    work->unk_025c = 1;
+                }
+                if (work->unk_00da == 0 || Unk02e000_SetRecord(work->unk_00da, &rec) == 0) {
+                    work->unk_0084[0].unk_14 = 0;
+                    Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                    work->unk_0008 = 1;
+                    work->unk_024a = -1;
+                } else {
+                    entry = func_020a1428(work->unk_00da);
+                    if (work->unk_024a != work->unk_00da) {
+                        work->unk_024a = work->unk_00da;
+                        CampStatus_Unk_0dc3b8(work);
+                        Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                        Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                        func_02053000(work->unk_0084[0].tex);
+                        work->unk_0084[0].tex = 0;
+                        work->unk_0084[0].obj->unk_0028 = -1;
+                        work->unk_0084[0].obj->scale = 1.0f;
+                        if (work->unk_0260 != 0) {
+                            work->unk_0084[0].obj->unk_0028 = 0x5a5a5aff;
+                            work->unk_0084[0].obj->scale = 0.5f;
+                            work->unk_0260 = 0;
+                        }
+                        work->unk_000c = entry->unk_0060;
+                        if (work->unk_000c < 0) {
+                            work->unk_0084[0].unk_14 = 0;
+                        } else {
+                            work->unk_0084[0].unk_14 = 1;
+                        }
+                    } else {
+                        if (old25c != work->unk_025c || oldMode != work->unk_0000) {
+                            CampStatus_Unk_0dc3b8(work);
+                        }
+                        work->unk_0004 = 1;
+                        work->unk_0008 = 1;
+                    }
+                }
+                break;
+            }
+            else if (value[0] == 3) {
+                CampStatusEntry *entry;
+                CampStatusRecordSet *rs;
+                oldMode = work->unk_0000;
+                work->unk_0000 = (u8)value[0];
+                work->unk_0004 = 0;
+                u32 id3[1] = {0};
+                CampStatus_ReadPayload(payload, 7, id3);
+                work->unk_00da = (u16)id3[0];
+                entry = func_020a1428(work->unk_00da);
+                rs = func_020a1740(work->unk_00da);
+                if (work->unk_00da == 0) {
+                    work->unk_0084[0].unk_14 = 0;
+                    Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                    work->unk_0008 = 1;
+                    work->unk_024a = -1;
+                } else {
+                    work->unk_0264 = 0;
+                    if (rs->unk_16_2) {
+                        work->unk_0264 = 1;
+                    }
+                    if (work->unk_024a != work->unk_00da) {
+                        work->unk_024a = work->unk_00da;
+                        CampStatus_Unk_0dc2ec(work);
+                        Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                        Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                        func_02053000(work->unk_0084[0].tex);
+                        work->unk_0084[0].tex = 0;
+                        work->unk_0084[0].obj->unk_0028 = -1;
+                        work->unk_0084[0].obj->scale = 1.0f;
+                        work->unk_000c = entry->unk_0060;
+                        if (work->unk_000c < 0) {
+                            work->unk_0084[0].unk_14 = 0;
+                        } else {
+                            work->unk_0084[0].unk_14 = 1;
+                        }
+                    } else {
+                        if (oldMode != work->unk_0000) {
+                            CampStatus_Unk_0dc2ec(work);
+                        }
+                        work->unk_0004 = 1;
+                        work->unk_0008 = 1;
+                    }
+                }
+                break;
+            }
+            else if (value[0] == 10) {
+                CampStatusEntry *entry;
+                u8 *rec;
+                u16 newId;
+                u32 i;
+                oldMode = work->unk_0000;
+                work->unk_0000 = (u8)value[0];
+                work->unk_0004 = 0;
+                work->unk_0008 = 1;
+                CampStatus_ReadPayload(payload, 7, value);
+                work->unk_00d0 = (u16)value[0];
+                func_02008644(0, work->unk_00d2, 8);
+                if ((s32)(work->unk_00d0 + 0xfffffe66) <= 0) {
+                    work->unk_0084[0].unk_14 = 0;
+                    Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                    work->unk_024a = -1;
+                } else {
+                    rec = func_020e68f0(work->unk_00d0);
+                    {
+                        u32 count = 4;
+                        u8 *dst = (u8 *)&work->unk_00d0;
+                        do {
+                            u8 v0 = rec[0];
+                            u8 v1 = rec[1];
+                            rec += 2;
+                            dst[0] = v0;
+                            dst[1] = v1;
+                            dst += 2;
+                        } while (--count);
+                    }
+                    entry = func_020a1428((u16)(work->unk_00d0 + 0xfffffe66));
+                    work->unk_0248 = (u16)Unk09974c_Unk_0999d4(work->unk_00d0);
+                    newId = work->unk_0248;
+                    if (newId != 0xffff) {
+                        for (i = 0; i < 4; i++) {
+                            if (work->unk_00d2[i] == 0) {
+                                work->unk_00d2[i] = newId;
+                                break;
+                            }
+                        }
+                    }
+                    *(CampStatusIds4 *)ids10 = data_0213c580;
+                    if (work->unk_024c != ids10[0]) {
+                        CampStatus_Unk_0dde3c(work->unk_00b8, 0xd, 0, ids10, 1);
+                        work->unk_024c = ids10[0];
+                    }
+                    if (entry->unk_0060 == 0) {
+                        Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                        Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                    } else if (work->unk_024a != work->unk_00d0 + 500) {
+                        work->unk_024a = work->unk_00d0 + 500;
+                        ids10[0] = work->unk_00d0;
+                        CampStatus_Unk_0dde3c(work->unk_00c0, 6, 0, ids10, 1);
+                        for (i = 0; i < 4; i++) {
+                            if (work->unk_00d2[i] == 0) {
+                                break;
+                            }
+                            ids10[i] = work->unk_00d2[i];
+                        }
+                        CampStatus_Unk_0dde3c(work->unk_00c4, 10, 0, ids10, i);
+                        Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                        Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                        func_02053000(work->unk_0084[0].tex);
+                        work->unk_0084[0].tex = 0;
+                        func_02053000(work->unk_0084[1].tex);
+                        work->unk_0084[1].tex = 0;
+                        work->unk_0084[0].obj->unk_0028 = 0x5a5a5aff;
+                        work->unk_0084[0].obj->scale = 1.0f;
+                        work->unk_000c = entry->unk_0060;
+                        if (work->unk_000c < 0) {
+                            work->unk_0084[0].unk_14 = 0;
+                        } else {
+                            work->unk_0084[0].unk_14 = 1;
+                        }
+                        work->unk_0084[1].unk_14 = CampStatus_Unk_0db394(&work->unk_0084[1], entry->unk_02);
+                    } else {
+                        if (oldMode != work->unk_0000) {
+                            for (i = 0; i < 4; i++) {
+                                if (work->unk_00d2[i] == 0) {
+                                    break;
+                                }
+                                ids10[i] = work->unk_00d2[i];
+                            }
+                            CampStatus_Unk_0dde3c(work->unk_00c4, 10, 0, ids10, i);
+                        }
+                        work->unk_0004 = 1;
+                        work->unk_0008 = 1;
+                    }
+                }
+                break;
+            }
+            else if (value[0] == 24) {
+                if (work->unk_024a == 0) {
+                    work->unk_0000 = 2;
+                }
+                Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                work->unk_0084[0].unk_14 = 0;
+                work->unk_0084[1].unk_14 = 0;
+                work->unk_024a = -1;
+                work->unk_0004 = 0;
+                work->unk_0008 = 0;
+                Unk0ddeb0_Unk_0ddf0c(work->unk_00c8);
+            }
+            else if (value[0] == 25) {
+                CampStatus_ReadPayload(payload, 7, value);
+                if (work->unk_024c != value[0]) {
+                    CampStatus_Unk_0dde3c(work->unk_00b8, 0xd, 0, value, 1);
+                    work->unk_024c = value[0];
+                }
+            }
+            else if (value[0] == 16) {
+                work->unk_00ec = 1;
+                CampStatus_ReadPayload(payload, 7, value);
+                work->unk_00f1 = (u8)value[0];
+                func_0205c6e0(work->unk_007c);
+            }
+            else if (value[0] == 17) {
+                work->unk_00ec = 0;
+                if (work->unk_0000 == 0xf) {
+                    CampStatus_Unk_0dc240(work);
+                }
+            }
+            else if (value[0] == 18) {
+                CampStatusPlayer *p;
+                CampStatusInfo *info;
+                CampStatusInfo *other;
+                int i;
+                work->unk_0000 = (u8)value[0];
+                work->unk_0008 = 1;
+                p = Unk02e000_Thunk_0202e788();
+                CampStatus_ReadPayload(payload, 7, value);
+                func_02008904(&p->unk_0008, &work->unk_0180, 0xa);
+                work->unk_019c = p->unk_001c;
+                work->unk_019e = p->unk_001e;
+                work->unk_0190 = value[0];
+                info = Unk09974c_Unk_099c60(work->unk_0190);
+                hpBonus = 0;
+                mpBonus = 0;
+                for (i = 0; i < 4; i++) {
+                    u32 key;
+                    if (i == 0) {
+                        if (info != 0 && info->unk_0002 == 3) continue;
+                        key = p->unk_0000[0];
+                    }
+                    if (i == 1) {
+                        if (info != 0 && info->unk_0002 == 4) continue;
+                        key = p->unk_0000[1];
+                    }
+                    if (i == 2) {
+                        if (info != 0 && info->unk_0002 == 5) continue;
+                        key = p->unk_0000[2];
+                    }
+                    if (i == 3) {
+                        if (info != 0 && info->unk_0002 == 6) continue;
+                        key = p->unk_0000[3];
+                    }
+                    if (key != 0) {
+                        other = Unk09974c_Unk_099c60(key);
+                        if (info->unk_0002 == other->unk_0002) {
+                            other = info;
+                        }
+                        if (other != 0) {
+                            work->unk_0180.unk_04 += other->unk_0010;
+                            work->unk_0180.unk_05 += other->unk_0011;
+                            work->unk_0180.unk_06 += other->unk_0012;
+                            work->unk_0180.unk_07 += other->unk_0013;
+                            work->unk_0180.unk_08 += other->unk_0014;
+                            hpBonus = (s16)(hpBonus + other->unk_0015);
+                            mpBonus = (s16)(mpBonus + other->unk_0016);
+                        }
+                    }
+                }
+                if (info != 0) {
+                    work->unk_0180.unk_04 += info->unk_0010;
+                    work->unk_0180.unk_05 += info->unk_0011;
+                    work->unk_0180.unk_06 += info->unk_0012;
+                    work->unk_0180.unk_07 += info->unk_0013;
+                    work->unk_0180.unk_08 += info->unk_0014;
+                    hpBonus = (s16)(hpBonus + info->unk_0015);
+                    mpBonus = (s16)(mpBonus + info->unk_0016);
+                }
+                if (work->unk_0180.unk_04 <= 0) work->unk_0180.unk_04 = 1;
+                if (work->unk_0180.unk_05 <= 0) work->unk_0180.unk_05 = 1;
+                if (work->unk_0180.unk_06 <= 0) work->unk_0180.unk_06 = 1;
+                if (work->unk_0180.unk_07 <= 0) work->unk_0180.unk_07 = 1;
+                if (work->unk_0180.unk_08 <= 0) work->unk_0180.unk_08 = 1;
+                if (work->unk_0180.unk_04 > 99) work->unk_0180.unk_04 = 99;
+                if (work->unk_0180.unk_05 > 99) work->unk_0180.unk_05 = 99;
+                if (work->unk_0180.unk_06 > 99) work->unk_0180.unk_06 = 99;
+                if (work->unk_0180.unk_07 > 99) work->unk_0180.unk_07 = 99;
+                if (work->unk_0180.unk_08 > 99) work->unk_0180.unk_08 = 99;
+                func_020b875c(&values, p->unk_006f);
+                copy.v[0] = values.v[0];
+                copy.v[1] = values.v[1];
+                copy.v[2] = values.v[2];
+                copy.v[3] = values.v[3];
+                copy.v[4] = values.v[4];
+                copy.v[5] = values.v[5];
+                func_020b89c4(p->unk_006e, &work->unk_0180, copy);
+                work->unk_0180.unk_00 += hpBonus;
+                work->unk_0180.unk_02 += mpBonus;
+                func_02008904(p, &work->unk_0194, 8);
+                if (info->unk_0002 == 3) work->unk_0194[0] = (u16)value[0];
+                if (info->unk_0002 == 4) work->unk_0194[1] = (u16)value[0];
+                if (info->unk_0002 == 5) work->unk_0194[2] = (u16)value[0];
+                if (info->unk_0002 == 6) work->unk_0194[3] = (u16)value[0];
+                if (info->unk_0002 == 4) {
+                    u32 j;
+                    for (j = 0; j < 3; j++) {
+                        if (info->unk_0040[j] == 0) {
+                            break;
+                        }
+                        ids3[j] = info->unk_0040[j];
+                    }
+                    CampStatus_Unk_0dde3c(work->unk_00c4, 10, 0, ids3, j);
+                }
+                for (i = 0; i < 6; i++) {
+                    ids6[i] = 0;
+                }
+                func_0209846c(ids6, work->unk_0194);
+                func_0209835c(&work->unk_0180, ids6);
+                if (work->unk_019c > work->unk_0180.unk_00) {
+                    work->unk_019c = work->unk_0180.unk_00;
+                }
+                if (work->unk_019e > work->unk_0180.unk_02) {
+                    work->unk_019e = work->unk_0180.unk_02;
+                }
+                break;
+            }
+            else if (value[0] == 19) {
+                CampStatusInfo *info;
+                u32 i;
+                work->unk_0000 = 1;
+                if (work->unk_0194[1] != Unk02e000_Thunk_0202e788()->unk_0000[1]) {
+                    info = Unk09974c_Unk_099c60(Unk02e000_Thunk_0202e788()->unk_0000[1]);
+                    for (i = 0; i < 3; i++) {
+                        if (info->unk_0040[i] == 0) {
+                            break;
+                        }
+                        ids19[i] = info->unk_0040[i];
+                    }
+                    CampStatus_Unk_0dde3c(work->unk_00c4, 10, 0, ids19, i);
+                }
+                CampStatus_Unk_0db824(work);
+                work->unk_0008 = 1;
+                break;
+            }
+            else if (value[0] == 13) {
+                CampStatus_Unk_0dca50(work);
+                work->unk_00fc[0] = 0;
+            }
+            else if (value[0] == 26) {
+                work->unk_0254 = 1;
+                work->unk_0008 = 1;
+                Unk065e88_SetFlag3a(work->unk_0024[18], 1);
+                func_0205cac0(work->unk_0024[18]->link);
+            }
+            else if (value[0] == 7) {
+                int i;
+                if (work->unk_0000 != 8) {
+                    if (FIELD(u32, work->unk_01b4, 0) != 0) {
+                        Unk0a163c_Unk_0a1ae0(work->unk_01b4);
+                    }
+                    if (work->unk_0244 != 0) {
+                        func_02061424(work->unk_0244);
+                        work->unk_0244 = 0;
+                    }
+                }
+                for (i = 11; i <= 17; i++) {
+                    Unk065e88_SetFlag3a(work->unk_0024[i], 0);
+                    func_0205c6f8(work->unk_0024[i]->link);
+                }
+                work->unk_0000 = 7;
+                work->unk_00da = 0;
+                func_02008848(buf2, 0, 0x3c);
+                CampStatus_Copy168((CampStatusPairs6 *)(buf2 + 0x28));
+                CampStatus_Copy12c(buf2);
+                work->unk_00cc = (CampStatusUnit *)work->unk_012c;
+                work->unk_024a = -1;
+                break;
+            }
+            else if (value[0] == 9) {
+                work->unk_0000 = 5;
+                work->unk_0250 = 0;
+                work->unk_0258 = 0;
+                u32 id9[1] = {0};
+                if (CampStatus_ReadPayload(payload, 7, id9)) {
+                    work->unk_00da = (u16)id9[0];
+                    CampStatus_Unk_0dc3b8(work);
+                } else {
+                    work->unk_0250 = 1;
+                    work->unk_00cc = (CampStatusUnit *)work->unk_012c;
+                    if (Unk02e000_Thunk_0202e788()->unk_006e < work->unk_00cc->unk_0038) {
+                        work->unk_0084[0].obj->unk_0028 = 0x5a5a5aff;
+                        work->unk_0084[0].obj->scale = 0.5f;
+                    }
+                    CampStatus_Unk_0dc240(work);
+                }
+                work->unk_024a = -1;
+                work->unk_0008 = 0;
+                work->unk_00e8 = 0;
+                Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                work->unk_0084[0].unk_14 = 0;
+                work->unk_0084[1].unk_14 = 0;
+                work->unk_0004 = 0;
+                Unk05ae50_Unk_05afd8(0x8000);
+                func_020a19b4(work->unk_01b4, 1);
+                FIELD(u32, work->unk_01b4, 0xc) = 0;
+                func_020a1a24(work->unk_01b4);
+                if (work->unk_0250 != 0) {
+                    func_020a1b68(work->unk_01b4, work->unk_00cc->unk_0036, 0);
+                } else {
+                    func_020a1b68(work->unk_01b4, work->unk_00da, 0);
+                }
+                Unk0a163c_Unk_0a21f8(work->unk_01b4);
+                work->unk_00f4 = 0;
+                work->unk_00fc[1] = -0xa0;
+                work->unk_00fc[8] = 0x3c;
+                Unk065e88_SetFlag3a(work->unk_0024[11], 1);
+                func_0205cac0(work->unk_0024[11]->link);
+                break;
+            }
+            else if (value[0] == 23) {
+                int i, j;
+                u32 present[1] = {0};
+                if (work->unk_0000 != 8) {
+                    Unk0a163c_Unk_0a1ae0(work->unk_01b4);
+                    func_02061424(work->unk_0244);
+                    work->unk_0244 = 0;
+                }
+                CampStatus_Unk_0dca50(work);
+                for (i = 0; i < 2; i++) req.flags[i] = 0;
+                for (j = 0; j < 16; j++) req.values[j] = 0;
+                if (work->unk_0250 != 0) {
+                    req.values[1] = 0x16;
+                    req.flags[0] |= 2;
+                } else {
+                    req.values[1] = 0x14;
+                    req.flags[0] |= 2;
+                    req.values[7] = work->unk_00da;
+                    req.flags[0] |= 0x80;
+                    if (CampStatus_ReadPayload(payload, 6, present)) {
+                        req.values[6] = 1;
+                        req.flags[0] |= 0x40;
+                    }
+                }
+                func_020bcbc4(3, &req);
+                for (i = 11; i <= 17; i++) {
+                    Unk065e88_SetFlag3a(work->unk_0024[i], 0);
+                    func_0205c6f8(work->unk_0024[i]->link);
+                }
+                break;
+            }
+            else if (value[0] == 8) {
+                work->unk_0000 = 8;
+                work->unk_0250 = 0;
+                work->unk_0258 = 1;
+                work->unk_00da = 0;
+                work->unk_024a = -1;
+                work->unk_0008 = 0;
+                work->unk_00e8 = 0;
+                Unk065e88_SetFlag3a(work->unk_0084[0].obj, 0);
+                Unk065e88_SetFlag3a(work->unk_0084[1].obj, 0);
+                work->unk_0084[0].unk_14 = 0;
+                work->unk_0084[1].unk_14 = 0;
+                work->unk_0004 = 0;
+                work->unk_00f4 = 0;
+                work->unk_00fc[1] = -0xa0;
+                work->unk_00fc[8] = 0x3c;
+                Unk065e88_SetFlag3a(work->unk_0024[11], 1);
+                func_0205cac0(work->unk_0024[11]->link);
+            }
+
+            case4_end: ;
+        }
+        break;
+    }
+    if (event->kind == 4) {
+        CampStatus_Unk_0db548(work);
+    }
+}
 void CampStatus_Unk_0d51cc(void)
 {
     int i;

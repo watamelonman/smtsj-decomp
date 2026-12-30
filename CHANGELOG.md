@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- M1-T1133: matched the 6988-byte CampStatus event handler `func_020d3680` in `src/CampStatus.c`, compiled per-TU with mwccarm 2.0/sp2p2 (default remains 2.0/sp1p5).
+- M1-T1149: matched `func_0203229c`, the prioritized root-request dispatcher in `game/unit_0202f2a8`.
+- Matched `func_02033400`, the seven-phase handler in `game/unit_0202f2a8`.
+- M1-T1147: matched `func_020343ec`, the phased map/body loader in `game/unit_0202f2a8`.
+- M2-T1121: matched the MSL natural logarithm `func_02017f9c` (`__ieee754_log`) in `libs/MSL/msl_02017850.c` at 100% objdiff.
+- M2-T1120: matched the MSL pi/2 argument reduction `func_02019a34` (`__ieee754_rem_pio2`) in `libs/MSL/msl_02017850.c` at 100% objdiff.
+- M1-T1146: Match the map recount `func_02030e80` in `src/game/unit_0202f2a8.c` at 100% objdiff.
+- M2-T1119: matched the MSL decimal-to-binary64 conversion `func_0201c870` (`__dec2num`) in `libs/MSL/msl_02017850.c` at 100% objdiff.
 - M2-T1118: re-verified that the CRI 32x64 matrixing kernel `func_020881d0` in `libs/CRI/cri_020881d0.c` cannot be emitted by mwccarm C (no `smlatt`/`smlatb`/`smlabt` in ~70 probes); it stays delinked on the unit's hard list.
 - M2-T1110: matched the caption and choice-row draw routine `func_02065078` in `libs/unknown/lib_02061798.c` at 100% objdiff.
 - M1-T1145: matched `func_020c8ce0` in `game/unit_020c855c` (record/effect handle setup, resource attachment and display initialization).
